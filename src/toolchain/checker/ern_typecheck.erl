@@ -5200,14 +5200,22 @@ namespace_alias(Namespace, #env{namespace = Own, aliases = Aliases}) ->
 %% module here, neither the module's own nor one whose interface was
 %% given, but an alias of the module's or of the session's, is refused at
 %% the name, since an alias is no namespace (no_namespace/5).
-alias_segment(Span, [First | Rest], #env{namespace = Own, modules = Modules} = Env) ->
-    IsModule = lists:any(fun(Module) -> lists:prefix([First], Module) end, [Own | Modules]),
-    case {IsModule, own_alias(First, Env)} of
-        {false, {ok, AliasInfo}} ->
+alias_segment(Span, [First | Rest], Env) ->
+    case segment_alias(First, Env) of
+        {ok, AliasInfo} ->
             no_namespace(Span, atom_to_list(First), AliasInfo,
                          fun(Expansion) -> ern_namespace:text([Expansion | Rest]) end, Env);
-        _ ->
+        error ->
             ok
+    end.
+
+%% The alias a qualified name's first segment names where it names no
+%% module here, neither the module's own nor one whose interface was given,
+%% but an alias of the module's or of the session's; error otherwise.
+segment_alias(First, #env{namespace = Own, modules = Modules} = Env) ->
+    case lists:any(fun(Module) -> lists:prefix([First], Module) end, [Own | Modules]) of
+        true -> error;
+        false -> own_alias(First, Env)
     end.
 
 %% Report §3.12, §11.5: an alias, named Text, written where a namespace
@@ -5222,6 +5230,12 @@ no_namespace(Span, Text, #alias_info{body = Body}, Written, #env{type_state = Ty
                {tcon, _, []} -> "write `" ++ Written(ern_types:format(Body, TypeState)) ++ "`";
                _ -> undefined
            end,
+    no_namespace(Span, Text, Help).
+
+%% The refusal of an alias, named Text, as no namespace, with Help.
+-spec no_namespace(ern_diagnostic:position() | ern_diagnostic:span(), string(),
+                   string() | undefined) -> no_return().
+no_namespace(Span, Text, Help) ->
     fail(Span, Text ++ " is an alias, which is no namespace", [], Help).
 
 named_type_namespace(Span, [Name] = Namespace, Env) ->
@@ -9607,25 +9621,30 @@ irrefutable(_, _) -> false.
 %% what reaches it, the help writing the call with its arguments, or where
 %% the name is a value, `compare` or a lambda. Use is value or {called,
 %% Args}. An operator's name, `Int.+`, is the parser's to refuse, since
-%% Appendix A writes none in an expression.
+%% Appendix A writes none in an expression. Report §3.12: one whose first
+%% segment is an alias is refused as no namespace (alias_segment/3), with
+%% the help the name with the expansion in the alias's place draws.
 no_member_written(Expr, Use, Env) ->
     case written_member(Expr, Env) of
         {ok, Written, Member} ->
             fail(ern_ast:span(Expr), "`" ++ Written ++ "` names a member, which an expression"
                                      " reaches through " ++ reaching(Member), [],
                  member_help(Member, Use));
+        {aliased, Alias, Member} ->
+            no_namespace(ern_ast:span(Expr), Alias, member_help(Member, Use));
         none ->
             ok
     end.
 
 %% The member Expr names, as written, or none: a qualified name of one
 %% (is_member_name/3), or `a.compare` and `a.negate`, a type variable of
-%% the signature that no name around it binds.
+%% the signature that no name around it binds; and the alias that stands
+%% for a type's name alone in a qualified name of one (aliased_member/3).
 written_member(#e_var{namespace = [_ | _] = Namespace, name = Name}, Env)
   when Name =:= compare; Name =:= negate ->
     case is_member_name(Namespace, Name, Env) of
         true -> {ok, ern_namespace:text(Namespace ++ [Name]), Name};
-        false -> none
+        false -> aliased_member(Namespace, Name, Env)
     end;
 written_member(#e_selection{expr = #e_var{namespace = [], name = Variable}, field = Field},
                #env{locals = Locals, local_values = LocalValues,
@@ -9638,6 +9657,22 @@ written_member(#e_selection{expr = #e_var{namespace = [], name = Variable}, fiel
     end;
 written_member(_, _) ->
     none.
+
+%% Report §3.12, §4.5: a qualified name whose first segment is an alias of
+%% a type's name alone (segment_alias/2) and that names a member with the
+%% type's name in the alias's place, `Money.compare` of `type alias Money
+%% = Int`, which `Int.compare` names: the alias, named as written, and the
+%% member; none otherwise.
+aliased_member([First | Rest], Name, Env) ->
+    case segment_alias(First, Env) of
+        {ok, #alias_info{body = {tcon, TypeName, []}}} ->
+            case is_member_name(TypeName ++ Rest, Name, Env) of
+                true -> {aliased, atom_to_list(First), Name};
+                false -> none
+            end;
+        _ ->
+            none
+    end.
 
 %% Report §4.2, §4.5: whether Namespace.Name names a member, `Prelude.`
 %% before it or not, where it names no value: a value of the module its

@@ -32,12 +32,11 @@ of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 The release review ran over `eef1ef4e` on 2026-12-12 (the log's *The Release Review Before
 0.14.0, Its Readers and Its Plain Lines*). Its `3` lines and its felt `4` lines are decided
 (the log's *The Review's Lines Before 0.14.0, Decided* and the six entries after it), and
-built (the log's *The Review's Builds Before 0.14.0*). What is left, in order:
+built (the log's *The Review's Builds Before 0.14.0*), and the round read the review's diff
+(the log's *The Round Before 0.14.0, Read Cold*). What is left, in order:
 
-1. The round's cold reading over the review's diff, from `eef1ef4e`, of the report, the
-   guide, the tour and `README.md` (`docs/reviews/release.md`'s *The round*).
-2. Item 269 below.
-3. The release's steps, and `docs/findings.md` removed once every line is done.
+1. Item 269 below.
+2. The release's steps, and `docs/findings.md` removed once every line is done.
 
 ---
 

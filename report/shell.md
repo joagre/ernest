@@ -120,7 +120,7 @@ A spawn site in the session carries the session's namespace (Appendix H) whereve
 
 #### 11.2.8 Loading and reloading
 
-`:load` takes a module by its namespace. Any other text is refused, `counter.ern is not a module name: each segment of one is words beginning with a capital letter, as in Http.Parser or OrderedSet`, and where the text is a file's name or its path under the source root, with `.ern` or without, or a module's name with `.ern`, and a module's source stands there, the refusal has the help `` `:load Counter` loads counter.ern``.
+`:load` takes a module by its namespace. Any other text is refused, `counter.ern is not a module name: each segment of one is words beginning with a capital letter, as in Http.Parser or OrderedSet`. The refusal has the help `` `:load Counter` loads counter.ern`` where a module's source stands at the text read as a file's name or as its path under the source root, with `.ern` or without, or as a module's name with `.ern`.
 
 It compiles the module's source under the source root, a named package's namespace aside (§11.9), or, where there is none, loads its compiled form, found under the source root first and then on the load path (§4.2). Where a compiled form of the module stands beside its source or on the load path, compiled from that source, whose digest it records, by this build of `ern`, against the interfaces the session holds, and calling no module the session holds at a unit other than its own, a reload's version among them, `:load` takes it and compiles nothing. Candidates are tried under the source root first and then in the load path's order, and the first that qualifies is taken.
 

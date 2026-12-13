@@ -3619,17 +3619,20 @@ file_help(#session{source_root = SourceRoot} = Session, Text) ->
 %% The module a file's name or path names, `counter` or `net/http_client`,
 %% with `.ern` or without, or a module's name with `.ern`, `Net.HttpClient.ern`:
 %% its segments and its file's path without `.ern`; none for any other text.
+%% A `.` in the path names the directory it stands in, so `./counter` is
+%% `counter`, and a path through `..` names none.
 module_file(Given) ->
     {Stem, Suffixed} = case lists:suffix(".ern", Given) of
                            true -> {lists:sublist(Given, length(Given) - length(".ern")), true};
                            false -> {Given, false}
                        end,
-    Components = string:split(Stem, "/", all),
+    Components = [Component || Component <- string:split(Stem, "/", all), Component =/= "."],
     Segments = string:split(Stem, ".", all),
-    case lists:all(fun ern_namespace:is_component/1, Components) of
+    case Components =/= [] andalso lists:all(fun ern_namespace:is_component/1, Components) of
         true ->
             {ok, [Segment || Component <- Components,
-                             {ok, Segment} <- [ern_namespace:segment(Component)]], Stem};
+                             {ok, Segment} <- [ern_namespace:segment(Component)]],
+             filename:join(Components)};
         false when Suffixed ->
             case lists:all(fun is_segment/1, Segments) of
                 true -> {ok, Segments, ern_namespace:path(Segments)};

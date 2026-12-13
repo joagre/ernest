@@ -33,7 +33,7 @@
 %% carries the hash of the type it crosses at, by which the boundary finds
 %% its check (report §8.4). A check's cause, and an address's hash, is none
 %% in a descriptor the shell prints by, which no check reads.
--type descriptor() :: any | int | float | bool | char | string | bytes | process | never
+-type descriptor() :: any | int | float | bool | char | string | bytes | process | never | unnamed
                     | unit | foreign
                     | {hole, integer()} | {ref, pos_integer()}
                     | {tuple, [descriptor()]} | {list, descriptor()} | {set, descriptor()}

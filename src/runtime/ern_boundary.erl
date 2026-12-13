@@ -45,7 +45,7 @@
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
 -receives({own_process, [checker_loop/5, lookout_loop/4]}).
 
--type descriptor() :: any | int | float | bool | char | string | bytes | process | never
+-type descriptor() :: any | int | float | bool | char | string | bytes | process | never | unnamed
                     | unit | foreign
                     | {ref, pos_integer()}
                     | {tuple, [descriptor()]} | {list, descriptor()} | {set, descriptor()}
@@ -534,8 +534,10 @@ matches(bytes, Value, _) -> is_binary(Value);
 matches(unit, Value, _) -> Value =:= 'Unit';
 %% an answer checked because its Reply crossed may be Ernest's own, which
 %% holds an address in any of its forms; a process of the program's whose
-%% address foreign code was never given is no address it may give, but as
-%% an `Address(Never)`, through which no message passes
+%% address foreign code was never given is no address it may give, but at
+%% a type with no constructor, `Address(Never)`, through which no message
+%% passes, and not at a type variable that no parameter names, `unnamed`,
+%% whose type the caller chooses
 matches({address, never, _, _}, Value, _) ->
     ern_rt:is_address(Value);
 matches({address, _, _, _}, Value, _) ->
@@ -545,6 +547,9 @@ matches({reply, _, _}, Value, _) -> ern_rt:is_reply(Value);
 matches(process, Value, _) -> is_pid(Value);
 matches({'fun', Arity, _, _, _, _}, Value, _) -> is_function(Value, Arity);
 matches(never, _, _) -> false;
+%% report §8.4: a type variable of a foreign function's result that no
+%% parameter names matches no value
+matches(unnamed, _, _) -> false;
 matches({list, ElementDescriptor}, Value, Bound) ->
     is_list(Value) andalso elements_match(ElementDescriptor, Value, Bound);
 matches({tuple, ElementDescriptors}, Value, Bound) ->

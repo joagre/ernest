@@ -8744,6 +8744,30 @@ alias_is_no_qualifier_test() ->
     ?assertMatch({error, [#diagnostic{message = "unknown name M.nope"}]},
                  check("type alias M = Int\nfn f() : Int = M.nope(1)\n")).
 
+%% report §3.12, §4.5, §11.5: an alias as the first segment of a name that
+%% with the expansion in its place names a member is refused at the name as
+%% no namespace, with the help the name with the expansion draws: called,
+%% `compare(m, m)` and `-m`, and as a value `compare`, of a prelude type's
+%% member and of the module's own type's. A name that names no member so
+%% keeps the help that writes it. A regression test: the help wrote
+%% `Int.compare`, which is refused in turn
+alias_before_member_test() ->
+    Money = "type alias Money = Int\n",
+    ?assertMatch({error, [#diagnostic{span = {2, 28, {2, 41}}, help = "write `compare(m, m)`",
+                                      message = "Money is an alias, which is no namespace"}]},
+                 check(Money ++ "fn f(m : Int) : Ordering = Money.compare(m, m)\n")),
+    ?assertEqual({"Money is an alias, which is no namespace", "write `-m`"},
+                 refusal_and_help(Money ++ "fn f(m : Int) : Int = Money.negate(m)\n")),
+    ?assertEqual({"Money is an alias, which is no namespace", "write `compare`"},
+                 refusal_and_help(Money ++ "fn f() : (Int, Int) -> Ordering = Money.compare\n")),
+    ?assertEqual({"Money is an alias, which is no namespace", "write `Int.toString`"},
+                 refusal_and_help(Money ++ "fn f() : String = Money.toString(3)\n")),
+    ?assertEqual({"Cash is an alias, which is no namespace", "write `compare(c, c)`"},
+                 refusal_and_help("type Coin = Coin(Int)\n"
+                                  "fn Coin.compare(left : Coin, right : Coin) : Ordering = Equal\n"
+                                  "type alias Cash = Coin\n"
+                                  "fn f(c : Coin) : Ordering = Cash.compare(c, c)\n")).
+
 %% report §5.6, §4.5: a fill takes no member, so a field whose name in the
 %% namespace names one, as `Int.compare` and `Coin.compare` written in an
 %% expression do, is refused at the namespace, which the message and the

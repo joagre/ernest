@@ -830,7 +830,9 @@ raiseless() ->
 %% host's function as HostText writes it (§12.3). The standard library's is the
 %% runtime's own, and not checked; a type variable of the result that no
 %% parameter names stands for no value the function could have been given,
-%% so it matches none, and the return faults where it holds one.
+%% so it matches none, and the return faults where it holds one. It is no
+%% type with no constructor, at which an address may be the program's own
+%% process that foreign code was never given (ern_boundary:matches/3).
 foreign_return(_, Try, _ParamTypes, _ResultType, _HostText,
                #emit_context{unit = #unit{standard = true}} = Context) ->
     {Try, Context};
@@ -838,7 +840,7 @@ foreign_return(Source, Try, ParamTypes, ResultType, HostText, Context) ->
     ParamVariables = type_variables(ParamTypes),
     Unnamed = [Variable || Variable <- lists:usort(type_variables(ResultType)),
                            not lists:member(Variable, ParamVariables)],
-    check_form(Source, as_never(Unnamed, ResultType), Try,
+    check_form(Source, ResultType, Unnamed, Try,
                named_cause(return_cause(ResultType, Context), HostText), Context).
 
 %% A binding's key, under which its value is kept (report §8.5).
@@ -2367,12 +2369,9 @@ linked_type(Reference, #emit_context{unit = #unit{link = #link{types = Types}}})
         _ -> fail(none, unlinked(Reference))
     end.
 
-%% Report §8.4: the prelude's Never among them, which as_never/2 writes in a
-%% foreign function's result where the link may hold no reference to it,
-%% and which a check's cause prints by its name (printed/2).
 is_builtin(Name) ->
     lists:member(Name, ['Int', 'Float', 'Bool', 'Char', 'String', 'Bytes', 'Address', 'Reply',
-                        'Process', 'Never', 'List', 'Map', 'Set']).
+                        'Process', 'List', 'Map', 'Set']).
 
 %% The type variables a form holds, each once where it is first met.
 type_variables({variable, Number} = Variable) when is_integer(Number) -> [Variable];
@@ -2380,19 +2379,6 @@ type_variables(Term) when is_tuple(Term) -> type_variables(tuple_to_list(Term));
 type_variables(Terms) when is_list(Terms) ->
     lists:uniq(lists:append([type_variables(Term) || Term <- Terms]));
 type_variables(_) -> [].
-
-%% The type with each of Variables as `Never`.
-as_never([], Type) -> Type;
-as_never(Variables, {variable, _} = Variable) ->
-    case lists:member(Variable, Variables) of
-        true -> {applied, {named, ['Never']}, []};
-        false -> Variable
-    end;
-as_never(Variables, Type) when is_tuple(Type) ->
-    list_to_tuple([as_never(Variables, Element) || Element <- tuple_to_list(Type)]);
-as_never(Variables, Types) when is_list(Types) ->
-    [as_never(Variables, Element) || Element <- Types];
-as_never(_, Type) -> Type.
 
 %% Report §12.3: a type as a check's cause names it, from the root, a
 %% session's type in the session's namespace as its spawn sites write it
@@ -2424,11 +2410,12 @@ printed(Type, #emit_context{unit = #unit{link = #link{printing = Printing}} = Un
 %% function, address, Reply or `Process` to arm and no float to make the
 %% language's, a String's among them, is checked alone
 %% (ern_boundary:check/3); a type variable a parameter names matches any
-%% value, and is not checked. The cause names the host's term that fails
-%% (ern_boundary:returned_cause/3).
-check_form(Source, Type, Form, Cause, Context) ->
+%% value, and is not checked, and one of Unnamed, which no parameter names,
+%% is `unnamed`, which matches none. The cause names the host's term that
+%% fails (ern_boundary:returned_cause/3).
+check_form(Source, Type, Unnamed, Form, Cause, Context) ->
     Text = string_binary(Cause),
-    case descriptor(Type, Context) of
+    case described(Type, #{}, {[], [], [Number || {variable, Number} <- Unnamed]}, Context) of
         Unchecked when Unchecked =:= any; Unchecked =:= foreign ->
             {Form, Context};
         unit ->
@@ -2689,16 +2676,18 @@ descriptor(Type, Context) ->
 %% names, which `show` prints as `<abstract>` from the module (the form's
 %% view, Appendix H), wrapped. A recursive type refers back to its mu.
 describe(Type, Holes, Abstract, Context) ->
-    described(Type, #{}, {Holes, Abstract}, Context).
+    described(Type, #{}, {Holes, Abstract, []}, Context).
 
 %% Seen maps each type enclosing the one being described to the id its mu
 %% binds, so a recursive type refers back instead of unfolding; it is
 %% passed down alone, and a sibling is described in full, since a ref
-%% reaches only an enclosing mu.
-described({variable, Number}, _, {Holes, _}, _) ->
-    case lists:member(Number, Holes) of
-        true -> {hole, Number};
-        false -> any
+%% reaches only an enclosing mu. Scope holds the holes, the abstract types
+%% and the variables described `unnamed` (check_form/6).
+described({variable, Number}, _, {Holes, _, Unnamed}, _) ->
+    case {lists:member(Number, Holes), lists:member(Number, Unnamed)} of
+        {true, _} -> {hole, Number};
+        {_, true} -> unnamed;
+        _ -> any
     end;
 described(none, _, _, _) -> any;
 described({tuple, Elements}, Seen, Scope, Context) ->
@@ -2736,18 +2725,13 @@ described({applied, {named, ['Reply']}, [AnswerType]}, Seen, Scope, Context) ->
     {reply, described(AnswerType, Seen, Scope, Context),
      cause("reply does not match ", AnswerType, Context)};
 described({applied, {named, ['Process']}, []}, _, _, _) -> process;
-%% report §8.4: the prelude's Never, which as_never/2 writes in a foreign
-%% function's result where the link may hold no reference to it, by its
-%% name; any other type with no constructor is described from its form
-%% below, as one
-described({applied, {named, ['Never']}, []}, _, _, _) -> never;
 described({applied, {named, ['List']}, [ElementType]}, Seen, Scope, Context) ->
     {list, described(ElementType, Seen, Scope, Context)};
 described({applied, {named, ['Map']}, [KeyType, ValueType]}, Seen, Scope, Context) ->
     {map, described(KeyType, Seen, Scope, Context), described(ValueType, Seen, Scope, Context)};
 described({applied, {named, ['Set']}, [ElementType]}, Seen, Scope, Context) ->
     {set, described(ElementType, Seen, Scope, Context)};
-described({applied, Reference, Args} = Type, Seen, {_, Abstract} = Scope, Context) ->
+described({applied, Reference, Args} = Type, Seen, {_, Abstract, _} = Scope, Context) ->
     case Seen of
         #{Type := Id} ->
             {ref, Id};

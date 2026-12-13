@@ -4329,16 +4329,19 @@ words_read_by_position_operator_help() ->
                   "1 | foreign = 2\n  |         ^\n", Assignment/binary>>).
 
 %% report §8.4, §11.2: a foreign function declared at the prompt whose
-%% result holds a type variable inside a constructor, `Address(a)`, which
-%% the compiler writes as Never there, compiles, and the session goes on. A
-%% regression test: the link placed no Never, and the session's compile
-%% stopped
+%% result holds a type variable inside a constructor, `Address(a)`,
+%% compiles, its return of the input's own process faults as a program's
+%% does, and the session goes on. A regression test: the link placed no
+%% Never, and the session's compile stopped; and the own process passed
 foreign_result_variable_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun foreign_result_variable_at_the_prompt/0).
 
 foreign_result_variable_at_the_prompt() ->
-    {0, Output} = line_session("foreign fn g() : Address(a) = \"erlang:self/0\"\n1 + 1\n"),
+    {0, Output} = line_session("foreign fn g() : Address(a) = \"erlang:self/0\"\n"
+                               "let c : Address(String) = g()\n1 + 1\n"),
     lacks(Output, <<"the link places no">>),
+    has(Output, <<"> fault: the return of foreign function erlang:self/0 does not match"
+                  " Address(a): is <">>),
     has(Output, <<"> 2 : Int\n">>).
 
 %% report §11.2: a `)`, `]` or `}` typed shows the bracket it closes, the
@@ -8971,9 +8974,11 @@ load_words_segment() ->
 
 %% report §11.2: `:load` given a module's file by its name or its path
 %% under the source root, with `.ern` or without, or the module's name with
-%% `.ern`, is refused with the help of the `:load` that loads it; given a
-%% file's name where no source stands, or a path through `.`, it is refused
-%% without one
+%% `.ern`, is refused with the help of the `:load` that loads it, a `.` in
+%% the path naming the directory it stands in; given a file's name where no
+%% source stands, a path through `..`, or text of neither form, it is
+%% refused without one. A regression test for the `.`: `./counter.ern` had
+%% no help
 load_module_file() ->
     Dir = ern_helpers:tmp("ern_load_file_"),
     ok = file:write_file(filename:join(Dir, "counter.ern"), "export fn one() : Int = 1\n"),
@@ -8997,7 +9002,12 @@ load_module_file() ->
                                           {<<"Net.HttpClient.ern">>, HttpClient},
                                           {<<"gauge.ern">>, <<>>},
                                           {<<"Gauge.ern">>, <<>>},
-                                          {<<"./counter.ern">>, <<>>},
+                                          {<<"./counter.ern">>, Counter},
+                                          {<<"./counter">>, Counter},
+                                          {<<"net/./http_client.ern">>, HttpClient},
+                                          {<<"../counter.ern">>, <<>>},
+                                          {<<"net/../counter.ern">>, <<>>},
+                                          {<<"./.ern">>, <<>>},
                                           {<<"net.http_client">>, <<>>}]]
                 end).
 

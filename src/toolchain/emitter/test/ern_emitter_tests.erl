@@ -5156,11 +5156,12 @@ foreign_casts_and_callbacks_test() ->
 
 %% report §8.4, §9.3: a type variable of a foreign function's result that no
 %% parameter names compiles inside an address, a reply and a function type
-%% as at the result's top: the program's own process passes as an address
-%% at it, as at Never, a function foreign code gives that takes it is
-%% called, and a return that is no reply or no function faults, its cause
-%% naming the result as declared. A regression test: each stopped the
-%% compiler, whose link placed no Never
+%% as at the result's top: a function foreign code gives that takes it is
+%% called, and the program's own process that foreign code was never given
+%% at an address of it, and a return that is no reply or no function,
+%% fault, the cause naming the result as declared. A regression test: each
+%% stopped the compiler, whose link placed no Never; and the own process
+%% passed at the address, as at Never
 foreign_result_variable_inside_test() ->
     Declarations = "foreign fn handle() : Address(a) =\n    \"erlang:self/0\"\n"
                    "foreign fn answer() : Reply(a) =\n    \"erlang:self/0\"\n"
@@ -5173,15 +5174,58 @@ foreign_result_variable_inside_test() ->
                               ++ "    Unit\n}\n")
           end,
     ?assertEqual({ok, <<"3\n">>},
-                 Run("    let _ = handle();\n"
-                     "    let f = taking(Foreign.atom(\"erlang\"), Foreign.atom(\"abs\"), 1);\n"
+                 Run("    let f = taking(Foreign.atom(\"erlang\"), Foreign.atom(\"abs\"), 1);\n"
                      "    Io.println(Int.toString(f(-3)));\n")),
     [begin
          {Result, _} = Run("    let _ = " ++ Call ++ ";\n"),
          ?assertMatch({Call, {0, _}},
                       {Call, binary:match(cause_of(Result),
                                           return_cause("erlang:self/0", Type, "is <"))})
-     end || {Call, Type} <- [{"answer()", "Reply(a)"}, {"made()", "(Int) -> a"}]].
+     end || {Call, Type} <- [{"handle()", "Address(a)"}, {"answer()", "Reply(a)"},
+                             {"made()", "(Int) -> a"}]].
+
+%% report §8.4: at an address of a type variable of a foreign function's
+%% result that no parameter names, the program's own process that foreign
+%% code was never given is a bad value, inside a type's constructor as at
+%% the top, where an `Address(Never)` passes it; a message foreign code
+%% sends to an address the program gave it at such a variable matches no
+%% value; and an address that crossed and comes back at it keeps its check.
+%% A regression test: the own process passed, and a message of another
+%% type reached its mailbox
+own_process_at_result_variable_test() ->
+    Run = fun(Declarations, Received, Body) ->
+                  {Result, _} =
+                      ern_program:run(Declarations ++ "export fn main() : Unit receiving "
+                                      ++ Received ++ " = {\n" ++ Body ++ "}\n"),
+                  Result
+          end,
+    Sent = "    send(c, \"x\");\n    receive { n -> Io.println(Io.show(n)) }\n",
+    ?assertMatch({0, _},
+                 binary:match(cause_of(Run("foreign fn mine() : Address(a) ="
+                                           " \"erlang:self/0\"\n", "Int",
+                                           "    let c : Address(String) = mine();\n" ++ Sent)),
+                              return_cause("erlang:self/0", "Address(a)", "is <"))),
+    ?assertMatch({0, _},
+                 binary:match(cause_of(Run("type Box(x) = Box(Address(x))\n"
+                                           "foreign fn boxed(parts : List(Foreign.Term)) :"
+                                           " Box(a) = \"erlang:list_to_tuple/1\"\n", "Int",
+                                           "    let Box(c) : Box(String) = boxed("
+                                           "[Foreign.atom(\"Box\"),"
+                                           " Foreign.term(Process.current())]);\n" ++ Sent)),
+                              return_cause("erlang:list_to_tuple/1", "M.Box(a)",
+                                           "field 1, is <"))),
+    ?assertEqual(ok, Run("foreign fn mine() : Address(Never) = \"erlang:self/0\"\n", "Int",
+                         "    let _ = mine();\n    Unit\n")),
+    ?assertMatch({fault, <<"message does not match a">>, _},
+                 Run("foreign fn made(m : Foreign.Term, f : Foreign.Term, n : Int)"
+                     " : (Address(a), Int) -> Foreign.Term = \"erlang:make_fun/3\"\n", "String",
+                     "    let g : (Address(String), Int) -> Foreign.Term ="
+                     " made(Foreign.atom(\"erlang\"), Foreign.atom(\"send\"), 2);\n"
+                     "    let _ = g(self(), 5);\n    receive { s -> Io.println(s) }\n")),
+    ?assertMatch({fault, <<"message does not match Int">>, _},
+                 Run("foreign fn back(x : Foreign.Term) : Address(a) = \"erlang:hd/1\"\n",
+                     "Int", "    let c : Address(String) = back(Foreign.term([self()]));\n"
+                     ++ Sent)).
 
 %% report §12.3, §8.4: a cause names the function. An argument foreign code
 %% calls a function of the program's with that does not match names the

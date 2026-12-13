@@ -275,7 +275,7 @@ Shadowing is allowed: a later `let` with the same name hides the earlier one fro
 A name begins with a lowercase letter or `_`. Thirteen words are reserved and name nothing: `match`, `when`, `receive`, `after`, `as`, `or`, `if`, `then`, `else`, `fn`, `let`, `true` and `false`. None of them is a variable or a field. Eight more are words only where they stand, and names everywhere else: the words of a declaration and a type, `type`, `alias`, `abstract`, `foreign`, `export`, `derives`, `needs` and `receiving`. So a record may have a field `type`. A few names mean something at one place alone (report §2.4):
 
 - `compare` and `equality` after `derives`;
-- `compare`, `negate` and `show` after the dot of a member or a requirement;
+- `compare` and `negate` after the dot of a member's name, and those two and `show` after the dot of a requirement;
 - a bitstring segment's specifiers, such as `size` and `utf8`, after its `:` or `-`.
 
 **Top-level bindings.** A `let` at the top level, outside any `fn`, is a *top-level binding*, whose value is set once, before `main` starts. Its name is lowercase like any value's; an uppercase name is a type or a constructor. `export` makes it visible to other modules.
@@ -1989,7 +1989,7 @@ Some(1) Some(1)
 - `OneForAll` restarts every other child, so `sales` starts from zero too.
 - `RestForOne` restarts the children spawned after the child that faulted, for services that use the children spawned before them. The order is the order of the `spawn`s, not of the joins, which the scheduler decides.
 
-**How a sibling restarts.** A sibling runs on until it next waits: in a `receive`, in `Clock.sleep`, or for the answer to a call or to a `Code.load`. The sibling restarts there, with the same address, as a fault restarts a process. A sibling that never waits is never restarted (report Appendix E.22). A sibling's restart is not a fault, so `ern run` reports only the fault of `visits`. The child that faulted waits meanwhile, and runs again only once each sibling has restarted, so a sibling busy in a long computation keeps that child waiting. A call to that child waits, and answers `None` where the call's deadline passes before every sibling has reached a wait. The request is still served.
+**How a sibling restarts.** A sibling runs on until it next waits: in a `receive`, in `Clock.sleep`, for the answer to a call or to a `Code.load`, or in another wait report §6.9 lists. The sibling restarts there, with the same address, as a fault restarts a process. A sibling that never waits is never restarted (report Appendix E.22). A sibling's restart is not a fault, so `ern run` reports only the fault of `visits`. The child that faulted waits meanwhile, and runs again only once each sibling has restarted, so a sibling busy in a long computation keeps that child waiting. A call to that child waits, and answers `None` where the call's deadline passes before every sibling has reached a wait. The request is still served.
 
 **What a caller sees.** When a sibling restarts, a call waiting on it ends: `Address.call` answers `None`, and `Address.callForever` faults with `callee was restarted` (report §6.6). So for a moment after a fault, a call to a sibling may be answered from the sibling's old state, may end, or may be answered from its new state.
 

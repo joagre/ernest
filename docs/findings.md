@@ -580,6 +580,33 @@ Each agent owns its files, works in a clone with the checkout's uncommitted diff
 - **The library and the tests**: `Optional.forEach` and `Either.forEach` with E.10's and E.11's lines, their sites rewritten; G.13's test; `literal_grown_in_place_test`; the grammar's programs walked in the rules' order, so that a seed names one run.
 - **After them, the session**: the catalog's entries by `make diagnostics`, `CHANGES.md`'s lines, known lines 23 and 24 removed, `make test-full`, the round's cold reading, then item 269.
 
+## The round
+
+On 2026-12-13 the review's last reader, K on the stronger model, read the diff from `eef1ef4e` to `d76ddcc4` of the report, the guides, the tour, `README.md` and the argument, 2,010 lines, with programs of its own run on a clone of `d76ddcc4`. Its list, *Reader K, the round* below, holds 7 defects, 12 matters of clarity and 13 sentences read twice. The session decided each line, a run, the code or the report settling it. The programs are in the session's probes directory, `release_0140/round/`.
+
+- *R 1*: built. A foreign function that gives back the program's own process as `Address(a)`, `a` a variable of its result that no parameter's type names, passed the check as at `Address(Never)`, and the caller chose `a`: `foreign fn mine() : Address(a) = "erlang:self/0"` and `send(mine(), "x")` faulted `badarith` in a receive at `Int`. 0.13.0 does the same. The review's build of *C1 1* held the address passing in a test, though its brief said the return faults, and the session's reading back missed it. §8.4's **Type variables** states the address, and the argument's section 2 follows. The emitter describes such a variable as one that matches no value, and the boundary refuses the own process at an address of it, in a type's field too (the log's *The Round Before 0.14.0, Read Cold*).
+- *R 2*: made. §11.5 says the checker reports a block's later errors too, as the paragraph after its list has it.
+- *R 3*: made. The argument's I2 keeps an adapted address apart and names the address an adapted one wraps, its `send` step has three cases, and `receive`'s seventh way names the program's own address at a type with no constructor.
+- *R 4*: made. The deployment guide's §6.2: an attached shell reads no manifest, so its source root is `--source-root`'s or the working directory (§11.9).
+- *R 5*: made. The guide's §6.6 names the waits it teaches and points at §6.9's list.
+- *R 6*: made. The guide's words read by position give `show` after a requirement's dot alone.
+- *R 7*: made. §11.5: a use of an alias as a type draws no error where the alias's declaration has one; the namespace's refusal stands.
+- *R 8*: made. §6.9: a wrap's message is not delivered and what its read took is lost; an adapted address's function sends its result on (§6.5).
+- *R 9*: made. §6.9 names `Peer.spawnMonitored` beside `Peer.spawn`, and `Peer.computeAnywhere` beside `Peer.compute`, as `ern_peer` waits in each. "Wait" in two senses: dropped, each read in its sentence.
+- *R 10*: made, with §8.4's sentence read twice.
+- *R 11*: made. §2.1's four places are a list, after "Besides ending a `//` comment".
+- *R 12*: dropped. §11.5 states the refusal of `abstract` on an alias, and Appendix A names it.
+- *R 13*: built. The help of an alias as a namespace before a member's name is the member's own, ``write `compare(m, m)` ``, since ``write `Int.compare` `` was refused in turn.
+- *R 14*: made. §11.9: before the refusal, and the package's line under `--verbose`.
+- *R 15*: made. §11.5 names the help a statement's type with no constructor replaces.
+- *R 16*: made. E.18's listener closes at a restart "as §6.9 says".
+- *R 17*: made. The deployment guide's backlog reads "1 MB or more", as §8.7 has it.
+- *R 18*: built. `:load ./counter.ern` gets the help `counter.ern` gets.
+- *R 19*: dropped. §12's `runtime.md` states the kernel the README names.
+- *R Read twice*: the twelve sentences of the report made, §8.4's with *R 10*, and the deployment guide's sentence made.
+
+A cold reader on the stronger model then read the new sentences of §2.1, §4.4, §5.2, §6.9, §8.4 and the argument, quoted whole, and found a fault in five of six passages, each mended. §8.4's new sentence had pointed at **Type variables**, which leads a builder to let `Address(a)` return, so the rule stands in **Type variables** alone. §6.9 says that the wrap's message is not delivered, where "lost" read two ways. §5.2's split sentence read as naming two places only. §2.1's "Between tokens" left a comment's end as a fifth place. The argument's new sentence read as limiting, and I2 as counting an adapted address.
+
 ## The lists
 
 ### Z, the session's own
@@ -4662,3 +4689,51 @@ A failed `erl` run of my own wrote an `erl_crash.dump`; I removed it. None is in
 - `Tcp.connectTls`'s path for a handshake the far end closes, beyond `io_error` mapping `closed` to `Closed`.
 - `src/nodes` beyond `ern_node`'s creation of the key and directory.
 - The log and the plan, as the brief said.
+
+### R, the round: reader K over `eef1ef4e..d76ddcc4`, the report, the guides, the tour, the README and the argument
+
+Programs under the probes directory's `release_0140/round/scratch/`. Clone and checkout status unchanged; no process left.
+
+#### Defects
+1. language.md:1148 (§8.4), soundness.md:54, :161 (I2). A never-given process passes the boundary at `Address(a)`, `a` a result variable no parameter names; the caller picks `a`, a message of another type reaches the mailbox. t14/h4.ern (`foreign fn addressOf(p : Process) : Address(a) = "k_help:mine_of/1"`, `let c : Address(String) = addressOf(Process.fromAddress(v)); send(c, "x")` to an `Int` victim -> victim faults badarith in `n + 1`); t6/h1.ern alike with `erlang:self/0`. Caught: Address(String), Address(#(Never, Int)), Address(List(a)) (g2, g4, h2), a variable a parameter names (t14/h3), an address that crossed (t14/h6). §8.4's **Type variables** ("matches no value", "meets such a variable only at a value of it") reads as letting it through. soundness:54 "no address Ernest code holds lets a message of another type reach a mailbox" fails. Fix: §8.4 "A type variable is no such `m`: at `Address(a)` the process is a bad value, whatever names `a`", and the code.
+2. toolchain.md:373 (§11.5) "The checker reports the first error of each definition" vs :389 (a block's statements after an error checked). t15/n1.ern: one fn, four errors. Outside a block holds (n4), a recursive group one error (n3), :389's late errors hold (n2). Fix: "The checker reports the first error of each definition, and of a block each error the next paragraph adds, a recursive group (§3.9) being one definition. An error in what a module declares ends the module's check and is reported alone:".
+3. soundness.md:161, :184, :190, from I2's new case. :161 second sentence `M′` is the mailbox type of the process b reaches: at Address(m) with no constructor M′ is m. :161 "which no `send` reaches": a send through adapted(b, f) reaches, with f's fault (t6/g1.ern prints `G1.main faulted: boom`); "through which no value reaches the mailbox". :190 **send** names two cases, I2 now has a third: "or τ has no constructor, and the step is never taken". :184 **receive** seventh way: "the program's own at the type it crossed at" — exception: the program's own at a type it never crossed at.
+4. guide/deployment.md:347 (§6.2): "`:load` reads a module's source under the shell's source root ... by default the root package's `src` where the shell reads a manifest, and the working directory otherwise" — in an attached shell's paragraph; toolchain.md:629 "An attached shell reads none". dep/run2.sh: attached: `no module Fixmod under the source root .`, Topmod from topmod.ern; plain shell: Fixmod from src/fixmod.ern. Fix: "That is the directory `--source-root` names, or the working directory. An attached shell reads no manifest, so it does not take a package's `src` by default."
+5. guide/language.md:1992 (§6.6) "A sibling runs on until it next waits: in a receive, in Clock.sleep, or for the answer to a call or to a Code.load." §6.9 (language.md:1041) adds Test.reaches/Test.ends, waits out Peer.find/spawn/utilization. t9/s1.ern. "A sibling that never waits is never restarted" no longer whole. Fix: add Test.reaches/Test.ends; "A wait for a peer's find, spawn or utilization is waited out first."
+6. guide/language.md:278 "`compare`, `negate` and `show` after the dot of a member or a requirement"; §2.4 gives a member compare and negate alone; t13/sh1.ern `fn Coin.show` refused `show cannot be a member of Coin`. Fix: "`compare` and `negate` after the dot of a member's name, and those two and `show` after the dot of a requirement;".
+7. toolchain.md:409 "A use of an alias whose declaration has an error draws no error of its own." vs :435 alias as a namespace refused. t2/c14.ern (`type alias Money = Nosuch`, `Money.toString(3)`): both `unknown type Nosuch` and `Money is an alias, which is no namespace`. Fix: :409 "as a type", or the second error goes.
+
+#### Clarity
+8. language.md:1039 (§6.9) "and what it takes is lost": holds for a wrap (t16/rd.ern + feed.sh). An adapted address's function on delivery: its result is sent on; "A message that arrives while the process restarts is dropped or taken by the new run". Not run (two nodes).
+9. language.md:1041 (§6.9) names Peer.find, Peer.spawn, Peer.utilization, Peer.compute; Peer.spawnMonitored and Peer.computeAnywhere not named. "Wait" in two senses; E.22 "takes no restart until it waits (§6.9)" reads wider.
+10. language.md:1148 (§8.4) last sentence "A message that foreign code delivers crosses no boundary (§4.7), and a `Process` in it that names a check's process names that one." "delivers" two senses (checked on delivery); §4.7 does not say a delivery crosses nothing, **What is checked** does. Behavior matches (t14/q1.ern). Fix: "A message that foreign code sends to a process by its host identity crosses nothing (**What is checked**), and a `Process` in it that names a check's process names the check's process."
+11. language.md:90 (§2.1) "A line break means more in four places": §2.2 `//` end, §2.5 literals. Fix: "Between tokens, a line break means more in four places".
+12. language.md:1529 (App. A) "`abstract` before an `AliasDecl` parses, and §11.5 refuses it." The rule stands only in the diagnostics; §3.12 could gain "An alias is not declared `abstract`."
+13. toolchain.md:435 "its help the name with the expansion in the alias's place": `Money.compare(m, m)` -> help ``write `Int.compare` `` (t2/c18.ern), which §4.5 refuses in an expression.
+14. toolchain.md:756 (§11.9) "the job removes first the pages it is to remove and says the package's line": the package's line only under --verbose; "removes first" vs :754 writes then removes.
+15. toolchain.md:405 "A statement whose type has no constructor (§3.5) has, in place of the help that discards a value, …" after a sentence on a help that "discards the lambda's value"; name §5.4's `let _ =`.
+16. library.md:784 (E.18) listener "until a restart of its owner closes it (§6.9)" vs socket :778, open file :708, program :1030 "as §6.9 says".
+17. guide/deployment.md:207 "unless more than 1 MB waits for that peer" vs guide/language.md:847 "once 1 MB is queued", language.md:1286 "once 1 MB waits there". Fix: "once 1 MB waits".
+18. shell.md:123 `:load ./counter.ern` refused with no help (t8/in1.txt). Sentence: "its path from the source root, with no `.` segment".
+19. README.md:99 "a node started with `--config-dir` needs a kernel of 5.3 or later": no sentence of report or guides states it.
+
+#### Read twice (report)
+- language.md:90: list; 35 words. Four list items; the second "after an expression, `type`, `abstract`, `foreign` or `export` begins a declaration only where it is the first token of its line (Appendix A)".
+- language.md:538 "Two values that `Foreign.term` took compare as the runtime's terms": "`Foreign.term(a) == Foreign.term(b)` is the runtime's equality of the two terms (§3.10), in any module and whatever the types of `a` and `b` derive."
+- language.md:729 "though" clause: "… wherever the `if`, the `match` or the `receive` stands: `spawn(if c then tick(0) else tick(1))` builds. A statement and a branch still take the types §5.4 and §5.8 ask."
+- language.md:1039: "A read of standard input, a socket or a program that waits in such a function is not dropped where the recipient restarts (§12.1, Appendix E.18, E.23). What the read takes is lost."
+- language.md:1148 "is read, where it crosses the boundary, on the check's node as naming the process behind the check, and on any other node as it stands": "Where a `Process` that foreign code gives names a check's process (§10), the boundary reads it. On the check's node it names the process behind the check, and on any other node the check's process."
+- toolchain.md:331 "A page holds the line that ends a document, its toolchain's version, as a comment at the head of its source.": line also names the module's source (`.\" Generated by ern 0.14.0-dev from counter.ern.`); "source" two senses. "A page's roff begins with a comment that holds the document's last line."
+- toolchain.md:389, 49 words: "Some errors show only once a definition's types are all inferred, a `match` that is not exhaustive (§5.9), a restriction a call places (§3.10) and a requirement not supplied (§4.9) among them. The checker looks for them only where the definition has no other error, and reports the first alone."
+- toolchain.md:744: "Where a module failed, the job's last lines say what stays and the way out. Each package one of whose own modules failed has a line. A package whose modules were only left uncompiled for another package's (§11.1) has none."
+- shell.md:123, over 60 words: "Any other text is refused, `counter.ern is not a module name: …`. The refusal has the help `` `:load Counter` loads counter.ern`` where a module's source stands at the text read as a file's name, as its path under the source root, with `.ern` or without, or as a module's name with `.ern`."
+- library.md:737 Fs.setMode "0o600, which sets": "the permission bits, as the host writes them, 0o600; the write sets the file's access and modification times to the second of the call; …".
+- library.md:1094 reaches: "It asks `check` in the caller's process, first at the call. Where that first ask passes, the answer is `Passed`, though reading the statuses took longer than `ms` milliseconds."
+- runtime.md:510 "`Type` the type it gives its value at alone": "`{shown, Type}` is `Foreign.term`'s supply: the type it gives its value at, with no `Abstract` list."
+- Guide: deployment.md:209 "A call from another node to a process that died this way ends by the death only when the watchers of that process are told."
+
+#### Nothing found
+Declaration words (t1), abstract and alias (t2, t13), equality across modules (t7), §5.2/§5.10 (t5, t3), §6.9 wrap restart and E.24 (t16/w1, t9/r1), library (t9/l1, l2, t16), §11.2.8 and §11.5 (t8, t4, t16/handler, t17), the guides (dep/run.sh 2904 bytes, ern stop, 143; t10-t12), App. H version 5 in four places.
+
+#### Not done
+Not run: ern install/uninstall (§11.9 lines after a failed build, refused page, man pages); restart in Peer.find/spawn/utilization; adapted address's function across nodes; README's and tour's two-node sessions. Read in part: much of language.md outside the diff; soundness sections 1-5 only.
