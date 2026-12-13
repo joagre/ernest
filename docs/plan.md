@@ -87,13 +87,13 @@ log's *A Patch Release, 0.14.1, Planned*).
   no `lib`, so that the download its refusal names runs, ernest-httpd's issue carried as
   Ernest's 80 (the log's *`ern unpack` Makes `lib`*).
 
-- **280. A wait for a process not yet spawned**, decided: no new form; `Test.reaches`'s page
+- **280. A wait for a process not yet spawned**, built: no new form; `Test.reaches`'s page
   shows the wait for the spawner to take its message, then names what it spawned,
-  ernest-httpd's issue carried as Ernest's 81.
+  ernest-httpd's issue carried as Ernest's 81 (the log's *A Wait for a Process Not Yet Spawned*).
 
-- **281. Two sentences that read twice**, decided: `reaches`'s held process named as E.21's
+- **281. Two sentences that read twice**, built: `reaches`'s held process named as E.21's
   `Suspended`, and 0.14.0's line on an accept worded as E.18's, ernest-httpd's issue carried as
-  Ernest's 82.
+  Ernest's 82 (the log's *Two Sentences That Read Twice*).
 
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
   week on the user's word. Issues 73 to 76 and 78 to 82 close with it.

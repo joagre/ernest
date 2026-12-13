@@ -232,10 +232,16 @@ fn verdict(ran : Either(Reason, a), cause : String) : Result = {
 /// each time the host stops running one of the processes. It does not run
 /// again where the host only worked in the process, as the host does to
 /// answer a read of the process's status. Nor does it run again where the
-/// host held the process before the run and holds it after. A process that
-/// the statuses show `Receiving` or `Calling` was still in the state shown
-/// when the last status was read. The reads the wait makes itself never
-/// show a process `Running`. Several waits may watch one process at once.
+/// host ran a process that was `Process.Suspended` before and after the run.
+/// A process that the statuses show `Receiving` or `Calling` was still in the
+/// state shown when the last status was read. The reads the wait makes itself
+/// never show a process `Running`. Several waits may watch one process at
+/// once.
+///
+/// A process that one of the processes spawns is waited for through its
+/// spawner. A server is `Receiving` with nothing queued only once it has taken
+/// the message it spawns on and spawned. The process it spawned can then be
+/// named, by its site in `Process.live`, and waited for in turn.
 ///
 /// Before `reaches` asks `check`, it answers
 /// `Failed("the caller's own process")` where one of the processes is the
@@ -265,6 +271,41 @@ fn verdict(ran : Either(Reason, a), cause : String) : Result = {
 ///     Test.reaches([sleeper], fn(statuses) = List.all(statuses, sleeps), 5000)
 /// }
 /// // => Test.Passed
+/// ```
+///
+/// A server spawns a process on its first message. The test waits until the
+/// server has taken the message, names the process spawned in `serve`, and
+/// waits for that process:
+///
+/// ```ernest
+/// fn serve() : Unit receiving Unit =
+///     receive {
+///         _ -> {
+///             let _ = spawn(fn() = Clock.sleep(60000));
+///             Clock.sleep(60000)
+///         }
+///     }
+///
+/// fn idle(statuses : List(Process.Status)) : Bool =
+///     List.all(statuses, fn(status) = match status {
+///         Process.Status(queued = 0, activity = Process.Receiving) -> true
+///       | _ -> false
+///     })
+///
+/// fn spawnedInServe(process : Process) : Bool =
+///     match Process.status(process) {
+///         Some(Process.Status(=site)) -> String.contains(site, ".serve:")
+///       | None -> false
+///     }
+///
+/// {
+///     let server = spawn(serve);
+///     send(server, Unit);
+///     let served = Test.reaches([Process.fromAddress(server)], idle, 5000);
+///     let spawned = List.filter(Process.live(), spawnedInServe);
+///     #(served, List.size(spawned), Test.reaches(spawned, idle, 5000))
+/// }
+/// // => #(Test.Passed, 1, Test.Passed)
 /// ```
 ///
 /// ```ernest

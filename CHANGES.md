@@ -20,6 +20,10 @@ What changed:
 - A path a help or a refusal writes into a command is written with `./` before it where it begins with `-`, `--package-dir ./-work/app`, which the command then reads as a path and not an option, and `--package-dir`'s clause names the package a file stands in: §11.7, §11.2.
 - `ern unpack` makes `lib` where the manifest names a package and there is none, so that the download its refusal names runs: §11.9.
 
+### The library
+
+- `Test.reaches`'s page shows a wait for a process not yet spawned, through its spawner, and says what a held process is in its terms, `Process.Suspended`: Appendix E.24.
+
 ## 0.14.0, 2026-12-13
 
 Ernest 0.14.0 is the release of three changes to types, and of tests that wait on what they mean. Another module's abstract type has equality only where its declaration derives it, a type may have no constructor, and a type alias names its expansion. `Test.reaches` and `Test.ends` wait on what the host reports, where `Test.until` ran its check again, and `ern test` ends every process a case started as the case ends. A restart ends each listener, socket, open file and program that its run opened and gave to no other process. Only thirteen words are reserved, so a record may have a field named `type`. `Optional` is `Option`. `ern install` installs each package's manual pages, and `Uri` reads a query's pairs. The report stands in five files by concept, and the report, the module pages and the guides are rewritten one rule to a sentence.
@@ -154,7 +158,7 @@ What changed:
 - The module pages said plainer, one rule to a sentence, and fourteen places where a page said other than its section saying what the section says, such as `Test.equal` counting graphemes and a fault's trace being cut at twelve lines: Appendix E, Appendix G.
 - The module pages rewritten where a first reader read twice and where a sentence passed 35 words, and twenty-eight more places where a page said other than its section mended: Appendix E, Appendix G.
 - `Tcp.listen`, `listenTls`, `connect` and `connectTls` answering `Left(Invalid)` for a link-local IPv6 address, `fe80::1`, before a socket's process starts, where each answered by the host system's own refusal, `connectTls` with `Left(Other(text))`: Appendix E.18.
-- A connection a listener's accept takes as a kill, a fault or its owner's death ends the listener closed, where its socket lived on with no address that reached it: Appendix E.18.
+- A connection the host hands an accept while the listener ends by a kill, a fault or its owner's death is closed, where its socket lived on with no address that reached it: Appendix E.18.
 - `Markdown.parse` reading an emphasis mark beside a tab as text, so that the tab is kept, where the mark opened emphasis that lost it: Appendix G.2.
 - `Code.load` and the shell's `:load` failing where a fault stands in the evaluator once every binding has its value, as the last binding's fault, where they answered `Right(Unit)`, and a fault that comes to the evaluator once the load has answered ending it, reported at the site of the last binding evaluated, where it stood in its mailbox: Appendix E.28.
 - A subscription to faults or to the program's end made in an adapted address's function ending with the process kept for the address, where its target is on another node: §6.5, Appendix E.21, E.23.
