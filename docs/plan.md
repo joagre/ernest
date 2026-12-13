@@ -115,8 +115,15 @@ log's *A Patch Release, 0.14.1, Planned*).
   example follows. ernest-httpd's issue carried as Ernest's 86 (the log's *The Build That
   Wrote a Compiled Form*).
 
+- **284. When a type alias is taken**, decided, to write: `guide/style.md`'s *What the
+  standard library does* gains the bar item 245 took, a compound type a module writes whole
+  at site after site, the name saying what the sites mean and shorter than the type, none for
+  a short type or a qualifier dropped; an alias among the module's types under a comment
+  that says what its values are, private unless another module writes its type.
+  ernest-epx's issue carried as Ernest's 87 (the log's *When a Type Alias Is Taken*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 86 close with it.
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 87 close with it.
 
 ---
 
