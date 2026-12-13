@@ -128,8 +128,15 @@ log's *A Patch Release, 0.14.1, Planned*).
   ernest-epx's issue carried as Ernest's 88, whose other half item 274 answers (the log's
   *A Near Name for a Bare Type*).
 
+- **286. A `--libs-dir` that adds nothing**, decided, to build: `ern run`, `ern test` and
+  `ern shell` refuse a `--libs-dir` under which no directory holds `ebin`, `no directory
+  under erl/epx holds ebin, which --libs-dir names`, and where the directory holds `ebin`
+  itself, with ``help: --libs-dir takes the directory that holds the application: --libs-dir
+  erl``; §11.2 gains the sentence. ernest-epx's issue carried as Ernest's 89 (the log's *A
+  `--libs-dir` That Adds Nothing*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 88 close with it.
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 89 close with it.
 
 ---
 
