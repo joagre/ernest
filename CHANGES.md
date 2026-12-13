@@ -24,6 +24,10 @@ What changed:
 
 - `Test.reaches`'s page shows a wait for a process not yet spawned, through its spawner, and says what a held process is in its terms, `Process.Suspended`: Appendix E.24.
 
+### The guides
+
+- When a type alias is taken, where it stands and what its comment says, the bar the standard library's aliases meet, where the style guide named none: `guide/style.md`.
+
 ## 0.14.0, 2026-12-13
 
 Ernest 0.14.0 is the release of three changes to types, and of tests that wait on what they mean. Another module's abstract type has equality only where its declaration derives it, a type may have no constructor, and a type alias names its expansion. `Test.reaches` and `Test.ends` wait on what the host reports, where `Test.until` ran its check again, and `ern test` ends every process a case started as the case ends. A restart ends each listener, socket, open file and program that its run opened and gave to no other process. Only thirteen words are reserved, so a record may have a field named `type`. `Optional` is `Option`. `ern install` installs each package's manual pages, and `Uri` reads a query's pairs. The report stands in five files by concept, and the report, the module pages and the guides are rewritten one rule to a sentence.
