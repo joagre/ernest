@@ -156,6 +156,43 @@ dot_names_test() ->
         ?assertEqual({0, <<"1\n">>}, printed(["run", "given.erc"]))
     end).
 
+%% report §11.9: a member under the archive's directory's `build` is not
+%% unpacked, the directory itself, a compiled module and a `.beam` among
+%% them, named with a `.` or an empty segment too, and the job says
+%% nothing of them; a `build` under `src` and a name that begins as `build`
+%% does are unpacked. The first build compiles the package from its `src`,
+%% and a program over it runs the source's code. Written before the code,
+%% which unpacked each and so ran the archive's `build` in place of `src`
+build_test() ->
+    in_root(fun() ->
+        Source = <<"export fn one() : Int =\n    1\n">>,
+        Archive = package_archive("leaf", "1.2.0",
+                                  [{<<"leaf-1.2.0/src/leaf.ern">>, $0, 8#644, Source},
+                                   {<<"leaf-1.2.0/src/build/note">>, $0, 8#644, <<"n">>},
+                                   {<<"leaf-1.2.0/builder">>, $0, 8#644, <<"b">>},
+                                   {<<"leaf-1.2.0/build/">>, $5, 8#755, <<>>},
+                                   {<<"leaf-1.2.0/build/leaf.erc">>, $0, 8#644, <<"shipped">>},
+                                   {<<"leaf-1.2.0/./build/util.beam">>, $0, 8#644, <<"beam">>},
+                                   {<<"/leaf-1.2.0//build/sub/x">>, $0, 8#644, <<"x">>}]),
+        put_archive("leaf", "1.2.0", Archive),
+        manifest([{"leaf", "1.2.0", none, digest(Archive)}]),
+        ?assertEqual({0, <<>>}, unpack()),
+        ?assertEqual([{"lib/leaf", directory, none},
+                      {"lib/leaf/VERSION", regular, <<"1.2.0\n">>},
+                      {"lib/leaf/builder", regular, <<"b">>},
+                      {"lib/leaf/package.conf", regular, manifest_text([])},
+                      {"lib/leaf/src", directory, none},
+                      {"lib/leaf/src/build", directory, none},
+                      {"lib/leaf/src/build/note", regular, <<"n">>},
+                      {"lib/leaf/src/leaf.ern", regular, Source}],
+                     [{Path, Type, Bytes} || {Path, Type, _Mode, Bytes} <- tree("lib/leaf")]),
+        write("given.ern", <<"export fn main() : Unit =\n"
+                             "    Io.println(Int.toString(Leaf.one()))\n">>),
+        ?assertEqual({0, <<>>}, printed(["build", "given.ern"])),
+        ?assertEqual({0, <<"1\n">>}, printed(["run", "given.erc"])),
+        ?assertEqual(["leaf.erc"], names("lib/leaf/build"))
+    end).
+
 %% report §11.9: an empty segment names nothing wherever it stands in a
 %% name, before a leading `/` too: an archive whose directory's and regular
 %% file's names begin so is unpacked as one whose names do not, a directory

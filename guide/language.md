@@ -3000,10 +3000,7 @@ export fn main() : Unit =
     }
 
 fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =
-    match Tcp.accept(listener, 60000) {
-        Right(socket) -> Tcp.close(socket)
-      | Left(_) -> Unit
-    }
+    Either.forEach(Tcp.accept(listener, 60000), Tcp.close)
 ```
 
 ```console
@@ -3110,10 +3107,8 @@ export fn main() : Unit = {
     let counter = spawn(fn() = count(0));
     send(counter, Inc(2));
     Io.println("total: " <> Io.show(Address.call(counter, Get, 1000)));
-    match Io.readLine() {
-        Some(path) -> Io.println("loaded: " <> Io.show(Code.load(Path(path))))
-      | None -> Unit
-    };
+    Optional.forEach(Io.readLine(),
+                     fn(path) = Io.println("loaded: " <> Io.show(Code.load(Path(path)))));
     send(counter, Inc(3));
     Io.println("total: " <> Io.show(Address.call(counter, Get, 1000)))
 }

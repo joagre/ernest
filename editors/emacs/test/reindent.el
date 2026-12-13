@@ -2,8 +2,9 @@
 
 ;; The repository's own sources are indented as the style guide says, so
 ;; reindenting one with the mode must leave it unchanged
-;; (docs/design/emacs_mode.md, the table of tests).  Run from
-;; `editors/emacs/':
+;; (docs/design/emacs_mode.md, the table of tests), and so must the
+;; cases below, laid out by `ern format', which no source holds.  Run
+;; from `editors/emacs/':
 ;;
 ;;     emacs -Q -batch -l test/reindent.el ../../src/stdlib/*.ern
 ;;
@@ -19,10 +20,51 @@
 (defvar ernest-reindent-show (getenv "SHOW")
   "Print every line that moved, not only the count.")
 
+(defconst ernest-reindent-cases
+  ;; a head's `=' after the head's line comment, in the column the head
+  ;; began in (report §11.6)
+  '(("comment-heads.ern" . "type U // why
+= A | B
+
+type alias V // a
+= Int
+
+fn f() : Int // c
+=
+    1
+
+fn long(alpha : Int,
+        beta : Int) : Int // l
+=
+    alpha + beta
+
+let x // d
+= 1
+
+foreign fn self() : Int // e
+=
+    \"erlang:self/0\"
+
+export fn main() : Unit = {
+    fn g() : Int // f
+    =
+        2;
+    let y : Int // g
+    = 3;
+    let h =
+        fn(n : Int) : Int // h
+        = n + 1;
+    Io.println(Int.toString(f() + g() + y + h(x) + long(1, 2)))
+}
+"))
+  "Texts as `ern format' lays them out, each its name and its text.")
+
 (let ((total 0) (moved 0) (files 0) (dirty 0))
-  (dolist (file command-line-args-left)
+  (dolist (source (append (mapcar #'list command-line-args-left) ernest-reindent-cases))
     (with-temp-buffer
-      (insert-file-contents file)
+      (if (cdr source)
+          (insert (cdr source))
+        (insert-file-contents (car source)))
       (ernest-mode)
       (let* ((before (split-string (buffer-string) "\n"))
              (was moved))
@@ -36,7 +78,7 @@
                    do (setq moved (1+ moved))
                    and when ernest-reindent-show
                    do (message "%s:%d: %d -> %d |%s"
-                               (file-name-nondirectory file) line
+                               (file-name-nondirectory (car source)) line
                                (- (length b) (length (string-trim-left b)))
                                (- (length a) (length (string-trim-left a)))
                                (string-trim-left a))))

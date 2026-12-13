@@ -108,3 +108,22 @@ export fn andThen(optional : Optional(a),
         Some(value) -> f(value)
       | None -> None
     }
+
+/// Calls `f` with the value of a `Some`, for its effect, and answers `Unit`;
+/// `f` is not called for `None`.
+///
+/// ### Examples
+///
+/// Prints `hello` and a line feed:
+///
+/// ```ernest
+/// Optional.forEach(Some("hello"), Io.println)
+/// // => Unit
+/// ```
+///
+/// since 0.14.0
+export fn forEach(optional : Optional(a), f : (a) -> Unit receiving e) : Unit receiving e =
+    match optional {
+        Some(value) -> f(value)
+      | None -> Unit
+    }

@@ -395,7 +395,9 @@ linked_from(Lib, Package) ->
 %% The manifest's form
 %%
 
-%% Report §11.9: the manifest read from its text, a #form{}.
+%% Report §11.9: the manifest read from its text, a #form{}. One that holds
+%% a number too large for the host has that one fault, and its `ernest`
+%% all the same, which the release test reads.
 form(Text) ->
     case ern_conf:decoded(Text) of
         {ok, Decoded} ->
@@ -415,8 +417,14 @@ form(Text) ->
                           entries = lists:append([Listed || #form{entries = Listed} <- Judged]),
                           names = lists:append([Names || #form{names = Names} <- Judged])}
             end;
-        {fault, Fault} ->
-            #form{faults = [Fault]}
+        {fault, Fault, none} ->
+            #form{faults = [Fault]};
+        {fault, Fault, Decoded} ->
+            Ernest = case ern_conf:pairs("the file", Decoded, ?FIELDS) of
+                         not_object -> none;
+                         Said -> version_given(<<"ernest">>, Said)
+                     end,
+            #form{faults = [Fault], ernest = Ernest}
     end.
 
 field({fault, Fault}) -> #form{faults = [Fault]};

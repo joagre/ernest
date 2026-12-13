@@ -11647,7 +11647,8 @@ package_later_release() ->
 %% refusal of its root package: not an unknown field, a field given twice,
 %% an entry whose namespace a library of the toolchain's own provides, two
 %% entries of one name, a named package not under `lib`, a path given under
-%% `lib` or the build's rules. The first `ernest` is the one held
+%% `lib`, the build's rules or a number too large for the host to read,
+%% whole or not. The first `ernest` is the one held
 package_later_release_alone_test() ->
     in_directory(tmp(),
                  fun() ->
@@ -11664,7 +11665,14 @@ package_later_release_alone_test() ->
                      ?assertEqual(refusal("build", Refused),
                                   said(["build", "lib/leaf/src/leaf.ern"])),
                      ?assertEqual(refusal("doc", Refused), said(["doc", "lib/leaf/src/leaf.ern"])),
-                     ?assertNot(filelib:is_file("lib/leaf/src/leaf.erc"))
+                     ?assertNot(filelib:is_file("lib/leaf/src/leaf.erc")),
+                     [begin
+                          write(".", "package.conf",
+                                ["{\"ernest\": \"", Later, "\", \"packages\": [], \"n\": [",
+                                 Numeral, "]}\n"]),
+                          ?assertEqual(refusal("build", Refused),
+                                       said(["build", "lib/leaf/src/leaf.ern"]))
+                      end || Numeral <- ["1e400", binary:copy(<<"9">>, 1300000)]]
                  end).
 
 %% report §11.9: a manifest whose `ernest` is not of its form is refused
@@ -14061,9 +14069,11 @@ leaf_app(Dir) ->
 %% module found nowhere with what they read, here no package, since the
 %% repository's build holds no installation's package, and the nearest
 %% directory above the file that holds `package.conf`, each job naming
-%% itself; started under that directory where it holds no manifest, the
-%% file given outside the working directory, both paths are written whole;
-%% given `--package-dir`, the job runs
+%% itself, and `ern test` given a directory so refuses the file it found
+%% there, as it runs it as `ern test file.erc` does; started under that
+%% directory where it holds no manifest, the file given outside the working
+%% directory, both paths are written whole; given `--package-dir`, the job
+%% runs
 unread_package_test_() ->
     {timeout, 60, fun unread_package/0}.
 
@@ -14079,6 +14089,8 @@ unread_package() ->
     [?assertEqual({Job, {1, <<>>, Ending(Job, "app", "app/build/app.erc")}},
                   {Job, streams_in(Dir, [Job, "app/build/app.erc"])})
      || Job <- ["run", "test", "shell"]],
+    ?assertEqual({1, <<>>, Ending("test", "app", "app/build/app.erc")},
+                 streams_in(Dir, ["test", "app/build"])),
     ?assertEqual({0, <<"leaf\n">>, <<>>},
                  streams_in(Dir, ["run", "--package-dir", "app", "app/build/app.erc"])),
     ?assertEqual({1, <<>>, Ending("run", App, App ++ "/build/app.erc")},
@@ -14112,9 +14124,8 @@ streams_in(Dir, Args) ->
 
 %% report §11.2: the refusal of a module found nowhere gains no ending
 %% where the job was started in a package, where it was given
-%% `--package-dir`, where no directory above the file holds `package.conf`,
-%% and under `ern test` given a directory, whose files the command line
-%% does not name; started outside the package, the same refusal gains it
+%% `--package-dir`, and where no directory above the file holds
+%% `package.conf`; started outside the package, the same refusal gains it
 unread_package_none_test_() ->
     {timeout, 60, fun unread_package_none/0}.
 
@@ -14129,8 +14140,6 @@ unread_package_none() ->
                              " outside any package, ern run read no package, and --package-dir"
                              " app reads the one app/build/uses.erc stands in\n">>},
                  streams_in(Dir, ["run", "app/build/uses.erc"])),
-    ?assertEqual({1, <<>>, <<"ern test: no module Leaf, which App uses, on the load path\n">>},
-                 streams_in(Dir, ["test", "app/build"])),
     Lone = tmp(),
     write(Lone, "src/uses.ern",
           "export fn main() : Unit =\n    Io.println(Int.toString(Gone.two()))\n"),

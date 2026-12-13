@@ -659,7 +659,7 @@ configuration(ConfigDir) ->
 decoded(ConfigDir) ->
     case ern_conf:decoded(ern_job:read(file(ConfigDir, conf))) of
         {ok, Decoded} -> Decoded;
-        {fault, Fault} -> fail(ConfigDir, ?CONF, Fault)
+        {fault, Fault, _} -> fail(ConfigDir, ?CONF, Fault)
     end.
 
 %% A JSON object's fields as a map, each name among Known and none given

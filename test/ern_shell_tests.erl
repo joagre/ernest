@@ -3973,6 +3973,38 @@ redeclared_abstract() ->
     has(Output, <<"W is the constructor of an abstract type and is not visible outside the"
                   " input that declared it">>).
 
+%% report §11.2: a type that `:reload` compiles again stays abstract or
+%% not, and deriving `equality` or not, as the session last declared it:
+%% `T` declared plain and then abstract keeps its constructor refused, `U`
+%% declared abstract and then plain keeps it given, and `S` declared again
+%% with `derives equality` keeps `same` compiling. A regression test: each
+%% took its first declaration's flags again, and `same` went
+reload_keeps_redeclared_flags_test_() ->
+    ern_harness:counted_test({waits, 1}, fun reload_keeps_redeclared_flags/0).
+
+reload_keeps_redeclared_flags() ->
+    Dir = ern_helpers:tmp("ern_reload_flags_"),
+    ok = file:write_file(filename:join(Dir, "shapes.ern"), "export type Msg = Inc | Get\n"),
+    {0, Output} = source_root_session(Dir, [":load Shapes\n",
+                                            "type T = A(Shapes.Msg)\n",
+                                            "abstract type T = A(Shapes.Msg)\n",
+                                            "abstract type U = U(Shapes.Msg)\n",
+                                            "type U = U(Shapes.Msg)\n",
+                                            "abstract type S = S(Shapes.Msg)\n",
+                                            "abstract type S = S(Shapes.Msg) derives equality\n",
+                                            "fn same(a : S, b : S) = a == b\n",
+                                            write_source(Dir, "shapes.ern",
+                                                         "export type Msg = Inc | Get | Put\n"),
+                                            ":reload\n",
+                                            "A(Shapes.Inc)\n",
+                                            "U(Shapes.Get)\n"]),
+    has(Output, <<"Shapes, compiled again\ninput 2, compiled again\ninput 4, compiled again\n"
+                  "input 6, compiled again\ninput 8, compiled again\n> ">>),
+    has(Output, <<"> input 11:1:1: A is the constructor of an abstract type and is not visible"
+                  " outside the input that declared it\n">>),
+    has(Output, <<"> U(Shapes.Get) : U\n">>),
+    lacks(Output, <<"went:">>).
+
 %% report §11.5, §11.2, §4.4, §3.10: at the prompt `==` on an abstract type
 %% an input declared that derives no equality is refused, helped with the
 %% declaration to type again where it may take the mark, and with none
@@ -7468,7 +7500,8 @@ front_end_test_() ->
                {"path fields reached", fun path_fields_reached/0},
                {"browse an effect parameter", fun browse_effect_parameter/0},
                {"not a name", fun not_a_name/0},
-               {"load words segment", fun load_words_segment/0}]}.
+               {"load words segment", fun load_words_segment/0},
+               {"load a module's file", fun load_module_file/0}]}.
 
 %% report §11.2, Appendix E.0 shape rule 6: `Shift-Tab`'s two answers from the
 %% front end. Inside a call, the callee's signature with its parameters as
@@ -8934,6 +8967,38 @@ load_words_segment() ->
                     ?assertMatch({'Left', <<"wordCount is not a module name", _/binary>>},
                                  ern_shell:load(Session, <<"wordCount">>, 'Interrupted')),
                     ?assertEqual({'Some', <<"WordCount">>}, ern_shell:segment(<<"word_count">>))
+                end).
+
+%% report §11.2: `:load` given a module's file by its name or its path
+%% under the source root, with `.ern` or without, or the module's name with
+%% `.ern`, is refused with the help of the `:load` that loads it; given a
+%% file's name where no source stands, or a path through `.`, it is refused
+%% without one
+load_module_file() ->
+    Dir = ern_helpers:tmp("ern_load_file_"),
+    ok = file:write_file(filename:join(Dir, "counter.ern"), "export fn one() : Int = 1\n"),
+    ok = filelib:ensure_path(filename:join(Dir, "net")),
+    ok = file:write_file(filename:join(Dir, "net/http_client.ern"), "export fn two() : Int = 2\n"),
+    Refusal = fun(Given) ->
+                      <<Given/binary, " is not a module name: each segment of one is words"
+                        " beginning with a capital letter, as in Http.Parser or OrderedSet">>
+              end,
+    Counter = <<"; `:load Counter` loads counter.ern">>,
+    HttpClient = <<"; `:load Net.HttpClient` loads net/http_client.ern">>,
+    with_loaded(Dir, [],
+                fun(Session) ->
+                    [?assertEqual({'Left', <<(Refusal(Given))/binary, Help/binary>>},
+                                  ern_shell:load(Session, Given, 'Interrupted'))
+                     || {Given, Help} <- [{<<"counter">>, Counter},
+                                          {<<"counter.ern">>, Counter},
+                                          {<<"Counter.ern">>, Counter},
+                                          {<<"net/http_client.ern">>, HttpClient},
+                                          {<<"net/http_client">>, HttpClient},
+                                          {<<"Net.HttpClient.ern">>, HttpClient},
+                                          {<<"gauge.ern">>, <<>>},
+                                          {<<"Gauge.ern">>, <<>>},
+                                          {<<"./counter.ern">>, <<>>},
+                                          {<<"net.http_client">>, <<>>}]]
                 end).
 
 %% Report §11.2: Work given a session begun with the modules of Dir loaded

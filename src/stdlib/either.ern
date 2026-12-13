@@ -140,6 +140,28 @@ export fn andThen(either : Either(e, a),
       | Left(cause) -> Left(cause)
     }
 
+/// Calls `f` with the value of a `Right`, for its effect, and answers `Unit`;
+/// `f` is not called for a `Left`.
+///
+/// ### Examples
+///
+/// Prints `hello` and a line feed:
+///
+/// ```ernest
+/// {
+///     let read : Either(Io.Error, String) = Right("hello");
+///     Either.forEach(read, Io.println)
+/// }
+/// // => Unit
+/// ```
+///
+/// since 0.14.0
+export fn forEach(either : Either(e, a), f : (a) -> Unit receiving x) : Unit receiving x =
+    match either {
+        Right(value) -> f(value)
+      | Left(_) -> Unit
+    }
+
 /// `Some(x)` for `Right(x)`, or `None` for a `Left`, whose cause is dropped.
 ///
 /// ### Examples

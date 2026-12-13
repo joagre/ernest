@@ -271,6 +271,31 @@ archive_form() ->
                  ern(Tree, Work, "install tip-1.0.0.tar.gz")),
     ?assertEqual([".unpack", "leaf", "leaf-1.0.0.tar.gz"], names(lib(Tree))).
 
+%% report §11.9: `ern install` given an archive unpacks it by `ern
+%% unpack`'s rules, and so no member under its directory's `build`: the
+%% installed package's `build` holds what its build compiled from `src`
+%% alone, and a program over it runs the source's code. Written before the
+%% code, which unpacked them and left the archive's `.beam` in the build
+archive_build_test_() ->
+    {timeout, 120, fun archive_build/0}.
+
+archive_build() ->
+    Tree = installation(),
+    Work = tmp(),
+    tar(Work ++ "/leaf-1.0.0.tar.gz",
+        [{"leaf-1.0.0/package.conf", manifest_text([])},
+         {"leaf-1.0.0/VERSION", <<"1.0.0\n">>},
+         {"leaf-1.0.0/src/leaf.ern", <<"export fn one() : Int =\n    1\n">>},
+         {"leaf-1.0.0/build/leaf.erc", <<"shipped">>},
+         {"leaf-1.0.0/build/util.beam", <<"beam">>}]),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf-1.0.0.tar.gz")),
+    ?assertEqual(["leaf.erc"], names(lib(Tree) ++ "/leaf/build")),
+    ?assertNotEqual(<<"shipped">>, read(lib(Tree) ++ "/leaf/build/leaf.erc")),
+    write(Work, "main.ern",
+          "export fn main() : Unit =\n    Io.println(Int.toString(Leaf.one()))\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
+    ?assertEqual({0, "1\n", ""}, ern(Tree, Work, "run main.erc")).
+
 %%
 %% A directory's refusals
 %%
@@ -656,20 +681,70 @@ failed_use_pages() ->
 
 %% report §11.9: a page the job cannot write once its build has passed is
 %% refused with its path and the host's reason, and the package it entered
-%% stays: a directory stands at the page's place
+%% stays, which the job says after the refusal, with status 1: a directory
+%% stands at the page's place. The job writes the pages before it, removes
+%% the page of a module the new version no longer holds and, under
+%% `--verbose`, says each and the package's line, all before the refusal;
+%% once the directory is gone, `ern install` writes the page. Written
+%% before the code, which said the refusal alone and removed no page
 unwritten_page_test_() ->
     {timeout, 120, fun unwritten_page/0}.
 
 unwritten_page() ->
     Tree = installation(),
     Work = tmp(),
-    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
-    Page = man3(Tree) ++ "/Ernest.Leaf.3ern",
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    %% each page older than what it is made from, so that the job writes it
+    %% whatever second the job before it ran in
+    [aged(Page, {{2000, 1, 1}, {0, 0, 0}}) || Page <- pages(Tree)],
+    Leaf = package(Work, "leaf", "1.0.1", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "src/leaf/extra.ern", "export fn three() : Int =\n    3\n"),
+    Man3 = man3(Tree),
+    Page = Man3 ++ "/Ernest.Leaf.Extra.3ern",
     ok = filelib:ensure_path(Page),
-    ?assertEqual({1, "", "ern install: " ++ Page ++ ": illegal operation on a directory\n"},
-                 ern(Tree, Work, "install leaf")),
+    Refused = lines([Page ++ ": illegal operation on a directory",
+                     "leaf 1.0.1 is installed; ern install writes its pages"]),
+    {1, "", Said} = ern(Tree, Work, "install --verbose leaf"),
+    ?assert(lists:suffix(said_lines(["wrote " ++ Man3 ++ "/Ernest.Leaf.3ern",
+                                     "removed " ++ Man3 ++ "/Ernest.Leaf.Inner.3ern",
+                                     "installed leaf 1.0.1 as " ++ lib(Tree) ++ "/leaf"])
+                         ++ Refused,
+                         Said)),
+    ?assertEqual({1, "", Refused}, ern(Tree, Work, "install leaf")),
     ?assertEqual([".unpack", "leaf"], names(lib(Tree))),
-    ?assertNotEqual(nomatch, binary:match(read(manifest(Tree)), <<"\"name\": \"leaf\"">>)).
+    ?assertNotEqual(nomatch, binary:match(read(manifest(Tree)), <<"\"version\": \"1.0.1\"">>)),
+    ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Page], pages(Tree)),
+    ok = file:del_dir(Page),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assert(filelib:is_regular(Page)).
+
+%% report §11.9: `ern uninstall` whose page of another package cannot be
+%% written once its build has passed removes the package's pages all the
+%% same and, under `--verbose`, says each and the package's line before
+%% the refusal, and after it that the package is uninstalled, its status 1,
+%% and the package stays out. Written before the code, which said the
+%% refusal alone and removed no page
+uninstall_unwritten_page_test_() ->
+    {timeout, 120, fun uninstall_unwritten_page/0}.
+
+uninstall_unwritten_page() ->
+    {Tree, Work} = leaf_and_mid(),
+    package(Work, "tip", "1.0.0", [], "export fn four() : Int =\n    4\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install tip")),
+    Man3 = man3(Tree),
+    Page = Man3 ++ "/Ernest.Tip.3ern",
+    ok = file:delete(Page),
+    ok = filelib:ensure_path(Page),
+    {1, "", Said} = ern(Tree, Work, "uninstall --verbose mid"),
+    ?assert(lists:suffix(said_lines(["removed " ++ Man3 ++ "/Ernest.Mid.3ern",
+                                     "uninstalled mid 0.1.0"])
+                         ++ lines_of("uninstall",
+                                     [Page ++ ": illegal operation on a directory",
+                                      "mid 0.1.0 is uninstalled; ern install writes the pages"]),
+                         Said)),
+    ?assertEqual([".unpack", "leaf", "tip"], names(lib(Tree))),
+    ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Page], pages(Tree)).
 
 %%
 %% Before the work

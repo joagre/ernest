@@ -44,8 +44,8 @@
 %% subscriber is told of: {asked, Cause} for a process `Test.faults`
 %% started, asking for the fault of Cause, whose fault of another cause
 %% gives its trace to the case's line (ern_rt:expected/2, Appendix E.24),
-%% true for a load's evaluator, whose fault the load answers
-%% (ern_rt:evaluate/3, Appendix E.28), or false; fault: the #fault{} it ended
+%% true for a load's evaluator until the load answers, which answers its
+%% fault (ern_rt:evaluate/3, Appendix E.28), or false; fault: the #fault{} it ended
 %% with, written as it ends (ern_rt:ended_with/2), which the reaper reports
 %% beside the host's term of its end (§12.2); `carried` for a compute's
 %% process whose fault went to its caller, which no one here is told of

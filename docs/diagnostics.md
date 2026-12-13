@@ -2307,6 +2307,23 @@ example.ern:3:23: unknown constructor Point
   | = help: Point is an alias of #(Int, Int), and has no constructor
 ```
 
+### An alias as a namespace (§3.12, §11.5)
+
+```ernest-rejected
+type alias Money = Int
+
+fn shown(m : Money) : String = Money.toString(m)
+```
+
+```console
+$ ern build example.ern
+example.ern:3:32: Money is an alias, which is no namespace
+2 |
+3 | fn shown(m : Money) : String = Money.toString(m)
+  |                                ^^^^^^^^^^^^^^
+  | = help: write `Int.toString`
+```
+
 ### The prelude's `Never` named as a pattern (§3.5)
 
 ```ernest-rejected
@@ -4843,6 +4860,24 @@ example.ern:3:9: Down has named fields
 3 |         Down(_, _) -> Unit
   |         ^^^^^^^^^^
   | = help: write `Down(process = ..., reason = ..., site = ...)`
+```
+
+### A constructor of named fields matched by one `_` (§5.10)
+
+```ernest-rejected
+fn watch() : Unit receiving Down =
+    receive {
+        Down(_) -> Unit
+    }
+```
+
+```console
+$ ern build example.ern
+example.ern:3:9: Down has named fields
+2 |     receive {
+3 |         Down(_) -> Unit
+  |         ^^^^^^^
+  | = help: write `Down()` to match any Down
 ```
 
 ### A single-positional constructor matched with two positional fields (§5.10)

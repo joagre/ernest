@@ -748,14 +748,72 @@ words_after_a_body_test() ->
     ?assertEqual("a doc block documents nothing here",
                  refusal("fn f(type : Int) : Int = type +\n/// X.\nX\n")).
 
+%% report Appendix A, §2.1, §2.4, §11.5: at the top level, `type`,
+%% `export`, `abstract` or `foreign` after an expression begins a
+%% declaration only as the first token of its line; on the expression's
+%% line it is a name, refused at it as `f count` is, and so in a block,
+%% first on its line or not. `fn` and `let` begin a declaration wherever
+%% they stand, and a word after a type's constructor follows no expression
+a_word_after_an_expression_on_its_line_test() ->
+    Call = "a call is written `f(x)`, and statements are separated by `;`",
+    Refused = fun(Text) ->
+                      {error, #diagnostic{span = {Line, Column, _}, message = Message,
+                                          help = Help}} = ern_parser:parse_string(Text),
+                      {Line, Column, Message, Help}
+              end,
+    InLet = fun(Word) ->
+                    Refused("let " ++ Word ++ " = 1\nlet y = f " ++ Word ++ "\nfn g() : Int = 2\n")
+            end,
+    InBlock = fun(Word, Statement) ->
+                      Refused("fn f(x : Int) : Int = {\n    " ++ Statement ++ "\n    " ++ Word
+                              ++ " T = A;\n    x\n}\n")
+              end,
+    Name = fun(Word) -> "the name `" ++ Word ++ "` cannot follow an expression" end,
+    ?assertEqual({2, 11, Name("count"), Call}, InLet("count")),
+    ?assertEqual({3, 5, Name("count"), Call}, InBlock("count", "x")),
+    ?assertEqual({3, 5, Name("count"), Call}, InBlock("count", "let y = x")),
+    [?assertEqual({2, 11, Name(Word), Call}, InLet(Word))
+     || Word <- ["export", "type", "abstract", "foreign"]],
+    [?assertEqual({3, 5, Name(Word), Call}, InBlock(Word, Statement))
+     || Word <- ["export", "type", "abstract", "foreign"],
+        Statement <- ["x", "let y = x", "fn g() : Int = x"]],
+    ?assertEqual({"the name `type` cannot follow an expression", Call},
+                 refusal_and_help("fn f() : Int = 1 type T = A")),
+    ?assertEqual({"the name `type` cannot follow an expression", Call},
+                 expression_refusal_and_help("{ let y = f type; y }")),
+    ?assertMatch([#let_declaration{body = #e_var{name = f}}, #fn_declaration{export = true},
+                  #let_declaration{body = #e_var{name = g}},
+                  #type_declaration{name = 'T'}],
+                 declarations("let y = f\nexport fn g() = 1\nlet z = g\n  type T = A")),
+    ?assertMatch([#let_declaration{}, #fn_declaration{}, #let_declaration{}],
+                 declarations("let x = 1 fn g() = 2 let y = 3")),
+    ?assertMatch([#type_declaration{name = 'T'}, #fn_declaration{export = true}],
+                 declarations("type T = A export fn main() : Unit = Unit")).
+
 %% report §2.4, §4.7: a `receiving` after a marked variable is the
-%% function's where a type follows it and the annotation ends after that
-%% type, and the mark is refused; elsewhere it is a body that names
-%% `receiving`, and `needs` so where no member follows it
+%% function's where a type name, a `#(` or a name that begins no
+%% declaration follows it, whatever comes after, and the mark is refused
+%% with its help; elsewhere, before a `(` among them, it is a body that
+%% names `receiving`, and `needs` so where no member follows it
 mark_before_a_word_read_by_position_test() ->
     Mark = "the equality mark is written in a foreign function's parameters alone",
+    Refused = {Mark, "write `a`; the compiler infers the mark"},
     ?assertEqual(Mark, refusal("fn f() : a= receiving M = 1")),
     ?assertEqual(Mark, refusal("fn f() : a= needs a.show = 1")),
+    ?assertMatch({error, #diagnostic{span = {1, 10, _}, message = Mark}},
+                 ern_parser:parse_string("fn f() : a= receiving Int\nexport fn g() = 1")),
+    ?assertEqual(Refused, refusal_and_help("fn f() : a= receiving b")),
+    ?assertEqual(Refused, refusal_and_help("fn f() : a= receiving #(Int, Int) = 1")),
+    ?assertEqual(Refused, refusal_and_help("fn f() : a= receiving List(")),
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of `=`",
+                  "there is no assignment: `let` binds a name, and equality is written `==`"},
+                 refusal_and_help("fn f() : a= receiving (Int) = 1")),
+    ?assertEqual({"the name `export` cannot follow an expression",
+                  "a call is written `f(x)`, and statements are separated by `;`"},
+                 refusal_and_help("fn f() : a= receiving export = 1")),
+    ?assertMatch([#fn_declaration{body = #e_call{callee = #e_var{name = receiving}}}],
+                 declarations("fn f(receiving : (Int) -> a) : a= receiving(1)")),
     ?assertMatch([#fn_declaration{result_type = #t_var{name = a},
                                   body = #e_var{name = receiving}}],
                  declarations("fn f() : a = receiving")),
@@ -1625,12 +1683,32 @@ negative_comparison_help_test() ->
     ?assertEqual("expected `then` instead of `<-`", expression_refusal("if a<-1 then 1 else 2")),
     ?assertEqual("`<-` is one token; write `a < -1` to compare with a negative number",
                  expression_help("if a<-1 then 1 else 2")),
-    %% and so it does in a block's place of `;` or `}` and after a top-level
-    %% body: a regression test, where it had no help
-    ?assertEqual("`<-` is one token; write `a < -1` to compare with a negative number",
-                 expression_help("{ let b = a<-1; b }")),
+    %% and so it does after a top-level body: a regression test, where it
+    %% had no help
     ?assertEqual("`<-` is one token; write `a < -1` to compare with a negative number",
                  help("fn f(a : Int) : Bool = a<-1")).
+
+%% report §11.5, §5.5, §2.6: a `<-` after a statement of a block, a name,
+%% a pattern or a `let`, binds after `let`, and the help writes it so and
+%% names the comparison too
+an_arrow_after_a_statement_test() ->
+    Help = "`<-` binds after `let`, as `let n <- o`; write `a < -1` to compare with a negative"
+           " number",
+    ?assertMatch({error, #diagnostic{span = {2, 7, _},
+                                     message = "expected `;` or `}` instead of `<-`",
+                                     help = Help}},
+                 ern_parser:parse_string("fn f(o : Optional(Int)) : Optional(Int) = {\n"
+                                         "    n <- o;\n"
+                                         "    Some(n + 1)\n"
+                                         "}\n")),
+    ?assertEqual({"expected `;` or `}` instead of `<-`", Help},
+                 expression_refusal_and_help("{ #(a, b) <- o; Some(a) }")),
+    ?assertEqual({"expected `;` or `}` instead of `<-`", Help},
+                 expression_refusal_and_help("{ let b = a<-1; b }")),
+    ?assertEqual({"expected `;` or `}` instead of `<-`", Help},
+                 expression_refusal_and_help("{ x; n <- o }")),
+    ?assertMatch(#e_block{statements = [#binding{operator = '<-'}, _]},
+                 expression("{ let n <- o; n }")).
 
 %% report §4.8, §11.5: `++` is refused at its second `+`, with the help
 %% that names `<>`, wherever the operator stands; a `+` apart from the
@@ -2437,20 +2515,28 @@ a_field_colon_test() ->
                  expression_refusal_and_help("match p { P(1 : px) -> px }")),
     ?assertEqual({Item, undefined}, expression_refusal_and_help("g(x : Int)")).
 
-%% report §11.5, §4.2: a `:` after a name, a type name or a qualified name
-%% in an expression, where a name follows it, names another language's
-%% module function; a type after it is no name, and in a pattern, which
-%% holds no module's function, the row does not stand
+%% report §11.5, §4.2, §4.7: a `:` after a name, a type name or a
+%% qualified name in an expression, where a name follows it, names another
+%% language's module function, and after a name, which may name a module of
+%% Erlang's, `erlang:node`, the `foreign fn` that declares one of its
+%% functions; a type after it is no name, and in a pattern, which holds no
+%% module's function, the row does not stand
 a_module_colon_test() ->
     Help = "a module's function is written with `.`, as `List.map`",
-    ?assertEqual({"expected end of input instead of `:`", Help},
+    Erlang = "a module's function is written with `.`, as `List.map`, and a function of Erlang's"
+             " is declared as a `foreign fn`",
+    ?assertEqual({"expected end of input instead of `:`", Erlang},
                  expression_refusal_and_help("lists:map(f, xs)")),
+    ?assertEqual({"expected end of input instead of `:`", Erlang},
+                 expression_refusal_and_help("erlang:node()")),
     ?assertEqual({"expected end of input instead of `:`", Help},
                  expression_refusal_and_help("Counter:count(0)")),
+    ?assertEqual({"expected end of input instead of `:`", Help},
+                 expression_refusal_and_help("List.map:count(0)")),
     ?assertEqual({"expected `;` or `}` instead of `:`", Help},
                  expression_refusal_and_help("{ Geo.Point:x(1); 1 }")),
     ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
-                  " instead of `:`", Help},
+                  " instead of `:`", Erlang},
                  refusal_and_help("fn f() : Unit = io:format(1)")),
     ?assertEqual({"expected end of input instead of `:`", undefined},
                  expression_refusal_and_help("f(x):y")),
@@ -2459,7 +2545,7 @@ a_module_colon_test() ->
     ?assertEqual({"expected `,` or `]` instead of `:`", undefined},
                  refusal_and_help("fn f(xs : List(Int)) : Int ="
                                   " match xs { [x:rest] -> x | _ -> 0 }")),
-    ?assertEqual({"expected `,` or `]` instead of `:`", Help},
+    ?assertEqual({"expected `,` or `]` instead of `:`", Erlang},
                  refusal_and_help("fn f(x : Int, rest : List(Int)) : List(Int) = [x:rest]")).
 
 %% report §11.5, §5.3: a `->` after an expression writes another
@@ -2769,6 +2855,95 @@ an_erlang_word_test() ->
                  expression_refusal_and_help("{ case = 5; 1 }")),
     ?assertEqual(Call, expression_help("Erlang.case x")),
     ?assertEqual(Call, expression_help("not(x) y")).
+
+%% report §11.5, §5.10, §5.3, §5.5: `let assert` before a type name, a
+%% `#(`, a `[` or a name writes another language's pattern that can fail,
+%% in a block and at the top level, and a name after the name `use` its
+%% callback; any other token after them has the help it has elsewhere
+let_assert_and_use_test() ->
+    Assert = "use `match` for a pattern that can fail",
+    Use = "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an"
+          " Either or an Optional",
+    ?assertMatch({error, #diagnostic{span = {2, 16, _},
+                                     message = "expected `:`, `=` or `<-` instead of the type name"
+                                               " `Some`",
+                                     help = Assert}},
+                 ern_parser:parse_string("export fn main() : Unit = {\n"
+                                         "    let assert Some(n) = String.toInt(\"3\");\n"
+                                         "    Io.println(Int.toString(n))\n"
+                                         "}\n")),
+    ?assertEqual({"expected `:`, `=` or `<-` instead of `#(`", Assert},
+                 expression_refusal_and_help("{ let assert #(a, b) = p; a }")),
+    ?assertEqual({"expected `:`, `=` or `<-` instead of `[`", Assert},
+                 expression_refusal_and_help("{ let assert [x] = l; x }")),
+    ?assertEqual({"expected `:`, `=` or `<-` instead of the name `x`", Assert},
+                 expression_refusal_and_help("{ let assert x = 1; x }")),
+    ?assertEqual({"expected `=` instead of the type name `Ok`", Assert},
+                 refusal_and_help("let assert Ok(x) = f()")),
+    ?assertEqual({"expected `:`, `=` or `<-` instead of `(`", undefined},
+                 expression_refusal_and_help("{ let assert (x) = 1; x }")),
+    ?assertEqual({"expected `:`, `=` or `<-` instead of the type name `Some`", undefined},
+                 expression_refusal_and_help("{ let sure Some(n) = f(); n }")),
+    ?assertMatch(#e_block{statements = [#binding{pattern = #p_var{name = assert}}, _]},
+                 expression("{ let assert = 1; assert }")),
+    ?assertMatch({error, #diagnostic{span = {2, 9, _},
+                                     message = "the name `n` cannot follow an expression",
+                                     help = Use}},
+                 ern_parser:parse_string("export fn main() : Unit = {\n"
+                                         "    use n <- Optional.map(String.toInt(\"3\"));\n"
+                                         "    Io.println(Int.toString(n))\n"
+                                         "}\n")),
+    ?assertEqual({"the name `n` cannot follow an expression", Use},
+                 refusal_and_help("fn f() = use n <- g()")),
+    ?assertEqual({"the integer `1` cannot follow an expression",
+                  "a call is written `f(x)`, and statements are separated by `;`"},
+                 expression_refusal_and_help("{ use 1; 2 }")).
+
+%% report §11.5, §5.4, §2.4: in a block, a token after the name `type`,
+%% `export`, `abstract` or `foreign`, where the two would begin a
+%% declaration, says that a block declares a `fn` or a `let`, the word as
+%% written; elsewhere, and where the two begin none, the help is the one a
+%% name after an expression has
+a_declaration_in_a_block_test() ->
+    Block = fun(Word) ->
+                    "a block declares a `fn` or a `let`, and `" ++ Word ++ "` stands at the"
+                        " module's top level"
+            end,
+    Call = "a call is written `f(x)`, and statements are separated by `;`",
+    ?assertMatch({error, #diagnostic{span = {2, 10, _},
+                                     message = "the type name `Color` cannot follow an expression",
+                                     help = "a block declares a `fn` or a `let`, and `type` stands"
+                                            " at the module's top level"}},
+                 ern_parser:parse_string("export fn main() : Unit = {\n"
+                                         "    type Color = Red | Green;\n"
+                                         "    Io.println(\"hi\")\n"
+                                         "}\n")),
+    ?assertEqual({"the name `alias` cannot follow an expression", Block("type")},
+                 expression_refusal_and_help("{ type alias A = Int; 1 }")),
+    ?assertEqual({"expected `;` or `}` instead of the reserved word `fn`", Block("export")},
+                 expression_refusal_and_help("{ export fn f() : Int = 1; 1 }")),
+    ?assertEqual({"expected `;` or `}` instead of the reserved word `let`", Block("export")},
+                 expression_refusal_and_help("{ export let x = 1; 1 }")),
+    ?assertEqual({"the name `type` cannot follow an expression", Block("export")},
+                 expression_refusal_and_help("{ export type T = A; 1 }")),
+    ?assertEqual({"the name `type` cannot follow an expression", Block("export")},
+                 expression_refusal_and_help("{ export\ntype T = A; 1 }")),
+    ?assertEqual({"the name `type` cannot follow an expression", Block("abstract")},
+                 expression_refusal_and_help("{ abstract type S = S(Int); 1 }")),
+    ?assertEqual({"expected `;` or `}` instead of the reserved word `fn`", Block("foreign")},
+                 expression_refusal_and_help("{ foreign fn self() : Int = \"erlang:self/0\"; 1 }")),
+    ?assertEqual({"the name `type` cannot follow an expression", Block("foreign")},
+                 expression_refusal_and_help("{ x; foreign type Pid; 1 }")),
+    ?assertEqual({"the name `x` cannot follow an expression", Call},
+                 expression_refusal_and_help("{ type x; 1 }")),
+    ?assertEqual({"the name `x` cannot follow an expression", Call},
+                 expression_refusal_and_help("{ export x; 1 }")),
+    ?assertEqual({"the name `type` cannot follow an expression", Call},
+                 expression_refusal_and_help("{ x\ntype T = A }")),
+    ?assertEqual({"the type name `T` cannot follow an expression", Call},
+                 refusal_and_help("fn f(type : Int) : Int = type T")),
+    ?assertEqual({"the type name `T` cannot follow an expression", Call},
+                 expression_refusal_and_help("{ let x = type T; x }")).
 
 %% report §11.5, §5.10: a `..`, or a `_` after a named field's pattern,
 %% directly in a constructor's pattern leaves fields out as another

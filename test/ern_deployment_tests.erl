@@ -209,7 +209,7 @@ one_node(Base) ->
     ?assertNot(filelib:is_file(PidFile)),
     {_, Err} = ern_harness:said(Dir),
     ern_harness:has(Err, "ernest.conf was read again"),
-    Gone = [no_node(Base, Job, Dir) || Job <- ["stop", "reload"]],
+    Gone = [Missing, _] = [no_node(Base, Job, Dir) || Job <- ["stop", "reload"]],
     {_, Killed} = node(Base, mapped(Run, Paths)),
     listens(Dir, Port),
     {ok, Last} = file:read_file(PidFile),
@@ -218,14 +218,17 @@ one_node(Base) ->
     _ = ern_harness:said(Dir),
     ?assertNot(filelib:is_file(PidFile)),
     ok = file:write_file(PidFile, Last),
-    [Stale, _] = [no_node(Base, Job, Dir) || Job <- ["stop", "reload"]],
+    Stale = [no_node(Base, Job, Dir) || Job <- ["stop", "reload"]],
+    %% the pid file gone, and the stale one, the variant the catalog names
     [ern_harness:has(Said, "no node runs from the directory") || Said <- Gone],
+    [ern_harness:has(Said, "no node holds it: no node runs from the directory")
+     || Said <- Stale],
     %% the lines as the guide quotes them, the refusal of its own key in
     %% section 1.1 and the rest in the catalog, which section 1.3 quotes
     %% again; a job names the directory from its working directory
     ern_harness:has(OwnKey, "a peer has this node's own key, and a node is no peer"),
     cataloged(Err, "7", "the reload was refused", []),
-    cataloged(Stale, "7", "no node runs from the directory", [{"dir", "b"}]),
+    cataloged(Missing, "7", "no node runs from the directory", [{"dir", "b"}]),
     cataloged(Held, "7", "configuration directory of",
               [{"dir", "b"}, {"N", string:trim(binary_to_list(Number))}]).
 

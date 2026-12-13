@@ -35,14 +35,10 @@ export let startup : Optional(Path) = Optional.map(directory, fn(path) = path <>
 /// else can change what a later session runs. One whose mode cannot be set
 /// is left as it stands.
 export fn keepOwn() : Unit =
-    match directory {
-        None ->
-            Unit
-      | Some(path) -> {
-            let _ = Fs.setMode(path, 0o700, fileMs);
-            Unit
-        }
-    }
+    Optional.forEach(directory, fn(path) = {
+        let _ = Fs.setMode(path, 0o700, fileMs);
+        Unit
+    })
 
 /// Report §11.2: why the history is not kept: the host refused to make its
 /// directory or to make it its owner's alone, `Exists` where the directory

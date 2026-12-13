@@ -87,17 +87,17 @@ literal_bytes_test() ->
 %% form, of the encoding or of the version changes it
 literal_hashes_test() ->
     Expected = [{"fn f() : Int = 42",
-                 "bd60e7e7dff0abd0639bb829b1f04f68505aacd4569eef05b60c6ffb0a61913f"},
+                 "f4425c567e609de37ab01bafac0cc1796207410a90503bab22adfdb3b996e3e2"},
                 {"fn f() : Float = 1.5",
-                 "881d38108fc5c98627301f3d37f773fe3999f7731f643efafd81aae03883dca8"},
+                 "4719673ef772601e18e1182b2e8dfad084177e90c33b256ed15801185aa2a2ea"},
                 {"fn f() : String = \"hé\"",
-                 "9ba5327cade89c366ab2444f562cc23600d72423b9c4ec04de70599da85f2efe"},
+                 "164dda3b51be05c799955a77118f9decc6b3674adfc064301289a9bc2ec92884"},
                 {"fn f() : Char = 'é'",
-                 "8c6c6a2130b5a79ffd7f0f3a56c41c58044a7f2415352fef6a5ffd16084aa83a"}],
+                 "0bf30c3e7f5d7fb84d090e43d6ba4b68699e19c2e8001564c3a479625172712b"}],
     [?assertEqual({Text, list_to_binary(Hex)},
                   {Text, binary:encode_hex(hash(Text, f), lowercase)})
      || {Text, Hex} <- Expected],
-    ?assertEqual(4, ern_canonical:form_version()).
+    ?assertEqual(5, ern_canonical:form_version()).
 
 %% report Appendix H, §8.7: a type's definition, and a service's message type,
 %% hash to the values written here, computed once from the appendix's
@@ -107,11 +107,11 @@ literal_hashes_test() ->
 %% no type's hash was written out
 type_hashes_test() ->
     Shape = "type Shape = Circle(Float) | Rect(w : Float, h : Float)",
-    ?assertEqual(<<"3e2aec0d03f60be3792616189a31d74c770d01177865655965840c0d53ec99af">>,
+    ?assertEqual(<<"b29560734f205c5ea5be1fd4c26bde6798277ea835e5432b3052a0224eaf76c0">>,
                  binary:encode_hex(hash(Shape, 'Shape'), lowercase)),
     {#{services := Services}, _} =
         canonical("let k : Peer.Service(Optional(Int)) = Peer.service(\"k\")\n"),
-    ?assertEqual(<<"43646795a34000ad19500f161024c5c1ac8feee5680494928309c913152bc9b8">>,
+    ?assertEqual(<<"69f042483186437783d58d0093c68dc83985d97fb2689672f3d5757f3cf90f73">>,
                  binary:encode_hex(maps:get({tcon, ['Optional'], [{tcon, ['Int'], []}]}, Services),
                                    lowercase)).
 
@@ -125,7 +125,7 @@ function_form_test() ->
                 [{local, 1}],
                 {operator, '+', {var, {local, 1}, []}, {literal, int, 1}, {runtime, Int}}},
     ?assertEqual(Expected, form("fn inc(x : Int) : Int = x + 1", inc)),
-    ?assertEqual(sha({ernest_form, 4, Expected}), hash("fn inc(x : Int) : Int = x + 1", inc)).
+    ?assertEqual(sha({ernest_form, 5, Expected}), hash("fn inc(x : Int) : Int = x + 1", inc)).
 
 %% report Appendix H: a type's form, its qualified name, its arity, whether
 %% it derives compare, the compare its module declares, none here, and its
@@ -139,7 +139,7 @@ type_form_test() ->
                     {'Rect', {named, [{w, Float}, {h, Float}]}}],
     Expected = {type, ['T', 'Shape'], 0, false, none, Constructors},
     ?assertEqual(Expected, form(Text, 'Shape')),
-    ?assertEqual(sha({ernest_form, 4, Expected}), hash(Text, 'Shape')),
+    ?assertEqual(sha({ernest_form, 5, Expected}), hash(Text, 'Shape')),
     Derived = Text ++ " derives compare",
     ?assertEqual({type, ['T', 'Shape'], 0, true, {in_group, 2}, Constructors},
                  form(Derived, 'Shape')),
@@ -158,7 +158,7 @@ no_constructor_form_test() ->
     Text = "type Void(a, b)\nfn f(v : Void(Int, Never)) : Int = 1\n",
     Expected = {type, ['T', 'Void'], 2, false, none, []},
     ?assertEqual(Expected, form(Text, 'Void')),
-    ?assertEqual(sha({ernest_form, 4, Expected}), hash(Text, 'Void')),
+    ?assertEqual(sha({ernest_form, 5, Expected}), hash(Text, 'Void')),
     ?assert(holds({applied, {hash, hash(Text, 'Void')}, [applied('Int'), applied('Never')]},
                   form(Text, f))).
 
@@ -298,14 +298,14 @@ group_form_test() ->
              end,
     Even = Member(even, true, 2),
     Odd = Member(odd, false, 1),
-    GroupHash = sha({ernest_form, 4, {group, [Even, Odd]}}),
+    GroupHash = sha({ernest_form, 5, {group, [Even, Odd]}}),
     #definition{hash = EvenHash, form = EvenForm, group = EvenGroup} = definition(Text, even),
     #definition{hash = OddHash, form = OddForm, group = OddGroup} = definition(Text, odd),
     ?assertEqual({Even, Odd}, {EvenForm, OddForm}),
     ?assertEqual({GroupHash, 1}, EvenGroup),
     ?assertEqual({GroupHash, 2}, OddGroup),
-    ?assertEqual(sha({ernest_member, 4, GroupHash, 1}), EvenHash),
-    ?assertEqual(sha({ernest_member, 4, GroupHash, 2}), OddHash),
+    ?assertEqual(sha({ernest_member, 5, GroupHash, 1}), EvenHash),
+    ?assertEqual(sha({ernest_member, 5, GroupHash, 2}), OddHash),
     %% a function that names itself alone is no group: itself is position 1
     #definition{form = Count, group = none} =
         definition("fn count(n : Int) : Int = if n == 0 then 0 else count(n - 1)", count),
@@ -742,7 +742,7 @@ type_reference_test() ->
 %% a form holds each type as its expansion, so a module that names its
 %% types by aliases has the definitions and the hashes of the module that
 %% writes the expansions, a type's fields, a function's types and a
-%% binding's among them, under version 4 of the form
+%% binding's among them, under version 5 of the form
 alias_left_out_test() ->
     Aliased = "type alias Pair(a) = #(a, a)\n"
               "type alias Forest = List(Tree)\n"
@@ -758,8 +758,8 @@ alias_left_out_test() ->
                              <- definitions(Text)]
              end,
     ?assertEqual(Hashed(Expanded), Hashed(Aliased)),
-    ?assertEqual(sha({ernest_form, 4, form(Expanded, swap)}), hash(Aliased, swap)),
-    ?assertEqual(4, ern_canonical:form_version()).
+    ?assertEqual(sha({ernest_form, 5, form(Expanded, swap)}), hash(Aliased, swap)),
+    ?assertEqual(5, ern_canonical:form_version()).
 
 %% report Appendix H: a use of Address.call holds the type of the answer
 %% its reply is checked against, and an operator the runtime applies the
@@ -801,7 +801,7 @@ local_requirement_test() ->
 %% report Appendix H, §8.7: a service's message type stands in the form of
 %% the definition that makes the service as `{service, Type}`, so that a
 %% change to the type changes that definition's hash; the type's hash, which
-%% the service carries, is that of `{ernest_type, 4, Type}`, a declared type
+%% the service carries, is that of `{ernest_type, 5, Type}`, a declared type
 %% of the program by its hash and a built-in one by its name. A regression
 %% test, written after the code
 service_type_hash_test() ->
@@ -815,9 +815,9 @@ service_type_hash_test() ->
     MsgHash = hash(First, 'Msg'),
     Msg = {applied, {hash, MsgHash}, []},
     ?assert(holds({var, {named, ['Peer', service]}, [{service, Msg}]}, form(First, one))),
-    ?assertEqual(sha({ernest_type, 4, Msg}), maps:get({tcon, ['T', 'Msg'], []}, Services)),
+    ?assertEqual(sha({ernest_type, 5, Msg}), maps:get({tcon, ['T', 'Msg'], []}, Services)),
     Optional = {applied, {named, ['Optional']}, [Msg]},
-    ?assertEqual(sha({ernest_type, 4, Optional}),
+    ?assertEqual(sha({ernest_type, 5, Optional}),
                  maps:get({tcon, ['Optional'], [{tcon, ['T', 'Msg'], []}]}, Services)),
     Second = Text("Add(Int) | Sub(Int)"),
     ?assertNotEqual(hash(First, one), hash(Second, one)),
@@ -827,7 +827,7 @@ service_type_hash_test() ->
 
 %% Appendix E.28, Appendix H: a function's mailbox type's hash, by which
 %% Code.running finds the definitions of a name at it, that of `{ernest_type,
-%% 3, Type}` as a service's message type's is; Never's for a function that
+%% 5, Type}` as a service's message type's is; Never's for a function that
 %% receives nothing, one that is process-only and one that receives Never;
 %% and none for one whose mailbox type holds a type variable. A regression
 %% test, written after the code
@@ -842,8 +842,8 @@ mailbox_hash_test() ->
                   {function, _, Scheme, _, _} = form(Text, Name),
                   ern_canonical:mailbox_hash(Scheme)
               end,
-    Never = sha({ernest_type, 4, applied('Never')}),
-    ?assertEqual(sha({ernest_type, 4, {applied, {hash, hash(Text, 'Msg')}, []}}), Mailbox(stop)),
+    Never = sha({ernest_type, 5, applied('Never')}),
+    ?assertEqual(sha({ernest_type, 5, {applied, {hash, hash(Text, 'Msg')}, []}}), Mailbox(stop)),
     ?assertEqual([Never, Never, Never], [Mailbox(Name) || Name <- [pure, skip, never]]),
     ?assertEqual(none, Mailbox(listed)).
 
@@ -902,7 +902,7 @@ compressed_chunk_test() ->
     {ok, Bytes} = file:read_file(filename:join(ern_prelude:stdlib_directory(), "list.erc")),
     {ok, {_, [{_, Chunk}]}} = beam_lib:chunks(Bytes, [binary_to_list(ern_canonical:chunk_name())]),
     ?assertMatch(<<131, 80, _/binary>>, Chunk),
-    {4, #recorded{definitions = Written} = Recorded} = binary_to_term(Chunk),
+    {5, #recorded{definitions = Written} = Recorded} = binary_to_term(Chunk),
     ?assertEqual({ok, Recorded}, ern_canonical:read(Bytes)),
     ?assert(length(Written) > 10).
 

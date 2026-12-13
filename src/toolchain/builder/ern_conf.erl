@@ -10,17 +10,22 @@
 
 -export([decoded/1, pairs/3, fields/3, quoted/1, written/1]).
 
--type value() :: {object, [{binary(), value()}]} | [value()] | binary() | number() | boolean()
-               | null.
+%% A JSON value as read; `too_large` stands where a number too large for
+%% the host stood, in a value read with that fault alone (decoded/1).
+-type value() :: {object, [{binary(), value()}]} | [value()] | binary() | number()
+               | boolean() | null | too_large.
 -export_type([value/0]).
 
 %% The text as one JSON value, or the one fault that keeps it from being
-%% read: no JSON, more than one value, or a number the host cannot hold, a
-%% whole number longer than it holds or one with a fraction or an exponent
-%% past its range, `1e400`, which its decoder would raise for, or read as
-%% no JSON; one too small for its range, `1e-400`, is `0.0`, as the host
-%% reads it.
--spec decoded(binary()) -> {ok, value()} | {fault, string()}.
+%% read: no JSON, more than one value, or a number too large for the host
+%% to hold, a whole number longer than it holds or one with a fraction or
+%% an exponent past its range, `1e400`. That fault comes with the value
+%% read, the atom `too_large` where each such number stands, so that a
+%% reader may read the file's other fields all the same, a manifest's
+%% `ernest` (report §11.9); the others come with none. A number too small
+%% for the range, `1e-400`, is `0.0`, as the host reads it.
+-spec decoded(binary()) ->
+          {ok, value()} | {fault, string(), value() | none}.
 decoded(Text) ->
     Decoders = #{object_start => fun(_) -> [] end,
                  object_push => fun(Name, Item, Acc) -> [{Name, Item} | Acc] end,
@@ -30,24 +35,24 @@ decoded(Text) ->
         {Decoded, ok, Rest} ->
             case {string:trim(Rest), holds_too_large(Decoded)} of
                 {<<>>, false} -> {ok, Decoded};
-                {<<>>, true} -> {fault, "holds a number too large for the host to read"};
-                _ -> {fault, "holds more than one JSON value"}
+                {<<>>, true} -> {fault, "holds a number too large for the host to read", Decoded};
+                _ -> {fault, "holds more than one JSON value", none}
             end
     catch
-        throw:too_large -> {fault, "holds a number too large for the host to read"};
-        error:_ -> {fault, "is not JSON"}
+        error:_ -> {fault, "is not JSON", none}
     end.
 
+%% The number a numeral gives, which is JSON, so that the host refuses it
+%% only for its size or its range: `too_large` there, which no JSON value
+%% is, since the decoder reads any exception of these functions as a
+%% sequence that is not JSON. A float's numeral the decoder has written in
+%% the host's form, `1.0e400`.
 integer(Numeral) ->
     try binary_to_integer(Numeral)
     catch
-        error:system_limit -> throw(too_large)
+        error:system_limit -> too_large
     end.
 
-%% The float a numeral gives, which the decoder has written in the host's
-%% form, `1.0e400`, and which is JSON, so that the host refuses it only for
-%% its range: `too_large` there, which no JSON value is, since the decoder
-%% reads any exception of this function as a sequence that is not JSON.
 float_read(Numeral) ->
     try binary_to_float(Numeral)
     catch

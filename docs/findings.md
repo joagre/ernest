@@ -567,6 +567,8 @@ A verdict below is `made` where the session wrote it, `build` where an agent bui
 
 ### To build
 
+Built on 2026-12-13 (the log's *The Review's Builds Before 0.14.0*), but *KI 2*, which §6.9 now states as a limit.
+
 Each agent owns its files, works in a clone with the checkout's uncommitted diff applied, and is given the report's sentences. `verdicts.md` has each line's functions and tests.
 
 - **The checker** (`ern_typecheck.erl`, `ern_build.erl`, `ern_canonical.erl`): `Down(_)`'s help; the field help's `export` and `abstract`; `True`, `False`, `todo`, `Process.send` and `length`; the statement's help; the abstract alias's `export`; an alias as a namespace; the form's version 5 with Appendix H's sentence.

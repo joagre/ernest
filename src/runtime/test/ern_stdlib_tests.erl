@@ -1136,6 +1136,20 @@ optional_test() ->
     ?assertEqual({'Some', 2}, Optional(map)({'Some', 1}, fun(X) -> X + 1 end)),
     ?assertEqual('None', Optional(andThen)({'Some', 1}, fun(_) -> 'None' end)).
 
+%% report Appendix E.10, E.0 shape rule 2: `Optional.forEach` calls its
+%% function once with the value of a `Some` and answers `Unit`, and calls
+%% it not at all for `None`
+optional_for_each_test() ->
+    Optional = ern_named:functions('ern@optional'),
+    Called = fun(Value) ->
+                 put(seen, []),
+                 Seen = fun(X) -> put(seen, [X | get(seen)]), 'Unit' end,
+                 Answer = Optional(forEach)(Value, Seen),
+                 {Answer, get(seen)}
+             end,
+    ?assertEqual({'Unit', [1]}, Called({'Some', 1})),
+    ?assertEqual({'Unit', []}, Called('None')).
+
 %% report Appendix E.11
 either_test() ->
     Either = ern_named:functions('ern@either'),
@@ -1148,6 +1162,20 @@ either_test() ->
     ?assertEqual({'Left', e}, Either(andThen)({'Left', e}, fun(X) -> {'Right', X} end)),
     ?assertEqual({'Some', 1}, Either(toOptional)({'Right', 1})),
     ?assertEqual({'Left', e}, Either(fromOptional)('None', e)).
+
+%% report Appendix E.11, E.0 shape rule 2: `Either.forEach` calls its
+%% function once with the value of a `Right` and answers `Unit`, and calls
+%% it not at all for a `Left`
+either_for_each_test() ->
+    Either = ern_named:functions('ern@either'),
+    Called = fun(Value) ->
+                 put(seen, []),
+                 Seen = fun(X) -> put(seen, [X | get(seen)]), 'Unit' end,
+                 Answer = Either(forEach)(Value, Seen),
+                 {Answer, get(seen)}
+             end,
+    ?assertEqual({'Unit', [1]}, Called({'Right', 1})),
+    ?assertEqual({'Unit', []}, Called({'Left', e})).
 
 %% report Appendix E.1, §8.2: print and println write to Io's stdout,
 %% printError, printlnError and debug to its stderr, each as a message;

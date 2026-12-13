@@ -365,26 +365,32 @@ is_declaration_start(Token, _) -> lists:member(ern_lexer:symbol(Token), [fn, 'le
 %% declaration begins with that is read by its position, `type`,
 %% `export`, `abstract` or `foreign`, and a token that may follow that
 %% word in a declaration, as in `type Point`.
-is_declaration_head([{ident, _, type} | _] = Tokens) ->
-    is_type_head(Tokens);
-is_declaration_head([{ident, _, export}, Next | _]) ->
-    case Next of
-        {ident, _, Word} -> Word =/= export andalso is_declaration_word(Next);
-        _ -> lists:member(ern_lexer:symbol(Next), [fn, 'let'])
-    end;
-is_declaration_head([{ident, _, abstract}, {ident, _, type} | _]) ->
-    true;
-is_declaration_head([{ident, _, foreign}, {ident, _, type} | _]) ->
-    true;
-is_declaration_head([{ident, _, foreign}, {fn, _} | _]) ->
-    true;
+is_declaration_head([{ident, _, Word} | Rest]) ->
+    is_declaration_head(Word, Rest);
 is_declaration_head(_) ->
+    false.
+
+%% The same of the name Word before Tokens.
+is_declaration_head(type, [{typename, _, _} | _]) ->
+    true;
+is_declaration_head(type, [{ident, _, alias} | _]) ->
+    true;
+is_declaration_head(export, [{ident, _, Word} = Next | _]) ->
+    Word =/= export andalso is_declaration_word(Next);
+is_declaration_head(export, [Next | _]) ->
+    lists:member(ern_lexer:symbol(Next), [fn, 'let']);
+is_declaration_head(abstract, [{ident, _, type} | _]) ->
+    true;
+is_declaration_head(foreign, [{ident, _, type} | _]) ->
+    true;
+is_declaration_head(foreign, [{fn, _} | _]) ->
+    true;
+is_declaration_head(_, _) ->
     false.
 
 %% Appendix A's TypeDecl and AliasDecl: `type` before a type name or
 %% `alias`.
-is_type_head([{ident, _, type}, {typename, _, _} | _]) -> true;
-is_type_head([{ident, _, type}, {ident, _, alias} | _]) -> true;
+is_type_head([{ident, _, type} | Rest]) -> is_declaration_head(type, Rest);
 is_type_head(_) -> false.
 
 %%
@@ -814,13 +820,17 @@ mark_span({Line, Column, _}, {_, _, End, _}) ->
 %% function's result under `result` and of any other annotation under
 %% `plain`. Report §2.4: a `needs` is a requirement's where a member
 %% follows it, `needs a.show`, and a `receiving` a function's where a type
-%% follows it and the annotation's end after that type; either is an
-%% expression's, a body that names it, where not.
+%% name, a `#(` or a name that begins no declaration follows it, the token
+%% after it alone deciding; either is an expression's, a body that names
+%% it, where not, `= receiving(x)` among them.
 unmarked_before_body({#t_var{span = Span, name = Name},
                       [{'=', MarkPosition}, Next | Rest]} = Parsed, Marks) ->
     IsMark = case {Next, Rest} of
                  {{'=', _}, _} -> true;
-                 {{ident, _, receiving}, _} -> is_annotation_ended(type_or_none(Rest, Marks));
+                 {{ident, _, receiving}, [{typename, _, _} | _]} -> true;
+                 {{ident, _, receiving}, [{'#(', _} | _]} -> true;
+                 {{ident, _, receiving}, [{ident, _, _} = Word | _]} ->
+                     not is_declaration_word(Word);
                  {{'<-', _}, _} -> true;
                  {{ident, _, needs}, [{ident, _, _}, {'.', _} | _]} -> true;
                  _ -> false
@@ -831,20 +841,6 @@ unmarked_before_body({#t_var{span = Span, name = Name},
     end;
 unmarked_before_body(Parsed, _) ->
     Parsed.
-
-%% The type at the start of Tokens and the rest, or none where no type
-%% begins there.
-type_or_none(Tokens, Marks) ->
-    try type(Tokens, Marks)
-    catch throw:{parse_error, _} -> none
-    end.
-
-%% Whether what follows a type ends an annotation: a body's or a binding's
-%% `=`, a binding's `<-` or a requirement's `needs`.
-is_annotation_ended({_, [{'=', _} | _]}) -> true;
-is_annotation_ended({_, [{'<-', _} | _]}) -> true;
-is_annotation_ended({_, [{ident, _, needs} | _]}) -> true;
-is_annotation_ended(_) -> false.
 
 %% Report §4.5, Appendix A's Return: a result annotation is written `: T`,
 %% as a parameter's is. Marks is `result` in a foreign function and `plain`
@@ -892,9 +888,12 @@ let_declaration([{'let', Position} | Rest], Doc, Export) ->
                                   unmarked_before_body(type(AfterColon), plain);
                               _ -> {undefined, Rest1}
                           end,
-    Rest3 = case Rest2 of
-                [{'<-', ArrowPosition} | _] -> fail(ArrowPosition, "`<-` is a block form",
-                                                    "a top-level `let` uses `=`");
+    Rest3 = case {Rest2, Annotation} of
+                {[{'<-', ArrowPosition} | _], _} -> fail(ArrowPosition, "`<-` is a block form",
+                                                         "a top-level `let` uses `=`");
+                {[{'=', _} | AfterEquals], _} -> AfterEquals;
+                {[Token | _], undefined} ->
+                    expected_instead("`=`", Token, assert_help(Name, Token));
                 _ -> expect(Rest2, '=')
             end,
     {Body, Rest4} = expr(Rest3),
@@ -1168,18 +1167,24 @@ expr(Tokens, Place) ->
     {Expr, Rest}.
 
 %% `f x` where `f(x)` was meant: an operand directly after an expression,
-%% with the help it has there (report §11.5). Report §2.4: `export`,
-%% `type`, `abstract` and `foreign` after an expression end it, since no
-%% name continues one, and begin the next declaration where one may stand
-%% (declaration/2), or are refused by what stands there.
+%% with the help it has there (report §11.5). Report Appendix A, §2.1,
+%% §2.4: `export`, `type`, `abstract` and `foreign` after an expression,
+%% as the first token of their line, end it and begin the next declaration
+%% where one may stand (declaration/2), or are refused by what stands
+%% there; anywhere else they are a name, refused as `f count` is.
 refuse_juxtaposition(After, [Token | _] = Tokens) ->
-    case is_operand(Token) andalso not is_declaration_word(Token) of
-        true ->
-            fail(ern_lexer:position(Token), describe(Token) ++ " cannot follow an expression",
-                 after_expression_help(After, Tokens));
-        false ->
-            ok
+    Begins = is_declaration_word(Token) andalso is_first_of_line(Token),
+    case is_operand(Token) andalso not Begins of
+        true -> refuse_operand(After, Tokens);
+        false -> ok
     end.
+
+%% The first of Tokens, an operand, refused after the expression After
+%% holds, with the help it has there.
+-spec refuse_operand({atom(), tuple()}, [tuple()]) -> no_return().
+refuse_operand(After, [Token | _] = Tokens) ->
+    fail(ern_lexer:position(Token), describe(Token) ++ " cannot follow an expression",
+         after_expression_help(After, Tokens)).
 
 %% Report §2.4: whether Token is `export`, `type`, `abstract` or
 %% `foreign`, the words a top-level declaration begins with that are read
@@ -1839,9 +1844,31 @@ statements(Tokens, Acc) ->
                 _ ->
                     {lists:reverse([Statement | Acc]), Rest1}
             end;
-        _ ->
-            instead_after_expression("`;` or `}`", Rest, {statement, ended(Statement)})
+        [{'<-', _} = Arrow | _] ->
+            %% report §11.5, §5.5, §2.6: a `<-` after a statement binds as
+            %% `let n <- o` does, or compares with a negative number
+            fail(ern_lexer:position(Arrow), instead("expected `;` or `}`", Arrow),
+                 "`<-` binds after `let`, as `let n <- o`; write `a < -1` to compare with a"
+                 " negative number");
+        [Token | _] ->
+            case is_declaration_word(Token) of
+                true ->
+                    %% report Appendix A, §2.4: `type`, `export`, `abstract`
+                    %% or `foreign` first on its line ends an expression,
+                    %% since it begins a declaration at the top level, and
+                    %% in a block is a name, refused as `f count` is
+                    refuse_operand({statement_place(Statement), ended(Statement)}, Rest);
+                false ->
+                    instead_after_expression("`;` or `}`", Rest, {statement, ended(Statement)})
+            end
     end.
+
+%% Where the expression a statement ends in stands (after_expression_help/2):
+%% a binding's and a local function's body anywhere, and an expression as
+%% a statement.
+statement_place(#binding{}) -> other;
+statement_place(#fn_declaration{}) -> other;
+statement_place(_) -> statement.
 
 statement([{'let', Position} | Rest]) ->
     {Pattern, Rest1} = pattern(Rest),
@@ -1861,18 +1888,40 @@ statement([{'let', Position} | Rest]) ->
                             {[{'=', _} | AfterOperator], _} -> {'=', AfterOperator};
                             {[{'<-', _} | AfterOperator], _} -> {'<-', AfterOperator};
                             {[Token | _], undefined} ->
-                                expected_instead(Expected, Token, after_pattern_help(Token));
+                                expected_instead(Expected, Token,
+                                                 after_let_pattern_help(Pattern, Token));
                             {[Token | _], _} -> expected_instead(Expected, Token)
                         end,
     {Expr, Rest4} = expr(Rest3),
     spanned({#binding{span = Position, pattern = Pattern, annotation = Annotation,
                       operator = Operator, expr = Expr}, Rest4});
 statement([{fn, _}, {'(', _} | _] = Tokens) ->
-    expr(Tokens);
+    expr(Tokens, statement);
 statement([{fn, _} | _] = Tokens) ->
     fn_declaration(Tokens, undefined, false);
 statement(Tokens) ->
-    expr(Tokens).
+    expr(Tokens, statement).
+
+%% The help of Token after a block's `let` and its pattern, `let assert`'s
+%% where it has one, and otherwise the help a token has after a pattern.
+after_let_pattern_help(#p_var{name = Name}, Token) ->
+    case assert_help(Name, Token) of
+        undefined -> after_pattern_help(Token);
+        Help -> Help
+    end;
+after_let_pattern_help(_Pattern, Token) ->
+    after_pattern_help(Token).
+
+%% Report §11.5, §5.10: a type name, a `#(`, a `[` or a name after `let
+%% assert`, which another language writes for a pattern that can fail;
+%% undefined after any other name or before any other token.
+assert_help(assert, Token) ->
+    case lists:member(ern_lexer:symbol(Token), [typename, '#(', '[', ident]) of
+        true -> "use `match` for a pattern that can fail";
+        false -> undefined
+    end;
+assert_help(_Name, _Token) ->
+    undefined.
 
 %%
 %% Patterns
@@ -2420,10 +2469,9 @@ after_expression_help({named_field, _}, [{':', _} | _]) ->
 after_expression_help({constructor, #e_var{namespace = [], name = Name}}, [{':', _} | _]) ->
     field_colon_help(Name);
 after_expression_help({Place, Expr}, [{':', _}, {ident, _, _} | _] = Tokens) ->
-    %% report §4.2: Erlang's `lists:map`
-    case is_name(Expr) of
-        true -> "a module's function is written with `.`, as `List.map`";
-        false -> named_help(Place, Expr, Tokens)
+    case colon_help(Expr) of
+        undefined -> named_help(Place, Expr, Tokens);
+        Help -> Help
     end;
 after_expression_help({then, _}, [{'->', _} | _]) ->
     undefined;
@@ -2462,10 +2510,22 @@ is_less_than_after(_) -> false.
 less_or_equal_help() ->
     "less than or equal is written `<=`".
 
-%% Report §11.5: a name, a type name or a qualified name.
-is_name(#e_var{}) -> true;
-is_name(#e_constructor{base = undefined, args = none}) -> true;
-is_name(_) -> false.
+%% Report §11.5, §4.2, §4.7: the help of a `:` before a name, Erlang's
+%% `lists:map`, after a name, which may be a module of Erlang's, whose
+%% function a `foreign fn` declares, `erlang:node`; after a type name or a
+%% qualified name, a module's function alone; none after any other
+%% expression.
+colon_help(#e_var{namespace = []}) ->
+    module_function_help() ++ ", and a function of Erlang's is declared as a `foreign fn`";
+colon_help(#e_var{}) ->
+    module_function_help();
+colon_help(#e_constructor{base = undefined, args = none}) ->
+    module_function_help();
+colon_help(_) ->
+    undefined.
+
+module_function_help() ->
+    "a module's function is written with `.`, as `List.map`".
 
 %% Report §11.5: the help of the first of Tokens after Expr, which stands
 %% where Place says, by the name it follows, its expression's last operand,
@@ -2495,12 +2555,18 @@ last_operand(#e_negation{expr = Expr}) -> last_operand(Expr);
 last_operand(#e_not{expr = Expr}) -> last_operand(Expr);
 last_operand(Expr) -> Expr.
 
-%% Report §11.5, §4.8, §3.1, §5.4, §4.2, §5.2: another language's operator
-%% or word, the name `import` or `open` before a type name, which the
-%% expression's last operand before it is or the token is; then, after a
-%% clause's body, a token that may begin a pattern, first on its line,
-%% which begins the next clause without its `|` (§5.9); and any other name
-%% or literal after an expression, a call written without its parentheses.
+%% Report §11.5, §5.3, §5.5, §4.8, §3.1, §5.4, §4.2, §5.2: another
+%% language's operator or word, a name after the name `use`, the name
+%% `import` or `open` before a type name, which the expression's last
+%% operand before it is or the token is; then, after a clause's body, a
+%% token that may begin a pattern, first on its line, which begins the next
+%% clause without its `|` (§5.9); in a block, a token after a word that
+%% begins a declaration there, which the module's top level declares (§2.4);
+%% and any other name or literal after an expression, a call written
+%% without its parentheses.
+token_help(_Place, #e_var{namespace = [], name = use}, {ident, _, _}, _Rest) ->
+    "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an Either"
+    " or an Optional";
 token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'andalso'; Name =:= 'orelse' ->
     "they are written `&&` and `||`";
 token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'div'; Name =:= 'rem' ->
@@ -2513,7 +2579,18 @@ token_help(_Place, #e_var{namespace = [], name = Name}, {typename, _, _}, _Rest)
 token_help(_Place, _Expr, {ident, _, Name}, [{typename, _, _} | _])
   when Name =:= import; Name =:= open ->
     no_module_word_help(Name);
+token_help(statement, #e_var{namespace = [], name = Word}, Token, Rest) ->
+    case lists:member(Word, ?DECLARATION_WORDS) andalso is_declaration_head(Word, [Token | Rest]) of
+        true -> "a block declares a `fn` or a `let`, and `" ++ atom_to_list(Word)
+                    ++ "` stands at the module's top level";
+        false -> operand_help(statement, Token)
+    end;
 token_help(Place, _Expr, Token, _Rest) ->
+    operand_help(Place, Token).
+
+%% The help of Token after an expression at Place by the token alone: the
+%% next clause's, or a call's.
+operand_help(Place, Token) ->
     IsLaterClause = Place =:= clause_body andalso is_pattern_start(Token)
         andalso is_first_of_line(Token),
     case {IsLaterClause, is_operand(Token)} of

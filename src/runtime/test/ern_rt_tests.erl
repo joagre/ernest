@@ -633,6 +633,22 @@ watched(Tell, Name, Pid) ->
 watched_end() ->
     receive {watched_end, Name, ExitReason} -> {Name, ExitReason} after 5000 -> alive end.
 
+%% report §10, §8.5: the entry process begins its entry point holding none
+%% of what the bindings' evaluation dropped, so that a collection there
+%% frees nothing, and an entry point that waits from the start, a node's
+%% server, holds what it needs alone. A regression test: the entry process
+%% held what the evaluation dropped until it ran again
+entry_point_begins_collected_test() ->
+    Self = self(),
+    Dropping = fun() -> _ = length(lists:seq(1, 200000)), ok end,
+    ok = ern_rt:run_main(fun() ->
+                             Begun = memory_of(self()),
+                             erlang:garbage_collect(),
+                             Self ! {memory, {Begun, memory_of(self())}}
+                         end, <<"M.main">>, ern_helpers:quiet(#{init => Dropping})),
+    {Begun, Collected} = ern_waits:wait(memory),
+    ?assertEqual(Collected, Begun).
+
 %% report Appendix E.21, §10: a process's memory is the host's count with
 %% the binaries it references, in its mailbox as in its heap, each whole
 %% however small the part it uses and for each reference, and a process that

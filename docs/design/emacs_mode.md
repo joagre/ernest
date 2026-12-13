@@ -35,7 +35,7 @@ Eight tests under `editors/emacs/test/`, which `make test-emacs` runs, or `make 
 | Test | What must hold |
 | --- | --- |
 | `lint.el` | the mode byte-compiles and passes `checkdoc` without a warning |
-| `reindent.el` | every Ernest source `make format` lays out, the Makefile's `ERNEST_SOURCES`, reindents unchanged |
+| `reindent.el` | every Ernest source `make format` lays out, the Makefile's `ERNEST_SOURCES`, and the test's own cases of `ern format`'s layout that no source holds, reindent unchanged |
 | `flatten.el` | the same sources, every line outside a string or a comment moved to column zero, reindent to what they were, so no line's place depends on the indentation it has |
 | `typing.el` | the same sources, cut every 25 lines (`STEP` sets it), keep every line above the cut, but one whose place is read from what follows the cut: a comment ending the cut, and the contents of a brace in a bracket's first item, which align with the bracket's items or hug them as the code after the item's own bracket or brace says |
 | `half_typed.el` over `half_typed/` | each half-typed buffer, written to report §11.6's layout by hand, keeps its indentation, and a fresh line at its end takes the column a person expects |

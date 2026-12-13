@@ -461,6 +461,28 @@ on a line of its own where it does not fit beside them (report §11.6)."
                                    (line-beginning-position))))
           open)))))
 
+(defun ernest--head-equals-column (open)
+  "The column of the head's `=' this line opens with, or nil.
+A line opening with a lone `=' after a line whose code ends in a `//'
+comment, where the construct that line belongs to inside OPEN begins
+with a head whose `=' is not yet written, a declaration's, a local
+function's, a `let''s or a lambda's, holds the head's `=', which `ern
+format' puts in the column the head began in (report §11.6)."
+  (save-excursion
+    (back-to-indentation)
+    (when (and (looking-at-p "=\\(?:[^=]\\|$\\)")
+               (ernest--previous-code-line)
+               (save-excursion
+                 (goto-char (ernest--code-line-end))
+                 (skip-chars-forward " \t")
+                 (looking-at-p "//")))
+      (let ((end (ernest--code-line-end)))
+        (ernest--climb open)
+        (back-to-indentation)
+        (when (and (looking-at-p ernest--declaration-re)
+                   (not (ernest--head-ended-p (point) end)))
+          (ernest--anchor-base nil open))))))
+
 (defun ernest--operator-line-p ()
   "Whether this line opens with an operator that carries the line above on.
 A `receiving' carries a signature on only after a type, and is a name
@@ -841,6 +863,9 @@ regexps here match it whatever `case-fold-search' the user has."
           (or (ernest--matching-if-base (or open (ernest--declaration-start))
                                         (car state) word)
               (ernest--content-column open))))
+       ;; a head's `=' on a line of its own after the head's line comment,
+       ;; in the column the head began in
+       ((ernest--head-equals-column open))
        ;; a head's result type on a line of its own, a step in from where
        ;; the head began
        ((let ((head (ernest--result-open)))

@@ -501,7 +501,8 @@ fn written(place : Place, entering : Entering) : Either(List(String), Unit) = {
     finished(Kept(=place, =name, =stood, =renames),
              changed,
              lines,
-             "installed \{name} \{version} as \{installedAt}")
+             "installed \{name} \{version} as \{installedAt}",
+             ["\{name} \{version} is installed; ern install writes its pages"])
 }
 
 // The entries with `entry` in place of one of its name, or after them
@@ -590,17 +591,20 @@ fn renamed(from : Path, to : Path) : Either(String, Unit) =
 // Report §11.9: what follows the job's change, `changed`, once made: the
 // packages built; where the build passes, what was kept aside removed, the
 // manual pages written, and each page at the package's namespace, or under
-// it, whose module the installation does not hold removed, a page refused
-// leaving the package as the build left it, and, under `--verbose`, the
-// line `said`; and where the change or the build fails, the change undone
-// (`putBack`), with the change's refusal, the build's refusals, or the
-// last lines `lines` makes of the packages that did not build and of what
-// each package's manifest names, said after the build's errors, which the
-// host writes as they come.
+// it, whose module the installation does not hold removed, and, under
+// `--verbose`, the line `said`; a page refused leaves the package as the
+// build left it, the pages to remove removed and `said` said all the same,
+// and after the refusal the lines `stands`, which say what stands; and
+// where the change or the build fails, the change undone (`putBack`), with
+// the change's refusal, the build's refusals, or the last lines `lines`
+// makes of the packages that did not build and of what each package's
+// manifest names, said after the build's errors, which the host writes as
+// they come.
 fn finished(kept : Kept,
             changed : Either(String, Unit),
             lines : (List(String), Uses) -> List(String),
-            said : String) : Either(List(String), Unit) =
+            said : String,
+            stands : List(String)) : Either(List(String), Unit) =
     match changed {
         Left(refusal) ->
             Left(refusal :: putBack(kept))
@@ -609,10 +613,13 @@ fn finished(kept : Kept,
                 Passed -> {
                     let _ <- asList(Unpack.Rules.leftoversRemoved(kept.place.lib, kept.name));
                     let pages = manualPages([], []);
-                    let _ <- manualsWritten(pages);
-                    let _ <- manualsRemoved(namespaceOf(kept.name), pages);
+                    let unwritten = refusalsOf(manualsWritten(pages));
+                    let unremoved = refusalsOf(manualsRemoved(namespaceOf(kept.name), pages));
                     sayVerbose(said);
-                    Right(Unit)
+                    match unwritten <> unremoved {
+                        [] -> Right(Unit)
+                      | refusals -> Left(refusals <> stands)
+                    }
                 }
               | Refused(refusals) ->
                     Left(refusals <> putBack(kept))
@@ -621,6 +628,13 @@ fn finished(kept : Kept,
                     Left(unput <> lines(broken, uses))
                 }
             }
+    }
+
+// The refusals of a step, none where it was made.
+fn refusalsOf(step : Either(List(String), Unit)) : List(String) =
+    match step {
+        Left(refusals) -> refusals
+      | Right(_) -> []
     }
 
 // Report §11.9: the job's change undone, so that the installation's package
@@ -721,7 +735,8 @@ fn uninstalled(name : String) : Either(List(String), Unit) = {
     finished(Kept(=place, =name, =stood, renames = []),
              changed,
              lines,
-             "uninstalled \{name} \{entry.version}")
+             "uninstalled \{name} \{entry.version}",
+             ["\{name} \{entry.version} is uninstalled; ern install writes the pages"])
 }
 
 //

@@ -1660,7 +1660,7 @@ The lines are the same at OTP-29.1.2 and at master (c81e92f). Master's line numb
 
 ## 27. The destructive update pass appends in place to a literal binary
 
-Filed 2026-11-22 as [erlang/otp#12267](https://github.com/erlang/otp/issues/12267). Found on 2026-11-20 by `make test-typed`; the log's *A Literal Binary Grown in Place*. Ernest no longer meets it: the emitter compiles every module with `no_ssa_opt_destructive_update`, and the code's comment at `ern_compile:compiled/2` says why. Closed on 2026-12-09, the pass turned off in every release since 27: OTP 29.2, released that day, holds the fix (its compiler note OTP-20589, CVE-2026-133560). The option, and the half of `literal_grown_in_place_test` that fails where the fix runs it, go once Ernest requires 29.2.
+Filed 2026-11-22 as [erlang/otp#12267](https://github.com/erlang/otp/issues/12267). Found on 2026-11-20 by `make test-typed`; the log's *A Literal Binary Grown in Place*. Ernest no longer meets it: the emitter compiles every module with `no_ssa_opt_destructive_update`, and the code's comment at `ern_compile:compiled/2` says why. Closed on 2026-12-09, the pass turned off in every release since 27: OTP 29.2, released that day, holds the fix (its compiler note OTP-20589, CVE-2026-133560). The option goes once Ernest requires 29.2; `literal_grown_in_place_test` asks the host whether its pass runs, and passes on 29.1 and 29.2.
 
 **Title:** Segfault: an append rewritten to `private_append` on a literal `<<>>` taken from a literal tuple
 

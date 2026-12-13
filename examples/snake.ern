@@ -128,10 +128,8 @@ fn steering(id : Int, game : Address(GameMsg)) : Unit receiving Terminal.Event =
         Terminal.Escape or Terminal.Interrupt ->
             send(game, Played(Leave(id)))
       | event -> {
-            match directionOf(event) {
-                Some(direction) -> send(game, Played(Turn(=id, =direction)))
-              | None -> Unit
-            };
+            Optional.forEach(directionOf(event),
+                             fn(direction) = send(game, Played(Turn(=id, =direction))));
             steering(id, game)
         }
     }

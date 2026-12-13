@@ -32,16 +32,12 @@ of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 The release review ran over `eef1ef4e` on 2026-12-12 (the log's *The Release Review Before
 0.14.0, Its Readers and Its Plain Lines*). Its `3` lines and its felt `4` lines are decided
 (the log's *The Review's Lines Before 0.14.0, Decided* and the six entries after it), and
-the report's sentences for them are written and read cold. What is left, in order:
+built (the log's *The Review's Builds Before 0.14.0*). What is left, in order:
 
-1. The builds of `docs/findings.md`'s *To build*, by agents, one for each owner's files, in
-   clones, each given the report's sentences. The session then makes the catalog's entries
-   and `CHANGES.md`'s lines, removes the known issues' two mended lines, and runs
-   `make test-full`.
-2. The round's cold reading over the review's diff, from `eef1ef4e`, of the report, the
+1. The round's cold reading over the review's diff, from `eef1ef4e`, of the report, the
    guide, the tour and `README.md` (`docs/reviews/release.md`'s *The round*).
-3. Item 269 below.
-4. The release's steps, and `docs/findings.md` removed once every line is done.
+2. Item 269 below.
+3. The release's steps, and `docs/findings.md` removed once every line is done.
 
 ---
 

@@ -582,6 +582,41 @@ nested_clauses_test() ->
            "      | B -> 2",
            "    })"]).
 
+%% report §11.6, Appendix A, §2.1: each declaration begins a line of its
+%% own, so `type`, `export`, `abstract` or `foreign` after an expression is
+%% the first token of its line, where it begins a declaration, however the
+%% source placed it
+declaration_words_begin_their_lines_test() ->
+    laid_as(["fn f() =",
+             "    x",
+             "",
+             "export fn g() =",
+             "    1",
+             "",
+             "fn h() =",
+             "    y",
+             "",
+             "type T = A",
+             "",
+             "let z = h",
+             "",
+             "abstract type S = S(Int)",
+             "",
+             "let w = z /* c */",
+             "",
+             "foreign type Pid",
+             "",
+             "let v = w",
+             "",
+             "export type alias A = Int"],
+            ["fn f() = x",
+             "export fn g() = 1 fn h() = y",
+             "type T = A let z = h",
+             "  abstract type S = S(Int)",
+             "let w = z /* c */",
+             "foreign type Pid let v = w",
+             "    export type alias A = Int"]).
+
 %% report §2.4, §11.6: `type`, `export`, `abstract`, `foreign` and
 %% `receiving` are laid out at their places as the words they are there,
 %% and as names everywhere else

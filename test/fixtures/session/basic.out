@@ -74,6 +74,7 @@ timing off
   | ^
 > the session declares no nosuchname
 > Optional.andThen(optional : Optional(a), f : (a) -> Optional(b) receiving e) : Optional(b) receiving e
+Optional.forEach(optional : Optional(a), f : (a) -> Unit receiving e) : Unit receiving e
 Optional.isNone(optional : Optional(a)) : Bool
 Optional.isSome(optional : Optional(a)) : Bool
 Optional.map(optional : Optional(a), f : (a) -> b receiving e) : Optional(b) receiving e

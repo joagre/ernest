@@ -20,6 +20,8 @@ A fill's namespace that names nothing is refused where every field is given besi
 
 `Regex.replace` takes the text it writes at every match, and `Regex.replace(text, pattern, fn(found) = ...)` is refused, `the argument does not fit Regex.replace: expected String, found (a) -> String`. Written `Regex.replaceWith`, the call builds as before.
 
+`type`, `export`, `abstract` or `foreign` after an expression on the expression's line is refused, `fn g() : Int = 2 type U = B` with `` the name `type` cannot follow an expression ``, where it began the next declaration. On a line of its own, as `ern format` writes it, the declaration builds as before.
+
 What changed:
 
 ### The language and the report
@@ -49,12 +51,16 @@ What changed:
 - A function value foreign code gave, given back to it and called with an argument that does not match, named in the cause by the host's name for it, `an argument of erlang:abs/1 from foreign code does not match Int`, where it was named by a binding that held it or one equal to it, `Main.given`, and otherwise by the boundary's wrapper: §8.4.
 - A watcher that calls the process it watches and reads a `Restarted` after the answer unable to tell which run answered, and the answer sent before any restart it has not read of where no `Restarted` waits: §6.9.
 - A restart ending each listener, socket, open file and running program its process opened during the run that ends and gave to no other process, the new run beginning once each has ended, so that a server listens on its port again in the function that runs again, where each lived on with no address that reached it: §6.9, Appendix E.17, E.18, E.23.
+- `type`, `export`, `abstract` or `foreign` after an expression beginning a declaration only as the first token of its line at a module's top level, and refused as a name after an expression anywhere else, `let y = f export` as `let y = f count` is: §2.1, Appendix A.
+- `abstract` before an alias derived by Appendix A, which §11.5 refuses: Appendix A.
+- The form's version 5, every definition's hash moving with it, since `==` at a type whose parameter no field holds changed what a definition hashes to: Appendix H.
+- The report stating what the code does in nine more places: the checker reporting the first error of each definition, a wait in `Peer.find`, `Peer.spawn` or `Peer.utilization` waited out at an asked restart, a `Process` read where it crosses the boundary, two values `Foreign.term` took compared as the runtime's terms, `Fs.setMode` setting the file's times, `Test.reaches` answering at its first ask whatever its time, `Regex.replaceWith` faulting before `f` is first called, the packages `ern install` names after a failed build, and a read made in a monitor's wrap or an adapted address's function lost where its recipient restarts while it waits: §4.4, §6.9, §8.4, §11.5, §11.9, Appendix E.17, E.24, G.13.
 - The report's toolchain in three files by concept, `runtime.md` holding §10, §12 and Appendices C and H, `shell.md` the shell's parts of §11.2, and `toolchain.md` the rest of §11, no section's number changed: §10, §11, §12.
 
 ### The toolchain and the shell
 
 - A refusal that names a type whose parameter stands in no value position, of `..` or of an operator on it, written where the compiler failed: §11.5.
-- `ern install` writing the manual page of each module of the installed packages into the installation's `share/man/man3`, where `man Ernest.Epx` finds it, `ern uninstall` and `make uninstall` removing a package's pages: §11.9.
+- `ern install` writing the manual page of each module of the installed packages into the installation's `share/man/man3`, where `man Ernest.Epx` finds it, `ern uninstall` and `make uninstall` removing a package's pages, and a page the job cannot write refused after the package's line with `ern install: epx 0.3.0 is installed; ern install writes its pages`, or `ern uninstall: epx 0.3.0 is uninstalled; ern install writes the pages`: §11.9.
 - A module found nowhere with no namespace near refused once in a module or an input at the prompt, at its first use, where it was refused at each use: §11.5.
 - Three refusals and the help of `--config-dir` naming the flag where they said a node, `; a node started with --config-dir reads every module of its load path`, `a node started with --config-dir needs pidfd_open`, `--attach needs --config-dir, which lists the peer it names`, and `the run's key and peers`: §8.7, §11.2, §11.7, §12.5.
 - Each job that reads the root package's manifest, `ern unpack`, `ern doc`, `ern run`, `ern test` and `ern shell` with `ern build`, refusing an `ern` of a release earlier than the manifest's `ernest` with that line alone, `ern unpack: package.conf: written for ern from 0.15.0, and this is ern 0.14.0`, where `ern build` alone refused it, after the manifest's other refusals: §11.9.
@@ -67,7 +73,7 @@ What changed:
 - A type with no constructor named as a value or as a pattern refused as an unknown constructor with a help, ``Quiet is a type with no constructor; a type of one value is declared `type Quiet = Quiet` `` for the module's or the session's, and `Never is a type with no constructor, and has no value` for any other: §3.5, §11.5.
 - The help for two types of a recursive group that take different numbers of parameters writing ``declare `type Forest(a) = ...` ``, where it wrote ``declare `type Forest(a)` ``, which now declares a type of its own: §3.9.
 - A printed type writing an alias as its expansion, in a diagnostic, at the prompt and in `ern doc`, and an alias's own declaration whole there, `type alias Pair(a) = #(a, a)`: §11.2, §11.4, §11.5.
-- The refusals of an alias, each at its place: one that names itself, `the alias Tree names itself`, a parameter its body does not name, `abstract` on one, `derives` after its body, a member of one, and one named as a value, each with the help that writes the fix: §11.5.
+- The refusals of an alias, each at its place: one that names itself, `the alias Tree names itself`, a parameter its body does not name, `abstract` on one, `derives` after its body, a member of one, one named as a value, and one as a qualified name's first segment or a fill's namespace, `Money is an alias, which is no namespace`, each with the help that writes the fix, ``write `Int.toString` ``: §11.5.
 - A private alias, a private type that no exported declaration names, and that type's constructor, named by a dependent or at the prompt, refused as private, `Plain.Mat3 is an alias Plain keeps private`, where the type and the constructor were unknown: §11.5.
 - The help of a private `foreign type` that another module or the prompt names, or a field selected of a value of one, writing `` `export foreign type Handle` in Plain exports it ``, where it wrote `` `export type Handle` ``, which declares a type with no constructor: §11.5.
 - The help of a constructor named as a type, `type Word = String`, writing the alias and the wrapper, and its rename naming `an alias` for an alias: §3.1.
@@ -81,7 +87,7 @@ What changed:
 - `ern unpack`, and `ern install` of an archive, writing a member whose own name begins with a dot, `ebin/.gitignore`, where `ern install dir` passes it over, said by the report: §11.9.
 - `ern unpack`, and `ern install` of an archive, unpacking an archive whose directory's name begins with `/` before one of its files, where the job faulted in the host's `erl_tar`: §11.9.
 - `ern install` and `ern uninstall` leaving a current package's build and manual pages as they stand, where each run gave every installed package's `.erc` files the current second and wrote their pages again: §11.4, §11.9.
-- `ern run`, `ern test` and `ern shell` given a file, started outside any package, ending the refusal of a module found nowhere with what they read and `--package-dir` with the directory above the file that holds `package.conf`, `; started outside any package, ern run read the installation's package, and --package-dir app reads the one app/build/app.erc stands in`, the directory written as a word a shell reads back: §11.2, §11.7.
+- `ern run`, `ern test` and `ern shell` given a file, and `ern test` given a directory, started outside any package, ending the refusal of a module found nowhere with what they read and `--package-dir` with the directory above the file that holds `package.conf`, `; started outside any package, ern run read the installation's package, and --package-dir app reads the one app/build/app.erc stands in`, the directory written as a word a shell reads back: §11.2, §11.7.
 - A `:load` or a `:reload` that comes while another session's runs, and a session's start or end beside one, going on as that one ends, in the order they came, where each waited up to 8 s more: §11.2.
 - A fill's namespace resolved where every field is given beside it, so that `..Nope` is refused as a module found nowhere and `..Main.Rank` in `main.ern` as the module's own type written qualified, and at the prompt a module not loaded with the help ``:load Geo puts it in scope``: §4.2, §5.6.
 - `ern test` writing its count and running its doc examples where a fault an initializer's wrap leaves stands in its entry process as the tests end, the fault counted outside a case, where it ended at the fault's line: §11.2.
@@ -97,9 +103,19 @@ What changed:
 - `ern test`'s entry process named `the tests of Ini` in a fault's line, a kill's line and a `Down`'s site, where it was `Ini.$tests`: §11.2.
 - An attach that no connection answers saying `ern shell: the peer foo is unreachable, or refused this node's key`, since a peer that refuses the shell's key is answered as one nothing answers: §11.2.
 - `ern install` and `ern uninstall` refusing an installation on a file system mounted read-only with the host's reason alone, `ern install: /usr/local/lib/ernest/build/package: read-only file system`, where they said `permission denied` and who may write there: §11.9.
-- A number past the host's range in `ernest.conf` or `package.conf`, `1e400`, refused as `holds a number too large for the host to read`, where it was `is not JSON`: §11.9, §12.5.
+- A number past the host's range in `ernest.conf` or `package.conf`, `1e400`, refused as `holds a number too large for the host to read`, where it was `is not JSON`, the manifest held to its `ernest` all the same: §11.9, §12.5.
 - A path that holds a character the job escapes, a tab among them, written into no help's command, the help or its clause left out, where the command held the escape inside its quotes, `ern config --config-dir 'tab\x09x' makes it`: §11.7.
 - A function that receives, given where the module's own annotation of a parameter, a constructor's field, a `let` or a result fixed one that receives nothing, refused with the help that writes that annotation to take it, ``help: `f : (Int) -> Int receiving e` and `: Int receiving e` in twice's declaration let it take a function that receives``, where it had no help: §11.5.
+- `ern unpack`, and `ern install` of an archive, unpacking no member under the archive's `build`, which `ern build` writes from `src`, so that a compiled module or a `.beam` an archive carried there no longer runs in place of the source or hides another package's module: §11.9.
+- A type of the session that `:reload` compiles again staying abstract or not, and deriving `equality` or not, as the session last declared it, where it took its first declaration's again: §11.2.
+- `:load counter.ern`, `:load net/http_client` and `:load Counter.ern` refused with the help that writes the `:load` of the module whose source stands there, `` `:load Counter` loads counter.ern``: §11.2.
+- Helps for habits of other languages, each where there was none or one that misled: `True` and `False` ``a Bool is written `true` or `false` ``, `todo` ``a fault is written `fault("...")` ``, `Process.send` ``a send is written `send(address, message)` ``, `List.length` ``List has no length: `List.size` counts``, `erlang:node()` naming the `foreign fn` that declares a function of Erlang's, `let assert` ``use `match` for a pattern that can fail``, a name after `use` writing a callback as a lambda, and a `<-` after a block's statement writing `let n <- o`: §11.5.
+- `type`, `export`, `abstract` or `foreign` beginning a declaration in a block refused with the help ``a block declares a `fn` or a `let`, and `type` stands at the module's top level``, where it had the help for a call: §11.5.
+- `Down(_)` refused with the help ``write `Down()` to match any Down``, where the help wrote every field by name: §5.10.
+- A statement whose type has no constructor refused with the help ``a function that never returns has a type variable for its result, `: a`, as `fault` has``, where its help discarded a value: §11.5.
+- The help for `abstract` on an alias the module keeps private writing `` `export abstract type Mat3 = Mat3(...)` ``, where it wrote a private abstract type, which is refused: §11.5.
+- The entry process collecting once before the entry point, so that a node's server that waits from the start holds about 2.9 KB, where it held what the bindings' evaluation dropped, up to 115 KB: `guide/deployment.md`, §5.
+- The Emacs mode putting a head's `=` that follows the head's line comment in the head's column, as `ern format` does: §11.6.
 
 ### The library
 
@@ -111,12 +127,13 @@ What changed:
 - `Tcp.listen`, `listenTls`, `connect` and `connectTls` answering `Left(Invalid)` for a link-local IPv6 address, `fe80::1`, before a socket's process starts, where each answered by the host system's own refusal, `connectTls` with `Left(Other(text))`: Appendix E.18.
 - A connection a listener's accept takes as a kill, a fault or its owner's death ends the listener closed, where its socket lived on with no address that reached it: Appendix E.18.
 - `Markdown.parse` reading an emphasis mark beside a tab as text, so that the tab is kept, where the mark opened emphasis that lost it: Appendix G.2.
-- `Code.load` and the shell's `:load` failing where a fault stands in the evaluator once every binding has its value, as the last binding's fault, where they answered `Right(Unit)`: Appendix E.28.
+- `Code.load` and the shell's `:load` failing where a fault stands in the evaluator once every binding has its value, as the last binding's fault, where they answered `Right(Unit)`, and a fault that comes to the evaluator once the load has answered ending it, reported at the site of the last binding evaluated, where it stood in its mailbox: Appendix E.28.
 - A subscription to faults or to the program's end made in an adapted address's function ending with the process kept for the address, where its target is on another node: §6.5, Appendix E.21, E.23.
 - A spawn or a compute that calls a foreign function whose module the peer's host refused to load answering `NotLoaded("the module p_other, which Main.other calls, is here and the host refused it")`, and the peer's line saying so, where both said the module is not here: §8.7, Appendix E.1.
 - `Test.reaches`, a wait until the statuses of processes pass a check, asked again only once the host stops running one of them, and `Test.ends`, a wait until a process has ended and each `Down` of its end has been placed, the caller `Calling` while either waits; `Test.until` gone: Appendix E.21, E.24, §12.9.
 - A socket that ends while the host holds its bytes sending them by at most two processes, which wait on the host: `close` answers as the host comes to hold none, where it answered at the socket's next look up to a second later, and over TLS the far end reads the record that ends the connection and the close straight after the last byte, where it read them at that look: Appendix E.18.
 - `Regex.replace(text, pattern, new)` writing `new` at every match as it stands, as `String.replace` writes its own, and the function of the match `Regex.replaceWith(text, pattern, f)`, where `replace` took the function: Appendix G.13.
+- `Optional.forEach(optional, f)` and `Either.forEach(either, f)`, `f` called for its effect on the value of a `Some` or a `Right`, and not at all for `None` or a `Left`: Appendix E.0, E.10, E.11.
 
 ### The guides
 

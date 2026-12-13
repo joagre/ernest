@@ -1339,7 +1339,7 @@ module_root(File) ->
 tree_tests([], _Options, _Say, _ErrorDevice, _Node) ->
     [];
 tree_tests([File | Files], Options, Say, ErrorDevice, Node) ->
-    {Namespace, LoadPath, Loaded} = program(File, Options, Say, none),
+    {Namespace, LoadPath, Loaded} = program(File, Options, Say, "test"),
     %% report §11.2: a module's doc examples are cases as its tests are
     {Examples, _} = Cases = examples(Namespace, LoadPath, Loaded, Say),
     case erlang:function_exported(ern_namespace:erlang_module(Namespace), '$tests', 0)
@@ -1871,10 +1871,9 @@ given_file(File) ->
 
 %% The module of a `.erc` that is a regular file, its load path, and every
 %% module loaded for it: the file's own dependencies first (report §11.2,
-%% §4.2), each said by Say as it is read (--verbose). Job is the job the
-%% command line named the file to, and none for a file a directory's tests
-%% found, whose refusal of a module found nowhere names no package above
-%% it (packageless_job/3).
+%% §4.2), each said by Say as it is read (--verbose). Job is the job that
+%% runs the file, which a refusal of a module found nowhere names
+%% (packageless_job/3).
 program(File, Options, Say, Job) ->
     filename:extension(File) =:= ".erc" orelse ern_job:fail(not_compiled(File)),
     Absolute = ern_job:absolute(File),
@@ -2809,14 +2808,11 @@ nowhere_ending(program, Unread, Path, LoadPath) ->
         NotBuilt -> NotBuilt
     end.
 
-%% Report §11.2, §11.9: the job Job and the file File it was given where
-%% the job read no root package of its own, the installation's aside, so
-%% that it was started outside any package and given no `--package-dir`,
-%% which gives one (root_package/3); none otherwise, and for a file a
-%% directory's tests found, since only a file the command line names is
-%% looked above.
-packageless_job(none, _File, _Options) ->
-    none;
+%% Report §11.2, §11.9: the job Job and the file File it runs, one a
+%% directory's tests found among them, where the job read no root package
+%% of its own, the installation's aside, so that it was started outside
+%% any package and given no `--package-dir`, which gives one
+%% (root_package/3); none otherwise.
 packageless_job(Job, File, Options) ->
     case lists:keymember(root_package, 1, Options) of
         true -> none;

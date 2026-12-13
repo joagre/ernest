@@ -686,3 +686,15 @@ let cutCharacter =
                                true,
                                Some(Match(text = "a", groups = []))))
               })
+
+// report Appendix G.13: a fault of `replaceWith` comes before `f` is first
+// called, though the match it cuts follows a whole one: `\C` matches `a`
+// whole and then one byte of `é`, and an `f` that ran would fault with its
+// own cause
+let replaceWithFaultsFirst =
+    Test.Case(name = "a fault of replaceWith comes before the function is first called",
+              run = fn() = {
+                  let replaced =
+                      fn() = replaceWith("a\u{e9}", written(`\C`), fn(_) = fault("f ran"));
+                  Test.faults(replaced, "the pattern matched part of a character")
+              })

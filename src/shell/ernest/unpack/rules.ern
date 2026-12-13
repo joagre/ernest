@@ -55,11 +55,11 @@ export let fileMs = 5000
 /// named by `named` in each refusal, its members as the host lists them,
 /// each held to its kind and its name, a line for each that breaks a rule,
 /// in the archive's order, a member of a kind the host does not know passed
-/// over; then the archive held to its `package.conf`, its `VERSION`, which
-/// says `version`, and the `.beam` refusals its own `ebin` gives. `whose`
-/// says whose version `version` is, `the entry for leaf` or `its name`. An
-/// archive the host cannot read is refused with the host's reason, and none
-/// is given.
+/// over, and none under the package's `build` unpacked; then the archive
+/// held to its `package.conf`, its `VERSION`, which says `version`, and the
+/// `.beam` refusals its own `ebin` gives. `whose` says whose version
+/// `version` is, `the entry for leaf` or `its name`. An archive the host
+/// cannot read is refused with the host's reason, and none is given.
 export fn judged(named : String,
                  bytes : Bytes,
                  name : String,
@@ -130,14 +130,17 @@ fn memberRefusals(member : Member, directory : String) : List(String) = {
     kind <> name
 }
 
-// A member of its kind and of its name as what it unpacks, by its segments
-// under the archive's directory; a file may be run where its member's mode
-// lets its owner run it.
+// Report §11.9: a member of its kind and of its name as what it unpacks,
+// by its segments under the archive's directory, and nothing of the
+// directory's `build` or under it, which `ern build` writes from `src`; a
+// file may be run where its member's mode lets its owner run it.
 fn unpackedMember(member : Member,
                   bytes : Optional(Bytes),
                   directory : String) : Optional(Unpacked) =
     match #(member.kind, bytes, segments(member.name)) {
         #(_, _, named) when List.contains(named, "..") ->
+            None
+      | #(_, _, _ :: "build" :: _) ->
             None
       | #(Directory, _, first :: rest) when first == directory ->
             Some(Made(segments = rest))

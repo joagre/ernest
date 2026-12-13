@@ -3847,6 +3847,24 @@ statement_is_unit_test() ->
     %% a statement whose type is still open is settled at Unit
     ?assertEqual(ok, ok("fn f() : Int = { fault(\"later\"); 1 }")).
 
+%% report §11.5, §3.5, §5.2: a statement whose type has no constructor, the
+%% module's own or the prelude's Never, has in place of the help that
+%% discards a value the help that writes a function that never returns
+%% with a type variable for its result; such a function so written passes
+no_constructor_statement_test() ->
+    Never = "a function that never returns has a type variable for its result, `: a`, as"
+            " `fault` has",
+    ?assertEqual({"this statement's value is discarded: expected Unit, found Quiet", Never},
+                 refusal_and_help("type Quiet\nfn stop() : Quiet = fault(\"x\")\n"
+                                  "fn f() : Int = { stop(); 1 }\n")),
+    ?assertEqual({"this statement's value is discarded: expected Unit, found Never", Never},
+                 refusal_and_help("fn stop() : Never = fault(\"x\")\n"
+                                  "fn f() : Int = { stop(); 1 }\n")),
+    ?assertEqual({"this statement's value is discarded: expected Unit, found Int",
+                  "`let _ = ...` discards it on purpose"},
+                 refusal_and_help("fn f() : Int = { 2; 1 }\n")),
+    ?assertEqual(ok, ok("fn stop() : a = fault(\"x\")\nfn f() : Int = { stop(); 1 }\n")).
+
 %% report §5.4
 local_fn_forward_reference_test() ->
     %% a is generalized only after b, which it references, is checked
@@ -5315,6 +5333,20 @@ named_fields_named_test() ->
                  refusal_and_help(Point ++ "fn f() : Point = Point(1)")),
     ?assertEqual({"Point has named fields", Help},
                  refusal_and_help(Point ++ "fn f(q : Point) : Int = match q { Point(a) -> a }")).
+
+%% report §5.10: a `Down(_)`, a constructor with named fields matched by one
+%% `_`, has the help of a bare `Down`, which writes `Down()`, the
+%% prelude's and the module's own alike. A regression test: the help wrote
+%% the fields by name, as for `Down(p)`
+named_fields_wildcard_test() ->
+    ?assertEqual({"Down has named fields", "write `Down()` to match any Down"},
+                 refusal_and_help("fn f(d : Down) : Int = match d { Down(_) -> 1 }")),
+    ?assertEqual({"Alive has named fields", "write `Alive()` to match any Alive"},
+                 refusal_and_help("type Msg = Alive(from : Int) | Quit\n"
+                                  "fn f(m : Msg) : Int = match m { Alive(_) -> 1 | Quit -> 0 }")),
+    ?assertEqual({"Alive has named fields", "write `Alive(from = ...)`"},
+                 refusal_and_help("type Msg = Alive(from : Int) | Quit\n"
+                                  "fn f(m : Msg) : Int = match m { Alive(a) -> a | Quit -> 0 }")).
 
 %% report §5.10: a constructor pattern that holds more than one pattern
 %% naming no field is refused at the pattern, by the constructor's fields:
@@ -8661,22 +8693,56 @@ fill_namespace_resolved_test() ->
 %% report §3.12, §5.6, §11.5: an alias is no namespace, so a fill's
 %% namespace that names one, the module's or another module's, is refused
 %% at the namespace, whether every field is given beside it or one is
-%% filled from it, the module's own alias named plain and another's whole.
-%% A regression test: the first built, filling nothing, and the second was
-%% refused as a namespace that lacks the field
+%% filled from it, the module's own alias named plain and another's whole,
+%% with the help that writes the expansion in its place where the expansion
+%% is a type's name alone, and none otherwise. A regression test: the first
+%% built, filling nothing, and the second was refused as a namespace that
+%% lacks the field
 alias_is_no_namespace_test() ->
     Ops = "type Ops = Ops(compare : (Int, Int) -> Ordering, toString : (Int) -> String)\n",
     Given = fun(Namespace) ->
                 "fn f() : Ops = Ops(.." ++ Namespace ++ ", =compare, toString = Int.toString)\n"
             end,
     Ints = "type alias Ints = Int\n",
-    ?assertMatch({error, [#diagnostic{span = {3, 22, _}, help = undefined,
+    ?assertMatch({error, [#diagnostic{span = {3, 22, _}, help = "write `..Int`",
                                       message = "Ints is an alias, which is no namespace"}]},
                  check(Ints ++ Ops ++ Given("Ints"))),
-    ?assertEqual({"Ints is an alias, which is no namespace", undefined},
+    ?assertEqual({"Ints is an alias, which is no namespace", "write `..Int`"},
                  refusal_and_help(Ints ++ Ops ++ "fn f() : Ops = Ops(..Ints)\n")),
-    ?assertEqual("A.Ints is an alias, which is no namespace",
-                 imported("export type alias Ints = Int\n", Ops ++ Given("A.Ints"))).
+    ?assertEqual({"A.Ints is an alias, which is no namespace", "write `..Int`"},
+                 refusal_and_help_against([checked_interface(['A'], "export type alias Ints ="
+                                                                    " Int\n")],
+                                          Ops ++ Given("A.Ints"))),
+    ?assertEqual({"Many is an alias, which is no namespace", undefined},
+                 refusal_and_help("type alias Many = List(Int)\n" ++ Ops ++ Given("Many"))).
+
+%% report §3.12, §4.2, §11.5: an alias as the first segment of a qualified
+%% name is no namespace, and is refused at the name, a value's, a type's or
+%% a constructor's, with the help that writes the expansion in its place
+%% where the expansion is a type's name alone, an alias's expansion through
+%% another among them, and none otherwise; the module's own namespace and a
+%% module whose interface was given are namespaces, whatever alias the
+%% module declares. A regression test: the build refused it as a module
+%% found nowhere
+alias_is_no_qualifier_test() ->
+    Money = "type alias Money = Int\n",
+    ?assertMatch({error, [#diagnostic{span = {2, 28, {2, 42}}, help = "write `Int.toString`",
+                                      message = "Money is an alias, which is no namespace"}]},
+                 check(Money ++ "fn f(m : Money) : String = Money.toString(m)\n")),
+    ?assertEqual({"Money is an alias, which is no namespace", "write `Int.Nope`"},
+                 refusal_and_help(Money ++ "fn f(m : Money.Nope) : Int = 1\n")),
+    ?assertEqual({"Deep is an alias, which is no namespace", "write `Float.toString`"},
+                 refusal_and_help("type alias Deep = Cents\ntype alias Cents = Float\n"
+                                  "fn f() : String = Deep.toString(1.0)\n")),
+    ?assertEqual({"Pair is an alias, which is no namespace", undefined},
+                 refusal_and_help("type alias Pair = #(Int, Int)\n"
+                                  "fn f() : String = Pair.toString(1)\n")),
+    ?assertEqual({"unknown name A.nope", undefined},
+                 refusal_and_help_against([checked_interface(['A'], "export fn size(n : Int) :"
+                                                                    " Int = n\n")],
+                                          "type alias A = Int\nfn f() : Int = A.nope(1)\n")),
+    ?assertMatch({error, [#diagnostic{message = "unknown name M.nope"}]},
+                 check("type alias M = Int\nfn f() : Int = M.nope(1)\n")).
 
 %% report §5.6, §4.5: a fill takes no member, so a field whose name in the
 %% namespace names one, as `Int.compare` and `Coin.compare` written in an
@@ -9347,6 +9413,60 @@ show_named_test() ->
     ?assertEqual(ok, ok("fn show(n : Int) : String = Int.toString(n)\n"
                         "fn f(n : Int) : String = show(n)\n")).
 
+%% report §11.5, §3.1: an unknown constructor `True` or `False`,
+%% unqualified, has the help that writes a Bool, in place of any other, as
+%% a value and as a pattern; a module's own `True` is a constructor
+true_and_false_test() ->
+    Bool = "a Bool is written `true` or `false`",
+    ?assertEqual({"unknown constructor True", Bool},
+                 refusal_and_help("fn f() : String = if True then \"a\" else \"b\"\n")),
+    ?assertEqual({"unknown constructor False", Bool}, refusal_and_help("fn f() : Bool = False\n")),
+    ?assertEqual({"unknown constructor True", Bool},
+                 refusal_and_help("fn f(b : Bool) : Int = match b { True -> 1 | _ -> 0 }\n")),
+    ?assertEqual(ok, ok("type Answer = True | False | Unknown\nfn f() : Answer = True\n")).
+
+%% report §11.5, §7.3: an unknown name `todo`, unqualified, has the help
+%% that writes a fault, in place of any other
+todo_test() ->
+    Fault = "a fault is written `fault(\"...\")`",
+    ?assertEqual({"unknown name todo", Fault}, refusal_and_help("fn f(x : Int) : Int = todo\n")),
+    ?assertEqual({"unknown name todo", Fault},
+                 refusal_and_help("fn f(x : Int) : Int = todo(\"later\")\n")).
+
+%% report §11.5, §6.2: an unknown name `Process.send` or `process.send` has
+%% the help that writes a send, in place of any other
+a_send_named_test() ->
+    Send = "a send is written `send(address, message)`",
+    ?assertEqual({"unknown name Process.send", Send},
+                 refusal_and_help("fn f() : Unit = Process.send(self(), 1)\n")),
+    ?assertEqual({"unknown name process", Send},
+                 refusal_and_help("fn f() : Unit = process.send(self(), 1)\n")).
+
+%% report §11.5, Appendix E.0's shape rule 2: an unknown name `length`
+%% under a namespace that exports `size` has the help that names `size`, in
+%% place of any other, the namespace as the source writes it, the standard
+%% library's and another module's alike; a namespace without `size` has no
+%% such help
+length_named_test() ->
+    ?assertEqual({"unknown name List.length", "List has no length: `List.size` counts"},
+                 refusal_and_help("fn f() : Int = List.length([1, 2])\n")),
+    ?assertEqual({"unknown name Set.length", "Set has no length: `Set.size` counts"},
+                 refusal_and_help("fn f() : Int = Set.length(Set.fromList([1]))\n")),
+    Bag = "export fn size(n : Int) : Int = n\n",
+    ?assertEqual({"unknown name A.length", "A has no length: `A.size` counts"},
+                 refusal_and_help_against([checked_interface(['A'], Bag)],
+                                          "fn f() : Int = A.length(1)\n")),
+    ?assertEqual({"unknown name A.length", undefined},
+                 refusal_and_help_against([checked_interface(['A'], "export fn count(n : Int) :"
+                                                                    " Int = n\n")],
+                                          "fn f() : Int = A.length(1)\n")).
+
+%% The interface of the module Namespace of Text, as a dependent reads it
+%% from the `.erc` (report §11.1).
+checked_interface(Namespace, Text) ->
+    {ok, _, Interface, _} = ern_typecheck:check_string(Namespace, Text),
+    ern_interface:written(Interface).
+
 %% report §11.5, §6.6: a call of a `Reply` with one argument has the help
 %% that writes `answer`, the callee and the argument as written; one with
 %% none has none
@@ -9829,6 +9949,30 @@ a_function_that_receives_given_a_field_test() ->
                  element(2, refusal_and_help(?WAITING ++ "type Shape(a) = Circle(Float)"
                                              " | Custom((a) -> Int)\n"
                                              "fn go() : Shape(Int) = Custom(waiting)\n"))).
+
+%% report §11.5: the help for a field of a constructor of the module's
+%% own type writes the type's declaration with its own `export` and
+%% `abstract`. A regression test: the help wrote `type` alone, which an
+%% exported function that answers the type then refused
+a_function_that_receives_given_a_declared_field_test() ->
+    Helped = fun(Namespace, Words) ->
+                 {error, Diagnostics} =
+                     ern_typecheck:check_string(Namespace,
+                                                ?WAITING ++ Words ++ "type Handler ="
+                                                " Handler(run : (Int) -> Int)\n"
+                                                "fn go() : Handler = Handler(run = waiting)\n"),
+                 [Help] = [Help || #diagnostic{message = "the field run" ++ _, help = Help}
+                                       <- Diagnostics],
+                 Help
+             end,
+    Help = fun(Words) ->
+               "`" ++ Words ++ "type Handler(e) = Handler(run : (Int) -> Int receiving e)` lets"
+                   " it hold a function that receives"
+           end,
+    ?assertEqual(Help("export abstract "), Helped(['M'], "export abstract ")),
+    ?assertEqual(Help("export "), Helped(['M'], "export ")),
+    ?assertEqual(Help("abstract "), Helped(['M'], "abstract ")),
+    ?assertEqual(Help(""), Helped(['M'], "")).
 
 %% report §11.5, §5.6: a field an update reaches through a path has the
 %% help a field given plainly has
@@ -10860,15 +11004,24 @@ alias_arity_test() ->
                  refusal("type alias Pair(a) = #(a, a)\nfn f(x : Pair(Int, Int)) : Int = 1\n")).
 
 %% report §3.12, §4.4, §11.5: `abstract` on an alias is refused at the
-%% word, its help writing the type that hides what it holds; `derives`
-%% after an alias's body is refused by the parser (ern_parser_tests)
+%% word, its help writing the type that hides what it holds, exported
+%% whether the alias is or not, and at the prompt without `export`;
+%% `derives` after an alias's body is refused by the parser
+%% (ern_parser_tests). A regression test: the help for an alias the module
+%% keeps private wrote no `export`, and the type it wrote was refused as an
+%% abstract type that hides its constructors from no module
 abstract_alias_test() ->
-    ?assertMatch({error, [#diagnostic{message = "Mat3 is an alias, which has no constructor for"
-                                                " `abstract` to hide",
+    Refused = "Mat3 is an alias, which has no constructor for `abstract` to hide",
+    Help = "a type that hides what it holds has a constructor,"
+           " `export abstract type Mat3 = Mat3(...)`",
+    ?assertMatch({error, [#diagnostic{message = Refused, help = Help, span = {1, 8, {1, 16}}}]},
+                 check("export abstract type alias Mat3 = Int\n")),
+    ?assertMatch({error, [#diagnostic{message = Refused, help = Help, span = {1, 1, {1, 9}}}]},
+                 check("abstract type alias Mat3 = Int\n")),
+    ?assertMatch({error, [#diagnostic{message = Refused,
                                       help = "a type that hides what it holds has a constructor,"
-                                             " `export abstract type Mat3 = Mat3(...)`",
-                                      span = {1, 8, {1, 16}}}]},
-                 check("export abstract type alias Mat3 = Int\n")).
+                                             " `abstract type Mat3 = Mat3(...)`"}]},
+                 ern_typecheck:check_string(['$Input1'], "abstract type alias Mat3 = Int\n")).
 
 %% report §3.12, §4.5, §11.5: an alias has no member: one declared on it is
 %% refused at its declared name, with the help that declares it on the type

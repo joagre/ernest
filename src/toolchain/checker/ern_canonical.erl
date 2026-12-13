@@ -53,7 +53,7 @@
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("checker/include/ern_canonical.hrl").
 
--define(FORM_VERSION, 4).
+-define(FORM_VERSION, 5).
 -define(CHUNK, <<"ErnC">>).
 %% Appendix H: the form of the prelude's type Never.
 -define(NEVER_FORM, {applied, {named, ['Never']}, []}).

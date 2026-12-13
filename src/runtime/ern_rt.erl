@@ -5506,6 +5506,11 @@ entry_outcome(EntryPoint, Site, Options, Launch) ->
                 %% the entry point's own site (§6.9)
                 initializing(Site),
                 Carrier(),
+                %% report §10, §8.5: what the bindings' evaluation dropped,
+                %% collected once before the entry point, which a process
+                %% that waits from the start, a node's server, would hold
+                %% until it runs again
+                erlang:garbage_collect(),
                 EntryPoint()
             end,
     EntryProcess = spawn_with_monitors(Entry, Site,
@@ -5952,8 +5957,10 @@ resumed(Settled) -> Settled.
 %% that stands in its mailbox, an initializer's wrap's among them, is met
 %% before it answers, as a process meets one as its function returns
 %% (met_at_return/0), and fails the load as a binding's fault does, at the
-%% site of the last binding it evaluated. One that comes later, while it
-%% lives on for what it owns, is not met (evaluated_lives/1).
+%% site of the last binding it evaluated. Once it has answered, its row is
+%% expected no more (load_answered/0), so that a fault that comes later,
+%% while it lives on for what it owns, ends it as a fault ends any process,
+%% met at its wait (evaluated_lives/1), and is reported at that site.
 evaluator(Units, Site, Caller, Ref, Sink, Watchers, Beginning) ->
     Evaluation = fun() ->
                      Sink =:= none orelse screen(erlang:self(), Sink),
@@ -5971,13 +5978,23 @@ evaluator(Units, Site, Caller, Ref, Sink, Watchers, Beginning) ->
                                end,
                      Caller ! {Ref, Outcome},
                      case Outcome of
-                         {evaluated, true} -> evaluated_lives(#{});
+                         {evaluated, true} -> load_answered(), evaluated_lives(#{});
+                         {evaluated, false} -> load_answered(), ended;
                          _ -> ended
                      end
                  end,
     spawn_with_monitors(Evaluation, Site,
                         [{Watcher, #monitor{wrap = {raw, Tag}}} || {Watcher, Tag} <- Watchers],
                         evaluator).
+
+%% Report §6.9, Appendix E.28: the evaluator's row no longer expected once
+%% its load has answered, so that the reaper reports a later fault of it as
+%% any process's (died/2). The table is gone once the program has ended.
+load_answered() ->
+    _ = try ets:update_element(?PROCESSES, erlang:self(), {#process_row.expected, false})
+        catch error:badarg -> false
+        end,
+    ok.
 
 %% The caller's wait for its evaluator, the monitor of one that lives on
 %% ended (unwatched/2).
@@ -6080,7 +6097,8 @@ kept_alive_by(Pid) ->
 %% listener, a socket, a running program, an open file or a proxy's, and
 %% ends then as one that owned nothing ends; one that owns a table lives
 %% until the program's end or until it is killed, since nothing tells a
-%% table's end.
+%% table's end. Report §6.9, Appendix E.28: a fault that comes to it while
+%% it lives on ends it, met at either wait as at a receive.
 %%
 %% Watched holds a monitor of each process it has owned, by its reference.
 %% At each end among them, and as one tells it it is spent, it reads what
@@ -6100,10 +6118,12 @@ evaluated_lives(Watched) ->
                 {'DOWN', MonitorRef, process, _, _} when is_map_key(MonitorRef, Watching) ->
                     evaluated_lives(maps:remove(MonitorRef, Watching));
                 {spent, _} ->
-                    evaluated_lives(Watching)
+                    evaluated_lives(Watching);
+                {'$ern_fault', Standing} ->
+                    throw(Standing)
             end;
         _ ->
-            receive after infinity -> ended end
+            receive {'$ern_fault', Standing} -> throw(Standing) end
     end.
 
 %% Watched, with a monitor of each of Owned it does not watch yet.

@@ -287,9 +287,9 @@ $ ern shell --config-dir ops --attach b
 the peer b connected
 Ernest 0.14.0, session 1. :help for help.
 > :processes
-Counter.serve receiving, 3120 bytes
+Counter.serve receiving, 2904 bytes
 > List.map(Process.live(), Process.status)
-[Some(Process.Status(site = "Counter.serve", queued = 0, activity = Process.Receiving, memory = 3120))] : List(Optional(Process.Status))
+[Some(Process.Status(site = "Counter.serve", queued = 0, activity = Process.Receiving, memory = 2904))] : List(Optional(Process.Status))
 > Peer.peers()
 ["a", "ops"] : List(String)
 > :browse Counter
@@ -299,7 +299,7 @@ Counter.serve() : Unit receiving Counter.CounterMsg
 
 `ops` says `the peer b connected` as the shell dials, and `b` says `the peer ops connected`. The shell prints each value with its type. `Peer.peers()` answers from `b`'s configuration. At the prompt, a binding of the program has the value it has on `b`, just as a function of the program called there runs on `b`.
 
-**The processes.** `:processes` lists the live processes of `b`, each by its spawn site, what it does and the bytes it holds, a figure that differs from run to run. What it does is `running`, `receiving`, `calling` or `suspended`; here the counter waits for a message, and a process in `Clock.sleep` is `receiving` too (report Appendix E.21). After `calling`, the listing gives the callee's site, or the peer the callee is on, then `without limit` where no time ends the wait, and the seconds the caller has waited. After the processes, a line names each cycle of calls that wait without limit (report §11.2).
+**The processes.** `:processes` lists the live processes of `b`, each by its spawn site, what it does and the bytes it holds, a figure that differs from build to build. What it does is `running`, `receiving`, `calling` or `suspended`; here the counter waits for a message, and a process in `Clock.sleep` is `receiving` too (report Appendix E.21). After `calling`, the listing gives the callee's site, or the peer the callee is on, then `without limit` where no time ends the wait, and the seconds the caller has waited. After the processes, a line names each cycle of calls that wait without limit (report §11.2).
 
 A process is `running` while the host works in it. When `b` lets code go, the host works for a moment in every process of `b`, so a process that waits can show `running` once. A process at work is `running` in listing after listing. A process that the host has paused is `suspended`, and so is a process whose `send` waits for a peer that takes no more (report §8.7, Appendix E.21).
 
@@ -465,7 +465,7 @@ $ ern shell --config-dir ops --attach b
 the peer b connected
 Ernest 0.14.0, session 1. :help for help.
 > :processes
-Counter.serve receiving, 3120 bytes
+Counter.serve receiving, 2904 bytes
 ```
 
 `b` says `the peer ops connected` as the shell dials it. `:processes` lists the counter by its site, the entry point that `--main` named. The counter waits for a message. Leave the shell attached.

@@ -25,9 +25,12 @@
 
 -define(PROGRAMS, 1000).
 
-%% The grammar as the generator reads it: each rule's expression by name,
-%% the fewest tokens each nonterminal derives, and §2.4's reserved words.
--record(grammar, {rules, shortest, reserved}).
+%% The grammar as the generator reads it: the rules in Appendix A's order,
+%% which the generator walks, since the host walks a map of atoms in the
+%% order it made the atoms, and a seed would name a run in one host's
+%% history alone; each rule's expression by name; the fewest tokens each
+%% nonterminal derives; and §2.4's reserved words.
+-record(grammar, {rules, by_name, shortest, reserved}).
 
 %% A program being derived: its tokens so far, last first, how many, how
 %% many it may have before every choice takes its shortest branch, the
@@ -112,8 +115,8 @@ start() ->
            end,
     rand:seed(exsss, Seed),
     Rules = ern_grammar:rules(),
-    {Seed, #grammar{rules = maps:from_list(Rules), shortest = shortest(Rules),
-                    reserved = ern_grammar:reserved()}}.
+    {Seed, #grammar{rules = Rules, by_name = maps:from_list(Rules),
+                    shortest = shortest(Rules), reserved = ern_grammar:reserved()}}.
 
 %% What a failure names: the seed that makes it again, the program's
 %% number, its text, and what went wrong.
@@ -226,7 +229,7 @@ steered([Choice | Rest], Number, Grammar, Coverage, Acc) ->
 derive({terminal, Terminal}, _, Grammar, Derivation) ->
     emit(token(Terminal, Grammar), Derivation);
 derive({nonterminal, Name}, _, Grammar, Derivation) ->
-    derive(maps:get(Name, Grammar#grammar.rules), {Name, []}, Grammar, Derivation);
+    derive(maps:get(Name, Grammar#grammar.by_name), {Name, []}, Grammar, Derivation);
 derive({sequence, Items}, Point, Grammar, Derivation) ->
     Steered = nearest(Items, Point, Derivation),
     lists:foldl(fun({Index, Item}, Acc) when Index =:= Steered ->
@@ -341,7 +344,7 @@ distance(Expression, {Rule, Path}, {{TargetRule, TargetPath}, _}, Distances) ->
 %% How many rules each nonterminal is from the target's rule, to their
 %% fixed point; `infinity` where none leads there.
 distances({{TargetRule, _}, _}, Grammar) ->
-    Rules = maps:to_list(Grammar#grammar.rules),
+    Rules = Grammar#grammar.rules,
     Distance = fun(Name, Expression, Distances) when Name =/= TargetRule ->
                        lists:min([infinity | [further(maps:get(Inner, Distances))
                                               || Inner <- ern_grammar:nonterminals(Expression)]]);
@@ -364,7 +367,7 @@ pick(Options) ->
 %% a choice, an optional part taken and left, a repetition run no times,
 %% once and more.
 choices(Grammar) ->
-    Rules = maps:to_list(Grammar#grammar.rules),
+    Rules = Grammar#grammar.rules,
     lists:append([choices(Expression, {Name, []}) || {Name, Expression} <- Rules]).
 
 choices({sequence, Items}, Point) ->
@@ -448,24 +451,29 @@ spellings(interpolation) ->
      "\"\\{_x}\x{e9}\""].
 
 %% The tokens as source text, whitespace between each two: mostly a
-%% space, sometimes a line break, a blank line or a tab, and no line break
-%% after a `.`, since the token after a `.` stands on its line (report
-%% Appendix A, §11.5).
+%% space, sometimes a line break, a blank line or a tab; no line break
+%% after a `.`, since the token after a `.` stands on its line, and a line
+%% break before `type`, `abstract`, `foreign` and `export`, which after an
+%% expression begin a declaration only as the first token of their line
+%% (report Appendix A, §11.5).
 text(Tokens) ->
     Texts = [Text || {_, Text} <- Tokens],
     Before = [none | Texts],
-    unicode:characters_to_binary(lists:join(" ", [[gap(Previous), Text]
+    unicode:characters_to_binary(lists:join(" ", [[gap(Previous, Text), Text]
                                                   || {Previous, Text}
                                                          <- lists:zip(lists:droplast(Before),
                                                                       Texts)])).
 
-gap(".") ->
+gap(".", _) ->
     case gap() of
         "\t" -> "\t";
         _ -> ""
     end;
-gap(_) ->
-    gap().
+gap(_, Text) ->
+    case lists:member(Text, ["type", "abstract", "foreign", "export"]) of
+        true -> line_break();
+        false -> gap()
+    end.
 
 gap() ->
     case rand:uniform(100) of
@@ -473,6 +481,13 @@ gap() ->
         Roll when Roll =< 93 -> "\n";
         Roll when Roll =< 96 -> "\n\n";
         Roll when Roll =< 98 -> "\t";
+        _ -> "\r\n"
+    end.
+
+line_break() ->
+    case rand:uniform(100) of
+        Roll when Roll =< 85 -> "\n";
+        Roll when Roll =< 95 -> "\n\n";
         _ -> "\r\n"
     end.
 

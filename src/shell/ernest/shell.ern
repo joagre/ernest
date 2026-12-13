@@ -274,10 +274,7 @@ export fn main() : Unit receiving ShellMsg = {
 /// name`: on the shell's own node, its local half, which spawns the session
 /// on the peer and serves it until it ends (report §11.2).
 export fn attach() : Unit receiving LocalMsg =
-    match attachTo() {
-        Some(name) -> localHalf(Attaching(name))
-      | None -> Unit
-    }
+    Optional.forEach(attachTo(), fn(name) = localHalf(Attaching(name)))
 
 // What the root of an attached session's chain is told: the session's end
 // (report §11.2).
@@ -2319,10 +2316,7 @@ fn joinSession(serving : Serving,
 fn served(serving : Serving) : Unit receiving LocalMsg =
     receive {
         Pressed(event) -> {
-            match serving.keys {
-                Some(keys) -> send(keys, event)
-              | None -> Unit
-            };
+            Optional.forEach(serving.keys, fn(keys) = send(keys, event));
             served(serving)
         }
       | Write(=text, =ending) -> {
@@ -2357,10 +2351,7 @@ fn served(serving : Serving) : Unit receiving LocalMsg =
             served(serving)
         }
       | ReadLine(=lines) -> {
-            match serving.lines {
-                Some(reader) -> send(reader, NextLine(=lines))
-              | None -> Unit
-            };
+            Optional.forEach(serving.lines, fn(reader) = send(reader, NextLine(=lines)));
             served(serving)
         }
       | Read(=path, =reply) -> {

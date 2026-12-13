@@ -3594,7 +3594,49 @@ load_named(#session{source_hashes = SourceHashes} = Session, Text) ->
                     refusal_kept(Name, module_loaded(Session, Name, Namespace))
             end;
         {error, Refusal} ->
-            {'Left', <<Refusal/binary, "\n">>}
+            {'Left', <<Refusal/binary, (file_help(Session, Text))/binary, "\n">>}
+    end.
+
+%% Report §11.2: text that names a module's file under the source root, its
+%% name or its path, with `.ern` or without, or the module's name with
+%% `.ern`, where its source stands there, is helped with the `:load` that
+%% loads it, `` `:load Counter` loads counter.ern``, which follows the
+%% refusal as a command's help does.
+file_help(#session{source_root = SourceRoot} = Session, Text) ->
+    case module_file(binary_to_list(Text)) of
+        {ok, Segments, Path} ->
+            case is_source(Session, filename:join(SourceRoot, Path ++ ".ern")) of
+                true ->
+                    unicode:characters_to_binary(["; `:load ", lists:join(".", Segments),
+                                                  "` loads ", Path, ".ern"]);
+                false ->
+                    <<>>
+            end;
+        none ->
+            <<>>
+    end.
+
+%% The module a file's name or path names, `counter` or `net/http_client`,
+%% with `.ern` or without, or a module's name with `.ern`, `Net.HttpClient.ern`:
+%% its segments and its file's path without `.ern`; none for any other text.
+module_file(Given) ->
+    {Stem, Suffixed} = case lists:suffix(".ern", Given) of
+                           true -> {lists:sublist(Given, length(Given) - length(".ern")), true};
+                           false -> {Given, false}
+                       end,
+    Components = string:split(Stem, "/", all),
+    Segments = string:split(Stem, ".", all),
+    case lists:all(fun ern_namespace:is_component/1, Components) of
+        true ->
+            {ok, [Segment || Component <- Components,
+                             {ok, Segment} <- [ern_namespace:segment(Component)]], Stem};
+        false when Suffixed ->
+            case lists:all(fun is_segment/1, Segments) of
+                true -> {ok, Segments, ern_namespace:path(Segments)};
+                false -> none
+            end;
+        false ->
+            none
     end.
 
 %% Report §11.2: a module whose `:load` was refused is named so by the
@@ -5022,7 +5064,8 @@ new_version(#session{interfaces = Interfaces, beams = Beams, units = Units} = Se
                                      printed_name = PrintedName},
                 Chunk),
     Others = [Other || #interface{namespace = Found} = Other <- Interfaces, Found =/= Namespace],
-    {Own, Again} = redeclared(Compiled, Others),
+    Flagged = as_last_declared(Compiled, latest_interface(Namespace, Interfaces)),
+    {Own, Again} = redeclared(Flagged, Others),
     After = Session#session{interfaces = [case Found of
                                               Namespace -> Own;
                                               _ -> Held
@@ -5033,6 +5076,25 @@ new_version(#session{interfaces = Interfaces, beams = Beams, units = Units} = Se
     {Versioned, Moved} = versioned(Session, After, [Namespace]),
     named_versions(PrintedName, Moved),
     {Versioned, ern_interface:identities(Compiled), Moved}.
+
+%% Report §11.2: a type compiled again stays abstract or not, and deriving
+%% `equality` or not, as the session last declared it: as the record the
+%% session holds of it, which a later declaration of its hash rewrote
+%% (retyped/2), and not as its input's own text, which that later
+%% declaration did not change.
+as_last_declared(#interface{types = Types} = Compiled, #interface{types = Held}) ->
+    Compiled#interface{
+      types = #{QualifiedName => case Held of
+                                     #{QualifiedName := #type_info{abstract = Abstract,
+                                                                   derives = Derives}} ->
+                                         TypeInfo#type_info{abstract = Abstract,
+                                                            derives = Derives};
+                                     _ ->
+                                         TypeInfo
+                                 end
+                || QualifiedName := TypeInfo <- Types}};
+as_last_declared(Compiled, none) ->
+    Compiled.
 
 %% Report §11.2: each previous version a declaring input's new version made
 %% of its types named as the input prints, with the version's number,

@@ -855,9 +855,9 @@ float_written(Real) ->
 %% report Appendix E.10, E.11: the sum types' operations, and the two
 %% conversions between them
 optional_and_either_laws_test_() ->
-    laws([{"Optional: isSome, isNone, withDefault, map, andThen", fun optional/1,
+    laws([{"Optional: isSome, isNone, withDefault, map, andThen, forEach", fun optional/1,
            fun optional_operations/1},
-          {"Either: isLeft, isRight, withDefault, map, mapLeft, andThen", fun either/1,
+          {"Either: isLeft, isRight, withDefault, map, mapLeft, andThen, forEach", fun either/1,
            fun either_operations/1},
           {"toOptional of fromOptional", fun optional/1, fun either_from_optional/1}]).
 
@@ -869,7 +869,9 @@ optional_operations({Value, Default}) ->
     Optional(isSome)(Value) =:= Some andalso Optional(isNone)(Value) =:= not Some
         andalso Optional(withDefault)(Value, Default) =:= on_some(Value, fun(X) -> X end, Default)
         andalso Optional(map)(Value, Double) =:= on_some(Value, fun(X) -> {'Some', Double(X)} end)
-        andalso Optional(andThen)(Value, Step) =:= on_some(Value, Step).
+        andalso Optional(andThen)(Value, Step) =:= on_some(Value, Step)
+        andalso met(fun(Visit) -> Optional(forEach)(Value, Visit) end)
+                    =:= on_some(Value, fun(X) -> [X] end, []).
 
 either_operations({{Tag, Held} = Value, Default}) ->
     Either = ern_named:functions('ern@either'),
@@ -886,7 +888,9 @@ either_operations({{Tag, Held} = Value, Default}) ->
         andalso Either(withDefault)(Value, Default) =:= Withheld
         andalso Either(map)(Value, Next) =:= OnRight({Tag, Next(Held)})
         andalso Either(mapLeft)(Value, Next) =:= OnLeft({Tag, Next(Held)})
-        andalso Either(andThen)(Value, Then) =:= OnRight(Then(Held)).
+        andalso Either(andThen)(Value, Then) =:= OnRight(Then(Held))
+        andalso met(fun(Visit) -> Either(forEach)(Value, Visit) end)
+                    =:= [Held || Right].
 
 either_from_optional({Value, Cause}) ->
     Either = ern_named:functions('ern@either'),

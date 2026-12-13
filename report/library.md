@@ -557,6 +557,7 @@ Optional.isNone : (Optional(a)) -> Bool
 Optional.withDefault : (Optional(a), a) -> a
 Optional.map : (Optional(a), (a) -> b receiving e) -> Optional(b) receiving e
 Optional.andThen : (Optional(a), (a) -> Optional(b) receiving e) -> Optional(b) receiving e
+Optional.forEach : (Optional(a), (a) -> Unit receiving e) -> Unit receiving e
 ```
 
 ### Appendix E.11. `either.ern` (namespace `Either`)
@@ -570,6 +571,7 @@ Either.withDefault : (Either(e, a), a) -> a
 Either.map : (Either(e, a), (a) -> b receiving x) -> Either(e, b) receiving x
 Either.mapLeft : (Either(e, a), (e) -> b receiving x) -> Either(b, a) receiving x
 Either.andThen : (Either(e, a), (a) -> Either(e, b) receiving x) -> Either(e, b) receiving x
+Either.forEach : (Either(e, a), (a) -> Unit receiving x) -> Unit receiving x
 Either.toOptional : (Either(e, a)) -> Optional(a)
 Either.fromOptional : (Optional(a), e) -> Either(e, a)
 ```
@@ -1261,7 +1263,7 @@ A module it depends on whose file is such a file answers `Left(Invalid)` as the 
 
 `load` evaluates the bindings of the module and of those it depends on that have no value on the node, in §8.5's order, each as a body of mailbox type `Never`, as `ern run` evaluates a program's before `main`, in a process of the runtime's own, its *evaluator*, while the calling process waits. A fault that stands in the evaluator's mailbox once every binding has its value (§6.3) fails the load as a fault of the last binding evaluated does (below).
 
-The evaluator ends once every binding has its value, unless a binding opened what it owns, a listener, a socket, a running program, an open file, a table or a process started to end with it (Appendix D, E.17, E.18, E.21, E.23). It then lives on until each process it owns has ended, a program's once it has exited and a socket's once its connection has closed counting as ended, one it gave away counted until its end, until the program's end where it has owned a table, or until it is killed, as the entry process lives through a program (§8.5). A fault that comes to it once the load has answered ends it as a fault ends any process (§6.9), and is reported at the binding's site.
+The evaluator ends once every binding has its value, unless a binding opened what it owns, a listener, a socket, a running program, an open file, a table or a process started to end with it (Appendix D, E.17, E.18, E.21, E.23). It then lives on until each process it owns has ended, a program's once it has exited and a socket's once its connection has closed counting as ended, one it gave away counted until its end, until the program's end where it has owned a table, or until it is killed, as the entry process lives through a program (§8.5). A fault that comes to it once the load has answered ends it as a fault ends any process (§6.9), and is reported at the site of the last binding evaluated.
 
 `Process.current()` in a binding the evaluator evaluates is the evaluator, as it is the entry process in a binding `ern run` evaluates (Appendix E.21), and the evaluator's site is the binding it evaluates, as the entry process's is (§8.5). A shell's load evaluates in an evaluator the same way (§11.2), and `live` leaves every evaluator out (Appendix E.21).
 

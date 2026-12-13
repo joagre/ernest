@@ -243,9 +243,12 @@ words_read_by_position_run_test() ->
 %% emitter turns the pass off. A regression test; the shape is the one
 %% `make test-typed` found, reduced. The compiled module is read before it
 %% runs, so that a module with the defect fails the test and does not end
-%% the test's host. It also holds that the host's pass still appends in
-%% place where the module makes no writable binary, so that it fails, and
-%% says the workaround can go, once an OTP with the fix runs it
+%% the test's host.
+%%
+%% Where the host's pass runs, the test also holds that it still appends in
+%% place where the module makes no writable binary, so that an OTP whose
+%% pass no longer meets the defect fails it, and says the workaround can
+%% go. OTP 29.2 runs no such pass, and the test holds there
 literal_grown_in_place_test() ->
     Text = "type Box = Box(item : String)\n"
            "\n"
@@ -257,7 +260,7 @@ literal_grown_in_place_test() ->
     {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Text),
     {ok, _, Faulty} = compile:noenv_forms(ern_compile:forms(['M'], Typed, Env), [return_errors]),
     {beam_file, _, _, _, _, Functions} = beam_disasm:file(Faulty),
-    ?assertMatch([_ | _], appends_in_place(Faulty)),
+    ?assertEqual(host_appends_in_place(), appends_in_place(Faulty) =/= []),
     ?assertNot(lists:member(bs_init_writable,
                             lists:append([Code || {function, _, _, _, Code} <- Functions]))),
     {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
@@ -271,6 +274,23 @@ appends_in_place(Beam) ->
     [Instruction || {function, _, _, _, Code} <- Functions,
                     {bs_create_bin, _, _, _, _, _, {list, [{atom, private_append} | _]}}
                         = Instruction <- Code].
+
+%% Whether the host's compiler runs its destructive update pass: a loop
+%% that grows its accumulator from "", compiled without the emitter's
+%% option, appends in place where the pass runs, and not on OTP 29.2,
+%% which runs none.
+host_appends_in_place() ->
+    Text = "fn joined(list : List(String), acc : String) : String =\n"
+           "    match list {\n"
+           "        [] -> acc\n"
+           "      | head :: rest -> joined(rest, acc <> head)\n"
+           "    }\n"
+           "\n"
+           "export fn main() : Unit =\n"
+           "    Io.println(joined([\"a\", \"b\"], \"\"))\n",
+    {ok, Typed, _, Env} = ern_typecheck:check_string(['M'], Text),
+    {ok, _, Beam} = compile:noenv_forms(ern_compile:forms(['M'], Typed, Env), [return_errors]),
+    appends_in_place(Beam) =/= [].
 
 %% report §8.6, Appendix E.0 rule 1: a function the standard library is
 %% given runs as Ernest code, not as foreign code, so that a deadlock in it

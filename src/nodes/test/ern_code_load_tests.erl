@@ -40,11 +40,14 @@ ran(File, Options) ->
 
 %% What a run of the program at File printed and what it said on its error
 %% device, an I/O server of the test's own (ern_helpers:device/0); the
-%% run's status is 0.
+%% run's status is 0. Options come before the file on the command line.
 ran_said(File) ->
+    ran_said(File, []).
+
+ran_said(File, Options) ->
     Device = ern_helpers:device(),
     Before = ern_helpers:captured_output(),
-    ?assertEqual(0, ern_cli:ern(["run", File], Device)),
+    ?assertEqual(0, ern_cli:ern(["run"] ++ Options ++ [File], Device)),
     {since(Before), ern_helpers:device_bytes(Device)}.
 
 %% What EUnit has captured since it had captured Before.
@@ -544,6 +547,63 @@ load_fault_standing_test() ->
     built(Dir, "main.ern"),
     Refused = <<"Left(Io.Other(\"Plug.Standing.later:3 faulted: standing\"))">>,
     ?assertEqual([Refused, Refused], ran(filename:rootname(Main) ++ ".erc")).
+
+%% Appendix E.28, report §6.9: a fault that comes to the evaluator once the
+%% load has answered, while it lives on for the file a binding opened, from
+%% that binding's monitor's wrap, ends it as a fault ends any process: a
+%% monitor of it is told the fault, and the fault is reported at the
+%% binding's site. The process the wrap's monitor watches ends once the
+%% load has answered, when the program sends it a message. A regression
+%% test, written with the code: the fault stood in the evaluator's mailbox,
+%% said nowhere, and the program's wait for the evaluator's end was a
+%% deadlock
+load_fault_after_the_answer_test() ->
+    Dir = tmp(),
+    Lib = filename:join(Dir, "lib"),
+    write(Lib, "plug/registry.ern",
+          "export type Msg =\n"
+          "    Told(evaluator : Process, trigger : Address(Unit))\n"
+          "  | Get(Reply(#(Process, Address(Unit))))\n\n"
+          "fn waiting() : Unit receiving Msg =\n"
+          "    receive {\n"
+          "        Told(=evaluator, =trigger) -> holding(evaluator, trigger)\n"
+          "    }\n\n"
+          "fn holding(evaluator : Process, trigger : Address(Unit)) : Unit receiving Msg =\n"
+          "    receive {\n"
+          "        Get(reply) -> {\n"
+          "            answer(reply, #(evaluator, trigger));\n"
+          "            holding(evaluator, trigger)\n"
+          "        }\n"
+          "    }\n\n"
+          "export let holder : Address(Msg) = spawn(waiting)\n"),
+    write(Lib, "plug/late.ern",
+          "let told : Unit = {\n"
+          "    let _ = Fs.open(Path(\"" ++ Lib ++ "/plug/late.ern\"), 1000);\n"
+          "    let trigger = spawn(fn() : Unit receiving Unit = receive { _ -> Unit });\n"
+          "    monitor(Process.fromAddress(trigger), fn(_) = fault(\"late\"));\n"
+          "    send(Registry.holder, Registry.Told(evaluator = Process.current(), =trigger))\n"
+          "}\n"),
+    built(Lib, "plug/registry.ern"),
+    built(Lib, "plug/late.ern"),
+    Main = write(Dir, "main.ern",
+                 "type Msg = Ended(Down)\n\n"
+                 "export fn main() : Unit receiving Msg = {\n"
+                 "    Io.println(Io.show(Code.load(Path(\"" ++ Lib ++ "/plug/late.erc\"))));\n"
+                 "    match Address.callForever(Plug.Registry.holder, Plug.Registry.Get) {\n"
+                 "        #(evaluator, trigger) -> {\n"
+                 "            monitor(evaluator, Ended);\n"
+                 "            send(trigger, Unit);\n"
+                 "            receive {\n"
+                 "                Ended(down) -> Io.println(Io.show(down.reason))\n"
+                 "            }\n"
+                 "        }\n"
+                 "    }\n"
+                 "}\n"),
+    ?assertEqual(0, ern_cli:ern(["build", "--source-root", Dir, "--load-path", Lib, Main])),
+    {Output, Said} = ran_said(filename:rootname(Main) ++ ".erc", ["--load-path", Lib]),
+    ?assertEqual({<<"Right(Unit)\nFault(\"late\")\n">>,
+                  <<"the process of Plug.Late.told:1 faulted: late\n    Plug.Late.told:4\n">>},
+                 {Output, Said}).
 
 %% Appendix E.28, report §3.1, §7.4, §8.5: a binding that meets the float
 %% fault in a load's evaluation answers it as §8.5 reports it, with the
