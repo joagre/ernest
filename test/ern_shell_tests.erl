@@ -7095,6 +7095,25 @@ nearest_type_at_the_prompt() ->
                    "  |            ^^^^^^^^^^^^^^^^\n"
                    "  | = help: :browse Map lists Map's names\n">>]].
 
+%% report §11.5, §11.2: at the prompt an unknown type or constructor
+%% written unqualified has the help that names the nearest of the types or
+%% the constructors the session declares and the prelude's
+plain_nearest_name_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun plain_nearest_name_at_the_prompt/0).
+
+plain_nearest_name_at_the_prompt() ->
+    {0, Output} = line_session("type Season = Summer | Winter\nfn f(s : Seasn) : Int = 1\n"
+                               "fn g(x : Optional(Int)) : Int = 1\nWintr\nSme(1)\n"),
+    [has(Output, Said)
+     || Said <- [<<"unknown type Seasn\n1 | fn f(s : Seasn) : Int = 1\n"
+                   "  |          ^^^^^\n  | = help: the nearest name is `Season`\n">>,
+                 <<"unknown type Optional\n1 | fn g(x : Optional(Int)) : Int = 1\n"
+                   "  |          ^^^^^^^^^^^^^\n  | = help: the nearest name is `Option`\n">>,
+                 <<"unknown constructor Wintr\n1 | Wintr\n  | ^^^^^\n"
+                   "  | = help: the nearest name is `Winter`\n">>,
+                 <<"unknown constructor Sme\n1 | Sme(1)\n  | ^^^^^^\n"
+                   "  | = help: the nearest name is `Some`\n">>]].
+
 %% report §11.5, §11.2: a module's source that `:load` compiles is refused
 %% as the build refuses it, an unknown name with the nearest name its
 %% namespace exports, and where none is near with no help: the `:browse`

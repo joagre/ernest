@@ -32,7 +32,8 @@
          declaration_type/2, is_lone_result/1, is_top_let/2, is_foreign/2, declaration_scheme/2,
          declared_fields/3,
          found_in/3, is_member_name/3, prelude_one_text/2, session_member/3, lookup_constructor/4,
-         constructor_info/2, param_names/1, is_value/2, resolve_type/2, node_type/1]).
+         constructor_info/2, param_names/1, is_value/2, resolve_type/2, node_type/1,
+         plain_nearest_help/2]).
 
 -export_type([env/0, session_scope/0]).
 
@@ -1231,7 +1232,8 @@ annotation_types(Syntaxes, AnnotationVariables, Env) ->
 %% Report §4.2, §3.12: the type or the alias a type name names, a type by
 %% its qualified name and the number of its parameters, an alias as {alias,
 %% QualifiedName, #alias_info{}}: unqualified, the module's own, then the
-%% session's at the prompt, then the prelude's.
+%% session's at the prompt, then the prelude's. Report §11.5: one that
+%% names none of them has the help that names the nearest of them.
 lookup_type_name(Span, [], Name, #env{types = Types} = Env) ->
     case own_type_name(Name, Env) of
         {ok, QualifiedName} ->
@@ -1239,7 +1241,8 @@ lookup_type_name(Span, [], Name, #env{types = Types} = Env) ->
         error ->
             case Types of
                 #{[Name] := #type_info{params = Params}} -> {[Name], length(Params)};
-                _ -> fail(Span, "unknown type " ++ atom_to_list(Name))
+                _ -> fail(Span, "unknown type " ++ atom_to_list(Name), [],
+                          plain_nearest_help(Name, plain_names(types, Env)))
             end
     end;
 lookup_type_name(Span, ['Prelude'], Name, #env{types = Types} = Env) ->
@@ -10198,7 +10201,10 @@ named_type(Name, #env{local_types = LocalTypes, types = Types} = Env) ->
 %% where it is no reserved word, in place of the help that writes a
 %% constructor qualified. Report §3.5: where none of these stands, a name
 %% of a type with no constructor has the help that says so
-%% (no_constructor_help/3).
+%% (no_constructor_help/3), and report §3.12: the name of an alias the
+%% help that says what it names (alias_constructor_help/3). Report §11.5:
+%% where none of these stands either, the help names the nearest of the
+%% constructors a name written unqualified may name (plain_names/2).
 -spec unknown_plain_constructor(ern_diagnostic:span(), atom(),
                                 whole | {expression, term()} | pattern, env()) -> no_return().
 unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, types = Types,
@@ -10230,7 +10236,12 @@ unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, ty
                                        {ok, AliasInfo} -> AliasInfo;
                                        error -> none
                                    end,
-                           alias_constructor_help(atom_to_list(Name), Alias, Env);
+                           case alias_constructor_help(atom_to_list(Name), Alias, Env) of
+                               undefined ->
+                                   plain_nearest_help(Name, plain_names(constructors, Env));
+                               AliasHelp ->
+                                   AliasHelp
+                           end;
                        NoConstructor ->
                            NoConstructor
                    end;
@@ -11320,14 +11331,7 @@ unknown(Span, What, QualifiedName, Env) ->
                        nearest_help = nearest_help(What, Namespace, Name, Env)}}).
 
 %% Report §11.5: the help that names the name of What's kind Namespace
-%% exports that is nearest to Name: the most similar by the host's
-%% `string:jaro_similarity/2` of the two in lower case with each `_` left
-%% out, of two as similar the later by code point, where its similarity is
-%% 0.85 or above; undefined where none is. The bar is Ernest's (the log's
-%% *The Unknown Name's Refusal, Whole*): at the host compiler's 0.66, over
-%% the library's exports, the nearest name was more often a wrong function
-%% than the one meant, and at 0.85 it is a name misspelled or spelled
-%% another way.
+%% exports that is nearest to Name (nearest/2); undefined where none is.
 %%
 %% The names are those another module writes: neither a private one, in
 %% the module's own namespace too, nor a member, nor an abstract type's
@@ -11335,21 +11339,17 @@ unknown(Span, What, QualifiedName, Env) ->
 %% `$` (§11.2). The namespace prints whole, and the name as it is
 %% declared, in its shortest resolving form where the error stands.
 nearest_help(What, Namespace, Name, Env) ->
-    Compared = fun(Atom) -> string:lowercase([Char || Char <- atom_to_list(Atom), Char =/= $_]) end,
     IsWritten = not lists:any(fun(Segment) -> lists:member($$, atom_to_list(Segment)) end,
                               Namespace),
     Candidates = [Candidate || IsWritten, Candidate <- candidates(What, Namespace, Env)],
-    case [{Similarity, atom_to_list(Candidate), Candidate}
-          || Candidate <- Candidates,
-             Similarity <- [string:jaro_similarity(Compared(Name), Compared(Candidate))],
-             Similarity >= 0.85] of
-        [] ->
+    case nearest(Name, Candidates) of
+        none ->
             %% report §11.5: else the one to three names that begin with
             %% the one written, so compared, in order by code point
-            Written = Compared(Name),
+            Written = compared(Name),
             case lists:usort([atom_to_list(Candidate) || Candidate <- Candidates,
                                                          lists:prefix(Written,
-                                                                      Compared(Candidate))]) of
+                                                                      compared(Candidate))]) of
                 [] ->
                     undefined;
                 Beginning when length(Beginning) =< 3 ->
@@ -11366,11 +11366,62 @@ nearest_help(What, Namespace, Name, Env) ->
                 _ ->
                     undefined
             end;
-        Near ->
-            {_, _, Nearest} = lists:max(Near),
+        Nearest ->
             "the nearest name " ++ ern_namespace:text(Namespace) ++ " exports is `"
                 ++ ern_namespace:text(code_name(What, Namespace, Nearest, Env)) ++ "`"
     end.
+
+%% Report §11.5: the help that names after `the nearest name is` the name
+%% of Names nearest to Written (nearest/2), of an unknown type or
+%% constructor written unqualified and of a first segment found nowhere
+%% (ern_build:found_nowhere/4); undefined where none is.
+-spec plain_nearest_help(atom(), [atom()]) -> string() | undefined.
+plain_nearest_help(Written, Names) ->
+    case nearest(Written, Names) of
+        none -> undefined;
+        Nearest -> "the nearest name is `" ++ atom_to_list(Nearest) ++ "`"
+    end.
+
+%% Report §11.5: the name of Names nearest to Written, never Written
+%% itself: the most similar by the host's `string:jaro_similarity/2` of
+%% the two as compared/1 writes them, of two as similar the later by code
+%% point, where its similarity is 0.85 or above; none where none is. The
+%% bar is Ernest's (the log's *The Unknown Name's Refusal, Whole*): at the
+%% host compiler's 0.66, over the library's exports, the nearest name was
+%% more often a wrong function than the one meant, and at 0.85 it is a
+%% name misspelled or spelled another way.
+nearest(Written, Names) ->
+    case [{Similarity, atom_to_list(Name), Name}
+          || Name <- Names, Name =/= Written,
+             Similarity <- [string:jaro_similarity(compared(Written), compared(Name))],
+             Similarity >= 0.85] of
+        [] -> none;
+        Near -> element(3, lists:max(Near))
+    end.
+
+%% A name as the measure compares it, in lower case with each `_` left out
+%% (report §11.5).
+compared(Name) ->
+    string:lowercase([Char || Char <- atom_to_list(Name), Char =/= $_]).
+
+%% Report §11.5, §4.2, §11.2: the names a type, for `types`, or a
+%% constructor, for `constructors`, written unqualified is looked for
+%% among: the module's own, its aliases among the types, the session's at
+%% the prompt, and the prelude's, which are keyed by their name alone. The
+%% constructor of an abstract type the session declares is visible in its
+%% own input alone (session_constructor/3), and is not among them.
+plain_names(types, #env{local_types = LocalTypes, local_aliases = LocalAliases, types = Types,
+                        session_scope = SessionScope}) ->
+    maps:keys(LocalTypes) ++ maps:keys(LocalAliases)
+        ++ maps:keys(maps:get(types, SessionScope, #{})) ++ [Name || [Name] := _ <- Types];
+plain_names(constructors, #env{local_constructors = LocalConstructors,
+                               constructors = Constructors, types = Types,
+                               session_scope = SessionScope}) ->
+    Session = [Name || Name := QualifiedName <- maps:get(constructors, SessionScope, #{}),
+                       #constructor_info{type_qualified_name = Type}
+                           <- [maps:get(QualifiedName, Constructors, none)],
+                       #type_info{abstract = false} <- [maps:get(Type, Types, none)]],
+    maps:keys(LocalConstructors) ++ Session ++ [Name || [Name] := _ <- Constructors].
 
 %% The names of What's kind Namespace exports: the module's own, whose
 %% names are those its declarations export, a later one among them, and

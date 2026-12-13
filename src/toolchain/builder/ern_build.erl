@@ -2028,9 +2028,10 @@ library_hidden(Diagnostic, _Took) ->
 %% own first segment, which is found, so the first segment of the namespace
 %% a name resolved to is the one written wherever it is found nowhere.
 %% Report §11.5: where no help stands, the help names the nearest of the
-%% first segments Beginnings lists, where one is near (nearest_segment/2);
-%% where none is, the refusal is marked with the segment, which its module
-%% or its input refuses once (refused_once/1).
+%% first segments Beginnings lists, where one is near
+%% (ern_typecheck:plain_nearest_help/2); where none is, the refusal is
+%% marked with the segment, which its module or its input refuses once
+%% (refused_once/1).
 -spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean()),
                     fun(() -> [atom()]), load_path()) ->
           ern_diagnostic:diagnostic().
@@ -2041,7 +2042,7 @@ found_nowhere(#diagnostic{unknown_namespace = [First | _], help = Help} = Diagno
             Diagnostic;
         false ->
             Nearest = case Help of
-                          undefined -> nearest_segment(First, Beginnings());
+                          undefined -> ern_typecheck:plain_nearest_help(First, Beginnings());
                           _ -> Help
                       end,
             Diagnostic#diagnostic{message = "no module " ++ ern_namespace:text([First])
@@ -2056,21 +2057,6 @@ found_nowhere(#diagnostic{unknown_namespace = [First | _], help = Help} = Diagno
     end;
 found_nowhere(Diagnostic, _IsFound, _Beginnings, _LoadPath) ->
     Diagnostic.
-
-%% Report §11.5: the help that names the segment of Segments most similar
-%% to Written, by the host's `string:jaro_similarity/2` of the two in lower
-%% case with each `_` left out, of two as similar the later by code point,
-%% where its similarity is 0.85 or above, as the nearest name is chosen
-%% (ern_typecheck); undefined where none is.
-nearest_segment(Written, Segments) ->
-    Compared = fun(Atom) -> string:lowercase([Char || Char <- atom_to_list(Atom), Char =/= $_]) end,
-    case [{Similarity, atom_to_list(Segment)}
-          || Segment <- Segments, Segment =/= Written,
-             Similarity <- [string:jaro_similarity(Compared(Written), Compared(Segment))],
-             Similarity >= 0.85] of
-        [] -> undefined;
-        Near -> "the nearest name is `" ++ element(2, lists:max(Near)) ++ "`"
-    end.
 
 %% Report §11.5: Diagnostic with the help that names the nearest name its
 %% namespace exports, where the checker found one near and no other help

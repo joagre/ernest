@@ -9235,6 +9235,59 @@ own_qualified_undeclared_test() ->
     ?assertMatch([{"unknown constructor M.Shape", undefined, _}],
                  Refused(Shape ++ "fn f() : Shape = M.Shape(1.0)\n")).
 
+%% report §11.5: an unknown type or constructor written unqualified has
+%% the help that names the nearest, by the measure of the nearest name a
+%% namespace exports, of the types, aliases among them, or the
+%% constructors the module declares, one declared after the use among
+%% them, and the prelude's, in an annotation, an expression and a pattern
+%% alike: of two as similar the later by code point, whichever declares
+%% it, and else the more similar; none where none is near, and none for an
+%% unknown name written unqualified. A help that stands in place of any
+%% other keeps its place where a constructor near the one written is
+%% declared
+plain_nearest_name_test() ->
+    Help = fun(Text) -> element(2, refusal_and_help(Text)) end,
+    Nearest = fun(Name) -> "the nearest name is `" ++ Name ++ "`" end,
+    ?assertEqual({"unknown type Optional", Nearest("Option")},
+                 refusal_and_help("fn f(x : Optional(Int)) : Int = 1\n")),
+    ?assertEqual({"unknown constructor Sme", Nearest("Some")},
+                 refusal_and_help("fn f() : Option(Int) = Sme(1)\n")),
+    ?assertEqual({"unknown constructor Sme", Nearest("Some")},
+                 refusal_and_help("fn f(o : Option(Int)) : Int ="
+                                  " match o { Sme(x) -> x | None -> 0 }\n")),
+    Shape = "type Shape = Circle(Float) | Square(Float)\ntype alias Point = #(Int, Int)\n",
+    ?assertEqual({"unknown type Shap", Nearest("Shape")},
+                 refusal_and_help("fn f(s : Shap) : Int = 1\n" ++ Shape)),
+    ?assertEqual(Nearest("Point"), Help(Shape ++ "fn f(p : Pont) : Int = 1\n")),
+    ?assertEqual(Nearest("Circle"), Help(Shape ++ "fn f() : Shape = Circel(1.0)\n")),
+    ?assertEqual(Nearest("Circle"),
+                 Help(Shape ++ "fn f(s : Shape) : Float ="
+                               " match s { Circel(r) -> r | _ -> 0.0 }\n")),
+    %% `Optiox` is 0.889 to `Option` and to each of the module's types, and
+    %% `Optionn` 0.952 to `Option` and 0.905 to `Optionx`
+    ?assertEqual(Nearest("Optioo"), Help("type Optioo = Optioo\nfn f(x : Optiox) : Int = 1\n")),
+    ?assertEqual(Nearest("Option"), Help("type Optiom = Optiom\nfn f(x : Optiox) : Int = 1\n")),
+    ?assertEqual(Nearest("Option"),
+                 Help("type Optionx = Optionx\nfn f(x : Optionn) : Int = 1\n")),
+    ?assertEqual({"unknown type Zzzz", undefined}, refusal_and_help("fn f(x : Zzzz) : Int = 1\n")),
+    ?assertEqual({"unknown constructor Zzzz", undefined},
+                 refusal_and_help("fn f() : Int = Zzzz(1)\n")),
+    ?assertEqual({"unknown name lenght", undefined},
+                 refusal_and_help("fn f(length : Int) : Int = lenght\n")),
+    Near = "type Near = Okk(Int) | Truee | Totals(Int) | Quieter | Points | Timeouts\n"
+           "type Quiet\ntype alias Point = #(Int, Int)\n",
+    ?assertEqual("Either's constructors are `Right` for a result and `Left` for an error",
+                 Help(Near ++ "fn f() : Either(String, Int) = Ok(1)\n")),
+    ?assertEqual("a Bool is written `true` or `false`",
+                 Help(Near ++ "fn f() : Bool = True\n")),
+    ?assertEqual("a value's name begins with a lowercase letter, `total`",
+                 Help(Near ++ "fn f() : Int = {\n    let Total = 5;\n    1\n}\n")),
+    ?assertEqual("write `Io.Timeout`", Help(Near ++ "fn f() : Int = Timeout + 1\n")),
+    ?assertEqual("Quiet is a type with no constructor; a type of one value is declared"
+                 " `type Quiet = Quiet`", Help(Near ++ "fn f() : Int = { let q = Quiet; 1 }\n")),
+    ?assertEqual("Point is an alias of #(Int, Int), and has no constructor",
+                 Help(Near ++ "fn f() : Point = Point(#(0, 0))\n")).
+
 %% report §4.8: an operator's help reads its left operand, and its right
 %% where the left is read from neither a parameter nor a local a `let`
 %% binds

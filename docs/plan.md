@@ -95,11 +95,10 @@ log's *A Patch Release, 0.14.1, Planned*).
   does* states when a module takes an alias, where it stands and what its comment says,
   ernest-epx's issue carried as Ernest's 87 (the log's *When a Type Alias Is Taken*).
 
-- **285. A near name for a bare type**, decided, to build: an unqualified unknown type or
-  constructor gets §11.5's near name among the module's own and the prelude's, `unknown type
-  Optional` with ``help: the nearest name is `Option` ``; a bare value name still gets none.
-  ernest-epx's issue carried as Ernest's 88, whose other half item 274 answers (the log's
-  *A Near Name for a Bare Type*).
+- **285. A near name for a bare type**, built: an unqualified unknown type or constructor gets
+  §11.5's near name among those in scope, `unknown type Optional` with ``help: the nearest name
+  is `Option` ``, ernest-epx's issue carried as Ernest's 88 (the log's *A Near Name for a Bare
+  Type*).
 
 - **286. A `--libs-dir` that adds nothing**, decided, to build: `ern run`, `ern test` and
   `ern shell` refuse a `--libs-dir` under which no directory holds `ebin`, `no directory

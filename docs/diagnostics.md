@@ -1275,6 +1275,20 @@ example.ern:1:10: unknown type Color
   |          ^^^^^
 ```
 
+### A type near one in scope (§11.5)
+
+```ernest-rejected
+fn f(x : Optional(Int)) : Int = 0
+```
+
+```console
+$ ern build example.ern
+example.ern:1:10: unknown type Optional
+1 | fn f(x : Optional(Int)) : Int = 0
+  |          ^^^^^^^^^^^^^
+  | = help: the nearest name is `Option`
+```
+
 ### A qualified type nothing declares (§4.2)
 
 ```ernest-rejected
@@ -2268,6 +2282,20 @@ example.ern:2:13: unknown constructor Red
 1 | fn f() : Int = {
 2 |     let c = Red;
   |             ^^^
+```
+
+### A constructor near one in scope (§11.5)
+
+```ernest-rejected
+fn f() : Option(Int) = Sme(1)
+```
+
+```console
+$ ern build example.ern
+example.ern:1:24: unknown constructor Sme
+1 | fn f() : Option(Int) = Sme(1)
+  |                        ^^^^^^
+  | = help: the nearest name is `Some`
 ```
 
 ### A type with no constructor named as a value (§3.5)
