@@ -40,13 +40,12 @@ Ernest 0.14.0 is published and closes every item of the milestone, the milestone
 [`history.md`](history.md) naming their entries at its close (the log's *Ernest 0.14.0*).
 What is left, each on the user's word:
 
-- **The applications on 0.14.0.** ernest-template, ernest-http, ernest-httpd, ernest-epx and
-  ernest-matrix each write their trees with items 242 to 244, as item 245 wrote Ernest's,
-  and release on 0.14.0, by the issue on its tracker, when the user tells its session to
-  (the log's *Every Tree Written With Items 242 to 244* and *The Applications' Issues for
-  0.14.0*).
-- **The deploy**, once ernest-httpd has released on 0.14.0: the site built from the tag and
-  deployed with the new Ernest, as [`site/deploy/README.md`](../site/deploy/README.md) says.
+- **The applications on 0.14.0.** ernest-template (v0.14.1), ernest-http (0.2.0) and
+  ernest-httpd (0.5.0) are released on it, and the site is deployed with ernest-httpd 0.5.0
+  on Ernest 0.14.0 (the log's *The Site on Ernest 0.14.0*). ernest-epx and ernest-matrix
+  each write their trees with items 242 to 244, as item 245 wrote Ernest's, and release on
+  0.14.0, by the issue on its tracker, when the user tells its session to (the log's *Every
+  Tree Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*).
 - **The announcement**, once the applications and the site are on 0.14.0: the user posts on
   the Erlang Forums, linking the releases page and the site rather than an archive, so a
   later reader takes 0.14.1 by itself. 0.14.1 goes out with no post of its own, and an
