@@ -1,11 +1,11 @@
-/// Operations on a value that may be absent, `Optional(a)`: `Some(a)` or
+/// Operations on a value that may be absent, `Option(a)`: `Some(a)` or
 /// `None`.
 ///
-/// A function that may find nothing answers an `Optional`: `List.get` past the
+/// A function that may find nothing answers an `Option`: `List.get` past the
 /// end of a list, or `Map.get` for a key the map does not hold. Where the
 /// absence has a cause the caller should know, an `Either` says it instead.
 ///
-/// A `match` takes an `Optional` apart. In a block, `let x <- e` unwraps a
+/// A `match` takes an `Option` apart. In a block, `let x <- e` unwraps a
 /// `Some` and goes on, and ends the block with `None` where `e` is `None`
 /// (report §5.5).
 ///
@@ -14,21 +14,21 @@
 /// `map` changes the value of a `Some`:
 ///
 /// ```ernest
-/// Optional.map(Some(2), fn(n) = n * 10)
+/// Option.map(Some(2), fn(n) = n * 10)
 /// // => Some(20)
 /// ```
 ///
 /// `andThen` chains a step that may find nothing:
 ///
 /// ```ernest
-/// Optional.andThen(Some(4), fn(n) = if n > 0 then Some(n - 1) else None)
+/// Option.andThen(Some(4), fn(n) = if n > 0 then Some(n - 1) else None)
 /// // => Some(3)
 /// ```
 ///
 /// `withDefault` answers the default where there is no value:
 ///
 /// ```ernest
-/// Optional.withDefault(None, 0)
+/// Option.withDefault(None, 0)
 /// // => 0
 /// ```
 ///
@@ -36,11 +36,11 @@
 ///
 /// `Either`, when the absence has a cause.
 ///
-/// since 0.1.0
+/// since 0.14.0
 
 /// The order of two optional values: `None` before any `Some`, and two
 /// `Some`s by their values' `compare` (report §3.10). `<` and the other
-/// comparisons of two optional values use `Optional.compare`.
+/// comparisons of two optional values use `Option.compare`.
 ///
 /// ### Examples
 ///
@@ -48,9 +48,7 @@
 /// #(compare(None, Some(1)), Some(2) < Some(1), Some("a") > None)
 /// // => #(Less, false, true)
 /// ```
-///
-/// since 0.5.0
-export fn Optional.compare(left : Optional(a), right : Optional(a)) : Ordering needs a.compare =
+export fn Option.compare(left : Option(a), right : Option(a)) : Ordering needs a.compare =
     match #(left, right) {
         #(None, None) -> Equal
       | #(None, Some(_)) -> Less
@@ -63,11 +61,11 @@ export fn Optional.compare(left : Optional(a), right : Optional(a)) : Ordering n
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.isSome(Some(1))
+/// Option.isSome(Some(1))
 /// // => true
 /// ```
-export fn isSome(optional : Optional(a)) : Bool =
-    match optional {
+export fn isSome(option : Option(a)) : Bool =
+    match option {
         Some(_) -> true
       | None -> false
     }
@@ -77,34 +75,33 @@ export fn isSome(optional : Optional(a)) : Bool =
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.isNone(Some(1))
+/// Option.isNone(Some(1))
 /// // => false
 /// ```
-export fn isNone(optional : Optional(a)) : Bool =
-    match optional {
+export fn isNone(option : Option(a)) : Bool =
+    match option {
         Some(_) -> false
       | None -> true
     }
 
 /// The value in a `Some`, or `default` for `None`.
-export fn withDefault(optional : Optional(a), default : a) : a =
-    match optional {
+export fn withDefault(option : Option(a), default : a) : a =
+    match option {
         Some(value) -> value
       | None -> default
     }
 
 /// `Some(f(x))` for `Some(x)`, or `None` for `None`, where `f` is not called.
-export fn map(optional : Optional(a), f : (a) -> b receiving e) : Optional(b) receiving e =
-    match optional {
+export fn map(option : Option(a), f : (a) -> b receiving e) : Option(b) receiving e =
+    match option {
         Some(value) -> Some(f(value))
       | None -> None
     }
 
 /// `f(x)` for `Some(x)`, or `None` for `None`, where `f` is not called. It
 /// chains steps each of which may find nothing, as `<-` does in a block.
-export fn andThen(optional : Optional(a),
-                  f : (a) -> Optional(b) receiving e) : Optional(b) receiving e =
-    match optional {
+export fn andThen(option : Option(a), f : (a) -> Option(b) receiving e) : Option(b) receiving e =
+    match option {
         Some(value) -> f(value)
       | None -> None
     }
@@ -117,13 +114,11 @@ export fn andThen(optional : Optional(a),
 /// Prints `hello` and a line feed:
 ///
 /// ```ernest
-/// Optional.forEach(Some("hello"), Io.println)
+/// Option.forEach(Some("hello"), Io.println)
 /// // => Unit
 /// ```
-///
-/// since 0.14.0
-export fn forEach(optional : Optional(a), f : (a) -> Unit receiving e) : Unit receiving e =
-    match optional {
+export fn forEach(option : Option(a), f : (a) -> Unit receiving e) : Unit receiving e =
+    match option {
         Some(value) -> f(value)
       | None -> Unit
     }
