@@ -122,8 +122,14 @@ log's *A Patch Release, 0.14.1, Planned*).
   that says what its values are, private unless another module writes its type.
   ernest-epx's issue carried as Ernest's 87 (the log's *When a Type Alias Is Taken*).
 
+- **285. A near name for a bare type**, decided, to build: an unqualified unknown type or
+  constructor gets §11.5's near name among the module's own and the prelude's, `unknown type
+  Optional` with ``help: the nearest name is `Option` ``; a bare value name still gets none.
+  ernest-epx's issue carried as Ernest's 88, whose other half item 274 answers (the log's
+  *A Near Name for a Bare Type*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 87 close with it.
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 88 close with it.
 
 ---
 
