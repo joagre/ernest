@@ -19,7 +19,7 @@
 %% breach is thrown as the checker's type errors are.
 -module(ern_bound).
 
--export([binds/2, resource_message/1, check/2, primitive_note/1]).
+-export([binds/2, binds/3, resource_message/1, check/2, primitive_note/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -37,26 +37,35 @@
 %% and else what binds it there, as a phrase: a function, a value of a
 %% foreign type, an alarm, the address of a resource or its message type,
 %% or an address or a reply whose message type is bound, read through what the type holds,
-%% a private type of another module among it (§11.1, ern_typecheck:found_in/3).
+%% a private type of another module among it (§11.1, ern_typecheck:found_in/3), as a
+%% message ends with it (binds/3).
 -spec binds(ern_types:type(), ern_typecheck:env()) -> false | string().
 binds(Type, Env) ->
-    ern_typecheck:found_in(fun(Resolved, Inside) -> bound_leaf(Resolved, Inside, Env) end,
+    binds(Type, message, Env).
+
+%% Report §3.11, §11.5: what binds the type, as Where writes it: `message`,
+%% where a message ends with it and says that a foreign type another module
+%% keeps private is so, and `help`, where a help writes it within its
+%% sentence after the message has said so.
+-spec binds(ern_types:type(), message | help, ern_typecheck:env()) -> false | string().
+binds(Type, Where, Env) ->
+    ern_typecheck:found_in(fun(Resolved, Inside) -> bound_leaf(Resolved, Inside, Where, Env) end,
                            Type, Env).
 
-bound_leaf({tfn, _, _, _}, _, _) ->
+bound_leaf({tfn, _, _, _}, _, _, _) ->
     "a function";
-bound_leaf({tcon, ['Address'], [Message]}, Inside, Env) ->
+bound_leaf({tcon, ['Address'], [Message]}, Inside, _, Env) ->
     case resource(ern_types:resolve(Message, ern_typecheck:type_state(Env))) of
         {_, Address, _} -> Address;
         none -> holding("an address whose message type holds ", Inside(Message))
     end;
-bound_leaf({tcon, ['Reply'], [Answer]}, Inside, _) ->
+bound_leaf({tcon, ['Reply'], [Answer]}, Inside, _, _) ->
     holding("a reply whose answer holds ", Inside(Answer));
 %% report §3.11, Appendix E.15: an alarm the clock holds is a resource,
 %% named as one and not by its representation
-bound_leaf({tcon, ['Clock', 'Alarm'], []}, _, _) ->
+bound_leaf({tcon, ['Clock', 'Alarm'], []}, _, _, _) ->
     "an alarm";
-bound_leaf({tcon, QualifiedName, _} = Type, _, Env) ->
+bound_leaf({tcon, QualifiedName, _} = Type, _, Where, Env) ->
     case resource_message(Type) of
         %% report §3.11, Appendix E.17, E.18, E.23: the message types of a
         %% socket, a listener, a running program and an open file are bound
@@ -66,17 +75,35 @@ bound_leaf({tcon, QualifiedName, _} = Type, _, Env) ->
         none ->
             case {ern_prelude:is_builtin(QualifiedName),
                   ern_typecheck:described_type(QualifiedName, Env)} of
+                %% report §11.5: the type named as a diagnostic names it,
+                %% plain where the module or the session declares it
                 {false, #type_info{foreign = true}} ->
-                    "a value of the foreign type " ++ ern_namespace:text(QualifiedName);
+                    "a value of the foreign type "
+                        ++ ern_types:type_name_text(QualifiedName, ern_typecheck:type_state(Env))
+                        ++ kept_private(QualifiedName, Where, Env);
                 _ ->
                     inside
             end
     end;
-bound_leaf(_, _, _) ->
+bound_leaf(_, _, _, _) ->
     inside.
 
 holding(_, false) -> false;
 holding(Prefix, Inner) -> Prefix ++ Inner.
+
+%% Report §11.5: a foreign type another module keeps private reaches the
+%% checker only by that module's interface and is in no scope (§11.1),
+%% where the module's own and one the shell's session declares are; a
+%% message says it is private, and a help does not say so again.
+kept_private(QualifiedName, message, Env) ->
+    case ern_typecheck:lookup_type(QualifiedName, Env) of
+        undefined ->
+            ", which " ++ ern_namespace:text(lists:droplast(QualifiedName)) ++ " keeps private";
+        #type_info{} ->
+            ""
+    end;
+kept_private(_, help, _) ->
+    "".
 
 %% Report §3.11, Appendix E.17, E.18, E.23: the message types of the
 %% runtime's processes for a socket, a listener, a running program and an
@@ -540,8 +567,8 @@ mailbox_crosses(Name, Span, Mailbox, Scope, Env) ->
                 none ->
                     fail(Span, operation_text(Name) ++ " starts a process whose mailbox type "
                                ++ Text ++ " is bound to its node, since it holds " ++ Why,
-                         started_there(Name) ++ ", or keep " ++ Why ++ " on this node and send"
-                         " the process values that cross")
+                         started_there(Name) ++ ", or keep " ++ binds(Mailbox, help, Env)
+                         ++ " on this node and send the process values that cross")
             end
     end.
 

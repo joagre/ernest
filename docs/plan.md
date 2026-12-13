@@ -110,10 +110,10 @@ log's *A Patch Release, 0.14.1, Planned*).
   it`` for a type the module or the session declares, ernest-matrix's issue carried as Ernest's
   90 (the log's *Negation Named in Its Refusal*).
 
-- **288. A private type that binds, named as private**, decided, to build: a refusal of a
-  bound type that names a foreign type another module keeps private adds `which Matrix keeps
-  private`, as §11.5's private names are worded; §11.5 gains the sentence. ernest-matrix's
-  issue carried as Ernest's 91 (the log's *A Private Type That Binds, Named as Private*).
+- **288. A private type that binds, named as private**, built: a refusal of a bound value
+  that names a foreign type another module keeps private adds `which Matrix keeps private`,
+  and names a type as §11.5 does, ernest-matrix's issue carried as Ernest's 91 (the log's *A
+  Private Type That Binds, Named as Private*).
 
 - **289. A package's page through `man`**, made: guide §9.6 says `man Ernest.Leaf` finds the
   page where the installation's `bin` is on `PATH`, and `man -M` otherwise, ernest-matrix's

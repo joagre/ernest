@@ -1295,7 +1295,7 @@ spawn_captures_foreign_argument_test() ->
                          "    Unit\n"
                          "}\n")),
     ?assertEqual("the function Peer.spawn starts captures named, whose type Tagged(Feature) is"
-                 " bound to its node, since it holds a value of the foreign type M.Feature",
+                 " bound to its node, since it holds a value of the foreign type Feature",
                  peer_refusal("foreign type Feature\n"
                               "type Tagged(n) = Tagged(Option(n))\n"
                               "export fn main() : Unit = {\n"
@@ -1304,6 +1304,65 @@ spawn_captures_foreign_argument_test() ->
                               " fn() = Io.println(Io.show(named == named)), 1000);\n"
                               "    Unit\n"
                               "}\n")).
+
+%% report §11.5, §3.11: a refusal of a value bound to its node that names a
+%% foreign type another module keeps private says so, the type held as the
+%% representation of that module's abstract type: in a compute's capture
+%% and its answer, a spawn's mailbox type and a service's message type,
+%% whose help names the type within its sentence and does not say so
+%% again. The type exported, and a module's own private foreign type, are
+%% named alone, the module's own plain, as §11.5 names a type it declares
+private_foreign_type_bound_test() ->
+    Private = "foreign type HostMatrix\n"
+              "export abstract type Matrix = Matrix(host : HostMatrix)\n"
+              "foreign fn blank() : HostMatrix =\n"
+              "    \"erlang:make_ref/0\"\n"
+              "export fn empty() : Matrix = Matrix(host = blank())\n",
+    %% the same module, its foreign type exported
+    Exported = "export " ++ Private,
+    Refused = fun(Exporter, Importer) ->
+                  {error, [#diagnostic{message = Message, help = Help} | _]} =
+                      checked_against(Exporter, Importer),
+                  {Message, Help}
+              end,
+    Captures = "fn f(m : A.Matrix) : Unit = {\n"
+               ++ computing("Peer.compute", "", "fn() = { let _ = m; 1 }"),
+    Kept = "a value of the foreign type A.HostMatrix, which A keeps private",
+    Named = "a value of the foreign type A.HostMatrix",
+    ?assertEqual("the function Peer.compute runs captures m, whose type A.Matrix is bound to its"
+                 " node, since it holds " ++ Kept,
+                 imported(Private, Captures)),
+    ?assertEqual("Peer.compute answers a value of type A.Matrix, which is bound to its node,"
+                 " since it holds " ++ Kept,
+                 imported(Private, "fn f() : Unit = {\n"
+                                   ++ computing("Peer.compute", "", "A.empty"))),
+    Mailbox = "type Msg = Work(A.Matrix)\n"
+              "fn loop() : Unit receiving Msg = receive { Work(_) -> loop() }\n"
+              "fn f() : Unit = {\n" ++ spawning("", "loop"),
+    ?assertEqual({"Peer.spawn starts a process whose mailbox type Msg is bound to its node, since"
+                  " it holds " ++ Kept,
+                  "start it on the peer from `Peer.compute`, whose function spawns it and"
+                  " answers an adapted address of a type that crosses, or keep " ++ Named
+                  ++ " on this node and send the process values that cross"},
+                 Refused(Private, Mailbox)),
+    Service = "export let service : Peer.Service(A.Matrix) = Peer.service(\"m\")\n",
+    ?assertEqual({"Peer.service names a service at A.Matrix, which is bound to its node, since it"
+                  " holds " ++ Kept,
+                  "keep " ++ Named ++ " out of A.Matrix; send a value that crosses, which the"
+                  " process acts on"},
+                 Refused(Private, Service)),
+    ?assertEqual("the function Peer.compute runs captures m, whose type A.Matrix is bound to its"
+                 " node, since it holds " ++ Named,
+                 imported(Exported, Captures)),
+    ?assertEqual("Peer.service names a service at A.Matrix, which is bound to its node, since it"
+                 " holds " ++ Named,
+                 imported(Exported, Service)),
+    ?assertEqual("the function Peer.compute runs captures m, whose type Matrix is bound to its"
+                 " node, since it holds a value of the foreign type HostMatrix",
+                 peer_refusal("foreign type HostMatrix\n"
+                              "type Matrix = Matrix(host : HostMatrix)\n"
+                              "fn f(m : Matrix) : Unit = {\n"
+                              ++ computing("Peer.compute", "", "fn() = { let _ = m; 1 }"))).
 
 %% report §3.11: a captured value's type is read at the end of the
 %% top-level definition the spawn or the compute is written in, so a block `let`

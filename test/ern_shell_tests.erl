@@ -211,6 +211,35 @@ private_alias_at_the_prompt() ->
     has(Output, <<"> ms : List(Plain.Msg)\n">>),
     has(Output, <<"> Plain.size : (List(Int)) -> Int\n">>).
 
+%% report §11.5, §11.2, §3.11: at the prompt, a refusal of a value bound to
+%% its node that names a foreign type a loaded module keeps private, held
+%% as the representation of its abstract type, says so; one that names a
+%% foreign type the session declares, which is the session's own, does not,
+%% and names it plain, as §11.5 names a type the session declares. A
+%% regression test of the name: it was written in the input's internal
+%% namespace, `$Input1_1.Own`
+private_foreign_type_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun private_foreign_type_at_the_prompt/0).
+
+private_foreign_type_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_private_foreign_"),
+    ok = file:write_file(filename:join(Dir, "plain.ern"),
+                         ["foreign type HostMatrix\n",
+                          "export abstract type Matrix = Matrix(host : HostMatrix)\n"]),
+    Computes = fun(Name, Type) ->
+                   "fn " ++ Name ++ "(m : " ++ Type ++ ") : Unit ="
+                   " { let _ = Peer.compute(\"p\", fn() = { let _ = m; 1 }, 5000); Unit }\n"
+               end,
+    {0, Output} = source_root_session(Dir, [":load Plain\n", Computes("f", "Plain.Matrix"),
+                                            "foreign type Own\n",
+                                            "type Box = Box(own : Own)\n",
+                                            Computes("g", "Box")]),
+    has(Output, <<":1:78: the function Peer.compute runs captures m, whose type Plain.Matrix is"
+                  " bound to its node, since it holds a value of the foreign type"
+                  " Plain.HostMatrix, which Plain keeps private\n">>),
+    has(Output, <<":1:69: the function Peer.compute runs captures m, whose type Box is bound to"
+                  " its node, since it holds a value of the foreign type Own\n">>).
+
 %% report §3.12, §11.2: `:reload` compiles again an alias of the session
 %% whose expansion names a type the reload changes, a declaration that
 %% names an alias whose body the reload changes, an alias and a

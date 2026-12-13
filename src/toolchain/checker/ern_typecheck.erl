@@ -5538,8 +5538,8 @@ supply(Span, Type, service, _Need, _Outer, #env{type_state = TypeState} = Env) -
         {Why, none} ->
             fail(Span, "Peer.service names a service at " ++ Text ++ ", which is bound to its"
                        " node, since it holds " ++ Why, [],
-                 "keep " ++ Why ++ " out of " ++ Text ++ "; send a value that crosses, which the"
-                 " process acts on")
+                 "keep " ++ ern_bound:binds(Message, help, Env) ++ " out of " ++ Text
+                 ++ "; send a value that crosses, which the process acts on")
     end;
 supply(Span, Type, exposed, _Need, _Outer, #env{type_state = TypeState} = Env) ->
     %% report §8.4, Appendix E.12: Foreign.term gives its value at a type
