@@ -2687,6 +2687,7 @@ application_ebins(Dir) ->
 %% refused, and where it holds `ebin` itself, an application's own
 %% directory, with what to write after it, the directory above it written
 %% as §11.7 writes a path into a command; the root has none above it.
+-spec no_application(file:filename()) -> no_return().
 no_application(Dir) ->
     Absolute = ern_job:absolute(Dir),
     Parent = filename:dirname(Absolute),
