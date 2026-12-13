@@ -18,7 +18,7 @@ What the program says is the application's own session's: its sources, tests and
 
 The program holds its proposal in its own repository, and what it asks of Ernest is Ernest's to hold, a proposal of `docs/proposals/` going once it is built as every built proposal goes; the two cite each other by address. A proposal begun in Ernest's repository before the application's exists is written whole, and split along that line in the commit that makes the repository.
 
-`ernest-template` holds no program, and has a session of its own since 2026-11-27, which writes it. What Ernest's session finds wrong in the template, or asks of it, is an issue on the template's tracker, by its form, filed with no word from the user. A message to the template's session carries news alone.
+`ernest-template` holds no program, and has a session of its own since 2026-11-27, which writes it. What Ernest's session finds wrong in the template, or asks of it, is an issue on the template's tracker, by its form, filed with no word from the user. A change to Ernest's `CLAUDE.md`, `docs/agents.md` or `docs/writing.md` that an application would follow too is filed there in the same sitting, since the template's files are cut from them. A message to the template's session carries news alone.
 
 ## The messages
 
