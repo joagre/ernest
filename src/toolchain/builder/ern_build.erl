@@ -2663,13 +2663,15 @@ added(_) -> [].
 %% Report §11.2: each directory under Dir that holds `ebin` is an
 %% application's, its `ebin` taken in the order of the directories' names;
 %% two of one application's name are refused, where the host would take
-%% the highest version (code_server's choose/3) and say nothing.
+%% the highest version (code_server's choose/3) and say nothing, and so is
+%% a Dir under which none holds `ebin`, which would add nothing.
 application_ebins(Dir) ->
     Names = case file:list_dir_all(Dir) of
                 {ok, Found} -> lists:sort(Found);
                 {error, Error} -> ern_job:refused(Dir, Error)
             end,
     Applications = [Name || Name <- Names, filelib:is_dir(filename:join([Dir, Name, "ebin"]))],
+    Applications =/= [] orelse no_application(Dir),
     %% report §11: a name the host could not decode is refused, as a
     %% module's is (ern_job:sources/1)
     case [Name || Name <- Applications, is_binary(Name)] of
@@ -2680,6 +2682,23 @@ application_ebins(Dir) ->
     end,
     one_of_each_name(Dir, Applications),
     [ern_job:absolute(filename:join([Dir, Application, "ebin"])) || Application <- Applications].
+
+%% Report §11.2: a `--libs-dir` under which no directory holds `ebin` is
+%% refused, and where it holds `ebin` itself, an application's own
+%% directory, with what to write after it, the directory above it written
+%% as §11.7 writes a path into a command; the root has none above it.
+no_application(Dir) ->
+    Absolute = ern_job:absolute(Dir),
+    Parent = filename:dirname(Absolute),
+    Advice = case filelib:is_dir(filename:join(Dir, "ebin")) andalso Parent =/= Absolute of
+                 true ->
+                     ern_job:command_clause("; --libs-dir takes the directory that holds the"
+                                            " application: --libs-dir ", ern_job:shown(Parent),
+                                            "");
+                 false ->
+                     ""
+             end,
+    ern_job:fail(["no directory under ", Dir, " holds ebin, which --libs-dir names", Advice]).
 
 %% Report §11.2: two directories of one application's name are refused,
 %% naming every directory of that name, in the order of their names.

@@ -100,12 +100,10 @@ log's *A Patch Release, 0.14.1, Planned*).
   is `Option` ``, ernest-epx's issue carried as Ernest's 88 (the log's *A Near Name for a Bare
   Type*).
 
-- **286. A `--libs-dir` that adds nothing**, decided, to build: `ern run`, `ern test` and
-  `ern shell` refuse a `--libs-dir` under which no directory holds `ebin`, `no directory
-  under erl/epx holds ebin, which --libs-dir names`, and where the directory holds `ebin`
-  itself, with ``help: --libs-dir takes the directory that holds the application: --libs-dir
-  erl``; §11.2 gains the sentence. ernest-epx's issue carried as Ernest's 89 (the log's *A
-  `--libs-dir` That Adds Nothing*).
+- **286. A `--libs-dir` that adds nothing**, built: `ern run`, `ern test` and `ern shell`
+  refuse a `--libs-dir` under which no directory holds `ebin`, with what to write after `; `
+  where the directory holds `ebin` itself, ernest-epx's issue carried as Ernest's 89 (the log's
+  *A `--libs-dir` That Adds Nothing*).
 
 - **287. Negation named in its refusal**, decided, to build: prefix `-` on a type with no
   `negate` is refused as `negation is not defined on Distance`, with ``help: `fn

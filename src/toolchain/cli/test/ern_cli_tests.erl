@@ -2037,6 +2037,44 @@ libs_dir_refused_test() ->
                   " shell take it">>}],
     [?assertMatch({_, 1, {_, _}}, said_holding(Args, Text)) || {Args, Text} <- Refused].
 
+%% report §11.2: `ern run`, `ern test` and `ern shell` refuse a `--libs-dir`
+%% under which no directory holds `ebin`, which would add nothing, before
+%% anything runs or the shell starts: an application's own directory, which
+%% holds `ebin` itself, with what to write after it, the directory above
+%% it, `./` before one that begins with `-` and quoted where it holds a
+%% space (§11.7); and without it an empty directory, one whose directories
+%% hold no `ebin`, and an `ebin` itself. The directory above the
+%% application's runs and tests as before
+libs_dir_no_application_test() ->
+    Dir = tmp(),
+    write(Dir, "given.ern", hello()),
+    [ok = filelib:ensure_path(filename:join(Dir, Path))
+     || Path <- ["erl/epx/ebin", "-erl/epx/ebin", "a b/app/ebin", "empty", "notes/docs"]],
+    write(Dir, "notes/README", "no application\n"),
+    Refused = fun(Libs) -> ["no directory under ", Libs, " holds ebin, which --libs-dir names"]
+              end,
+    Advised = fun(Libs, Parent) ->
+                      [Refused(Libs), "; --libs-dir takes the directory that holds the"
+                       " application: --libs-dir ", Parent]
+              end,
+    in_directory(Dir, fun() ->
+                              ?assertEqual(0, ern_err(["build", "given.ern"])),
+                              [?assertEqual({Job, Libs, refusal(Job, Line)},
+                                            {Job, Libs,
+                                             said([Job, "--libs-dir", Libs, "given.erc"])})
+                               || Job <- ["run", "test", "shell"],
+                                  {Libs, Line} <- [{"erl/epx", Advised("erl/epx", "erl")},
+                                                   {"-erl/epx", Advised("-erl/epx", "./-erl")},
+                                                   {"a b/app", Advised("a b/app", "'a b'")},
+                                                   {"empty", Refused("empty")},
+                                                   {"notes", Refused("notes")},
+                                                   {"erl/epx/ebin", Refused("erl/epx/ebin")}]],
+                              ?assertEqual({0, <<"hello, world\n">>},
+                                           said(["run", "--libs-dir", "erl", "given.erc"])),
+                              ?assertEqual({0, <<"no tests\n">>},
+                                           said(["test", "--libs-dir", "erl", "given.erc"]))
+                      end).
+
 %% report §11.1, §11.5: without the root that holds a module's dependency,
 %% the dependency's module is found nowhere, which the error names: a
 %% module of no library's name, since the build of each library of the
