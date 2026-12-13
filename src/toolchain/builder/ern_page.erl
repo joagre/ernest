@@ -192,13 +192,26 @@ items(_) -> [].
 item(#{private := true}) ->
     [];
 item(#{kind := constructor, name := Name, doc := Doc, fields := Fields}) ->
-    FieldItems = [["  - `", atom_to_list(Field), " : ", Type, "`: ", FieldDoc, "\n"]
+    FieldItems = [["  - `", atom_to_list(Field), " : ", Type, "`: ",
+                   within_item(FieldDoc, "    "), "\n"]
                   || #{name := Field, type := Type, doc := FieldDoc} <- Fields, FieldDoc =/= none],
     case {Doc, FieldItems} of
         {none, []} -> [];
         {none, _} -> [["- `", atom_to_list(Name), "`\n"], FieldItems];
-        _ -> [["- `", atom_to_list(Name), "`: ", Doc, "\n"], FieldItems]
+        _ -> [["- `", atom_to_list(Name), "`: ", within_item(Doc, "  "), "\n"], FieldItems]
     end.
+
+%% Report §11.4: a constructor's or a field's doc block whole within its
+%% item, each line after its first at the item's content column, Indent,
+%% since CommonMark keeps a later block in a list item only there; a blank
+%% line stays empty.
+within_item(Doc, Indent) ->
+    [First | Rest] = binary:split(Doc, <<"\n">>, [global]),
+    [First | [["\n", case Line of
+                         <<>> -> [];
+                         _ -> [Indent, Line]
+                     end]
+              || Line <- Rest]].
 
 list(Items) ->
     case lists:flatten(Items) of

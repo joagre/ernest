@@ -303,7 +303,7 @@ Under the heading stands, in a code block:
 
 A type declaration or an alias writes its own name plain. Every other name in a declaration is printed as §11.5 prints one in a diagnostic of that module. An alias a declaration names is written as its expansion (§3.12), in an alias's own body too.
 
-After it come a `since v` line of its own as *Since v.*, the line *Private to the module.* where the module does not export it, the rest of its doc block, and the doc blocks of its constructors or fields as a list, none for an abstract type (§4.4).
+After it come a `since v` line of its own as *Since v.*, the line *Private to the module.* where the module does not export it, the rest of its doc block, and the doc blocks of its constructors or fields as a list, each whole within its item, none for an abstract type (§4.4).
 
 A member (§4.5) is headed by the form a program writes at its type, each operand written as its type, each name as a caller writes it: `Int + Int`, `compare(List(a), List(a))`, `-Int`, and `Geo.Vec(Int) + Geo.Vec(Int)` for a `+` that `geo.ern` declares on `Vec(Int)`. The first line of its code block is the form with each operand written as its parameter's name, one written as a pattern as a function's is, then its result type and its requirement: `left + right : Int`, `compare(left, right) : Ordering needs a.compare`, `-int : Int`. The rest of its section is a declaration's. The members follow the module's other declarations, each type's together, the types in the order of their first members in the source; of a type's members `compare` comes first, then the infix operators by their text's code points, then `negate`, the prefix `-`.
 

@@ -10,6 +10,10 @@ What changed:
 
 - A doc block's text being its lines joined by line feeds, each line the text after its `///` less one space that directly follows the `///`, where it was unstated: §2.2.
 
+### The toolchain and the shell
+
+- A constructor's or a field's doc block written whole within its item of `ern doc`'s page and manual page, where each block after its first, a paragraph, a list or a code block, stood outside the list: §11.4.
+
 ## 0.14.0, 2026-12-13
 
 Ernest 0.14.0 is the release of three changes to types, and of tests that wait on what they mean. Another module's abstract type has equality only where its declaration derives it, a type may have no constructor, and a type alias names its expansion. `Test.reaches` and `Test.ends` wait on what the host reports, where `Test.until` ran its check again, and `ern test` ends every process a case started as the case ends. A restart ends each listener, socket, open file and program that its run opened and gave to no other process. Only thirteen words are reserved, so a record may have a field named `type`. `Optional` is `Option`. `ern install` installs each package's manual pages, and `Uri` reads a query's pairs. The report stands in five files by concept, and the report, the module pages and the guides are rewritten one rule to a sentence.

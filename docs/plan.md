@@ -61,6 +61,10 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   `///` less one space, as the lexer reads it, the template's issue carried as Ernest's 73 (the
   log's *A Doc Line's Text, Stated*).
 
+- **273. A constructor's doc block within its item**, built: `ern doc` writes a constructor's
+  or a field's doc block whole within its item, ernest-http's issue carried as Ernest's 74 (the
+  log's *A Constructor's Doc Block Within Its Item*).
+
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of
   [`proposals/purge/proposal.md`](proposals/purge/proposal.md), which has its probes beside it

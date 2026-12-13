@@ -167,6 +167,49 @@ prelude_type_members_test() ->
     ?assert(lists:member('Int.+', Keys)),
     ?assertNot(lists:member(compare, Keys)).
 
+%% report §11.4: a constructor's or a field's doc block is whole within its
+%% item, each line after its first at the item's content column, a blank
+%% line empty, so that a list, a code block and a second paragraph stay in
+%% the item, in the page and in the manual page under the item's `.RS`;
+%% and a doc block of one line writes its item as before. A regression
+%% test: they were written at the item's margin, a list as items of the
+%% constructors' list and the rest at the page's top
+item_blocks_test() ->
+    Source = "/// A shape.\nexport type Shape =\n"
+             "    /// A circle.\n    ///\n    /// - one item\n    /// - another item\n"
+             "    Circle(Int)\n"
+             "    /// A square.\n    ///\n    /// ```ernest\n    /// Shape.Square(2)\n"
+             "    /// ```\n"
+             "  | Square(Int)\n\n"
+             "/// A point.\nexport type Point = Point(\n"
+             "    /// Across.\n    ///\n    /// Second paragraph.\n    x : Int,\n"
+             "    /// Down.\n    y : Int)\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
+    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    Page = unicode:characters_to_binary(ern_page:page(Beam, "m.ern")),
+    [?assertMatch({_, _}, binary:match(Page, Item))
+     || Item <- [<<"- `Circle`: A circle.\n\n  - one item\n  - another item\n">>,
+                 <<"- `Square`: A square.\n\n  ```ernest\n  Shape.Square(2)\n  ```\n">>,
+                 <<"- `Point`\n  - `x : Int`: Across.\n\n    Second paragraph.\n"
+                   "  - `y : Int`: Down.\n">>]],
+    Manual = manual(Beam),
+    [?assertMatch({_, _}, binary:match(Manual, Item))
+     || Item <- [<<"\\fBCircle\\fR: A circle.\n.RS 2\n.IP \\(bu 2\none item\n"
+                   ".IP \\(bu 2\nanother item\n.RE\n.IP \\(bu 2\n\\fBSquare\\fR">>,
+                 <<"\\fBSquare\\fR: A square.\n.RS 2\n.PP\n.RS 4\n.nf\nShape.Square(2)\n"
+                   ".fi\n.RE\n.RE\n">>,
+                 <<"\\fBx : Int\\fR: Across.\n.RS 2\n.PP\nSecond paragraph.\n.RE\n"
+                   ".IP \\(bu 2\n\\fBy : Int\\fR: Down.\n.RE\n">>]].
+
+%% Report §11.4: a module's manual page, made in a run as `ern doc --man`
+%% makes it, libs/markdown's bindings evaluated first.
+manual(Beam) ->
+    Self = self(),
+    Options = ern_helpers:quiet(#{init => fun() -> ern_rt:init_modules(['ern@markdown']) end}),
+    ok = ern_rt:run_main(fun() -> Self ! {manual, ern_page:manual(Beam, "m.ern")} end,
+                         <<"main">>, Options),
+    unicode:characters_to_binary(ern_waits:wait(manual)).
+
 %% report Appendix G.2, and CLAUDE.md's *What the user wants of Ernest*: the
 %% work of `Markdown.parse`, which every page is read with, grows with a
 %% list's items and not with their square. The work is the host's count of
