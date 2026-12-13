@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built,
-so its release comes next. Once it is out, each application's session writes its tree with
+and which is tagged and not pushed. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
@@ -33,8 +33,18 @@ The release review ran over `eef1ef4e` on 2026-12-12 (the log's *The Release Rev
 0.14.0, Its Readers and Its Plain Lines*). Its `3` lines and its felt `4` lines are decided
 (the log's *The Review's Lines Before 0.14.0, Decided* and the six entries after it), and
 built (the log's *The Review's Builds Before 0.14.0*), and the round read the review's diff
-(the log's *The Round Before 0.14.0, Read Cold*), and item 269 is built. What is left is the
-release's steps, and `docs/findings.md` removed once every line is done.
+(the log's *The Round Before 0.14.0, Read Cold*), and item 269 is built. Every line of
+`docs/findings.md` is done.
+
+The tag is `v0.14.0` at `840454e7`, signed, its archive written and tried, and `VERSION`
+names 0.15.0 (the log's *The Release's Note Before 0.14.0*, *The Checks Before 0.14.0's
+Tag* and *Ernest 0.14.0 Tagged*). The push of `main` and the tag, the release on GitHub
+with the archive, its checksum and `CHANGES.md`'s section as its notes, and the About text
+wait for the user's word. Once it is published, each of the tracker's 14 open issues, all
+answered by this milestone's items, is closed with a comment that names the release and its
+section. The milestone's items then leave the plan, `history.md` gains the review's row and
+the release's, and `docs/findings.md` is removed. The deploy follows ernest-httpd's release
+on 0.14.0, on the user's word.
 
 ---
 
