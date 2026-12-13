@@ -8794,6 +8794,46 @@ fill_namespace_resolved_test() ->
     ?assertEqual(ok, imported("fn quiet() : Int = quiet()\n", Ops ++ Given("A"))),
     ?assertEqual("unknown type A.Nope", imported(Exporter, Ops ++ Given("A.Nope"))).
 
+%% report §11.5, §5.6: a fill's namespace that names nothing is refused at
+%% each use as the type of its name is, whether a field is filled from it
+%% or every field is given beside it, the namespace kept for the build and
+%% the prompt, which name a first segment found nowhere as a module, with
+%% its near name or once in a module, as they name a qualified name's
+%% (ern_build:found_nowhere/4); under a first segment found it is unknown
+%% as such a type is. A namespace that is there, a type, a module of the
+%% library's or a module given, and lacks the field keeps §5.6's refusal.
+%% A regression test: a field filled from a namespace that names nothing
+%% was refused as lacking it, `Lst has no reverse`, with no namespace kept
+fill_namespace_found_nowhere_test() ->
+    Record = "type R = R(reverse : (List(Int)) -> List(Int))\n",
+    Refused = fun(Text) ->
+                  {error, Diagnostics} = check(Record ++ Text),
+                  [{Message, Help, Unknown}
+                   || #diagnostic{message = Message, help = Help,
+                                  unknown_namespace = Unknown} <- Diagnostics]
+              end,
+    Nowhere = fun(Segment) -> {"unknown type " ++ Segment, undefined, [list_to_atom(Segment)]}
+              end,
+    ?assertEqual([Nowhere("Lst")], Refused("fn f() : R = R(..Lst)\n")),
+    ?assertEqual([Nowhere("Lst")], Refused("fn f() : R = R(..Lst, reverse = List.reverse)\n")),
+    ?assertMatch({error, [#diagnostic{span = {2, 18, {2, 21}}}]},
+                 check(Record ++ "fn f() : R = R(..Lst)\n")),
+    ?assertEqual([Nowhere("Zzqx"), {"unknown name Zzqx.reverse", undefined, ['Zzqx']},
+                  Nowhere("Zzqx")],
+                 Refused("fn f() : R = R(..Zzqx)\n"
+                         "fn g() : List(Int) = Zzqx.reverse([1])\n"
+                         "fn h() : R = R(..Zzqx)\n")),
+    ?assertMatch([{"unknown type List.Foo", _, ['List', 'Foo']}],
+                 Refused("fn f() : R = R(..List.Foo)\n")),
+    ?assertMatch([{"unknown type List.Foo", _, ['List', 'Foo']}],
+                 Refused("fn f() : R = R(..List.Foo, reverse = List.reverse)\n")),
+    ?assertEqual([{"`R(..Option)` lacks reverse: Option has no reverse", undefined, undefined}],
+                 Refused("fn f() : R = R(..Option)\n")),
+    ?assertEqual([{"`R(..Set)` lacks reverse: Set has no reverse", undefined, undefined}],
+                 Refused("fn f() : R = R(..Set)\n")),
+    ?assertEqual("`R(..A)` lacks reverse: A has no reverse",
+                 imported("export fn other() : Int = 1\n", Record ++ "fn f() : R = R(..A)\n")).
+
 %% report §3.12, §5.6, §11.5: an alias is no namespace, so a fill's
 %% namespace that names one, the module's or another module's, is refused
 %% at the namespace, whether every field is given beside it or one is

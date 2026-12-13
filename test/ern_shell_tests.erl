@@ -7033,6 +7033,29 @@ found_nowhere_once_at_the_prompt() ->
                                           " path\n">>),
                   ern_pty:count(Output, <<"help: the nearest name is `List`\n">>)]).
 
+%% report §11.5, §5.6, §11.2: at the prompt a fill's namespace that a field
+%% is filled from is refused as a qualified name's is: one whose first
+%% segment is found nowhere by naming the module, with the nearest
+%% namespace where one is near, and one of a module the session could load
+%% with the `:load` that puts it in scope; once loaded, a field the module
+%% lacks is §5.6's refusal. A regression test: each was refused as a
+%% namespace that lacks the field
+fill_namespace_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun fill_namespace_at_the_prompt/0).
+
+fill_namespace_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_fill_namespace_"),
+    ok = file:write_file(filename:join(Dir, "greet.ern"), "export fn hello() : String = \"hi\"\n"),
+    {0, Output} =
+        source_root_session(Dir, "type R = R(reverse : (List(Int)) -> List(Int))\n"
+                                 "R(..Lst)\nR(..Greet)\n:load Greet\nR(..Greet)\n"),
+    [has(Output, Said)
+     || Said <- [<<"input 2:1:5: no module Lst under the source root or on the load path\n"
+                   "1 | R(..Lst)\n  |     ^^^\n  | = help: the nearest name is `List`\n">>,
+                 <<"input 3:1:5: unknown type Greet\n1 | R(..Greet)\n  |     ^^^^^\n"
+                   "  | = help: :load Greet puts it in scope\n">>,
+                 <<"input 5:1:5: `R(..Greet)` lacks reverse: Greet has no reverse\n">>]].
+
 %% report §11.5, §11.2: at the prompt an unknown qualified name is helped
 %% with the nearest name its namespace exports, where no name is near
 %% (`fold`, 0.833 to `foldLeft`) with the names it exports that begin with

@@ -1822,7 +1822,7 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
 %% Report §11.5: the diagnostics of a module, or of an input at the prompt,
 %% in source order, without each refusal of a first segment found nowhere,
 %% with none near, that an earlier one already refused (found_nowhere/4),
-%% a type's use and a name's of one segment alike.
+%% a type's use, a name's and a fill's namespace of one segment alike.
 -spec refused_once([ern_diagnostic:diagnostic()]) -> [ern_diagnostic:diagnostic()].
 refused_once(Diagnostics) ->
     Kept = fun(#diagnostic{found_nowhere = undefined} = Diagnostic, {Acc, Refused}) ->

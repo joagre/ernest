@@ -5182,9 +5182,7 @@ filled(#e_constructor{span = Span, name = Name,
     Given = [Field || #field_set{name = Field} <- FieldSets],
     Missing = [Field || Field <- Names, not lists:member(Field, Given)],
     alias_namespace(BaseSpan, Namespace, Env),
-    %% report §5.6, §4.2: a namespace no field is filled from is resolved
-    %% all the same; one a field is filled from is resolved by its field
-    Missing =/= [] orelse named_namespace(BaseSpan, Namespace, Env),
+    named_namespace(BaseSpan, Namespace, Env),
     {Filled, Env1} = lists:mapfoldl(fun(Field, Acc) ->
                                         fill_field(BaseSpan, {Written, WrittenBase}, Namespace,
                                                    Field, Acc)
@@ -5198,8 +5196,10 @@ filled(#e_constructor{span = Span, name = Name,
 %% module's own, the prelude's, a module whose interface was given, or a
 %% type in scope. One that names neither is refused as the type of its
 %% name is, `unknown type Nope`, and as private or under `Ernest` where
-%% such a type is; its whole namespace is the one the shell offers to load,
-%% and the build names its first segment found nowhere as no module
+%% such a type is, before any field is filled from it, so that a field it
+%% lacks is told of a namespace that is there; its whole namespace is the
+%% one the shell offers to load, and the build and the prompt name its
+%% first segment found nowhere as no module, as a qualified name's
 %% (ern_build:found_nowhere/4, §11.5).
 named_namespace(Span, Namespace, Env) ->
     is_module_or_type(Namespace, Env) orelse named_type_namespace(Span, Namespace, Env).

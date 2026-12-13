@@ -2838,6 +2838,40 @@ fill_namespace_found_nowhere_test() ->
                                       "}\n"),
     ?assertMatch({0, _}, said(Build)).
 
+%% report §11.5, §5.6: a fill's namespace that a field is filled from,
+%% whose first segment is found nowhere, is refused as a qualified name's
+%% is, by naming the module: at each use with the help that names the
+%% nearest namespace, `List` for `Lst`, where one is near, and where none
+%% is once in the module, at its first use, a call's later use among them.
+%% A module at the source root, which the build compiles first, is found,
+%% and a field it lacks is §5.6's refusal. A regression test: each was
+%% refused as a namespace that lacks the field
+fill_namespace_found_nowhere_filled_test() ->
+    Dir = tmp(),
+    write(Dir, "src/geo.ern", "export fn origin() : Int = 0\n"),
+    write(Dir, "src/main.ern", "type R = R(reverse : (List(Int)) -> List(Int))\n"
+                               "type G = G(origin : () -> Int, width : () -> Int)\n"
+                               "fn a() : R = R(..Lst)\n"
+                               "fn b() : R = R(..Lst)\n"
+                               "fn c() : R = R(..Zzqx)\n"
+                               "fn d() : List(Int) = Zzqx.reverse([1])\n"
+                               "fn e() : R = R(..Zzqx)\n"
+                               "fn f() : G = G(..Geo)\n"
+                               "export fn main() : Unit = Unit\n"),
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    Count = fun(Text) -> length(binary:matches(Said, Text)) end,
+    Nowhere = fun(Segment) ->
+                  <<" no module ", Segment/binary, " under the source root or on the load path\n">>
+              end,
+    ?assertEqual([1, 1, 2, 1, 1, 1, 0],
+                 [Count(<<"main.ern:3:18:", (Nowhere(<<"Lst">>))/binary>>),
+                  Count(<<"main.ern:4:18:", (Nowhere(<<"Lst">>))/binary>>),
+                  Count(<<"help: the nearest name is `List`\n">>),
+                  Count(<<"main.ern:5:18:", (Nowhere(<<"Zzqx">>))/binary>>),
+                  Count(Nowhere(<<"Zzqx">>)),
+                  Count(<<"main.ern:8:18: `G(..Geo)` lacks width: Geo has no width\n">>),
+                  Count(<<"lacks reverse">>)]).
+
 %% report §11.5, §4.2: a first segment found nowhere is helped with the
 %% nearest of the namespaces a qualified name may begin with there, the
 %% standard library's and the modules beside the writer's, `Address` for
@@ -14215,9 +14249,10 @@ installation_package_stale_removed() ->
 %% report §11.9, §11.5, §11.2: where the root package is the installation's,
 %% a refusal of a module found nowhere at the namespace of a named package
 %% whose build is not there gains the ending that names `ern install`, with
-%% the version its entry gives: §11.5's in `ern build` and `ern doc`, and a
-%% run's in `ern run`, `ern test` and `ern shell` given a file, after the
-%% module that uses it
+%% the version its entry gives: §11.5's in `ern build` and `ern doc`, and
+%% in `ern build` of a fill's namespace (§5.6) as of a call, and a run's in
+%% `ern run`, `ern test` and `ern shell` given a file, after the module that
+%% uses it
 installation_package_not_built_test_() ->
     {timeout, 120, fun installation_package_not_built/0}.
 
@@ -14234,6 +14269,12 @@ installation_package_not_built() ->
          {1, _, Said} = installed_ern(Tree, Work, Job ++ " ip_main.ern"),
          ?assert(lists:prefix(Nowhere, Said))
      end || Job <- ["build", "doc"]],
+    write(Work, "ip_filled.ern", "type H = H(hello : () -> String)\n\n"
+                                 "export fn main() : Unit =\n    Io.println(H(..IpEpx).hello())\n"),
+    {1, _, Filled} = installed_ern(Tree, Work, "build ip_filled.ern"),
+    ?assert(lists:prefix("ip_filled.ern:4:20: no module IpEpx under the source root or on the"
+                         " load path; ip_epx 0.3.0 is installed and not built; ern install"
+                         " builds it\n", Filled)),
     [?assertEqual({1, "", "ern " ++ Job ++ ": no module IpEpx, which " ++ User ++ " uses, on the"
                    " load path; ip_epx 0.3.0 is installed and not built; ern install builds it\n"},
                   installed_ern(Tree, Work, Job ++ " " ++ Given))

@@ -130,6 +130,10 @@ log's *A Patch Release, 0.14.1, Planned*).
   alone, ernest-matrix's issue carried as Ernest's 94 (the log's *A Type Whose Field Has an
   Error, Kept*).
 
+- **292. A fill's namespace found nowhere**, built: `R(..Lst)` is refused as `Lst.reverse`
+  is, `no module Lst under the source root or on the load path` with its near name (the log's
+  *A Fill's Namespace Found Nowhere*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
   week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 94 close with it. It goes
   out with no post of its own, and an application moves to it at its own next release.
