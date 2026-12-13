@@ -124,8 +124,13 @@ log's *A Patch Release, 0.14.1, Planned*).
   ernest-matrix's issue carried as Ernest's 90 (the log's *Negation Named in Its
   Refusal*).
 
+- **288. A private type that binds, named as private**, decided, to build: a refusal of a
+  bound type that names a foreign type another module keeps private adds `which Matrix keeps
+  private`, as §11.5's private names are worded; §11.5 gains the sentence. ernest-matrix's
+  issue carried as Ernest's 91 (the log's *A Private Type That Binds, Named as Private*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 90 close with it. It goes
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 91 close with it. It goes
   out with no post of its own, and an application moves to it at its own next release.
 
 ---
