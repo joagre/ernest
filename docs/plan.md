@@ -107,8 +107,16 @@ log's *A Patch Release, 0.14.1, Planned*).
   outside the tree, and changes `docs/design/runtime.md`'s session for each wait and the
   tracer's tests in `ern_rt_tests`.
 
+- **283. The build that wrote a compiled form, named**, decided, to build: `ern run` and
+  `ern test` refusing another build's compiled form name the version it records, `compiled by
+  ern 0.14.0, and this is ern 0.14.1; ern build compiles it again`, `another build of ern
+  0.14.0` where the two versions' texts agree, and today's words with the advice where it
+  records none; a form of another format is read for its version as data alone. §11.2's
+  example follows. ernest-httpd's issue carried as Ernest's 86 (the log's *The Build That
+  Wrote a Compiled Form*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82, 84 and 85 close with it.
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 86 close with it.
 
 ---
 
