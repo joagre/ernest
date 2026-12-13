@@ -6212,15 +6212,32 @@ private_member(Span, QualifiedName, Member, #env{private_values = PrivateValues}
             ok
     end.
 
+%% Report §11.5: an operator on a type without its member is refused naming
+%% the operator, and a prefix `-`, which is `negate` (§5.1), as negation.
 -spec not_defined(ern_diagnostic:span(), atom(), term(), env()) -> no_return().
-not_defined(Span, Operator, Type, Env) ->
+not_defined(Span, negate, Type, #env{type_state = TypeState} = Env) ->
+    fail(Span, "negation is not defined on " ++ ern_types:format(Type, TypeState), [],
+         negate_help(ern_types:resolve(Type, TypeState), Env));
+not_defined(Span, Operator, Type, #env{type_state = TypeState}) ->
     %% report §4.8: strings are joined by `<>`
-    Help = case {Operator, ern_types:resolve(Type, Env#env.type_state)} of
+    Help = case {Operator, ern_types:resolve(Type, TypeState)} of
                {'+', ?STRING} -> "`<>` joins two strings";
                _ -> undefined
            end,
-    fail(Span, "`" ++ operator_text(Operator) ++ "` is not defined on "
-               ++ ern_types:format(Type, Env#env.type_state), [], Help).
+    fail(Span, "`" ++ atom_to_list(Operator) ++ "` is not defined on "
+               ++ ern_types:format(Type, TypeState), [], Help).
+
+%% Report §11.5, §5.1: the help of a negation on a type without `negate`
+%% declares the member where the module or the session declares the type;
+%% another module's type, the prelude's among them, cannot gain it here.
+negate_help({tcon, QualifiedName, _}, Env) ->
+    Type = lists:last(QualifiedName),
+    case own_type_name(Type, Env) of
+        {ok, QualifiedName} -> "`fn " ++ local_name(Type, negate) ++ "` declares it";
+        _ -> undefined
+    end;
+negate_help(_, _) ->
+    undefined.
 
 operator_text(negate) -> "-";
 operator_text(Operator) -> atom_to_list(Operator).

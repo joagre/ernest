@@ -481,7 +481,8 @@ operators_need_a_determined_operand_type_test() ->
     ?assertEqual("(Float) -> Float", type_of("export fn f(x : Float) = x + x", f)),
     ?assertEqual("(Float) -> Float", type_of("export fn f(x : Float) = -x * 2.0 / 0.5", f)),
     ?assertEqual("`%` is not defined on Float", refusal("fn f(x : Float) = x % x")),
-    ?assertEqual("`-` is not defined on String", refusal("fn f(x : String) = -x")),
+    %% report §5.1, §11.5: prefix `-` is negate, refused as negation
+    ?assertEqual("negation is not defined on String", refusal("fn f(x : String) = -x")),
     %% report §4.8: strings are joined by `<>`, and a number joined to one
     %% is made a string first; report §11.5: the help writes the call on
     %% the number, the right operand or the left
@@ -609,7 +610,9 @@ user_type_operators_test() ->
     ?assertEqual("(M.Vec, M.Vec) -> M.Vec",
                  type_of("export fn f(a : Vec, b) = a + b\n" ++ Vec, f)),
     ?assertEqual("`-` is not defined on Vec", refusal(Vec ++ "fn f(a : Vec, b) = a - b")),
-    ?assertEqual("`-` is not defined on Vec", refusal(Vec ++ "fn f(a : Vec) = -a")),
+    %% report §5.1, §11.5: prefix `-` is negate, refused as negation
+    ?assertEqual({"negation is not defined on Vec", "`fn Vec.negate` declares it"},
+                 refusal_and_help(Vec ++ "fn f(a : Vec) = -a")),
     %% report §5.1: prefix - is negate in the operand type's namespace
     ?assertEqual("(M.Vec) -> M.Vec",
                  type_of(Vec ++ "export fn Vec.negate(Vec(a)) : Vec = Vec(-a)\n"
@@ -617,6 +620,48 @@ user_type_operators_test() ->
     %% report §8.5: a let is not on a cycle through an operator it does not use
     ?assertEqual(ok, ok("export type Vec = Vec(Int)\nlet scale = 2 + 1\n"
                         "export fn Vec.+(Vec(a), Vec(b)) : Vec = Vec(a + b * scale)\n")).
+
+%% report §11.5, §5.1: a prefix `-` on a type without `negate` is refused
+%% as negation, with the help that declares the member on a type the module
+%% or, at the prompt, the session declares, and with none on any other,
+%% another module's type, `String`, `List(Int)` and a function among them;
+%% an operator on a type without its member is refused naming the
+%% operator, with no help. A regression test: `-a` on a type with `-` and
+%% no `negate` was refused as `` `-` is not defined on Distance ``
+negation_named_in_its_refusal_test() ->
+    Distance = "export type Distance = Distance(Int)\n"
+               "export fn Distance.-(Distance(a), Distance(b)) : Distance = Distance(a - b)\n",
+    Declares = "`fn Distance.negate` declares it",
+    ?assertEqual({"negation is not defined on Distance", Declares},
+                 refusal_and_help(Distance ++ "fn f(d : Distance) : Distance = -d\n")),
+    ?assertEqual(ok, ok(Distance ++ "fn f(d : Distance) : Distance = d - d\n")),
+    ?assertEqual({"`-` is not defined on Plain", undefined},
+                 refusal_and_help("type Plain = Plain(Int)\n"
+                                  "fn f(p : Plain) : Plain = p - p\n")),
+    ?assertEqual({"negation is not defined on A.Distance", undefined},
+                 imported_refusal_and_help(Distance,
+                                           "fn f(d : A.Distance) : A.Distance = -d\n")),
+    [?assertEqual({Source, Message, undefined},
+                  begin
+                      {Refused, Help} = refusal_and_help(Source),
+                      {Source, Refused, Help}
+                  end)
+     || {Source, Message} <- [{"fn f(s : String) : String = -s\n",
+                               "negation is not defined on String"},
+                              {"fn f(list : List(Int)) : List(Int) = -list\n",
+                               "negation is not defined on List(Int)"},
+                              {"fn f(g : (Int) -> Int) = -g\n",
+                               "negation is not defined on (Int) -> Int"}]],
+    %% report §11.2: an input at the prompt, on a type an earlier input of
+    %% the session declares
+    {ok, _, Interface, _} = ern_typecheck:check_string(['Session1'], Distance),
+    {ok, [Input]} = ern_parser:parse_string("fn input() = -Distance(1)"),
+    Session = #{types => #{'Distance' => ['Session1', 'Distance']},
+                constructors => #{'Distance' => ['Session1', 'Distance']}},
+    ?assertMatch({error, [#diagnostic{message = "negation is not defined on Distance",
+                                      help = Declares}]},
+                 ern_typecheck:check(['$Input2'], [Input#fn_declaration{name = '$input'}],
+                                     [Interface], Session, ern_typecheck:prelude_env())).
 
 %% report §4.8: a member named by an operator has the type (T, T) -> R for
 %% its type T, T.compare the type (T, T) -> Ordering, and T.negate the type

@@ -3386,6 +3386,22 @@ example.ern:1:35: `+` is not defined on Bool
   |                                   ^^^^^
 ```
 
+### A negation the type does not define (§5.1)
+
+```ernest-rejected
+type Distance = Distance(Int)
+fn f(d : Distance) : Distance = -d
+```
+
+```console
+$ ern build example.ern
+example.ern:2:33: negation is not defined on Distance
+1 | type Distance = Distance(Int)
+2 | fn f(d : Distance) : Distance = -d
+  |                                 ^^
+  | = help: `fn Distance.negate` declares it
+```
+
 ### A hole of a type it does not take (§2.5)
 
 ```ernest-rejected

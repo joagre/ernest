@@ -105,12 +105,10 @@ log's *A Patch Release, 0.14.1, Planned*).
   where the directory holds `ebin` itself, ernest-epx's issue carried as Ernest's 89 (the log's
   *A `--libs-dir` That Adds Nothing*).
 
-- **287. Negation named in its refusal**, decided, to build: prefix `-` on a type with no
-  `negate` is refused as `negation is not defined on Distance`, with ``help: `fn
-  Distance.negate` declares it`` where the module declares the type; a binary operator's
-  refusal stays. §11.5 gains the sentence, where the report gives no operator's refusal.
-  ernest-matrix's issue carried as Ernest's 90 (the log's *Negation Named in Its
-  Refusal*).
+- **287. Negation named in its refusal**, built: prefix `-` on a type with no `negate` is
+  refused as `negation is not defined on Distance`, with ``help: `fn Distance.negate` declares
+  it`` for a type the module or the session declares, ernest-matrix's issue carried as Ernest's
+  90 (the log's *Negation Named in Its Refusal*).
 
 - **288. A private type that binds, named as private**, decided, to build: a refusal of a
   bound type that names a foreign type another module keeps private adds `which Matrix keeps
