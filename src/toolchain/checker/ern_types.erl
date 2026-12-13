@@ -505,8 +505,9 @@ instance(Scheme, TypeState) ->
     {Instance, Requirement, TypeState1}.
 
 %% Report §11.5: an instance of the scheme of a definition whose check
-%% failed, as instance/2 makes it, each variable that stands for one its
-%% signature leaves open, which no annotation names, marked unknown.
+%% failed, or of a constructor, as instance/2 makes it, each variable that
+%% stands for one its signature or its fields leave open, which no
+%% annotation names, marked unknown.
 -spec unknown_instance(#scheme{}, type_state()) -> {type(), [{type(), atom()}], type_state()}.
 unknown_instance(#scheme{names = Names} = Scheme, TypeState) ->
     {Instance, Requirement, Replacements, TypeState1} = replaced(Scheme, TypeState),

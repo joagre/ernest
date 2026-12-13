@@ -11175,6 +11175,142 @@ alias_failed_body_test() ->
                        "fn f(x : Bad) : Bad = x\n"
                        "fn g(y : Bad) : Int = 1\n")).
 
+%% A type whose field `check` has an unknown type (report §11.5).
+-define(KIND, "type Kind = Kind(name : String, check : (Int) -> Optional(String))\n").
+
+%% report §11.5: a field whose type has an error is left open, and its type
+%% keeps its constructors and their fields, so that a use is checked
+%% against the declaration and draws no error of its own from that field:
+%% the field's error stands alone, and a mistake at a use is named truly. A
+%% regression test: the type lost its constructors and fields, and each
+%% use was refused as `Kind has no field name` or `unknown constructor Kind`
+field_with_an_error_keeps_its_type_test() ->
+    ?assertMatch({error, [#diagnostic{message = "unknown type Optional", span = {1, 50, _}}]},
+                 check(?KIND
+                       ++ "fn named(kind : Kind) : String = kind.name\n"
+                          "export fn main() : Unit ="
+                          " Io.println(named(Kind(name = \"int8\", check = fn(_) = None)))\n")),
+    ?assertEqual(["unknown type Optional", "Kind has no field nmae"],
+                 refusals(?KIND ++ "fn named(kind : Kind) : String = kind.nmae\n")),
+    ?assertEqual(["unknown type Optional", "the field name: expected String, found Int"],
+                 refusals(?KIND ++ "fn made() : Kind = Kind(name = 5, check = fn(_) = None)\n")).
+
+%% report §11.5, §5.6, §5.9: a constructor whose field is left open is
+%% matched, named in a `let` and updated as declared, the open field
+%% matching any pattern and reached by any path, and each use's open field
+%% its own; a mistake in another field is named truly
+field_left_open_at_its_uses_test() ->
+    ?assertEqual(["unknown type Optional"],
+                 refusals(?KIND
+                          ++ "fn a(kind : Kind) : String = match kind { Kind(name = n, check = _)"
+                             " -> n }\n"
+                             "fn b(kind : Kind) : Int = { let Kind(check = c) = kind; c(1) }\n"
+                             "fn c(kind : Kind) : Int ="
+                             " match kind { Kind(check = 5) -> 1 | _ -> 2 }\n"
+                             "fn d() : Kind = Kind(name = \"d\", check = 5)\n"
+                             "fn e() : Kind = Kind(name = \"e\", check = \"s\")\n"
+                             "fn f(kind : Kind) : Kind = Kind(..kind, check.limit = 1)\n"
+                             "fn g(kind : Kind) : Int = kind.check(1).size + 1\n")),
+    ?assertEqual(["unknown type Optional", "the field name: expected String, found Int"],
+                 refusals(?KIND ++ "fn a(kind : Kind) : Int = match kind { Kind(name = 3) -> 1"
+                                   " | _ -> 2 }\n")).
+
+%% report §11.5, §5.9: of a type of two constructors, the one whose field is
+%% left open keeps it, and the other its own: a field one constructor lacks
+%% is named so, and a `match` that leaves one out is not exhaustive
+field_left_open_in_one_constructor_test() ->
+    Shape = "type Shape = Dot(name : String) | Circle(name : String, radius : Nope)\n",
+    ?assertEqual(["unknown type Nope"],
+                 refusals(Shape ++ "fn a(s : Shape) : String = s.name\n"
+                                   "fn b(s : Shape) : Int = match s { Dot(name = _) -> 0"
+                                   " | Circle(radius = r) -> r }\n"
+                                   "fn c() : Shape = Circle(name = \"c\", radius = 2.5)\n")),
+    ?assertEqual(["unknown type Nope",
+                  "not every constructor of Shape has the field radius: Dot has none",
+                  "match on Shape is not exhaustive; missing Circle()"],
+                 refusals(Shape ++ "fn a(s : Shape) = s.radius\n"
+                                   "fn b(s : Shape) : Int = match s { Dot(name = _) -> 0 }\n")).
+
+%% report §11.5, §4.7: a field is left open by each error its type can
+%% have: another number of arguments than a type takes, a type another
+%% module keeps private, the equality mark, a type variable that is no
+%% parameter, and a positional field's
+field_errors_leave_it_open_test() ->
+    Uses = "fn a(kind : Kind) : String = kind.name\n"
+           "fn b() : Kind = Kind(name = \"b\", check = 1)\n"
+           "fn c() : Kind = Kind(name = \"c\", check = \"s\")\n",
+    ?assertEqual(["List takes 1 type argument, not 2"],
+                 refusals("type Kind = Kind(name : String, check : List(Int, Int))\n" ++ Uses)),
+    ?assertEqual(["the equality mark is written in a foreign function's parameters alone"],
+                 refusals("type Kind = Kind(name : String, check : Map(k=, Int))\n" ++ Uses)),
+    ?assertEqual(["type variable b is not a parameter of Kind"],
+                 refusals("type Kind = Kind(name : String, check : b)\n" ++ Uses)),
+    ?assertEqual(["unknown type Nope"],
+                 refusals("type W = W(Nope)\n"
+                          "fn a(w : W) : Int = match w { W(n) -> n }\n"
+                          "fn b() : List(W) = List.map([1, 2], W)\n")),
+    {ok, _, Interface, _} =
+        ern_typecheck:check_string(['Plain'],
+                                   "type Msg = Add(Int)\n"
+                                   "export fn count(total : Int) : Unit receiving Msg =\n"
+                                   "    receive { Add(amount) -> count(total + amount) }\n"),
+    {ok, Private} = ern_parser:parse_string("type Kind = Kind(name : String, check : Plain.Msg)\n"
+                                            ++ Uses),
+    ?assertMatch({error, [#diagnostic{message = "Plain.Msg is a type Plain keeps private"}]},
+                 ern_typecheck:check(['M'], Private, [Interface])).
+
+%% report §3.12, §11.5: a field that names an alias whose declaration has
+%% an error is left open, each use its own. A regression test: the uses
+%% shared one type, and a use at another type than the first was refused
+field_naming_a_failed_alias_test() ->
+    ?assertEqual(["unknown type Nope"],
+                 refusals("type alias Bad = List(Nope)\n"
+                          "type Kind = Kind(name : String, check : Bad)\n"
+                          "fn b() : Kind = Kind(name = \"b\", check = 1)\n"
+                          "fn c() : Kind = Kind(name = \"c\", check = \"s\")\n")).
+
+%% report §11.5, §3.5, §4.4, §3.9: a type whose field is left open has its
+%% error once: its derivation is skipped, as is the check of its recursive
+%% group, and the module's other errors stand
+field_left_open_reported_once_test() ->
+    Uses = "fn b(x : Kind) : String = x.name\n"
+           "fn c() : Int = \"c\"\n",
+    Found = ["unknown type Nope",
+             "the body does not have the declared result type: expected Int, found String"],
+    ?assertEqual(Found, refusals("type Kind = Kind(name : String, check : Nope) derives compare\n"
+                                 "fn a(x : Kind, y : Kind) : Bool = x < y\n" ++ Uses)),
+    ?assertEqual(Found, refusals("export abstract type Kind = Kind(name : String, check : Nope)"
+                                 " derives equality\n"
+                                 "fn a(x : Kind, y : Kind) : Bool = x == y\n" ++ Uses)),
+    ?assertEqual(["unknown type Nope"],
+                 refusals("type Tree = Node(children : List(Tree), bad : Nope)\n"
+                          "fn f(tree : Tree) : Int = List.size(tree.children)\n")).
+
+%% report §11.5, §3.5: a field declared twice in a constructor is a name
+%% declared twice, which ends the module's check and is reported alone, at
+%% the second, the first labeled. A regression test: it was reported with
+%% the uses of its type, refused as `T has no field x` and `unknown
+%% constructor A`
+field_declared_twice_reported_alone_test() ->
+    ?assertMatch({error, [#diagnostic{message = "field x is declared twice", span = {1, 21, _},
+                                      labels = [{{1, 12, _}, "first declared here"}]}]},
+                 check("type T = A(x : Int, x : Int)\n"
+                       "fn f(t : T) : Int = t.x\n"
+                       "fn g() : T = A(x = 1)\n")).
+
+%% report §11.5: a parameterized type whose field is left open keeps its
+%% parameters in the fields that hold them
+field_left_open_in_a_parameterized_type_test() ->
+    Box = "type Box(a) = Box(item : a, check : (a) -> Optional(a))\n",
+    ?assertEqual(["unknown type Optional"],
+                 refusals(Box ++ "fn a(box : Box(Int)) : Int = box.item\n"
+                                 "fn b() : Box(String) ="
+                                 " Box(item = \"s\", check = fn(_) = None)\n")),
+    ?assertEqual(["unknown type Optional",
+                  "the body does not have the declared result type: expected Box(String), found"
+                  " Box(Int)"],
+                 refusals(Box ++ "fn b() : Box(String) = Box(item = 1, check = fn(_) = None)\n")).
+
 %% report §3.12, §11.5: an alias written with another number of arguments
 %% than it has parameters is refused at its name
 alias_arity_test() ->

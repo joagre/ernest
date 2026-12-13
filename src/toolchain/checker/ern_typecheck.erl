@@ -99,9 +99,6 @@
 %% failed: the qualified names of the module's definitions whose check
 %% failed, whose uses draw no error of their own from what the failed
 %% signature leaves open (report §11.5, used_instance/3)
-%% unconstructed: the qualified names of the module's types whose
-%% constructors failed to declare, which hold none and are no type with no
-%% constructor (report §3.5, is_no_constructor/2)
 -record(env, {namespace = [], types = #{}, constructors = #{}, globals = #{}, lets = #{},
               local_types = #{}, local_constructors = #{}, local_values = #{}, session_scope = #{},
               locals = #{}, effect = none, type_state, pending = [], deferred = [], standing = [],
@@ -109,7 +106,7 @@
               effect_origin = undefined, declared_none = false, receiving_use = undefined,
               groups = #{}, typed = [], diagnostics = [], let_order = [],
               generalizing = false, provided = [], inferring = [], requirement = [], failed = [],
-              unconstructed = [], signature = [], definition, private_types = #{},
+              signature = [], definition, private_types = #{},
               private_values = #{}, back_end = #{}, foreign = #{}, uses = #{}, binder = none,
               definition_type, definition_level, shortest = [], parameters = #{},
               let_locals = #{}, lambda_parameters = [], function, exported = [],
@@ -415,19 +412,18 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
                          own_declarations = own_declarations(Declarations, Seeded)},
         one_clause(Declarations),
         declared_twice(Declarations),
+        field_declared_twice(Declarations),
         constructor_named_as_type(Declarations, Env),
         one_positional_field(Declarations),
         abstract_hides_nothing(Declarations, Namespace),
-        {Declared, TypeDiagnostics, Unconstructed} = declare_types(Declarations, Env),
-        Env1 = Declared#env{unconstructed = [maps:get(Name, Declared#env.local_types)
-                                             || Name := true <- Unconstructed]},
+        {Env1, TypeDiagnostics, Failed} = declare_types(Declarations, Env),
         TypeState1 = ern_types:set_scope(Namespace, SessionTypes, Shadows, InputNames,
                                          param_state(Env1)),
         Env2 = mark_abstract(Declarations, Env1#env{type_state = TypeState1}),
         %% report §4.4: `derives equality` that can give no module equality
-        derived_equality(Declarations, Unconstructed, Env2),
+        derived_equality(Declarations, Failed, Env2),
         %% report §3.5: a type that derives compare gains the member
-        WithDerived = derived_members(Declarations, Unconstructed, Env2),
+        WithDerived = derived_members(Declarations, Failed, Env2),
         {Typed, Env3, ValueDiagnostics} = check_values(WithDerived, Env2),
         ExportDiagnostics = check_abstract(Declarations) ++ check_exports(WithDerived, Env3),
         case lists:sort(TypeDiagnostics ++ ValueDiagnostics ++ ExportDiagnostics) of
@@ -620,6 +616,24 @@ constructor_named_as_type(Declarations, Env) ->
                  ++ atom_to_list(Kind) ++ " " ++ atom_to_list(Name), [], Help)
     end.
 
+%% Report §3.5, §11.5: a field named twice in a constructor is a name
+%% declared twice, an error of what the module declares, reported alone: at
+%% the second, named, the first labeled.
+field_declared_twice(Declarations) ->
+    Repeated = [Found || #type_declaration{constructors = Constructors}
+                             <- declared_types(Declarations),
+                         #constructor{fields = {named, Fields}} <- Constructors,
+                         Found <- [repeated([{Name, Span} || #field{name = Name, span = Span}
+                                                                 <- Fields])],
+                         Found =/= none],
+    case Repeated of
+        [] ->
+            ok;
+        [{Name, First, Second} | _] ->
+            fail(Second, "field " ++ atom_to_list(Name) ++ " is declared twice",
+                 [{ern_diagnostic:span(First), "first declared here"}], undefined)
+    end.
+
 %% Report §3.5: a constructor has one positional field at most, so several,
 %% in a constructor constructor_named_as_type/2 did not refuse, are an
 %% error at the first `,`, whose help names the two ways to write them.
@@ -694,15 +708,14 @@ head_text(Name, Params) ->
 
 %% Report §3.5: whether Type is a type with no constructor, a type declared
 %% with `type` and no `=`, the prelude's Never among them, another module's
-%% or the session's alike; a built-in and a foreign type have values, and a
-%% type whose constructors failed to declare is none.
+%% or the session's alike; a built-in and a foreign type have values.
 -spec is_no_constructor(ern_types:type(), env()) -> boolean().
-is_no_constructor(Type, #env{type_state = TypeState, unconstructed = Unconstructed} = Env) ->
+is_no_constructor(Type, #env{type_state = TypeState} = Env) ->
     case ern_types:resolve(Type, TypeState) of
         {tcon, QualifiedName, _} ->
             case described_type(QualifiedName, Env) of
                 #type_info{foreign = false, constructors = []} ->
-                    not lists:member(QualifiedName, Unconstructed);
+                    true;
                 _ ->
                     false
             end;
@@ -1401,6 +1414,9 @@ described_type(QualifiedName, #env{types = Types, private_types = PrivateTypes})
 %% Type declarations
 %%
 
+%% The module's types, foreign types and aliases declared, the errors found
+%% in them, and Failed, by name, the types with a field whose type has an
+%% error, which is left unknown (report §11.5).
 declare_types(Declarations, Env1) ->
     TypeDeclarations = [TypeDeclaration || Declaration <- Declarations,
                                            TypeDeclaration <- type_declaration_of(Declaration)],
@@ -1417,17 +1433,18 @@ declare_types(Declarations, Env1) ->
     %% pass two: constructors, a type of a recursive group named at another
     %% number of arguments than it takes helped by the group
     Groups = recursive_groups(TypeDeclarations, WithAliases),
-    {Env4, Diagnostics, Constructed} =
+    {Env4, Diagnostics, Failed} =
         lists:foldl(fun(TypeDeclaration, Acc) ->
-                        try_declare_constructors(TypeDeclaration, Groups, Acc)
-                    end, {WithAliases, AliasDiagnostics, []}, TypeDeclarations),
+                        constructors_declared(TypeDeclaration, Groups, Acc)
+                    end, {WithAliases, AliasDiagnostics, #{}}, TypeDeclarations),
     %% pass three: each recursive group's types named at their parameters,
-    %% over the declarations whose constructors declared, so every name resolves
-    GroupDiagnostics = check_recursive_groups(lists:reverse(Constructed), Env4),
-    Unconstructed = #{Name => true || #type_declaration{name = Name} = TypeDeclaration
-                                          <- TypeDeclarations,
-                                      not lists:member(TypeDeclaration, Constructed)},
-    {Env4, Diagnostics ++ GroupDiagnostics, Unconstructed}.
+    %% over the declarations whose constructors declared with no error, so
+    %% every name resolves
+    GroupDiagnostics = check_recursive_groups([TypeDeclaration
+                                               || #type_declaration{name = Name} = TypeDeclaration
+                                                      <- TypeDeclarations,
+                                                  not is_map_key(Name, Failed)], Env4),
+    {Env4, Diagnostics ++ GroupDiagnostics, Failed}.
 
 %% Report §3.12, §4.2: an alias's name, which the module's type names share,
 %% and its parameters, distinct as a type's are.
@@ -1836,15 +1853,17 @@ declare_foreign_type(#foreign_type_declaration{name_span = NameSpan, name = Name
                                       equality = RequiresEquality}),
     Added#env{local_types = maps:put(Name, QualifiedName, Added#env.local_types)}.
 
-%% A type's constructors, an error in them collected, so that the module's
-%% other types are declared.
-%% The declarations whose constructors declared are kept for pass three.
-try_declare_constructors(TypeDeclaration, Groups, {Env, Found, Constructed}) ->
-    try
-        {declare_constructors(TypeDeclaration, Env), Found, [TypeDeclaration | Constructed]}
-    catch
-        throw:{type_error, #diagnostic{} = Diagnostic} ->
-            {Env, [group_arity(Diagnostic, TypeDeclaration, Groups, Env) | Found], Constructed}
+%% A type's constructors declared, the errors in its fields' types
+%% collected, so that the module's other types are declared, and the type
+%% added to Failed where it has one (declare_types/2).
+constructors_declared(#type_declaration{name = Name} = TypeDeclaration, Groups,
+                      {Env, Found, Failed}) ->
+    case declare_constructors(TypeDeclaration, Env) of
+        {Env1, []} ->
+            {Env1, Found, Failed};
+        {Env1, FieldDiagnostics} ->
+            {Env1, [group_arity(Diagnostic, TypeDeclaration, Groups, Env)
+                    || Diagnostic <- FieldDiagnostics] ++ Found, Failed#{Name => true}}
     end.
 
 %% Every named type an annotation holds, itself among them.
@@ -1914,7 +1933,7 @@ param_state(#env{types = Types, private_types = PrivateTypes, type_state = TypeS
 %% its fields as Occurs says, or holds from the start as Given says. A
 %% parameter may occur only as an argument of another type, or of its own,
 %% so the occurrences are a least fixpoint over every declared type in
-%% scope. A type whose constructors failed to declare has no fields to read.
+%% scope.
 param_occurrences(Types, Occurs, Given) ->
     Declared = maps:from_list([{QualifiedName, TypeInfo}
                                || QualifiedName := #type_info{foreign = false,
@@ -2009,6 +2028,9 @@ distinct_parameters(Name, Params, ParamSpans) ->
                 end, [], lists:zip(Params, ParamSpans)),
     ok.
 
+%% A type's constructors, and the errors in their fields' types, each such
+%% field left unknown (field_type_or_unknown/4), so that the type keeps its
+%% constructors and their fields (report §11.5).
 declare_constructors(#type_declaration{name = Name, params = Params, constructors = Constructors},
                      Env) ->
     QualifiedName = maps:get(Name, Env#env.local_types),
@@ -2022,24 +2044,34 @@ declare_constructors(#type_declaration{name = Name, params = Params, constructor
                                       AnnotationVariables, Result, Acc)
               end,
     Env1 = Env#env{type_state = TypeState1},
-    {ConstructorInfos, Env2} = lists:mapfoldl(Declare, Env1, Constructors),
+    {ConstructorInfos, {Env2, Found}} = lists:mapfoldl(Declare, {Env1, []}, Constructors),
     TypeInfo = (maps:get(QualifiedName, Env2#env.types))#type_info{constructors = ConstructorInfos},
     Env3 = Env2#env{type_state = ern_types:leave(Env2#env.type_state)},
-    Env3#env{types = maps:put(QualifiedName, TypeInfo, Env3#env.types)}.
+    {Env3#env{types = maps:put(QualifiedName, TypeInfo, Env3#env.types)}, lists:reverse(Found)}.
 
 %% Report §3.5: a constructor of the type TypeQualifiedName, whose value is
 %% Result, its fields' annotation variables the type's parameters, which
 %% Declared names as the declaration writes them, the type's name and its
-%% parameters.
+%% parameters; the accumulator holds the environment and the errors found
+%% in the fields' types.
 declare_constructor(#constructor{name = Name, fields = Fields}, Declared, TypeQualifiedName,
-                    AnnotationVariables, {tcon, _, ParamVariables} = Result, Env) ->
+                    AnnotationVariables, {tcon, _, ParamVariables} = Result, Acc) ->
+    {FieldSpec, FieldTypes, {Env, Found}} =
+        constructor_fields(Fields, Declared, AnnotationVariables, Acc),
     QualifiedName = Env#env.namespace ++ [Name],
-    {FieldSpec, FieldTypes, Env1} = constructor_fields(Fields, Declared, AnnotationVariables, Env),
     Type = case FieldSpec of
                none -> Result;
                _ -> {tfn, FieldTypes, none, Result}
            end,
-    Quantified = [{Id, []} || {tvar, Id} <- ParamVariables],
+    %% report §11.5: a variable of the fields that is no parameter stands
+    %% for a field whose type has an error, or that names an alias whose
+    %% declaration has one, and is quantified beside the parameters and
+    %% named by none, so that each use has its own (constructor_instance/2)
+    Parameters = [Id || {tvar, Id} <- ParamVariables],
+    Unknown = lists:usort([Id || FieldType <- FieldTypes,
+                                 Id <- ern_types:free_variables(FieldType, Env#env.type_state)])
+        -- Parameters,
+    Quantified = [{Id, []} || Id <- Parameters ++ Unknown],
     %% report §11.5: the type's parameters print under the names its
     %% declaration gives them
     Names = #{Id => Param || Param := {tvar, Id} <- AnnotationVariables},
@@ -2049,31 +2081,39 @@ declare_constructor(#constructor{name = Name, fields = Fields}, Declared, TypeQu
                                         scheme = #scheme{quantified = Quantified, type = Type,
                                                          names = Names}},
     {ConstructorInfo,
-     Env1#env{local_constructors = maps:put(Name, QualifiedName, Env1#env.local_constructors),
-              constructors = maps:put(QualifiedName, ConstructorInfo, Env1#env.constructors)}}.
+     {Env#env{local_constructors = maps:put(Name, QualifiedName, Env#env.local_constructors),
+              constructors = maps:put(QualifiedName, ConstructorInfo, Env#env.constructors)},
+      Found}}.
 
 %% Field types; annotation variables must be parameters (report §3.9).
-constructor_fields(none, _Declared, _AnnotationVariables, Env) ->
-    {none, [], Env};
-constructor_fields({positional, Syntax}, Declared, AnnotationVariables, Env) ->
-    {Type, Env1} = declared_field_type(Syntax, Declared, AnnotationVariables, Env),
-    {positional, [Type], Env1};
-constructor_fields({named, Fields}, Declared, AnnotationVariables, Env) ->
-    %% report §3.5: the fields in the order the declaration writes them
+constructor_fields(none, _Declared, _AnnotationVariables, Acc) ->
+    {none, [], Acc};
+constructor_fields({positional, Syntax}, Declared, AnnotationVariables, Acc) ->
+    {Type, Acc1} = field_type_or_unknown(Syntax, Declared, AnnotationVariables, Acc),
+    {positional, [Type], Acc1};
+constructor_fields({named, Fields}, Declared, AnnotationVariables, Acc) ->
+    %% report §3.5: the fields in the order the declaration writes them,
+    %% none twice (field_declared_twice/1)
     Names = [Name || #field{name = Name} <- Fields],
-    %% report §11.5: at the second, named, the first labeled
-    case repeated([{Name, Span} || #field{name = Name, span = Span} <- Fields]) of
-        none ->
-            ok;
-        {Name, First, Second} ->
-            fail(Second, "field " ++ atom_to_list(Name) ++ " is declared twice",
-                 [{ern_diagnostic:span(First), "first declared here"}], undefined)
-    end,
-    {Types, Env1} = lists:mapfoldl(fun(#field{annotation = Syntax}, Acc) ->
-                                       declared_field_type(Syntax, Declared, AnnotationVariables,
-                                                           Acc)
-                                   end, Env, Fields),
-    {{named, Names}, Types, Env1}.
+    {Types, Acc1} = lists:mapfoldl(fun(#field{annotation = Syntax}, FieldAcc) ->
+                                       field_type_or_unknown(Syntax, Declared,
+                                                             AnnotationVariables, FieldAcc)
+                                   end, Acc, Fields),
+    {{named, Names}, Types, Acc1}.
+
+%% Report §11.5: a field's type, or where it has an error, a fresh variable
+%% marked unknown, as a use of an alias whose declaration has an error is
+%% (alias_type/6), the field left open; the error is added to those found.
+field_type_or_unknown(Syntax, Declared, AnnotationVariables, {Env, Found}) ->
+    try declared_field_type(Syntax, Declared, AnnotationVariables, Env) of
+        {Type, Env1} ->
+            {Type, {Env1, Found}}
+    catch
+        throw:{type_error, #diagnostic{} = Diagnostic} ->
+            {Variable, TypeState} = ern_types:fresh(Env#env.type_state),
+            {Variable, {Env#env{type_state = ern_types:unknown_marked(Variable, TypeState)},
+                        [Diagnostic | Found]}}
+    end.
 
 %% Report §3.9, §3.12, §11.5: a type variable that is no parameter, in a
 %% type's field or an alias's body, is refused naming the declaration, and
@@ -4604,13 +4644,13 @@ with_article(Text) ->
 
 %% Report §3.5: each type that derives compare gains the member, a `fn`
 %% declaration made here and checked as any other, with the requirement
-%% the comparison reaches (§4.9). Report §11.5: a type whose constructors
-%% did not declare, Unconstructed, its error reported with the others, has
-%% its derivation skipped, its member declared with the body `Equal` and no
-%% requirement, so that the check goes on and a use of the member is no
-%% error; the module's check fails at the field's error, so nothing of it
-%% is compiled.
-derived_members(Declarations, Unconstructed, Env) ->
+%% the comparison reaches (§4.9). Report §11.5: a type with a field whose
+%% type has an error, Failed, its error reported with the others, has its
+%% derivation skipped, its member declared with the body `Equal`
+%% and no requirement, so that the check goes on and a use of the member is
+%% no error; the module's check fails at the field's error, so nothing of
+%% it is compiled.
+derived_members(Declarations, Failed, Env) ->
     Derived = [{TypeDeclaration, Export}
                || Declaration <- Declarations,
                   {#type_declaration{derives = {compare, _}} = TypeDeclaration, Export}
@@ -4618,7 +4658,7 @@ derived_members(Declarations, Unconstructed, Env) ->
     lists:foreach(fun({TypeDeclaration, _}) -> declared_too(TypeDeclaration, Declarations) end,
                   Derived),
     Requirements = derived_requirements([TypeDeclaration || {TypeDeclaration, _} <- Derived],
-                                        Unconstructed, Declarations, Env),
+                                        Failed, Declarations, Env),
     %% each after its type, where the page lists it (report §11.4, §3.5)
     lists:append([case derivable(Declaration) of
                       {#type_declaration{name = Name, derives = {compare, _}} = TypeDeclaration,
@@ -4626,7 +4666,7 @@ derived_members(Declarations, Unconstructed, Env) ->
                           [Declaration, derived_compare(TypeDeclaration, Export,
                                                         maps:get(Name, Requirements),
                                                         Declarations,
-                                                        is_map_key(Name, Unconstructed), Env)];
+                                                        is_map_key(Name, Failed), Env)];
                       _ ->
                           [Declaration]
                   end || Declaration <- Declarations]).
@@ -4636,10 +4676,10 @@ derived_members(Declarations, Unconstructed, Env) ->
 %% an abstract type, over a field whose type is without equality in a
 %% module that declares none of the types it names, the type's parameters
 %% read as types with equality and the type itself as one that derives it.
-%% Each ends the module's check and is reported alone. A type whose
-%% constructors did not declare, Unconstructed, has its error reported with
-%% the others, and its fields are not read.
-derived_equality(Declarations, Unconstructed, Env) ->
+%% Each ends the module's check and is reported alone. A type with a field
+%% whose type has an error, Failed, has its error reported with the others,
+%% and its fields are not read.
+derived_equality(Declarations, Failed, Env) ->
     lists:foreach(fun(#type_declaration{name = Name, derives = {equality, Span}}) ->
                           fail(Span, atom_to_list(Name) ++ " derives equality and is not abstract",
                                [], "remove `derives equality`; only an abstract type takes it");
@@ -4649,7 +4689,7 @@ derived_equality(Declarations, Unconstructed, Env) ->
     lists:foreach(fun(#abstract_declaration{
                          declaration = #type_declaration{name = Name, derives = {equality, _},
                                                          constructors = Constructors}})
-                        when not is_map_key(Name, Unconstructed) ->
+                        when not is_map_key(Name, Failed) ->
                           [equality_field(Name, Annotation, Env)
                            || #constructor{fields = Fields} <- Constructors,
                               Annotation <- field_annotations(Fields)];
@@ -4712,12 +4752,12 @@ declared_too(#type_declaration{name = Name, derives = {compare, Span}}, Declarat
 %% Report §3.5, §4.9: the requirement each derived compare declares, the
 %% members of its parameters its fields' comparisons reach, read through
 %% each field type's own compare; a derived type's own is what the others
-%% reach so far, to a fixpoint. An unconstructed type's stays none.
-derived_requirements(TypeDeclarations, Unconstructed, Declarations, Env) ->
+%% reach so far, to a fixpoint. A failed type's stays none.
+derived_requirements(TypeDeclarations, Failed, Declarations, Env) ->
     Initial = maps:from_list([{Name, []} || #type_declaration{name = Name} <- TypeDeclarations]),
     Reading = [TypeDeclaration || #type_declaration{name = Name} = TypeDeclaration
                                       <- TypeDeclarations,
-                                  not is_map_key(Name, Unconstructed)],
+                                  not is_map_key(Name, Failed)],
     derived_fixpoint(Reading, TypeDeclarations, Declarations, Env, Initial).
 
 derived_fixpoint(Reading, TypeDeclarations, Declarations, Env, Requirements) ->
@@ -4935,7 +4975,7 @@ argument_at(_, _) ->
 %% hides the prelude's (§3.10, §4.2).
 derived_compare(#type_declaration{name = Name, params = Params, constructors = Constructors,
                                   derives = {compare, Span}}, Export, Requirement, Declarations,
-                Unconstructed, Env) ->
+                Failed, Env) ->
     Self = #t_named{span = Span, name = Name, args = [#t_var{span = Span, name = Param}
                                                       || Param <- Params]},
     Side = fun(Variable) ->
@@ -4951,7 +4991,7 @@ derived_compare(#type_declaration{name = Name, params = Params, constructors = C
                                            name = 'Ordering'},
                     requirement = [#member{span = Span, member_of = Param, name = Member}
                                    || {Param, Member} <- Requirement],
-                    body = case Unconstructed of
+                    body = case Failed of
                                true ->
                                    ordering('Equal', Span, Env);
                                false ->
@@ -5365,28 +5405,33 @@ by_first_segment(Sets) ->
 
 %% A field given plainly reads its bound value; one reached by paths is the
 %% inner update, whose base is the field of the outer base and whose field
-%% sets are the paths shortened by their first segment.
+%% sets are the paths shortened by their first segment. Report §11.5: a
+%% field left open, whose type's declaration has the error, keeps the
+%% base's value, the paths' values checked alone, and the module, which
+%% fails, is not compiled.
 update_set({FieldName, [{FieldName, [], ValueName, SetSpan}]}, _Names, _FieldTypes, _Local,
            _Env) ->
     #field_set{span = SetSpan, name = FieldName,
                expr = #e_var{span = SetSpan, name = ValueName}};
 update_set({FieldName, [{_, _, _, FirstSpan} | _] = Members}, Names, FieldTypes, Local, Env) ->
-    {Namespace, Inner} = reached_constructor(FieldName, Members, Names, FieldTypes, Local, Env),
     Base = #e_selection{span = FirstSpan, expr = #e_var{span = FirstSpan, name = '$base'},
                         field = FieldName, field_span = FirstSpan},
-    #field_set{span = FirstSpan, name = FieldName,
-               expr = #e_constructor{span = FirstSpan, namespace = Namespace, name = Inner,
-                                     base = Base,
-                                     args = {named, [#field_set{span = SetSpan, name = Next,
-                                                                path = Rest,
-                                                                expr = #e_var{span = SetSpan,
-                                                                              name = ValueName}}
-                                                     || {_, [Next | Rest], ValueName, SetSpan}
-                                                            <- Members]}}}.
+    Sets = [#field_set{span = SetSpan, name = Next, path = Rest,
+                       expr = #e_var{span = SetSpan, name = ValueName}}
+            || {_, [Next | Rest], ValueName, SetSpan} <- Members],
+    Expr = case reached_constructor(FieldName, Members, Names, FieldTypes, Local, Env) of
+               unknown ->
+                   Base;
+               {Namespace, Inner} ->
+                   #e_constructor{span = FirstSpan, namespace = Namespace, name = Inner,
+                                  base = Base, args = {named, Sets}}
+           end,
+    #field_set{span = FirstSpan, name = FieldName, expr = Expr}.
 
 %% Report §5.6, §11.5: the one constructor of the type a path reaches
-%% through the field, as the construction writes it; outside its module a
-%% path reaches no abstract type and no private one (reached_type/4).
+%% through the field, as the construction writes it, or unknown where the
+%% field is left open; outside its module a path reaches no abstract type
+%% and no private one (reached_type/4).
 reached_constructor(FieldName, [{_, Path, _, FirstSpan} | _], Names, FieldTypes, Local,
                     #env{type_state = TypeState} = Env) ->
     Written = path_text([FieldName | Path]),
@@ -5406,8 +5451,11 @@ reached_constructor(FieldName, [{_, Path, _, FirstSpan} | _], Names, FieldTypes,
                                                   [Written, Shown, length(Constructors)]))
             end;
         {tvar, _} ->
-            fail(FirstSpan, "the type of " ++ atom_to_list(FieldName) ++ " under `" ++ Written
-                            ++ "` is not determined", [], annotate_help(Local));
+            ern_types:is_unknown(FieldType, TypeState)
+                orelse fail(FirstSpan, "the type of " ++ atom_to_list(FieldName) ++ " under `"
+                                       ++ Written ++ "` is not determined", [],
+                            annotate_help(Local)),
+            unknown;
         _ ->
             fail(FirstSpan, "`" ++ Written ++ "` reaches " ++ Shown ++ ", which has no fields")
     end.
@@ -6048,7 +6096,7 @@ selected_field_type(Span, Field, Type, Constructors, Env) ->
 %% The field's type in one constructor, unified with its type in the
 %% constructor before, which the accumulator carries.
 constructor_field_type(Span, Field, Type, Shown,
-                       #constructor_info{fields = Fields, scheme = Scheme} = ConstructorInfo,
+                       #constructor_info{fields = Fields} = ConstructorInfo,
                        {PreviousType, Previous, Env}) ->
     FieldNames = case Fields of {named, Named} -> Named; _ -> [] end,
     case index_of(Field, FieldNames) of
@@ -6058,7 +6106,7 @@ constructor_field_type(Span, Field, Type, Shown,
                        ++ " has none");
         Index ->
             {{tfn, FieldTypes, none, Constructed}, TypeState1} =
-                ern_types:instantiate(Scheme, Env#env.type_state),
+                constructor_instance(ConstructorInfo, Env#env.type_state),
             %% Constructed is Type's constructor applied to fresh variables
             Env1 = bound(Type, Constructed, Env#env{type_state = TypeState1}),
             ThisType = lists:nth(Index, FieldTypes),
@@ -6720,6 +6768,15 @@ used_instance(Scheme, #own_declaration{member_of = MemberOf, name = Name},
 used_instance(Scheme, _Referent, #env{type_state = TypeState}) ->
     ern_types:instance(Scheme, TypeState).
 
+%% Report §3.5, §11.5: an instance of a constructor's scheme at its use. The
+%% scheme names its type's parameters, and a variable it quantifies besides
+%% stands for a field left open (declare_constructor/6), marked unknown here
+%% as a failed definition's are, so that the use draws no error of its own
+%% from that field.
+constructor_instance(#constructor_info{scheme = Scheme}, TypeState) ->
+    {Instance, _, TypeState1} = ern_types:unknown_instance(Scheme, TypeState),
+    {Instance, TypeState1}.
+
 %% Report §3.11, Appendix E.28: `Code.running(f)` answers the addresses of
 %% processes whose mailbox type is f's, the effect of f where the call
 %% names it, and `Never` where f's declaration receives nothing or is
@@ -7261,8 +7318,7 @@ call_text(#e_call{callee = Callee, args = Args}) ->
 constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name = Name,
                            base = Base, args = Args} = Expr, Expected, Env) ->
     ConstructorInfo = lookup_constructor(Span, ConstructorNamespace, Name, {expression, Args}, Env),
-    {ConstructorType, TypeState} =
-        ern_types:instantiate(ConstructorInfo#constructor_info.scheme, Env#env.type_state),
+    {ConstructorType, TypeState} = constructor_instance(ConstructorInfo, Env#env.type_state),
     Env1 = Env#env{type_state = TypeState},
     Text = constructor_text(ConstructorInfo, Env),
     case {ConstructorInfo#constructor_info.fields, Args} of
@@ -9271,8 +9327,7 @@ infer_pattern(#p_literal{kind = Kind} = Pattern, Env) ->
 infer_pattern(#p_constructor{span = Span, namespace = Namespace, name = Name,
                              args = Args} = Pattern, Env) ->
     ConstructorInfo = lookup_constructor(Span, Namespace, Name, Env),
-    {ConstructorType, TypeState} =
-        ern_types:instantiate(ConstructorInfo#constructor_info.scheme, Env#env.type_state),
+    {ConstructorType, TypeState} = constructor_instance(ConstructorInfo, Env#env.type_state),
     Env1 = Env#env{type_state = TypeState},
     Text = constructor_text(ConstructorInfo, Env),
     Code = constructor_code(ConstructorInfo, Env),

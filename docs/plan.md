@@ -125,12 +125,10 @@ log's *A Patch Release, 0.14.1, Planned*).
   it, ernest-matrix's issue carried as Ernest's 92 (the log's *What a Foreign Function's Native
   Code Holds*).
 
-- **291. A type whose field's type has an error, kept**, decided, to build: the field's type is
-  left open and the type keeps its constructors and their fields, so a use draws no error of
-  its own from that field and a mistake at a use is named truly, `Kind has no field nmae`,
-  where the type was dropped and each use refused as `Kind has no field name`. §11.5's
-  sentence on a failed definition's use gains the type. ernest-matrix's issue carried as
-  Ernest's 94 (the log's *A Type Whose Field Has an Error, Kept*).
+- **291. A type whose field's type has an error, kept**, built: the field is left open and
+  the type keeps its constructors and their fields, and a field declared twice is reported
+  alone, ernest-matrix's issue carried as Ernest's 94 (the log's *A Type Whose Field Has an
+  Error, Kept*).
 
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
   week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 94 close with it. It goes
