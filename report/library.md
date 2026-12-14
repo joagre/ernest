@@ -348,7 +348,7 @@ List.tryForEach : (List(a), (a) -> Either(e, Unit) receiving x) -> Either(e, Uni
 
 ### Appendix E.3. `map.ern` (namespace `Map`)
 
-Requires equality on `k` (§3.10). The order of `keys`, `values`, `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, `all`, and `mergeWith` meet the entries. The primitives are `empty`, `size`, `get`, `put`, `remove`, `map`, `filter`, `merge`, `mergeWith`, `fromList`, `toList`, `keys`, `values`, and a function of the host's beneath `fold`, private to the module (E.0 rule 1); the rest is Ernest over them.
+Requires equality on `k` (§3.10). The order of `keys`, `values`, `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, `all`, and `mergeWith` meet the entries. The primitives are `empty`, `size`, `get`, `put`, `remove`, `map`, `filter`, `forEach`, `merge`, `mergeWith`, `fromList`, `toList`, `keys`, `values`, and those private to the module beneath `fold`, `any`, `all` and `find` (E.0 rule 1); the rest is Ernest over them.
 
 ```
 Map.empty : Map(k=, v)
@@ -377,7 +377,7 @@ Map.values : (Map(k=, v)) -> List(v)
 
 ### Appendix E.4. `set.ern` (namespace `Set`)
 
-Requires equality on `a` (§3.10). A set has no `get`; membership is `contains`. The order of `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, and `all` meet the elements. The primitives are `empty`, `size`, `contains`, `put`, `remove`, `map`, `filter`, `fromList`, `toList`, `union`, `intersection`, `difference`, and `isSubset` (E.0 rule 1); the rest is Ernest over them.
+Requires equality on `a` (§3.10). A set has no `get`; membership is `contains`. The order of `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, and `all` meet the elements. The primitives are `empty`, `size`, `contains`, `put`, `remove`, `map`, `filter`, `fromList`, `toList`, `union`, `intersection`, `difference`, `isSubset`, and those private to the module beneath `fold`, `any`, `all` and `find` (E.0 rule 1); the rest is Ernest over them.
 
 ```
 Set.empty : Set(a=)

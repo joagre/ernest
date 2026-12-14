@@ -4194,13 +4194,14 @@ list_reverse_of_any_element_test() ->
 %% the standard library's calls faults as it would anywhere: a division by
 %% zero in it is `division by zero`, its trace the host's `erlang:'div'/2`
 %% above the program's frame that met it, as through `List.map`, for each
-%% shim that is given a function and calls it in the caller, `fold`'s
-%% among them; a `fault` passes as it is; and a foreign function's own
-%% raise names the foreign function, the host's operator where it is the
-%% function, one that raises in its caller's frame, and one of the
-%% library's, each called in the function given. A
-%% regression test, written after the code: each was the shim's raise,
-%% `foreign function maps:map/2 raised error:badarith`
+%% shim that is given a function and calls it in the caller, `fold`'s and
+%% `forEach`'s among them, and for the searches of a map and a set, Ernest
+%% over the host's iterator; a `fault` passes as it is; and a foreign
+%% function's own raise names the foreign function, the host's operator
+%% where it is the function, one that raises in its caller's frame, and one
+%% of the library's, each called in the function given. A regression test,
+%% written after the code: each was the shim's raise, `foreign function
+%% maps:map/2 raised error:badarith`
 shim_function_faults_as_anywhere_test() ->
     Program = fun(Call) ->
                   "type Bad = Bad(Int)\n"
@@ -4225,8 +4226,17 @@ shim_function_faults_as_anywhere_test() ->
                  "Map.mergeWith(Map.fromList(pairs), Map.fromList(pairs),"
                  " fn(_, a, b) = divided(a, b))",
                  "Map.fold(Map.fromList(pairs), 0, fn(acc, k, v) = acc + divided(k, v))",
+                 "Map.forEach(Map.fromList(pairs), fn(k, v) = Io.println(Io.show(divided(k, v))))",
+                 "Map.any(Map.fromList(pairs), fn(k, v) = divided(k, v) > 0)",
+                 "Map.all(Map.fromList(pairs), fn(k, v) = divided(k, v) > 0)",
+                 "Map.find(Map.fromList(pairs), fn(k, v) = divided(k, v) > 0)",
                  "Set.map(Set.fromList(zeros), fn(v) = divided(1, v))",
                  "Set.filter(Set.fromList(zeros), fn(v) = divided(1, v) > 0)",
+                 "Set.fold(Set.fromList(zeros), 0, fn(acc, v) = acc + divided(1, v))",
+                 "Set.forEach(Set.fromList(zeros), fn(v) = Io.println(Io.show(divided(1, v))))",
+                 "Set.any(Set.fromList(zeros), fn(v) = divided(1, v) > 0)",
+                 "Set.all(Set.fromList(zeros), fn(v) = divided(1, v) > 0)",
+                 "Set.find(Set.fromList(zeros), fn(v) = divided(1, v) > 0)",
                  "List.sort([Bad(1), Bad(0)])"],
     [begin
          {{fault, Cause, Trace}, _} = ern_program:run(Program(Call)),

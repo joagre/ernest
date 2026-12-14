@@ -37,6 +37,11 @@
 ///
 /// since 0.1.0
 
+// The host's iterator over a set's elements, which `maps:next/1` walks
+// without a list of them, a set being a map from each element to `[]`
+// (report §12.2, Appendix E.4, E.0 rule 1).
+foreign type Iterator(a)
+
 /// The set with no elements.
 export let empty : Set(a) = emptySet()
 
@@ -143,7 +148,14 @@ export fn filterMap(set : Set(a), f : (a) -> Option(b) receiving e) : Set(b) rec
 ///
 /// since 0.4.0
 export fn fold(set : Set(a), acc : b, step : (b, a) -> b receiving e) : b receiving e =
-    List.foldLeft(toList(set), acc, step)
+    folded(fn(element, acc) = step(acc, element), acc, set)
+
+// Report Appendix E.4, E.0 rule 1: the host's function beneath `fold`,
+// which gives its function the element and the accumulator, in that order,
+// and meets the elements in an order its page leaves unspecified, as E.4
+// leaves `fold`'s.
+foreign fn folded(step : (a, b) -> b receiving e, acc : b, set : Set(a)) : b receiving e =
+    "sets:fold/3"
 
 /// Calls `f` for each element, for its effect, in unspecified order.
 ///
@@ -156,7 +168,7 @@ export fn fold(set : Set(a), acc : b, step : (b, a) -> b receiving e) : b receiv
 ///
 /// since 0.4.0
 export fn forEach(set : Set(a), f : (a) -> Unit receiving e) : Unit receiving e =
-    List.forEach(toList(set), f)
+    fold(set, Unit, fn(_, element) = f(element))
 
 /// `true` when `test` holds for at least one element, and `false` for the empty
 /// set.
@@ -168,11 +180,39 @@ export fn forEach(set : Set(a), f : (a) -> Unit receiving e) : Unit receiving e 
 /// // => #(true, false)
 /// ```
 export fn any(set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e =
-    List.any(toList(set), test)
+    anyFrom(iterator(set), test)
+
+// `any` of the elements from the one `elements` is at, which stops at the
+// first that `test` holds for.
+fn anyFrom(elements : Iterator(a), test : (a) -> Bool receiving e) : Bool receiving e =
+    match next(elements) {
+        Some(#(element, _, rest)) -> if test(element) then true else anyFrom(rest, test)
+      | None -> false
+    }
+
+// Report Appendix E.4, E.0 rule 1: the host's map iterator at the set's
+// first element, and the element it is at with the iterator past it, which
+// `any`, `all` and `find` walk, in an order the host's page leaves
+// unspecified, as E.4 leaves theirs. Report §12.2: a set is a map from
+// each element to `[]`, the value each entry gives beside its element, an
+// empty `List(Unit)`.
+foreign fn iterator(set : Set(a)) : Iterator(a) =
+    "maps:iterator/1"
+
+foreign fn next(elements : Iterator(a)) : Option(#(a, List(Unit), Iterator(a))) =
+    "ern_map:next/1"
 
 /// `true` when `test` holds for every element, and for the empty set.
 export fn all(set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e =
-    List.all(toList(set), test)
+    allFrom(iterator(set), test)
+
+// `all` of the elements from the one `elements` is at, which stops at the
+// first that `test` fails for.
+fn allFrom(elements : Iterator(a), test : (a) -> Bool receiving e) : Bool receiving e =
+    match next(elements) {
+        Some(#(element, _, rest)) -> if test(element) then allFrom(rest, test) else false
+      | None -> true
+    }
 
 /// An element `test` holds for, or `None` where there is none. Where it holds
 /// for several, which one is answered is unspecified.
@@ -184,7 +224,15 @@ export fn all(set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e =
 /// // => Some(2)
 /// ```
 export fn find(set : Set(a), test : (a) -> Bool receiving e) : Option(a) receiving e =
-    List.find(toList(set), test)
+    findFrom(iterator(set), test)
+
+// `find` among the elements from the one `elements` is at, which stops at
+// the first that `test` holds for.
+fn findFrom(elements : Iterator(a), test : (a) -> Bool receiving e) : Option(a) receiving e =
+    match next(elements) {
+        Some(#(element, _, rest)) -> if test(element) then Some(element) else findFrom(rest, test)
+      | None -> None
+    }
 
 /// The set of the list's elements, each once.
 export foreign fn fromList(list : List(a)) : Set(a) =

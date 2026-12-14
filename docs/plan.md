@@ -79,9 +79,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **303. `List`'s builders loop as the host's do**, built (the log's *`List`'s Builders Loop
   as the Host's Do*).
 
-- **304. `Map`'s and `Set`'s searches stop at their answer**: `any`, `all`, `find` and
-  `forEach` of both, and `Set.fold`, build the list of every entry before they look. Walk the
-  entries with the host's `maps:iterator/1` and `maps:next/1`.
+- **304. `Map`'s and `Set`'s searches stop at their answer**, built (the log's *`Map`'s and
+  `Set`'s Searches Stop at Their Answer*).
 
 - **305. A long literal of constants as one literal**: past 256 elements the emitter writes a
   list or a tuple literal as a chain of bindings, which the host's compiler folds in time

@@ -292,6 +292,93 @@ set_operations() ->
     ?assertEqual({'Some', 2}, Set(find)(Filled, fun(X) -> X > 1 end)),
     ?assertEqual('None', Set(find)(Filled, fun(X) -> X > 2 end)).
 
+%% report Appendix E.3, E.4: `Map`'s and `Set`'s `any`, `all` and `find`,
+%% answered by the first entry met, `all` again over every entry, and
+%% `Map.forEach`, `Set.fold` and `Set.forEach` over every entry, of
+%% 300,000, each in a process under `fullsweep_after` 0 that holds under a
+%% tenth of the words of the list of the entries as each of its
+%% collections begins. The map and the set are persistent terms, which the
+%% process reads without a copy. A search answered by the first entry holds
+%% under 200 words, and a walk of every entry about 14,000, as the host's
+%% `maps:foreach/2` beneath `Map.forEach` does. A regression test: each made
+%% the list of the entries before it looked, and held it whole, 1,500,000
+%% words for the map and 600,000 for the set
+map_set_walks_hold_no_list_test() ->
+    Map = ern_named:functions('ern@map'),
+    Set = ern_named:functions('ern@set'),
+    Count = 300000,
+    Entries = maps:from_list([{N, N} || N <- lists:seq(1, Count)]),
+    Elements = sets:from_list(lists:seq(1, Count)),
+    {First, First, _} = maps:next(maps:iterator(Entries)),
+    {Element, [], _} = maps:next(maps:iterator(Elements)),
+    persistent_term:put({?MODULE, entries}, Entries),
+    persistent_term:put({?MODULE, elements}, Elements),
+    Walk = fun(Key, Function, Args) ->
+                   fun() -> apply(Function, [persistent_term:get({?MODULE, Key}) | Args]) end
+           end,
+    Holds = fun(_) -> true end,
+    Fails = fun(_) -> false end,
+    HoldsForEntry = fun(_, _) -> true end,
+    MapWords = erts_debug:flat_size(maps:to_list(Entries)),
+    SetWords = erts_debug:flat_size(sets:to_list(Elements)),
+    Runs = [{'Map.any', Walk(entries, Map(any), [HoldsForEntry]), true, MapWords},
+            {'Map.all', Walk(entries, Map(all), [fun(_, _) -> false end]), false, MapWords},
+            {'Map.all every', Walk(entries, Map(all), [HoldsForEntry]), true, MapWords},
+            {'Map.find', Walk(entries, Map(find), [HoldsForEntry]), {'Some', {First, First}},
+             MapWords},
+            {'Map.forEach', Walk(entries, Map(forEach), [fun(_, _) -> 'Unit' end]), 'Unit',
+             MapWords},
+            {'Set.any', Walk(elements, Set(any), [Holds]), true, SetWords},
+            {'Set.all', Walk(elements, Set(all), [Fails]), false, SetWords},
+            {'Set.all every', Walk(elements, Set(all), [Holds]), true, SetWords},
+            {'Set.find', Walk(elements, Set(find), [Holds]), {'Some', Element}, SetWords},
+            {'Set.fold', Walk(elements, Set(fold), [0, fun(Sum, N) -> Sum + N end]),
+             Count * (Count + 1) div 2, SetWords},
+            {'Set.forEach', Walk(elements, Set(forEach), [fun(_) -> 'Unit' end]), 'Unit',
+             SetWords}],
+    try
+        ?assertEqual([], [{Name, Held, Words, Answer}
+                          || {Name, Run, Expected, Words} <- Runs,
+                             {Held, Answer} <- [held(Run)],
+                             Answer =/= Expected orelse 10 * Held >= Words])
+    after
+        persistent_term:erase({?MODULE, entries}),
+        persistent_term:erase({?MODULE, elements})
+    end.
+
+%% The most words a process of its own held in its heaps, its heap
+%% fragments and its stack as any of its collections began, which the
+%% host's trace of them reads, a collection after Run among them, and what
+%% Run answers there, which the process sends after that collection.
+held(Run) ->
+    Self = self(),
+    Pid = spawn_opt(fun() ->
+                            receive
+                                run ->
+                                    Answer = Run(),
+                                    erlang:garbage_collect(),
+                                    Self ! {answered, self(), Answer}
+                            end
+                    end, [{fullsweep_after, 0}]),
+    1 = erlang:trace(Pid, true, [garbage_collection]),
+    Pid ! run,
+    most_held(Pid, 0).
+
+%% The most words the trace of Pid's collections shows as one began, and
+%% then its answer.
+most_held(Pid, Most) ->
+    receive
+        {trace, Pid, Begun, Info} when Begun =:= gc_minor_start; Begun =:= gc_major_start ->
+            Words = lists:sum([Size || {Kind, Size} <- Info,
+                                       lists:member(Kind, [heap_size, old_heap_size, mbuf_size,
+                                                           stack_size])]),
+            most_held(Pid, max(Most, Words));
+        {trace, Pid, _, _} ->
+            most_held(Pid, Most);
+        {answered, Pid, Answer} ->
+            {Most, Answer}
+    end.
+
 %% report Appendix E.5, E.0 rule 1: the searches written over indexOf match
 %% whole graphemes, so a letter under a combining mark is not found alone;
 %% an empty part is at the start and the end; the trims strip White_Space

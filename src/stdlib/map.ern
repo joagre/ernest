@@ -37,6 +37,10 @@
 ///
 /// since 0.1.0
 
+// The host's iterator over a map's entries, which `maps:next/1` walks
+// without a list of them (report Appendix E.3, E.0 rule 1).
+foreign type Iterator(k, v)
+
 /// The map with no entries.
 export let empty : Map(k, v) = emptyMap()
 
@@ -203,7 +207,14 @@ foreign fn folded(step : (k, v, b) -> b receiving e, acc : b, map : Map(k, v)) :
 ///
 /// since 0.4.0
 export fn forEach(map : Map(k, v), f : (k, v) -> Unit receiving e) : Unit receiving e =
-    List.forEach(toList(map), fn(#(key, value)) = f(key, value))
+    calledForEach(f, map)
+
+// Report Appendix E.3, E.0 rule 1: the host's `maps:foreach/2`, which
+// calls its function for the entries in an order its page leaves
+// unspecified, as E.3 leaves `forEach`'s, answering Unit where the host
+// answers `ok`.
+foreign fn calledForEach(f : (k, v) -> Unit receiving e, map : Map(k, v)) : Unit receiving e =
+    "ern_map:foreach/2"
 
 /// `true` when `test(key, value)` holds for at least one entry, and `false`
 /// for the map with no entries.
@@ -216,12 +227,38 @@ export fn forEach(map : Map(k, v), f : (k, v) -> Unit receiving e) : Unit receiv
 /// // => #(true, false)
 /// ```
 export fn any(map : Map(k, v), test : (k, v) -> Bool receiving e) : Bool receiving e =
-    List.any(toList(map), fn(#(key, value)) = test(key, value))
+    anyFrom(iterator(map), test)
+
+// `any` of the entries from the one `entries` is at, which stops at the
+// first that `test` holds for.
+fn anyFrom(entries : Iterator(k, v), test : (k, v) -> Bool receiving e) : Bool receiving e =
+    match next(entries) {
+        Some(#(key, value, rest)) -> if test(key, value) then true else anyFrom(rest, test)
+      | None -> false
+    }
+
+// Report Appendix E.3, E.0 rule 1: the host's iterator at the first entry
+// of the map, and the entry it is at with the iterator past it, which
+// `any`, `all` and `find` walk, in an order the host's page leaves
+// unspecified, as E.3 leaves theirs.
+foreign fn iterator(map : Map(k, v)) : Iterator(k, v) =
+    "maps:iterator/1"
+
+foreign fn next(entries : Iterator(k, v)) : Option(#(k, v, Iterator(k, v))) =
+    "ern_map:next/1"
 
 /// `true` when `test(key, value)` holds for every entry, and for the map
 /// with no entries.
 export fn all(map : Map(k, v), test : (k, v) -> Bool receiving e) : Bool receiving e =
-    List.all(toList(map), fn(#(key, value)) = test(key, value))
+    allFrom(iterator(map), test)
+
+// `all` of the entries from the one `entries` is at, which stops at the
+// first that `test` fails for.
+fn allFrom(entries : Iterator(k, v), test : (k, v) -> Bool receiving e) : Bool receiving e =
+    match next(entries) {
+        Some(#(key, value, rest)) -> if test(key, value) then allFrom(rest, test) else false
+      | None -> true
+    }
 
 /// An entry `test(key, value)` holds for, or `None` where there is none.
 /// Where it holds for several, which one is answered is unspecified.
@@ -233,7 +270,18 @@ export fn all(map : Map(k, v), test : (k, v) -> Bool receiving e) : Bool receivi
 /// // => Some(#("a", 1))
 /// ```
 export fn find(map : Map(k, v), test : (k, v) -> Bool receiving e) : Option(#(k, v)) receiving e =
-    List.find(toList(map), fn(#(key, value)) = test(key, value))
+    findFrom(iterator(map), test)
+
+// `find` among the entries from the one `entries` is at, which stops at
+// the first that `test` holds for.
+fn findFrom(entries : Iterator(k, v),
+            test : (k, v) -> Bool receiving e) : Option(#(k, v)) receiving e =
+    match next(entries) {
+        Some(#(key, value, rest)) ->
+            if test(key, value) then Some(#(key, value)) else findFrom(rest, test)
+      | None ->
+            None
+    }
 
 /// The entries of both maps. Where both have a key, the second map's value
 /// is kept.
