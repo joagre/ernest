@@ -124,6 +124,48 @@ foreign_cut_test() ->
     ?assertEqual(<<"[{a,{...}}]">>, ern_show:show({list, foreign}, Nested, unbounded, 3)),
     ?assertEqual(<<"[{a,{b,{c}}}]">>, ern_show:show({list, foreign}, Nested, 1, unbounded)).
 
+%% report §11.2, Appendix E.1: with a length, bytes are shown to it and
+%% `...` last where they hold more: none, fewer than the length, as many,
+%% and one more, by their type and, not being UTF-8, by the representation;
+%% with no length, as `:set length 0` gives, every byte of more than the
+%% shell's hundred
+bytes_cut_test() ->
+    ?assertEqual(<<"<<>>">>, ern_show:show(bytes, <<>>, 10, 3)),
+    ?assertEqual(<<"<<1, 2>>">>, ern_show:show(bytes, <<1, 2>>, 10, 3)),
+    ?assertEqual(<<"<<1, 2, 3>>">>, ern_show:show(bytes, <<1, 2, 3>>, 10, 3)),
+    ?assertEqual(<<"<<1, 2, 3, ...>>">>, ern_show:show(bytes, <<1, 2, 3, 4>>, 10, 3)),
+    ?assertEqual(<<"<<255, 2, 3>>">>, ern_show:show(any, <<255, 2, 3>>, 10, 3)),
+    ?assertEqual(<<"<<255, 2, 3, ...>>">>, ern_show:show(any, <<255, 2, 3, 4>>, 10, 3)),
+    Whole = iolist_to_binary(["<<", lists:join(", ", lists:duplicate(150, "7")), ">>"]),
+    ?assertEqual(Whole, ern_show:show(bytes, binary:copy(<<7>>, 150), 10, unbounded)).
+
+%% report §11.2, Appendix E.1: at the shell's depth and length, 10 and 100,
+%% bytes of 1 MB are shown as their first hundred and `...`, by their type
+%% and, not being UTF-8, by the representation, within a heap of the bytes'
+%% size. A regression test: every byte was listed, two of the host's words
+%% each, before the length cut the list, and bytes of 10 MB took the
+%% shell's prompt past 2 GB
+large_bytes_cut_test() ->
+    Bytes = binary:copy(<<255>>, 1000000),
+    Shown = iolist_to_binary(["<<", lists:join(", ", lists:duplicate(100, "255")), ", ...>>"]),
+    [?assertEqual({Descriptor, Shown},
+                  {Descriptor, bounded(byte_size(Bytes),
+                                       fun() -> ern_show:show(Descriptor, Bytes, 10, 100) end)})
+     || Descriptor <- [bytes, any]].
+
+%% What Show answers, run in a process of its own that the host ends where
+%% its heap passes Size bytes, or why the process ended otherwise, `killed`
+%% where the host ended it. A binary the process refers to is the host's,
+%% outside its heap, and is not counted.
+bounded(Size, Show) ->
+    Limit = #{size => Size div erlang:system_info(wordsize), kill => true, error_logger => false},
+    {Pid, Monitor} = spawn_opt(fun() -> exit({answered, Show()}) end,
+                               [monitor, {max_heap_size, Limit}]),
+    receive
+        {'DOWN', Monitor, process, Pid, {answered, Answer}} -> Answer;
+        {'DOWN', Monitor, process, Pid, Reason} -> Reason
+    end.
+
 %% report Appendix E.1: a `Set` of `Bool` prints its elements ascending,
 %% `false` before `true`, by its descriptor, and a `Map` with `Bool` keys
 %% its pairs so, by the descriptor and by the representation alone; report

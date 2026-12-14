@@ -221,8 +221,16 @@ proper([_ | Tail]) -> proper(Tail);
 proper(_) -> false.
 
 bytes(Bytes, Limits) ->
-    Shown = parts([Byte || <<Byte>> <= Bytes], Limits, fun integer_to_list/1),
+    Shown = parts([Byte || <<Byte>> <= shortened(Bytes, Limits)], Limits, fun integer_to_list/1),
     ["<<", join(Shown), ">>"].
+
+%% Report §11.2: where there is a length, a binary that holds more is
+%% listed to the length and a byte past it, which parts/3 cuts and marks,
+%% so that printing one costs what is printed of it, not its size.
+shortened(Bytes, #limits{length = Length}) when is_integer(Length), byte_size(Bytes) > Length ->
+    binary:part(Bytes, 0, Length + 1);
+shortened(Bytes, _) ->
+    Bytes.
 
 %% Report §11.2, §11: a text the toolchain writes on a line of its own, a
 %% fault's cause, in Ernest's escape: each control character, bidirectional

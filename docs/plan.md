@@ -48,9 +48,8 @@ measured them are kept by the session.
 - **293. The standard library read once a job**, built (the log's *The Standard Library Read
   Once a Job*).
 
-- **294. The shell's view of large bytes**: the shell lists every byte of a `Bytes` value
-  before it cuts the list to what it shows (`ern_show:bytes/2`), so a file of 10 MB read by
-  `Fs.read` peaks at 2.1 GB when it is shown. Take the shown bytes first.
+- **294. The shell's view of large bytes**, built (the log's *The Shell's View of Large
+  Bytes*).
 
 - **295. The guide's line reader**: the reader of guide §8.8 searches the whole buffer for its
   last line feed at each piece, so a line of 10 MB takes 200 s, and one client stalls a server built
