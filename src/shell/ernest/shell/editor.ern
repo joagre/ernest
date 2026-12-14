@@ -181,6 +181,84 @@ export fn edit(editing : Editing, event : Terminal.Event) : Edit = {
     }
 }
 
+/// Report §11.2: the character a key puts in at the cursor as it is
+/// typed, where no search runs and no key begun with `Escape` waits for
+/// the rest of it; `None` for every other key, and for every key during a
+/// search or a key begun. The reader gives `editTyped` the characters of
+/// the keys that came together as one run.
+export fn typedChar(editing : Editing, event : Terminal.Event) : Option(Char) =
+    match #(editing, event) {
+        #(Editing(search = None, pending = Plain), Terminal.Key(char)) when isPrintable(char) ->
+            Some(char)
+      | _ ->
+            None
+    }
+
+// A character `character` puts in at the cursor, a closing bracket among
+// them: none of the control characters, and not `Backspace`'s.
+fn isPrintable(char : Char) : Bool =
+    char >= ' ' && char != '\u{7f}'
+
+/// Report §11.2: what a run of characters that came together does, each
+/// one that `typedChar` gave for `editing`: the run is put in as `typed`
+/// puts it, and a closing bracket last asks the reader to show the one it
+/// closes. One inside the run shows nothing, since the next key has already
+/// come. A paste the terminal does not bracket comes so (§12.1), and is
+/// edited once rather than once a key.
+export fn editTyped(editing : Editing, text : String) : Edit = {
+    let edited = typed(editing, text);
+    match List.last(String.toList(text)) {
+        Some(')') or Some(']') or Some('}') -> Matching(edited)
+      | _ -> Edited(edited)
+    }
+}
+
+/// Report §11.2: the characters of a run that came together, each one that
+/// `typedChar` gave for `editing`, put in at the cursor as one text, which
+/// leaves what the keys typed one at a time leave. The reader puts a run in
+/// so where the key after it has already come, and a closing bracket that
+/// ends it shows nothing.
+export fn typed(editing : Editing, text : String) : Editing = {
+    let chars = String.toList(text);
+    if isKeptApart(editing, chars) then
+        Editing(..insert(editing, text), previous = OtherKey)
+    else
+        List.foldLeft(chars, editing, typedOne)
+}
+
+// A character typed alone, as `edit` takes it.
+fn typedOne(editing : Editing, char : Char) : Editing =
+    match edit(editing, Terminal.Key(char)) {
+        Edited(edited) or Matching(edited) -> edited
+      | _ -> fault("a character typedChar gives is put in at the cursor")
+    }
+
+// Whether the run put in at once leaves what the keys one at a time leave:
+// where the text after the cursor begins a grapheme after each character
+// of the run but the last, each key's slice is the text before it, and the
+// run's is that text and the run. Where one of them would join it, as a
+// run typed before a combining mark that begins a line does, the keys are
+// taken one at a time. Whether a grapheme begins depends on no more than
+// the grapheme before it, so each is asked of that grapheme alone.
+fn isKeptApart(editing : Editing, chars : List(Char)) : Bool = {
+    let Editing(=text, =cursor) = editing;
+    let next = String.slice(text, cursor, cursor + 1);
+    String.isEmpty(next) || isApart(String.slice(text, cursor - 1, cursor), chars, next)
+}
+
+// `last` the grapheme the text before the next character ends with, and
+// `next` the grapheme after the cursor.
+fn isApart(last : String, chars : List(Char), next : String) : Bool =
+    match chars {
+        char :: rest when !List.isEmpty(rest) -> {
+            let joined = last <> Char.toString(char);
+            let last = if String.size(joined) == 1 then joined else Char.toString(char);
+            String.size(last <> next) == 2 && isApart(last, rest, next)
+        }
+      | _ ->
+            true
+    }
+
 // Report §12.1: a sequence's parameters are characters from U+0020 to
 // U+003F, and one from U+0040 to U+007E ends it, as ECMA-48 writes a
 // control sequence; anything else ends it unread, and does what it does.
@@ -923,6 +1001,75 @@ let takesLineAtCursor =
                       Submit(editing) -> reads(Edited(newline(editing)), "ab\ncd", 3)
                     | other -> Test.Failed(said(other))
                   })
+
+//
+// Report §11.2 *Editing*: the characters of keys that came together, as a
+// terminal that brackets no paste sends a paste (§12.1), go in as one run,
+// which leaves what its keys typed one at a time leave.
+//
+
+// The run typed at once and its keys typed one at a time, from `editing`.
+fn typedBoth(editing : Editing, text : String) : #(Edit, Edit) =
+    #(editTyped(editing, text), plays(editing, keys(text)))
+
+let runAsKeys =
+    Test.Case(name = "a run leaves what its keys typed one at a time leave", run = fn() = {
+        let typedOn =
+            List.filter(editings(), fn(editing) = typedChar(editing, Terminal.Key('a')) != None);
+        let both = List.map(typedOn, fn(editing) = typedBoth(editing, "xs = [f(y), 1] + z"));
+        Test.equal(#(List.size(typedOn), List.filter(both, fn(#(run, one)) = run != one)), #(3, []))
+    })
+
+let runClosesLast =
+    Test.Case(name = "a run that ends in a closing bracket asks to show the one it closes",
+              run = fn() = match typedBoth(fresh(), "f(x)") {
+                  #(Matching(Editing(text = "f(x)", cursor = 4)) as run, one) when run == one ->
+                      Test.Passed
+                | #(run, _) ->
+                      Test.Failed(said(run))
+              })
+
+let runClosesInside =
+    Test.Case(name = "a closing bracket inside a run shows nothing",
+              run = fn() = reads(editTyped(fresh(), "(x)y"), "(x)y", 4))
+
+// report §11.2: the run's first character joins the grapheme before the
+// cursor, and the cursor stands after both
+let runJoinsBefore =
+    Test.Case(name = "a mark a run begins with joins the letter before it", run = fn() = {
+        let letter = editedBy(fresh(), keys("e"));
+        let expected = Edited(Editing(..letter, text = "e\u{301}x", cursor = 2));
+        Test.equal(typedBoth(letter, "\u{301}x"), #(expected, expected))
+    })
+
+let runAtCursor = Test.Case(name = "a run goes in at the cursor inside the input", run = fn() = {
+    let inside = withLine(fresh(), "ab", 1);
+    let expected = Edited(Editing(..inside, text = "aXYb", cursor = 3));
+    Test.equal(typedBoth(inside, "XY"), #(expected, expected))
+})
+
+// A mark that begins the input stands alone, and the first key typed
+// before it joins it, so the key after goes in after the mark: the run is
+// typed a key at a time.
+let runBeforeMark =
+    Test.Case(name = "a run before a mark it would join is typed key by key", run = fn() = {
+        let #(run, one) = typedBoth(withLine(fresh(), "\u{301}b", 0), "xy");
+        Test.equal(#(run == one, shows(run)), #(true, "x\u{301}yb"))
+    })
+
+// report §11.2: a search takes each character it is typed, and a key begun
+// with `Escape` the character that ends it, so neither is put in
+let runOnlyTyped =
+    Test.Case(name = "only a character typed into the input begins a run", run = fn() = {
+        let searching = editedBy(fresh(), [ctrl('r')]);
+        let begun = editedBy(fresh(), [Terminal.Escape]);
+        Test.equal(#(typedChar(searching, Terminal.Key('a')),
+                     typedChar(begun, Terminal.Key('[')),
+                     typedChar(fresh(), Terminal.Key('\t')),
+                     typedChar(fresh(), Terminal.Key('\u{7f}')),
+                     typedChar(fresh(), Terminal.Key(')'))),
+                   #(None, None, None, None, Some(')')))
+    })
 
 //
 // Report §11.2: the input's lines, which a line feed parts.

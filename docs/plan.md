@@ -57,9 +57,8 @@ measured them are kept by the session.
 - **296. A supervisor's group in time linear in its children**, built (the log's *A
   Supervisor's Group in Linear Time*).
 
-- **297. A paste the terminal does not bracket**: the shell's editor edits and repaints the
-  whole input at each key of it, so 1,000 characters take 1.8 s and 10,000 take 244 s, where
-  the host's `erl` edits one read at once. Edit and repaint once a read.
+- **297. A paste the terminal does not bracket**, built (the log's *A Paste the Terminal Does
+  Not Bracket, Edited Once*).
 
 - **298. `Markdown`'s inline text in linear time**: emphasis or a link that opens and never
   closes is searched again for each opener, so a paragraph of 100 KB takes 17 to 42 s, and a

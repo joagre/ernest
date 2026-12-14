@@ -10,6 +10,7 @@ What changed:
 
 - A build reading the standard library's files once and checking every module against one prelude environment, where it read all 27 files about five times a module and built the environment again for each module it checked: a build of 100 modules that compiles nothing takes 0.29 s, where it took 0.42 s, and one that compiles them 0.58 s, where it took 1.04 s: §11.1.
 - The shell listing only the bytes it shows of a `Bytes` value, where it listed every byte before it cut them to its length: a value of 10 MB at the prompt takes the shell 124 MB, where it took 2.2 GB: §11.2.
+- The shell editing and painting once the characters that arrive together from a terminal that brackets no paste, where it edited and painted the whole input at each of them: a paste of 10,000 characters at such a terminal takes 0.1 s, where it took 235 s, and one of 100,000 takes 0.9 s: §11.2.
 
 ### The library
 

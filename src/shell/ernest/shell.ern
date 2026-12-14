@@ -1452,6 +1452,14 @@ type Showing = Showing(destination : Option(Path), local : Address(LocalMsg), cu
 // it answers; the region itself is pure and draws nothing.
 fn screenLoop(region : Region.Region, showing : Showing) : Unit receiving ScreenMsg =
     receive {
+        message -> screened(region, showing, message)
+    }
+
+// What a message does to the screen.
+fn screened(region : Region.Region,
+            showing : Showing,
+            message : ScreenMsg) : Unit receiving ScreenMsg =
+    match message {
         Said(text) ->
             paint(Region.said(region, text), showing)
       | Noted(text) ->
@@ -1476,7 +1484,7 @@ fn screenLoop(region : Region.Region, showing : Showing) : Unit receiving Screen
             }
         }
       | ShowInput(=text, =cursor, =offered) ->
-            paint(Region.edited(region, text, cursor, offered), showing)
+            newestInput(region, showing, text, cursor, offered)
       | Entered ->
             paint(Region.entered(region), showing)
       // answered as it is taken: what is sent once the answer is in is
@@ -1511,13 +1519,38 @@ fn screenLoop(region : Region.Region, showing : Showing) : Unit receiving Screen
         }
     }
 
+// Report §11.2 *Editing*: the reader can send the input faster than the
+// screen paints it, so the screen paints only the newest of the inputs
+// waiting: an input another follows is not painted, and any other message
+// waiting is taken after the newest input is painted, so that a message
+// that commits the input or drains the screen finds the newest.
+fn newestInput(region : Region.Region,
+               showing : Showing,
+               text : String,
+               cursor : Int,
+               offered : List(String)) : Unit receiving ScreenMsg =
+    receive {
+        ShowInput(=text, =cursor, =offered) ->
+            newestInput(region, showing, text, cursor, offered)
+      | message ->
+            screened(painted(Region.edited(region, text, cursor, offered), showing),
+                     showing,
+                     message)
+      | after 0 ->
+            paint(Region.edited(region, text, cursor, offered), showing)
+    }
+
+// What the region answered written, and the screen goes on with the region
+// it became.
+fn paint(drawn : #(Region.Region, String), showing : Showing) : Unit receiving ScreenMsg =
+    screenLoop(painted(drawn, showing), showing)
+
 // What the region answered written, by the local half, with what ends the
-// region where it stands, and the screen goes on with the region it
-// became.
-fn paint(drawn : #(Region.Region, String), showing : Showing) : Unit receiving ScreenMsg = {
+// region where it stands, and the region it became.
+fn painted(drawn : #(Region.Region, String), showing : Showing) : Region.Region = {
     let #(region, bytes) = drawn;
     send(showing.local, Write(text = bytes, ending = Region.ending(region)));
-    screenLoop(region, showing)
+    region
 }
 
 // Report §11.2: a program's write read as text after the bytes of a
@@ -1707,12 +1740,12 @@ fn readLoop(shell : Address(ShellMsg),
         Key(event) -> read(shell, screen, reading, event)
     }
 
-// What a key does.
+// What a key does: a character typed begins a run of the keys already
+// waiting, and every other key is edited alone.
 fn read(shell : Address(ShellMsg),
         screen : Address(ScreenMsg),
         reading : Reading,
-        event : Terminal.Event) : Unit receiving ReaderMsg = {
-    let Reading(=editing, =historyFile) = reading;
+        event : Terminal.Event) : Unit receiving ReaderMsg =
     match event {
         // report §11.2: the size the event carries is the terminal's on
         // the shell's own node, which the screen paints at and the reader
@@ -1722,60 +1755,107 @@ fn read(shell : Address(ShellMsg),
             readLoop(shell, screen, Reading(..reading, columns = size.columns))
         }
       | _ ->
-            match Editor.edit(editing, event) {
-                Editor.Edited(edited) ->
-                    showing(shell, screen, reading, edited)
-              | Editor.Matching(edited) ->
-                    matching(shell, screen, reading, edited)
-              // report §11.2: another line where the parser cannot finish the
-              // input, and the input where it can
-              | Editor.Submit(edited) ->
-                    if continues(Editor.text(edited)) then
-                        showing(shell, screen, reading, Editor.newline(edited))
-                    else {
-                        let historyFile = remember(screen, reading.local, edited, historyFile);
-                        send(screen, Entered);
-                        send(shell, Typed(Editor.text(edited)));
-                        readLoop(shell,
-                                 screen,
-                                 Reading(..reading,
-                                         editing = Editor.next(edited),
-                                         =historyFile,
-                                         last = Ordinary))
-                    }
-              | Editor.Cancel -> {
-                    // report §11.2, §6.4: what was typed stays in the
-                    // transcript, abandoned, and in the history to recall and
-                    // mend; the screen has committed it before the session is
-                    // told, so that what the session says comes after it, and
-                    // the keys typed after it, which this process sends too,
-                    // are drawn on the fresh line
-                    let historyFile = remember(screen, reading.local, editing, historyFile);
-                    let _ = Address.call(screen, Abandoned, screenMs);
-                    send(shell, Interrupted);
-                    readLoop(shell,
-                             screen,
-                             Reading(..reading,
-                                     editing = Editor.next(editing),
-                                     =historyFile,
-                                     last = Ordinary))
-                }
-              | Editor.ClearScreen(edited) -> {
-                    send(screen, Clear);
-                    showing(shell, screen, reading, edited)
-                }
-              | Editor.Completing(edited) ->
-                    completing(shell, screen, reading, edited)
-              | Editor.Documenting(edited) ->
-                    documenting(shell, screen, reading, edited)
-              // report §11.2: the end of input waits as an input typed
-              // meanwhile does, so the reader lives on until the session
-              // takes it, and `C-c` still ends what runs
-              | Editor.Quit -> {
-                    send(shell, InputEnded);
-                    readLoop(shell, screen, Reading(..reading, last = Ordinary))
-                }
+            match Editor.typedChar(reading.editing, event) {
+                Some(char) -> typing(shell, screen, reading, [char])
+              | None -> act(shell, screen, reading, Editor.edit(reading.editing, event))
             }
+    }
+
+// Report §11.2 *Editing*: the characters typed that are already waiting
+// after one typed, newest first, which go in as one run, so that a paste
+// the terminal does not bracket is edited and shown once a read rather
+// than once a key (§12.1). The first key that is no character typed ends
+// the run and is read after it, as it came.
+fn typing(shell : Address(ShellMsg),
+          screen : Address(ScreenMsg),
+          reading : Reading,
+          chars : List(Char)) : Unit receiving ReaderMsg =
+    receive {
+        Key(event) ->
+            match Editor.typedChar(reading.editing, event) {
+                Some(char) -> typing(shell, screen, reading, char :: chars)
+              | None -> typedBefore(shell, screen, reading, chars, event)
+            }
+      | after 0 ->
+            act(shell,
+                screen,
+                reading,
+                Editor.editTyped(reading.editing, String.fromList(List.reverse(chars))))
+    }
+
+// The run, and then the key that came after it, which is already there,
+// so a closing bracket that ends the run shows nothing (report §11.2).
+fn typedBefore(shell : Address(ShellMsg),
+               screen : Address(ScreenMsg),
+               reading : Reading,
+               chars : List(Char),
+               event : Terminal.Event) : Unit receiving ReaderMsg =
+    read(shell,
+         screen,
+         shown(screen,
+               reading,
+               Editor.typed(reading.editing, String.fromList(List.reverse(chars)))),
+         event)
+
+// What the reader does after an edit.
+fn act(shell : Address(ShellMsg),
+       screen : Address(ScreenMsg),
+       reading : Reading,
+       edit : Editor.Edit) : Unit receiving ReaderMsg = {
+    let Reading(=editing, =historyFile) = reading;
+    match edit {
+        Editor.Edited(edited) ->
+            showing(shell, screen, reading, edited)
+      | Editor.Matching(edited) ->
+            matching(shell, screen, reading, edited)
+      // report §11.2: another line where the parser cannot finish the
+      // input, and the input where it can
+      | Editor.Submit(edited) ->
+            if continues(Editor.text(edited)) then
+                showing(shell, screen, reading, Editor.newline(edited))
+            else {
+                let historyFile = remember(screen, reading.local, edited, historyFile);
+                send(screen, Entered);
+                send(shell, Typed(Editor.text(edited)));
+                readLoop(shell,
+                         screen,
+                         Reading(..reading,
+                                 editing = Editor.next(edited),
+                                 =historyFile,
+                                 last = Ordinary))
+            }
+      | Editor.Cancel -> {
+            // report §11.2, §6.4: what was typed stays in the
+            // transcript, abandoned, and in the history to recall and
+            // mend; the screen has committed it before the session is
+            // told, so that what the session says comes after it, and
+            // the keys typed after it, which this process sends too,
+            // are drawn on the fresh line
+            let historyFile = remember(screen, reading.local, editing, historyFile);
+            let _ = Address.call(screen, Abandoned, screenMs);
+            send(shell, Interrupted);
+            readLoop(shell,
+                     screen,
+                     Reading(..reading,
+                             editing = Editor.next(editing),
+                             =historyFile,
+                             last = Ordinary))
+        }
+      | Editor.ClearScreen(edited) -> {
+            send(screen, Clear);
+            showing(shell, screen, reading, edited)
+        }
+      | Editor.Completing(edited) ->
+            completing(shell, screen, reading, edited)
+      | Editor.Documenting(edited) ->
+            documenting(shell, screen, reading, edited)
+      // report §11.2: the end of input waits as an input typed
+      // meanwhile does, so the reader lives on until the session
+      // takes it, and `C-c` still ends what runs
+      | Editor.Quit -> {
+            send(shell, InputEnded);
+            readLoop(shell, screen, Reading(..reading, last = Ordinary))
+        }
     }
 }
 
@@ -1812,14 +1892,18 @@ fn matching(shell : Address(ShellMsg),
 fn showing(shell : Address(ShellMsg),
            screen : Address(ScreenMsg),
            reading : Reading,
-           edited : Editor.Editing) : Unit receiving ReaderMsg = {
+           edited : Editor.Editing) : Unit receiving ReaderMsg =
+    readLoop(shell, screen, shown(screen, reading, edited))
+
+// The reading after the screen is told what is being typed.
+fn shown(screen : Address(ScreenMsg), reading : Reading, edited : Editor.Editing) : Reading = {
     let hinted = hint(screen, reading, edited);
     send(screen, shownInput(edited));
     // a key that only begins a sequence, `Escape` and the `[` after
     // it, leaves the last key as it was: `Shift-Tab` twice is two
     // presses, not six keys (report §12.1)
     let last = if Editor.isMidSequence(edited) then reading.last else Ordinary;
-    readLoop(shell, screen, Reading(..reading, editing = edited, =hinted, =last))
+    Reading(..reading, editing = edited, =hinted, =last)
 }
 
 // Report §11.2: the first input of a session to take a second line says

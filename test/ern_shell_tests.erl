@@ -2712,6 +2712,70 @@ paste() ->
     %% nothing ran before the paste was whole: `1 +` alone is an error
     lacks(Text, <<"expected an expression">>).
 
+%% report §11.2 *Editing*: what a terminal that brackets no paste sends is
+%% typed (§12.1), and the keys that came together are edited and painted
+%% once rather than once a key, so the reader's and the screen's work grows
+%% with the keys, not with their square, 16 times at four times the keys.
+%% An input of the session puts 2,000 and then 8,000 keys in the reader's
+%% mailbox while the host holds the reader, as one read of the terminal
+%% delivers them, and reads the two processes' reductions from rest to
+%% rest. A regression test: each key edited and painted the whole input,
+%% and 10,000 characters took four minutes.
+keys_at_once_test_() ->
+    ern_harness:counted_test({waits, 14}, fun keys_at_once/0).
+
+keys_at_once() ->
+    Declarations =
+        ["foreign fn processes() : List(Process) = \"erlang:processes/0\"",
+         "foreign fn hold(process : Process) : Bool = \"erlang:suspend_process/1\"",
+         "foreign fn release(process : Process) : Bool = \"erlang:resume_process/1\"",
+         "foreign fn post(process : Process, message : Foreign.Term) : Foreign.Term ="
+         " \"erlang:send/2\"",
+         "foreign fn info(process : Process, item : Foreign.Term) : #(Foreign.Term, Int) ="
+         " \"erlang:process_info/2\"",
+         %% the reader's message for a key, which the host sees as the
+         %% reader's own (report §12.2)
+         "type Keyed = Key(Terminal.Event)",
+         %% one of the shell's own processes by its spawn site, since
+         %% Process.live() at the prompt lists none of them (report §11.2)
+         "fn own(site : String) : Process = match List.filter(processes(), fn(p) ="
+         " match Process.status(p) { Some(status) -> String.startsWith(status.site, site)"
+         " | None -> false }) { [p] -> p | _ -> fault(\"not one \" <> site) }",
+         "fn atRest(processes : List(Process)) : Unit = match Test.reaches(processes,"
+         " fn(statuses) = List.all(statuses, fn(status) = status.queued == 0"
+         " && status.activity == Process.Receiving), 20000) { Test.Passed -> Unit"
+         " | Test.Failed(cause) -> fault(cause) }",
+         "fn work(process : Process) : Int = { let #(_, count) ="
+         " info(process, Foreign.atom(\"reductions\")); count }",
+         "fn burst(count : Int) : #(Int, Int) = { let reader = own(\"Ernest.Shell.startReader\");"
+         " let screen = own(\"Ernest.Shell.session:\"); atRest([reader, screen]);"
+         " let before = work(reader) + work(screen); let _ = hold(reader);"
+         " List.forEach(List.range(1, count), fn(_) = {"
+         " let _ = post(reader, Foreign.term(Key(Terminal.Key('a')))); Unit });"
+         " let _ = release(reader); atRest([reader, screen]);"
+         " #(count, work(reader) + work(screen) - before) }"],
+    Declared = lists:append([[{send, hex(Line ++ "\r")}, {expect, Said}]
+                             || {Line, Said} <- lists:zip(Declarations,
+                                                          ["processes : ", "hold : ",
+                                                           "release : ", "post : ", "info : ",
+                                                           "type Keyed", "own : ",
+                                                           "atRest : ", "work : ",
+                                                           "burst : "])]),
+    Output = pty(alone("../bin/ern shell"),
+                 [{expect, "> "}] ++ Declared
+                 ++ [{send, hex("burst(2000)\r")},
+                     {expect, "#(2000, "},
+                     {send, hex([21] ++ "burst(8000)\r")},     % C-u, then the next
+                     {expect, "#(8000, "},
+                     {send, hex([21])},
+                     {send, "04"}],
+                 {24, 80}),
+    [Small, Large] = [binary_to_integer(Work)
+                      || [Work] <- element(2, re:run(Output, "#\\((?:2000|8000), (\\d+)\\)",
+                                                     [global, {capture, all_but_first,
+                                                               binary}]))],
+    ?assert(Large < 8 * Small).
+
 %% report §11.2: keys and a paste that arrive before the first prompt are
 %% kept, and read after it as if typed there: the start line comes first,
 %% then the prompt with the keys on it, and a two-line paste's hint stands
