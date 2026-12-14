@@ -2,6 +2,14 @@
 
 What a release runs to be ready, and nothing else. Between releases an item closes on the check CLAUDE.md's *The work* gives it. A review runs before a release, and when the user asks; each finding is fixed, planned, or dropped, and the commit messages say which. A full review, every reader over the whole of its area, runs seldom, as [`full.md`](full.md) says.
 
+**A patch** runs less, since each of its items was read back and passed `make test-full` in its commit (the log's *A Patch's Review*):
+
+- steps 1, 4, 5 and 6 whole;
+- of step 2, `make sections`, and each other check only where the patch changed what that check runs;
+- of step 3, K over the report's diff, C over each part where the patch added a process, a protocol or a table of state, S over what changed in the places its brief names, and the round.
+
+Where no bench runs, neither does `make bench-release`: the minor's release run stays the reference, and the figure in `guide/why.md` stands.
+
 1. **A fresh clone builds and passes:** `git clone`, then `make` and `make test-full`, in a directory of its own, on a machine running nothing else, before the readers start. `make test-full` installs into a scratch prefix and from the release archive, and runs from there (`installation_test_`, [`design/install.md`](../design/install.md)). In that clone `make sizes` lists each module's lines and its growth, `make clones` the code repeated, `make restated` the comments that restate the report, and `make slowest` the slowest tests, which the code's readers start from. `make lengths`, `make terms`, `make citations`, `make unchecked` and `make edits` are made there too, and each listing is handed to the readers whose brief starts from it, since a reader runs no `make` target.
 2. **Six checks**, over the commit the review starts on; once the findings are made, `make sections` and `make bench` run again over the release's commit, `make load` where the round changed the runtime and `make sanitize` where it changed the helper; dialyzer runs in the clone's full run:
    - `make sanitize`, the helper in C under Clang's analyzer and the sanitizers;
@@ -21,7 +29,6 @@ What a release runs to be ready, and nothing else. Between releases an item clos
    - **The known issues:** one reader over each line of [`known_issues.md`](../known_issues.md) against the code at the commit the review starts on, a probe run where reading leaves a line open: each line still true, a fixed one gone, and one whose kind has a way out sent that way (the log's *What Becomes of a Known Issue*).
    - **The round:** K, once the findings are fixed and the release's commit is made (step 5, up to the tag), over the diff from the commit the review started on to the release's commit of the report, the guide, the tour, `README.md` and the release's section of `CHANGES.md`: the lines the review's own fixes wrote and no reader has read. A second round reads only the lines the first round's fixes wrote, and the session reads back what the second round fixes; a third runs only on the user's word (the log's *The Release Review Read Back* and *The Round's Own Fixes, Read*).
 
-   For a patch, a reader runs only where the patch changed what it reads, the newcomer where it changed the guide or the tour.
 4. **The findings:** the lines are sorted as [`full.md`](full.md)'s *The findings* says, with one difference: a matter of clarity that is not `fix` is dropped. The round runs as its *How it runs* says, smaller. A `decide` line is argued as CLAUDE.md's *Who decides* says, after the log is searched for the decision it may sharpen and the program that shows it is run.
 
    A name a reader lists is decided after the word is searched across the report, the code and the shell, never from its module alone. Where it means something else anywhere in Ernest, the two meanings are weighed on §0's principles, a word carrying two where a reader who knows Ernest first keeps them apart, and the log names the principle that decided and the other meaning the verdict weighed.
