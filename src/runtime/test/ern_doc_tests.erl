@@ -291,8 +291,9 @@ patch_floor_test() ->
     {[LastMajor, LastMinor, LastPatch], Tag} = lists:last(tags()),
     case {Major, Minor} =:= {LastMajor, LastMinor} andalso Patch > LastPatch of
         true ->
-            Tagged = fun(Path) -> list_to_binary(os:cmd("git show " ++ Tag
-                                                        ++ ":" ++ Path ++ " 2>/dev/null")) end,
+            Tagged = fun(Path) -> unicode:characters_to_binary(os:cmd("git show " ++ Tag
+                                                                      ++ ":" ++ Path
+                                                                      ++ " 2>/dev/null")) end,
             Today = fun(Path) ->
                         case file:read_file(Path) of
                             {ok, Text} -> Text;

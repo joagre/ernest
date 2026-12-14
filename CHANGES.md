@@ -2,9 +2,9 @@
 
 Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
-## 0.14.1, unreleased
+## 0.14.1, 2026-12-14
 
-Ernest 0.14.1 is a patch of 0.14.0, for what the first programs on 0.14.0 met. Its errors name their cause where they named another: a type whose field has an error keeps its constructors, a misspelled type or constructor gets the nearest name, a fill from a namespace that does not exist says so, and a compiled form from another build names that build. `Test.reaches` keeps one trace session for the node, so a wait costs about 80 µs where it cost 2 ms, and a process it leaves idle reads `Receiving`. `ern unpack` makes `lib` where there is none.
+Ernest 0.14.1 is a patch of 0.14.0, for what the first programs on 0.14.0 met. Its errors name their cause where they named another: a type whose field has an error keeps its constructors, a misspelled type or constructor gets the nearest name, a fill from a namespace that does not exist says so, and a compiled form from another build names that build. `Test.reaches` keeps one trace session for the node, so a wait costs about 80 µs where it cost 2 ms, and a process it leaves idle reads `Receiving`. `ern unpack` makes `lib` where there is none. `ern unpack` and `ern install` read an archive a piece at a time, so one that holds 400 MB unpacks within 103 MB where it took 2 GB, and a program's input, `Uri`'s decoding, `Markdown.parse` and the shell's screen hold a fraction of what they held.
 
 A program written for 0.14.0 builds and runs as before once it is built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. A node of 0.14.1 and one of 0.14.0 connect, as two patches of one minor do. A `--libs-dir` that names an application's own directory, `--libs-dir erl/epx`, added nothing and is now refused, naming the directory above it, `--libs-dir erl`.
 
@@ -16,6 +16,7 @@ What changed:
 
 - A doc block's text being its lines joined by line feeds, each line the text after its `///` without one space directly after it and without a carriage return at its end, where it was unstated: §2.2.
 - A foreign function's native code, which the host loads from a shared library, holding its caller's scheduler until it returns, unless its shared library marks the function as a long native call, so that other processes, their alarms and the program's end may wait for it, where §10 said that no process prevents others from running: §10, §12, and `guide/language.md` §9.2 for a signal's end.
+- A process's full collection run also when the binaries it refers to outside its heap pass a bound the host keeps, where §10 named the old generation's growth and a count of the others alone: §10.
 
 ### The toolchain and the shell
 

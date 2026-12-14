@@ -285,7 +285,7 @@ The rows are a selection. Report §12.5, *What it says*, and §12.7 name every l
 ```
 $ ern shell --config-dir ops --attach b
 the peer b connected
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.14.1, session 1. :help for help.
 > :processes
 Counter.serve receiving, 2904 bytes
 > List.map(Process.live(), Process.status)
@@ -357,7 +357,7 @@ The example `examples/upgrade/` is one module, `Counter`, in two builds. The fir
 ```
 $ ern shell --config-dir ops --attach b --source-root upgrade/v2
 the peer b connected
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.14.1, session 1. :help for help.
 > :reload
 Counter, compiled again
 > Counter.moved()
@@ -463,7 +463,7 @@ Each says the address and the port it listens on, `listening on 127.0.0.1:8655` 
 ```
 $ ern shell --config-dir ops --attach b
 the peer b connected
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.14.1, session 1. :help for help.
 > :processes
 Counter.serve receiving, 2904 bytes
 ```

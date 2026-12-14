@@ -37,7 +37,7 @@ A `Reply(Int)` carries one answer, an `Int`, back to the process that asked, and
 
 ```console
 $ ern shell --config-dir a
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.14.1, session 1. :help for help.
 > :load Counter
 Counter, compiled from counter.ern
 > let far <- Peer.spawn("foo", fn() = Counter.count(0), 5000)
@@ -101,14 +101,14 @@ Ernest is tested on Linux, where a node started with `--config-dir` needs a kern
 - Erlang/OTP 29 on your `PATH`. On Ubuntu 26.10 and Debian unstable it is `sudo apt install erlang`. Debian 13 and earlier Ubuntus ship an older OTP, and there OTP 29 is built from its source as below.
 - GNU make and a C compiler, the packages `make` and `gcc` on Debian and Ubuntu.
 
-To install the newest release, 0.14.0, check its archive, unpack it, build it and install it:
+To install the newest release, 0.14.1, check its archive, unpack it, build it and install it:
 
 ```
-curl -LO https://github.com/joagre/ernest/releases/download/v0.14.0/ern-0.14.0.tar.gz
-curl -LO https://github.com/joagre/ernest/releases/download/v0.14.0/ern-0.14.0.tar.gz.sha256
-sha256sum -c ern-0.14.0.tar.gz.sha256
-tar xzf ern-0.14.0.tar.gz
-cd ern-0.14.0
+curl -LO https://github.com/joagre/ernest/releases/download/v0.14.1/ern-0.14.1.tar.gz
+curl -LO https://github.com/joagre/ernest/releases/download/v0.14.1/ern-0.14.1.tar.gz.sha256
+sha256sum -c ern-0.14.1.tar.gz.sha256
+tar xzf ern-0.14.1.tar.gz
+cd ern-0.14.1
 make
 sudo make install           # into /usr/local
 cp /usr/local/share/doc/ernest/examples/hello.ern .
