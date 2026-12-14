@@ -109,6 +109,16 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
   reports of 0.14.1's review on a process that holds part of a large binary join them.
   Nothing is written around any of them.
 
+- **313. The shell's `:load` reads each module once**: found by item 308's build. The
+  shell's `:load` of a module that reaches 1,562 others takes 20.5 s, and one that reaches
+  422 takes 5.7 s, about 13 ms a module, where a build of 2,002 modules that compiles none
+  takes 4.25 s. Over the 422, the load decoded 2,137 interface chunks and 844 canonical
+  chunks, each walked byte by byte for its atoms (`ern_chunk:term/1`), prepared code for
+  loading 956 times, lexed 883 sources from 422 reads, and hashed the standard library's
+  27 interfaces once a module (`ern_build:stdlib_hash/0`). To decide with the user, the
+  session's recommendation: take it into this milestone, each read once a module and the
+  hash once a job, the cut measured by the build.
+
 - **312. The projects' pages on the site**: no page of ernest-lang.org holds the manual
   pages of ernest-epx, ernest-http, ernest-httpd or ernest-matrix, which their doc comments
   write. `site/` names each one's release archive by its digest, `make site` unpacks them
