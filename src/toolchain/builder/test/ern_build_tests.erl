@@ -36,3 +36,67 @@ documented(Words) ->
     after
         [code:del_path(Added) || Added <- code:get_path() -- Path]
     end.
+
+%% report §11.1: a directory's build holds one module's parse at a time,
+%% and not the tree's: it parses every module to find what it uses, keeps
+%% none of its declarations, and parses a module again at its turn. Each
+%% module is a private table of 500 numbers behind one small export, so
+%% that its parse is many times its interface, and the fresh build of
+%% sixteen holds at its most under a third more than the build of one. A
+%% regression test, seen to fail without the mend: the build held every
+%% module's parse until it ended, two and a half times the build of one.
+build_holds_one_parse_test_() ->
+    {timeout, 60, fun() ->
+                      Held = fun(Dir) ->
+                                     %% the first build of the host loads
+                                     %% what every build after it shares
+                                     _ = held(filename:join(Dir, "first"), 1),
+                                     {held(filename:join(Dir, "one"), 1),
+                                      held(filename:join(Dir, "sixteen"), 16)}
+                             end,
+                      {One, Sixteen} = ern_helpers:tmp("ern_build_", Held),
+                      ?assertEqual([], [{One, Sixteen} || Sixteen >= One * 4 div 3])
+                  end}.
+
+%% The most words a fresh build of Count such modules under Tree holds at
+%% a collection, its stack among them, built in a process whose every
+%% collection is a full one (`fullsweep_after` 0), so that each counts all
+%% it holds, which the host's trace of its collections reads.
+held(Tree, Count) ->
+    Table = lists:join(",\n    ", [lists:join(", ", [integer_to_list(Row * 20 + Column)
+                                                     || Column <- lists:seq(1, 20)])
+                                   || Row <- lists:seq(0, 24)]),
+    [ern_helpers:write(Tree, "src/m" ++ integer_to_list(Index) ++ ".ern",
+                       ["fn table() : List(Int) =\n    [", Table, "]\n\n",
+                        "export fn total() : Int =\n"
+                        "    List.foldLeft(table(), 0, fn(sum, n) = sum + n)\n"])
+     || Index <- lists:seq(1, Count)],
+    Self = self(),
+    Builder = spawn_opt(fun() ->
+                                receive build -> ok end,
+                                Status = ern_build:compile("ern build",
+                                                           [{build_root,
+                                                             filename:join(Tree, "build")}],
+                                                           filename:join(Tree, "src"),
+                                                           ern_helpers:device()),
+                                Self ! {built, self(), Status}
+                        end, [{fullsweep_after, 0}]),
+    1 = erlang:trace(Builder, true, [garbage_collection]),
+    Builder ! build,
+    most_held(Builder, 0).
+
+%% The most words the builder held after a collection, its stack among
+%% them, once its build has answered, every module compiled; a wait in a
+%% test's code, the host's to the deadlock detector.
+most_held(Builder, Most) ->
+    receive
+        {trace, Builder, gc_major_end, Info} ->
+            {heap_size, Heap} = lists:keyfind(heap_size, 1, Info),
+            {stack_size, Stack} = lists:keyfind(stack_size, 1, Info),
+            most_held(Builder, max(Most, Heap + Stack));
+        {trace, Builder, _, _} ->
+            most_held(Builder, Most);
+        {built, Builder, Status} ->
+            ?assertEqual(0, Status),
+            Most
+    end.

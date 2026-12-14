@@ -4,7 +4,9 @@
 %% in, beside the namespace each qualifier its source writes resolved to,
 %% which its `.erc` records, the shortest form of its own namespace, which
 %% the checker holds a name of it written qualified to, and the error of
-%% each name written longer than its shortest form (ern_resolve).
+%% each name written longer than its shortest form (ern_resolve). A
+%% directory's module holds its namespaces alone until its turn, which
+%% parses it again for the rest (ern_build:parse_all/3).
 -record(build_module, {namespace, file, relative, declarations, dependencies = [],
                        resolved = [], shortest, too_long = []}).
 

@@ -1067,29 +1067,61 @@ compile_order(Modules, SourceRoot, DependencyRoots) ->
 %% Every module parsed, and each that does not parse with its errors, as a
 %% build reports them (report §11.5). Every source is parsed before any
 %% module's dependencies are found, so that a qualified name `M.T.f` reads
-%% the names it reaches in a module of the build from its parse, and parses
-%% a source no more for each module that names it (names_in/4, report
-%% §4.2). The shell's load parses its sources so (report §11.2).
+%% the names it reaches in a module of the build from what its parse gave,
+%% and parses a source no more for each module that names it (names_in/4,
+%% report §4.2). The shell's load parses its sources so (report §11.2).
+%%
+%% Report §11.1: a module keeps none of its declarations, so that the
+%% build holds one module's parse at a time and not the tree's: of its
+%% parse it keeps the names others reach in it, what finding its own
+%% dependencies reads, until they are found, and the namespace each
+%% qualifier resolved to, which its turn reads where it is current; its
+%% turn parses it again where it is not (build/9).
 -spec parse_all([#build_module{}], file:filename(), load_path()) ->
           {[#build_module{}], [{[atom()], file:filename() | {refused, string()},
                                 [ern_diagnostic:diagnostic()]}]}.
 parse_all(Modules, SourceRoot, DependencyRoots) ->
-    Sources = [{Module, source_parsed(Module)} || Module <- Modules],
-    Declared = maps:from_list([{File, Declarations}
-                               || {#build_module{file = File}, {ok, Declarations}} <- Sources]),
-    lists:foldl(fun({Module, Source}, {Parsed, Failed}) ->
-                    Namespace = Module#build_module.namespace,
-                    try parsed_module(Module, Source, SourceRoot, {DependencyRoots, Declared}) of
-                        ParsedModule -> {Parsed ++ [ParsedModule], Failed}
-                    catch
-                        throw:{errors, File, Diagnostics} ->
-                            {Parsed, Failed ++ [{Namespace, File, Diagnostics}]};
-                        %% report §11.1: a namespace that clashes fails this
-                        %% module alone
-                        throw:{cli_error, Refusal} ->
-                            {Parsed, Failed ++ [{Namespace, {refused, Refusal}, []}]}
-                    end
-                end, {[], []}, Sources).
+    Skip = skipped(SourceRoot),
+    Read = [read_module(Module, SourceRoot, DependencyRoots, Skip) || Module <- Modules],
+    Declared = maps:from_list([{File, Names} || {#build_module{file = File}, Names, _} <- Read,
+                                                Names =/= none]),
+    {Parsed, Failed} =
+        lists:foldl(fun({_, _, {failed, Failure}}, {ParsedAcc, FailedAcc}) ->
+                            {ParsedAcc, [Failure | FailedAcc]};
+                       ({#build_module{namespace = Namespace}, _, {ok, Resolved, Naming}},
+                        {ParsedAcc, FailedAcc}) ->
+                            try with_dependencies(Resolved, Naming, SourceRoot,
+                                                  {DependencyRoots, Declared}) of
+                                Found -> {[Found | ParsedAcc], FailedAcc}
+                            catch
+                                throw:{errors, _, _} = Thrown ->
+                                    {ParsedAcc, [failure(Namespace, Thrown) | FailedAcc]};
+                                throw:{cli_error, _} = Thrown ->
+                                    {ParsedAcc, [failure(Namespace, Thrown) | FailedAcc]}
+                            end
+                    end, {[], []}, Read),
+    {lists:reverse(Parsed), lists:reverse(Failed)}.
+
+%% A module's source parsed and resolved, and its parse let go: the names a
+%% qualified name reaches in it, none where it does not parse; and the
+%% module with the namespace each qualifier resolved to and what finding
+%% its dependencies reads of its declarations (naming/2), or its failure,
+%% its parse's errors or, report §11.1, a namespace that clashes, which
+%% fails this module alone.
+read_module(#build_module{namespace = Namespace} = Module, SourceRoot, DependencyRoots, Skip) ->
+    Source = source_parsed(Module),
+    Names = case Source of
+                {ok, Parsed} -> reached_names(Parsed);
+                _ -> none
+            end,
+    Outcome = try resolved_source(Module, Source, SourceRoot, DependencyRoots) of
+                  #build_module{declarations = Declarations, resolved = Resolved} ->
+                      {ok, Module#build_module{resolved = Resolved}, naming(Declarations, Skip)}
+              catch
+                  throw:{errors, _, _} = Thrown -> {failed, failure(Namespace, Thrown)};
+                  throw:{cli_error, _} = Thrown -> {failed, failure(Namespace, Thrown)}
+              end,
+    {Module, Names, Outcome}.
 
 %% The parsed modules in an order where each follows those it uses, and
 %% otherwise keeps its place among them, the order of their paths; a cycle
@@ -1185,13 +1217,17 @@ module_cycle(Cycle) ->
     Names = [ern_namespace:text(Namespace) || Namespace <- lists:sort(Cycle)],
     lists:flatten(["module cycle: ", lists:join(", ", Names)]).
 
-%% One module parsed alone, the names a qualified name reaches in each
-%% module its qualified names name read as it stands (names_in/4).
+%% One module parsed alone, with its declarations, the names a qualified
+%% name reaches in each module its qualified names name read as it stands
+%% (names_in/4).
 parse_module(Module, SourceRoot, DependencyRoots) ->
-    parsed_module(Module, source_parsed(Module), SourceRoot, {DependencyRoots, #{}}).
+    #build_module{declarations = Declarations} = Resolved =
+        resolved_source(Module, source_parsed(Module), SourceRoot, DependencyRoots),
+    with_dependencies(Resolved, naming(Declarations, skipped(SourceRoot)), SourceRoot,
+                      {DependencyRoots, #{}}).
 
 %% A module's source parsed, as ern_parser answers, or the refusal of a
-%% source that cannot be read, which fails the module as parsed_module/4
+%% source that cannot be read, which fails the module as resolved_source/4
 %% throws it.
 source_parsed(#build_module{file = File}) ->
     try ern_parser:parse_string(ern_job:source_bytes(File))
@@ -1199,26 +1235,30 @@ source_parsed(#build_module{file = File}) ->
         throw:{cli_error, _} = Refused -> Refused
     end.
 
-%% A module with its declarations and its dependencies, the names a
-%% qualified name reaches in a module its qualified names name read from
-%% Declared, which holds the build's parsed modules by file, where the
-%% build parses it (names_in/4).
-parsed_module(#build_module{namespace = Namespace, file = File} = Module, Source, SourceRoot,
-              {DependencyRoots, Declared}) ->
+%% Report §4.2: a module with its parse, Source, resolved from the module's
+%% place (resolved_module/3), before its dependencies are found by the
+%% names; a parse that failed, or a source that could not be read, thrown
+%% as the build fails the module.
+resolved_source(#build_module{namespace = Namespace, file = File} = Module, Source, SourceRoot,
+                DependencyRoots) ->
     case Source of
         {ok, Parsed} ->
-            %% report §4.2: each qualified name resolved from the module's
-            %% place, before its dependencies are found by the names
-            #build_module{declarations = Declarations} = Resolved =
-                resolved_module(Module, Parsed,
-                                namespace_test(hd(Namespace), SourceRoot, DependencyRoots)),
-            Reached = fun(Named) -> names_in(Named, SourceRoot, DependencyRoots, Declared) end,
-            Dependencies = dependencies(Namespace, Declarations, SourceRoot, DependencyRoots,
-                                        Reached),
-            Resolved#build_module{dependencies = Dependencies};
+            resolved_module(Module, Parsed,
+                            namespace_test(hd(Namespace), SourceRoot, DependencyRoots));
         {error, Diagnostic} -> throw({errors, File, [Diagnostic]});
         {cli_error, _} = Refused -> throw(Refused)
     end.
+
+%% A module with its dependencies, found from Naming, what its
+%% declarations name (naming/2), the names a qualified name reaches in a
+%% module its qualified names name read from Declared, which holds them by
+%% file for the build's parsed modules, where the build parses it
+%% (names_in/4).
+with_dependencies(#build_module{namespace = Namespace} = Module, Naming, SourceRoot,
+                  {DependencyRoots, Declared}) ->
+    Reached = fun(Named) -> names_in(Named, SourceRoot, DependencyRoots, Declared) end,
+    IsModule = fun(Relative) -> is_module(Relative, SourceRoot, DependencyRoots) end,
+    Module#build_module{dependencies = named_modules(Namespace, Naming, IsModule, Reached)}.
 
 %% Report §4.2, §11.1: Module with Parsed, its declarations, each qualified
 %% name resolved from its namespace where IsNamespace says which namespaces
@@ -1278,8 +1318,8 @@ extension(compiled) -> ".erc".
 
 %% Report §4.2, §11.2: the names a qualified name reaches in the module
 %% Namespace, the names of its values, exported or kept private, and its
-%% exported types' members, each `{Type, Name}`: from the build's parse
-%% where it is a module of the build, from its source under the source root
+%% exported types' members, each `{Type, Name}`: as the build's parse gave
+%% them where it is a module of the build, from its source under the source root
 %% where it is there, and else from its compiled form on the load path,
 %% LoadPath, found as a dependency is; none where no root holds it. Report
 %% §11.9: a named package's module has no source here, and is read from its
@@ -1292,7 +1332,7 @@ names_in(Namespace, SourceRoot, LoadPath, Declared) ->
         _ ->
             File = ern_job:absolute(filename:join(SourceRoot, Path ++ ".ern")),
             case Declared of
-                #{File := Declarations} -> reached_names(Declarations);
+                #{File := Names} -> Names;
                 _ ->
                     case source_declarations(File) of
                         {ok, Declarations} -> reached_names(Declarations);
@@ -1417,24 +1457,18 @@ interface_names(Namespace, QualifiedNames, Types) ->
                   is_map_key(TypeQualifiedName, Types)],
     {Values, Members}.
 
-%% The modules a source refers to: every qualified name whose first
-%% segment is not a namespace of the prelude or the standard library, and
-%% whose longest prefix names a module: a source under the source root, or
-%% a compiled module under the build root or a --load-path root, LoadPath's,
-%% each looked for where §11.9 says (looked_in/3), the names each gives a
-%% qualified name to reach read by Reached (named_modules/5).
-dependencies(Namespace, Declarations, SourceRoot, LoadPath, Reached) ->
-    %% in the standard library's root its own namespaces are dependencies,
-    %% and in the shell's root `Ernest`'s; report §4.2: elsewhere a source
-    %% names nothing under `Ernest`, which the checker says, and no
-    %% dependency is looked for there
-    Skip = case {is_stdlib_root(SourceRoot), is_shell_root(SourceRoot)} of
-               {true, _} -> ['Ernest'];
-               {false, true} -> given_namespaces();
-               {false, false} -> ['Ernest' | given_namespaces()]
-           end,
-    IsModule = fun(Relative) -> is_module(Relative, SourceRoot, LoadPath) end,
-    named_modules(Namespace, Declarations, Skip, IsModule, Reached).
+%% The first segments under which a source of SourceRoot names no module
+%% it depends on: the prelude's and the standard library's namespaces. In
+%% the standard library's root its own namespaces are dependencies, and in
+%% the shell's root `Ernest`'s; report §4.2: elsewhere a source names
+%% nothing under `Ernest`, which the checker says, and no dependency is
+%% looked for there.
+skipped(SourceRoot) ->
+    case {is_stdlib_root(SourceRoot), is_shell_root(SourceRoot)} of
+        {true, _} -> ['Ernest'];
+        {false, true} -> given_namespaces();
+        {false, false} -> ['Ernest' | given_namespaces()]
+    end.
 
 %% Whether a module stands at the path Relative where it is looked for: its
 %% source under the source root, or its compiled form under a root of the
@@ -1461,7 +1495,7 @@ is_failed(Relative, #load_path{named = Named}) ->
     end.
 
 %% Report §11.2: the function that answers the modules a doc example's
-%% declarations name, as dependencies/5 finds a module's where there is no
+%% declarations name, as with_dependencies/4 finds a module's where there is no
 %% source: a module is its compiled form under a root of LoadPath, and the
 %% names it gives are read from its interface; the prelude's and the
 %% standard library's namespaces aside, which every check is given, and
@@ -1473,25 +1507,34 @@ compiled_dependencies(LoadPath) ->
     IsModule = fun(Relative) -> is_module(Relative, none, LoadPath) end,
     Reached = fun(Named) -> interface_names_in(Named, LoadPath, none) end,
     fun(Namespace, Declarations) ->
-        named_modules(Namespace, Declarations, Skip, IsModule, Reached)
+        named_modules(Namespace, naming(Declarations, Skip), IsModule, Reached)
     end.
 
-%% The modules the declarations of the module Namespace name, the
-%% namespaces Skip aside, each the longest prefix of a qualified name whose
-%% path IsModule answers is a module's; a module naming itself qualified
-%% (report §4.2) depends on nothing by it. Report §4.2, §4.5: `M.T.f`, where
-%% the module M.T stands and f is a name a member may have that an
-%% expression writes, `compare` or `negate`, is M.T's f where Reached says
-%% M.T declares one, exported or private; else, where T is a type of the
-%% module's own with that member, `T.f` or `M.T.f` in M, it is the member's
-%% name and names no module; else, where M exports a type T with that
-%% member, it is that member's name and names M. A member's name stands in
-%% no expression, and the checker refuses it as the member's.
-named_modules(Namespace, Declarations, Skip, IsModule, Reached) ->
-    OwnMembers = [{Path, Name} || {Type, Name} <- members(Declarations),
-                                  Path <- [[Type], Namespace ++ [Type]]],
-    References = lists:usort([{Path, Name} || {Path, Name} <- references(Declarations),
-                                              Path =/= [], not lists:member(hd(Path), Skip)]),
+%% What finding a module's dependencies reads of its declarations: every
+%% member they declare (members/1), and each qualified reference, its
+%% namespace and its last name, whose first segment Skip does not hold.
+naming(Declarations, Skip) ->
+    {members(Declarations),
+     lists:usort([{Path, Name} || {Path, Name} <- references(Declarations),
+                                  Path =/= [], not lists:member(hd(Path), Skip)])}.
+
+%% The modules a source refers to, the module Namespace whose declarations
+%% name Naming (naming/2): each the longest prefix of a qualified name
+%% whose path IsModule answers is a module's, a source under the source
+%% root, or a compiled module under the build root or a --load-path root,
+%% each looked for where §11.9 says (looked_in/3); a module naming itself
+%% qualified (report §4.2) depends on nothing by it.
+%%
+%% Report §4.2, §4.5: `M.T.f`, where the module M.T stands and f is a name
+%% a member may have that an expression writes, `compare` or `negate`, is
+%% M.T's f where Reached says M.T declares one, exported or private; else,
+%% where T is a type of the module's own with that member, `T.f` or `M.T.f`
+%% in M, it is the member's name and names no module; else, where M exports
+%% a type T with that member, it is that member's name and names M. A
+%% member's name stands in no expression, and the checker refuses it as the
+%% member's.
+named_modules(Namespace, {Members, References}, IsModule, Reached) ->
+    OwnMembers = [{Path, Name} || {Type, Name} <- Members, Path <- [[Type], Namespace ++ [Type]]],
     Found = maps:from_list([{Path, Module}
                             || Path <- lists:usort([Path || {Path, _} <- References]),
                                {true, Module} <- [module_prefix(Path, IsModule)]]),
@@ -1505,7 +1548,7 @@ named_modules(Namespace, Declarations, Skip, IsModule, Reached) ->
                  end || {Path, Name} <- References, #{Path := Module} <- [Found]])
         -- [none, Namespace].
 
-%% The module `M.T.f` names where the module M.T stands (named_modules/5),
+%% The module `M.T.f` names where the module M.T stands (named_modules/4),
 %% none where it is a member of the module's own type.
 named_module(Path, Name, Names, OwnMembers) ->
     {Values, _} = maps:get(Path, Names),
@@ -1737,7 +1780,8 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
                                                  DependencyRoots, SourceRoot, Reader),
     DependencyHashes = lists:sort([{Dependency, ern_interface:hash(DependencyInterface)}
                                    || {Dependency, DependencyInterface} <- DependencyInterfaces]),
-    SourceHash = crypto:hash(sha256, ern_job:read(File)),
+    Source = ern_job:source_bytes(File),
+    SourceHash = crypto:hash(sha256, Source),
     SourcePath = path_from(BuildRoot, File),
     OutputBase = filename:join(BuildRoot, filename:rootname(Relative)),
     Erc = OutputBase ++ ".erc",
@@ -1748,12 +1792,17 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
         {true, Interface} ->
             {Interfaces#{Namespace => Interface}, none};
         false ->
-            case checked(Module, Given, SourceRoot, DependencyRoots) of
+            %% report §11.1: the module parsed again at its turn, from the
+            %% bytes its hash is of, and resolved anew
+            #build_module{resolved = Resolved1} = Parsed =
+                resolved_source(Module, ern_parser:parse_string(Source), SourceRoot,
+                                DependencyRoots),
+            case checked(Parsed, Given, SourceRoot, DependencyRoots) of
                 {ok, Typed, Interface, Env} ->
                     Standard = is_stdlib_root(SourceRoot),
                     Canonical = ern_canonical:module(Namespace, Typed, Env, Standard),
                     Build = Against#{source_hash => SourceHash, source_path => SourcePath,
-                                     deps => DependencyHashes, resolved => Resolved,
+                                     deps => DependencyHashes, resolved => Resolved1,
                                      standard => Standard,
                                      source => list_to_binary(filename:basename(Relative)),
                                      canonical => Canonical},

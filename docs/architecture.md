@@ -363,7 +363,7 @@ A library under `src/libs/` stands on the host as the standard library does. The
 
 `ern run`, `ern test` and `ern shell` also install `ern_signals`, for a test that calls the job, and lower the host's logger to warnings.
 
-- **`ern build`** (§11.1): `modules_of/4` finds the modules, and `compile_order/3` orders them over a `digraph` that holds the build root's and the load path's modules too (`recorded_uses/4`), each after those it uses and otherwise in the order of their paths (`ordered/2`); `module_cycle/1` refuses a cycle. A checked module is written once every module its forms name is checked (`built/4`).
+- **`ern build`** (§11.1): `modules_of/4` finds the modules, `parse_all/3` parses each to find what it uses and keeps none of its declarations, which its turn parses again where it is not current (`build/9`), and `order/2` orders them over a `digraph` that holds the build root's and the load path's modules too (`recorded_uses/4`), each after those it uses and otherwise in the order of their paths (`ordered/2`); `module_cycle/1` refuses a cycle. A checked module is written once every module its forms name is checked (`built/4`).
 - **`ern run`** (§11.2): `program/3` loads the `.erc` and its dependencies (`loaded_unit/5`, `no_cycle/2`) and calls `run_main`. `reporting_options/2` gives the run `report_fault/4` as its `faults`.
 - With `--config-dir` and no `.erc`, `ern run` starts a bare node (`with_config_dir/5`, `run_bare/3`, §8.7).
 - **`ern shell`** loads a file and names its entry point (`shell_entry/2`); `ern_cli:shell/3` starts the shell (*The shell*).

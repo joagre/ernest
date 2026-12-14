@@ -67,10 +67,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **299. `ern test` of a directory loads each unit once**, built (the log's *A Directory's
   Units Loaded Once*).
 
-- **300. A directory build holds what its order needs**: the build holds every module's parse
-  to its end, 250 MB more at 497 modules and 1 GB at 2,002, also where nothing compiles, and
-  `ern doc` does the same. Keep of each module what finding its dependencies reads, and parse
-  it again at its turn.
+- **300. A directory build holds what its order needs**, built (the log's *A Directory Build
+  Holds What Its Order Needs*).
 
 - **301. `String.words`, `toAsciiLower` and `toAsciiUpper` walk their text**: each builds a list
   of every grapheme or character first, and `words` holds 4.1 GB for 10 MB, where the host's
