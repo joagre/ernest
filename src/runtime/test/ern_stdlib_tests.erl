@@ -413,16 +413,48 @@ string_ascii_cases_bounded_test() ->
     ?assertEqual(binary:copy(<<"ÅBC\x{3000}D"/utf8>>, ?STRING_SIZE div 8),
                  bounded(String(toAsciiUpper), Mixed)).
 
-%% What Function answers for Text, run in a process of its own that the
-%% host ends where its heap and the binaries it refers to pass four times
-%% the text, or why the process ended otherwise, `killed` where the host
-%% ended it. The four are the text, an answer no larger, room for the
-%% answer to grow into as it is appended to, and the collector's copies of
-%% a heap that holds a few terms at once.
+%% report Appendix E.24: a failing `equal` of two strings of 1 MB that
+%% part near the end, near the start, and where one is the other's prefix,
+%% each within 200 times the text. `Io.show` of the two texts alone needs
+%% about 153 times, and `equal` beside it no more. A regression test: the
+%% two texts were made a list of every grapheme each to find where they
+%% part, which needed about 284 times
+test_equal_parting_bounded_test() ->
+    Test = ern_named:functions('ern@test'),
+    Text = binary:copy(<<"a">>, ?STRING_SIZE),
+    Parted = fun(Actual, Expected) ->
+                     parted(within(fun() -> Test(equal)(Actual, Expected, string) end,
+                                   200 * ?STRING_SIZE))
+             end,
+    ?assertEqual(?STRING_SIZE + 2, Parted(<<Text/binary, "x">>, <<Text/binary, "y">>)),
+    ?assertEqual(2, Parted(<<"x", Text/binary>>, <<"y", Text/binary>>)),
+    ?assertEqual(?STRING_SIZE + 2, Parted(Text, <<Text/binary, "z">>)).
+
+%% Where a failure of `equal` says its texts part, `unparted` where it
+%% says nothing of it, or what came instead of a failure, `killed` among
+%% it.
+parted({'Failed', Failure}) ->
+    case binary:split(Failure, <<", differing at character ">>) of
+        [_, At] -> binary_to_integer(At);
+        [_] -> unparted
+    end;
+parted(Other) ->
+    Other.
+
+%% What Function answers for Text, run where its heap and the binaries it
+%% refers to may not pass four times the text. The four are the text, an
+%% answer no larger, room for the answer to grow into as it is appended
+%% to, and the collector's copies of a heap that holds a few terms at once.
 bounded(Function, Text) ->
-    Limit = #{size => 4 * byte_size(Text) div erlang:system_info(wordsize),
+    within(fun() -> Function(Text) end, 4 * byte_size(Text)).
+
+%% What Run answers, run in a process of its own that the host ends where
+%% its heap and the binaries it refers to pass Bytes, or why the process
+%% ended otherwise, `killed` where the host ended it.
+within(Run, Bytes) ->
+    Limit = #{size => Bytes div erlang:system_info(wordsize),
               kill => true, error_logger => false, include_shared_binaries => true},
-    {Pid, Monitor} = spawn_opt(fun() -> exit({answered, Function(Text)}) end,
+    {Pid, Monitor} = spawn_opt(fun() -> exit({answered, Run()}) end,
                                [monitor, {max_heap_size, Limit}]),
     receive
         {'DOWN', Monitor, process, Pid, {answered, Answer}} -> Answer;

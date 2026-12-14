@@ -152,11 +152,31 @@ export fn equal(actual : a, expected : a) : Result needs a.show =
 // Where two texts that begin alike part, as `equal` says it: the grapheme,
 // counted from 1, that differs first, or the one past the shorter's end;
 // nothing where the texts differ at once or not at all.
-fn parting(expectedText : String, actualText : String) : String =
-    match partsAt(String.graphemes(expectedText), String.graphemes(actualText), 1) {
+//
+// Report Appendix E.24: graphemes are counted only in the bytes the texts
+// begin with alike, cut back to whole code points: a boundary before a
+// code point whose bytes the texts begin alike and end apart, U+200D
+// against U+2000, is not one of both. Unicode decides a boundary between
+// graphemes from the code points at it and before it, never after (UAX
+// #29), so every grapheme of the cut bytes but the last is one of both
+// texts. The last may run on past them in either text, so the two
+// graphemes from its start are compared in each: an equal pair lies
+// inside the cut bytes, so a third is never needed.
+fn parting(expectedText : String, actualText : String) : String = {
+    let alike = Bytes.slice(String.toUtf8(expectedText), 0, alikeBytes([expectedText, actualText]));
+    let #(common, _) = String.fromUtf8Piece(alike);
+    let index = Int.max(String.size(common) - 1, 0);
+    let expected = String.graphemes(String.slice(expectedText, index, index + 2));
+    let actual = String.graphemes(String.slice(actualText, index, index + 2));
+    match partsAt(expected, actual, index + 1) {
         Some(at) when at > 1 -> ", differing at character \{at}"
       | _ -> ""
     }
+}
+
+// Report Appendix E.24: the number of bytes the texts begin with alike.
+foreign fn alikeBytes(texts : List(String)) : Int =
+    "binary:longest_common_prefix/1"
 
 fn partsAt(expected : List(String), actual : List(String), at : Int) : Option(Int) =
     match #(expected, actual) {

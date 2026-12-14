@@ -20,6 +20,7 @@ What changed:
 - `Markdown.parse` closing emphasis at the nearest run of as many marks still open, where it closed the first, so a stray mark no longer takes the emphasis after it; and reading an escaped mark as text, a code span, an autolink and a link's text before emphasis, and no link inside a link, as CommonMark 0.31 has them: Appendix G.2.
 - A child joining a `Supervisor` group at a cost that does not grow with the children already in it, where each join was checked against every child and placed by a walk from the oldest: 32,000 children joining one `OneForOne` group, then stopped with it, take 0.72 s, where they took 12.6 s: Appendix E.22.
 - `String.words` walking the text's graphemes once, each word a part of the text, and `String.toAsciiLower` and `toAsciiUpper` walking its code points, where each made a list of every grapheme or code point first: of 10 MB of English words, `words` takes 1.3 s and 651 MB, where it took 1.7 s and 4,065 MB, `toAsciiLower` 0.2 s and 124 MB, where it took 0.8 s and 1,495 MB, and `toAsciiUpper` 0.4 s and 122 MB, where it took 4.6 s and 3,600 MB: Appendix E.5.
+- A failing `Test.equal` counting graphemes only in the bytes its two texts begin with alike, where it made a list of every grapheme of both texts to find where they part: for two strings of 10 MB, finding where they part takes 17 ms, where it took 2.3 s, and `ern test` of the case 4.7 s and 5.0 GB, where it took 6.5 to 7.0 s and 5.5 to 5.9 GB, most of what is left the texts' `Io.show` and the case's line: Appendix E.24.
 
 ### The guides
 

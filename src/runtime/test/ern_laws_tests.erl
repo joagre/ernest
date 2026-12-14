@@ -2,7 +2,7 @@
 %% each module's section of report Appendix E and its doc blocks state of
 %% every value, checked on cases drawn at random, for the modules whose
 %% contracts state such laws: List, String, Map, Set, OrderedSet, OrderedMap,
-%% Bytes, Int, Float, Char, Option, Either and Path. A law is the
+%% Bytes, Int, Float, Char, Option, Either, Path and Test. A law is the
 %% contract's own words: a model in Erlang where the contract describes the
 %% result, an equation between the module's functions where it relates them.
 %% Unicode's segmentation is `String.graphemes`, a primitive, and White_Space
@@ -1332,6 +1332,42 @@ ordered_map_traversals({Pairs, Pivot}) ->
         andalso OrderedMap(find)(Map, Keep) =:= first(Kept).
 
 %%
+%% Test
+%%
+
+%% report Appendix E.24: a failing `equal` of two strings says where their
+%% texts part as the graphemes of the two compared from the start say it:
+%% the first that differs, counted from 1, or the one past the shorter's
+%% end, and nothing where the first differs. The texts are drawn to the
+%% edges of Unicode's segmentation, where a boundary reads back, and of
+%% the bytes alike, where two code points begin with the same bytes
+test_laws_test_() ->
+    laws([{"equal says where the texts part, as their graphemes from the start",
+           fun parting_texts/1, fun test_parting/1}]).
+
+test_parting({Actual, Expected}) ->
+    Test = ern_named:functions('ern@test'),
+    String = ern_named:functions('ern@string'),
+    ActualText = ern_io:show(Actual, string),
+    ExpectedText = ern_io:show(Expected, string),
+    Parting = case parts_at(String(graphemes)(ExpectedText), String(graphemes)(ActualText), 1) of
+                  {'Some', At} when At > 1 -> [", differing at character ", integer_to_list(At)];
+                  _ -> ""
+              end,
+    Model = case Actual =:= Expected of
+                true -> 'Passed';
+                false -> {'Failed', iolist_to_binary(["expected ", ExpectedText, ", got ",
+                                                      ActualText, Parting])}
+            end,
+    Test(equal)(Actual, Expected, string) =:= Model.
+
+%% The grapheme, counted from At, where two lists of graphemes part, or
+%% None where they are the same.
+parts_at([], [], _) -> 'None';
+parts_at([Same | Rest], [Same | Others], At) -> parts_at(Rest, Others, At + 1);
+parts_at(_, _, At) -> {'Some', At}.
+
+%%
 %% The runner
 %%
 
@@ -1483,6 +1519,44 @@ part_of(Whole, Size) ->
         false ->
             text(Size div 3)
     end.
+
+%% Two texts, either first: one text twice, a text and the same with more
+%% after it, a stem and after it in each a code point of two whose UTF-8
+%% begins with the same bytes, a stem and a text of its own after it in
+%% each, or two texts of their own.
+parting_texts(Size) ->
+    Stem = edge_text(Size),
+    {First, Second} =
+        case rand:uniform(5) of
+            1 -> {Stem, Stem};
+            2 -> {Stem, <<Stem/binary, (edge_text(Size))/binary>>};
+            3 ->
+                {One, Other} = pick([{16#0300, 16#0301}, {16#200D, 16#2000}, {16#E9, 16#E8},
+                                     {16#1F1E6, 16#1F1E7}, {16#1161, 16#11A8},
+                                     {16#1F468, 16#1F469}]),
+                {<<Stem/binary, One/utf8, (edge_text(Size))/binary>>,
+                 <<Stem/binary, Other/utf8, (edge_text(Size))/binary>>};
+            4 -> {<<Stem/binary, (edge_text(Size))/binary>>,
+                  <<Stem/binary, (edge_text(Size))/binary>>};
+            _ -> {edge_text(Size), edge_text(Size)}
+        end,
+    pick([{First, Second}, {Second, First}]).
+
+%% A text of the pieces where a boundary between graphemes reads back or
+%% two code points begin alike: combining marks, a joiner and the space
+%% whose UTF-8 begins as its does, emoji joined, odd and even runs of
+%% regional indicators, a prepended mark, line ends, Hangul's jamo and a
+%% syllable, and any character char/0 draws.
+edge_text(Size) ->
+    Piece = fun(_) ->
+                    pick([[$a + rand:uniform(3) - 1], [$e], [16#E9], [16#E8],
+                          [16#0300 + rand:uniform(2) - 1], [16#200D], [16#2000],
+                          [16#1F468, 16#200D, 16#1F469], [16#2764, 16#FE0F],
+                          lists:duplicate(rand:uniform(5), 16#1F1E6 + rand:uniform(2) - 1),
+                          [16#0600], "\r\n", "\r", "\n", [16#1100], [16#1161], [16#11A8],
+                          [16#AC00], [char()]])
+            end,
+    unicode:characters_to_binary(list(Size, Piece)).
 
 bytes(Size) ->
     list_to_binary(list(Size, fun(_) -> pick([0, 1, 10, 13, 255, rand:uniform(256) - 1]) end)).

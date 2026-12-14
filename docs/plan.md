@@ -73,9 +73,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **301. `String.words`, `toAsciiLower` and `toAsciiUpper` walk their text**, built (the log's
   *`String.words` and the ASCII Cases Walk Their Text*).
 
-- **302. A failing `Test.equal` of large texts**: it builds both texts' graphemes to find where
-  they part, 5.9 GB for 10 MB under `ern test`. Find the bytes' common prefix first, as
-  `binary:longest_common_prefix/1` does, and count graphemes only up to it.
+- **302. A failing `Test.equal` of large texts**, built (the log's *A Failing `Test.equal`
+  Counts Only the Bytes Alike*).
 
 - **303. `List`'s builders loop as the host's do**: `repeat`, `range`, `tryMap`, `partition` and
   `splitWhile` recurse in the body. At 10 million elements they hold 2.4 to 3.2 times what
@@ -120,9 +119,10 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **310. The host's costs, written down**: a line of `known_issues.md` and a report in
   `otp_bugs.md`'s queue for each cost W showed with OTP alone. `string:lowercase/1`,
   `uppercase/1` and `casefold/1` hold a frame for each character of a binary, about 220 times
-  the text. The others are the host's printer behind `Io.show`, a process that spawns while
-  its mailbox floods, the compiler's `sys_core_fold` and `v3_core` on a long chain of
-  bindings and a deep nesting of calls, and `erl_prettypr` under `--emit-erl`. The two
+  the text. The others are the host's writer of a text with its escapes, which `Io.show` of
+  a text and a case's line under `ern test` cost as much as, a process that spawns while its
+  mailbox floods, the compiler's `sys_core_fold` and `v3_core` on a long chain of bindings
+  and a deep nesting of calls, and `erl_prettypr` under `--emit-erl`. The two
   reports of 0.14.1's review on a process that holds part of a large binary join them.
   Nothing is written around any of them.
 
