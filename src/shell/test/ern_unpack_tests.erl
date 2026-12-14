@@ -4,6 +4,10 @@
 %% a hostile one needs no tool.
 -module(ern_unpack_tests).
 
+%% An archive of members given header by header, which the tests of `ern
+%% install` write too (ern_installation_tests).
+-export([archive/1]).
+
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("kernel/include/file.hrl").
 
@@ -56,6 +60,72 @@ unpacks_test() ->
         ?assertEqual({0, <<>>}, unpack()),
         ?assertEqual(Before, held("lib"))
     end).
+
+%% report §11.9, Appendix E.17: of a member's mode the job reads whether its
+%% owner may run it, and nothing else of it reaches the disk, though the
+%% host gives each file it extracts its member's mode: members of mode
+%% 4755, 0777 and 0000 are made with the bits the mask leaves a file, the
+%% right to run added to the first two where they may be read, and nothing
+%% stands beside `lib/leaf` once the job ends. Written with the code, which
+%% sets each mode where no other user may reach the file
+member_modes_test() ->
+    in_root(fun() ->
+        Archive = package_archive("leaf", "1.2.0",
+                                  [{<<"leaf-1.2.0/setuid">>, $0, 8#4755, <<"s">>},
+                                   {<<"leaf-1.2.0/open">>, $0, 8#777, <<"o">>},
+                                   {<<"leaf-1.2.0/shut">>, $0, 8#0, <<"n">>}]),
+        put_archive("leaf", "1.2.0", Archive),
+        manifest([{"leaf", "1.2.0", none, digest(Archive)}]),
+        ?assertEqual({0, <<>>}, unpack()),
+        Plain = 8#666 band bnot ern_os:umask(),
+        Runnable = Plain bor ((Plain band 8#444) bsr 2),
+        ?assertEqual([{"lib/leaf/open", Runnable, <<"o">>},
+                      {"lib/leaf/setuid", Runnable, <<"s">>},
+                      {"lib/leaf/shut", Plain, <<"n">>}],
+                     [{Path, Mode, Bytes}
+                      || {Path, regular, Mode, Bytes} <- tree("lib/leaf"),
+                         lists:member(filename:basename(Path), ["open", "setuid", "shut"])]),
+        ?assertEqual([".unpack", "leaf", "leaf-1.2.0.tar.gz"], names("lib"))
+    end).
+
+%% report §11.9: the job reads the archive a piece at a time and writes each
+%% file as it reads it: an archive whose file of 200 MB is some 200 KB of
+%% zeros compressed is unpacked whole while the host's allocators of
+%% binaries and of process heaps grow by less than 32 MB, where a file of
+%% 1 MB grows them by some 7 MB. A regression test, written after the code,
+%% which held the archive inflated and each file whole, and grew by 1.2 GB
+big_file_test_() ->
+    {timeout, 60, fun big_file/0}.
+
+big_file() ->
+    in_root(fun() ->
+        Size = 200 bsl 20,
+        Archive = zeros_archive("big", "1.0.0", Size),
+        put_archive("big", "1.0.0", Archive),
+        manifest([{"big", "1.0.0", none, digest(Archive)}]),
+        try
+            {Base, _} = allocated(),
+            ?assertEqual({0, <<>>}, unpack()),
+            {_, Most} = allocated(),
+            ?assertEqual(Size, filelib:file_size("lib/big/zeros")),
+            ?assert(Most - Base < 32 bsl 20)
+        after
+            file:delete("lib/big/zeros")
+        end
+    end).
+
+%% The bytes the host's allocators of binaries and of process heaps hold,
+%% and the most they held since this was last asked, each summed over their
+%% instances, as ern_os_tests:binaries_held/0 sums the first's.
+allocated() ->
+    Sizes = [Size || Allocator <- [binary_alloc, eheap_alloc],
+                     {instance, _, Info} <- erlang:system_info({allocator, Allocator}),
+                     {Kind, Carriers} <- Info, Kind =:= mbcs orelse Kind =:= sbcs,
+                     {blocks, Blocks} <- [lists:keyfind(blocks, 1, Carriers)],
+                     {_, Block} <- Blocks,
+                     {size, _, _, _} = Size <- [lists:keyfind(size, 1, Block)]],
+    {lists:sum([Now || {size, Now, _, _} <- Sizes]),
+     lists:sum([Most || {size, _, Most, _} <- Sizes])}.
 
 %% report §11.9: under `--verbose` the job says on standard error, in the
 %% manifest's order, each named package it unpacked, by its archive, and
@@ -583,24 +653,50 @@ no_lib_no_package_test() ->
         ?assertEqual({error, enoent}, file:read_link_info("lib"))
     end).
 
-%% report §11.9: a `lib` that is a file or a link that leads nowhere is left
-%% as it is, nothing made where the link leads, and each entry refused as
-%% in an empty `lib`; where the root package's directory may not be written,
-%% `lib` is not made, and the job is refused with the host's reason
-no_lib_directory_test() ->
+%% report §11.9: a `lib` that is a link to a directory is refused before the
+%% job locks or writes anything, and nothing is written where it leads,
+%% whatever the manifest names. A regression test: the job followed the
+%% link, so that a cloned project whose `lib` led to `../..` had its
+%% archive unpacked two directories above it
+lib_link_test() ->
+    in_root(fun() ->
+        Archive = package_archive("bin", "0.1.0", [{<<"bin-0.1.0/ls">>, $0, 8#755, <<"ls">>}]),
+        write("home/bin-0.1.0.tar.gz", Archive),
+        ok = filelib:ensure_path("home/src/proj"),
+        ok = file:set_cwd("home/src/proj"),
+        ok = file:make_symlink("../..", "lib"),
+        Refused = {1, lines(["lib is a link, which ern unpack does not follow"])},
+        manifest([{"bin", "0.1.0", "https://example.org/bin-0.1.0.tar.gz", digest(Archive)}]),
+        ?assertEqual(Refused, said(["unpack", "--verbose"])),
+        manifest([]),
+        ?assertEqual(Refused, unpack()),
+        ?assertEqual(["bin-0.1.0.tar.gz", "src"], names("../..")),
+        ?assertEqual(["lib", "package.conf"], names("."))
+    end).
+
+%% report §11.9: a `lib` that is a link that leads nowhere is a link, and is
+%% refused, nothing made where it leads; one that is a file is no directory,
+%% and is refused and left as it is
+lib_no_directory_test() ->
     in_root(fun() ->
         ok = file:del_dir("lib"),
         manifest([{"http", "0.2.0", none, digest(<<"x">>)}]),
-        Refused = {1, lines(["package.conf: http 0.2.0 is not under lib; put"
-                             " http-0.2.0.tar.gz in lib"])},
-        write("lib", <<"x">>),
-        ?assertEqual(Refused, unpack()),
-        ?assertEqual({ok, <<"x">>}, file:read_file("lib")),
-        ok = file:delete("lib"),
         ok = file:make_symlink("nowhere", "lib"),
-        ?assertEqual(Refused, unpack()),
+        ?assertEqual({1, lines(["lib is a link, which ern unpack does not follow"])}, unpack()),
         ?assertEqual({error, enoent}, file:read_link_info("nowhere")),
         ok = file:delete("lib"),
+        write("lib", <<"x">>),
+        ?assertEqual({1, lines(["lib is no directory; remove it, and ern unpack makes lib"])},
+                     unpack()),
+        ?assertEqual({ok, <<"x">>}, file:read_file("lib"))
+    end).
+
+%% report §11.9: where the root package's directory may not be written,
+%% `lib` is not made, and the job is refused with the host's reason
+lib_unmade_test() ->
+    in_root(fun() ->
+        ok = file:del_dir("lib"),
+        manifest([{"http", "0.2.0", none, digest(<<"x">>)}]),
         {ok, Root} = file:get_cwd(),
         ok = file:change_mode(Root, 8#555),
         try
@@ -668,21 +764,26 @@ lock_link_test() ->
 %% A tar archive compressed by gzip of Members, each its name, its type
 %% flag, its mode and its bytes, in order, each written as a ustar header
 %% and its blocks.
+-spec archive([{binary(), char(), non_neg_integer(), binary()}]) -> binary().
 archive(Members) ->
     Tar = << <<(member(Name, Type, Mode, Bytes))/binary>>
              || {Name, Type, Mode, Bytes} <- Members >>,
     zlib:gzip(<<Tar/binary, 0:(1024 * 8)>>).
 
 member(Name, Type, Mode, Bytes) ->
+    <<(header(Name, Type, Mode, byte_size(Bytes)))/binary, Bytes/binary,
+      (zeros((512 - byte_size(Bytes) rem 512) rem 512))/binary>>.
+
+%% The ustar header of a member of Size bytes.
+header(Name, Type, Mode, Size) ->
     Blank = <<Name/binary, (zeros(100 - byte_size(Name)))/binary, (octal(Mode, 8))/binary,
-              (octal(0, 8))/binary, (octal(0, 8))/binary, (octal(byte_size(Bytes), 12))/binary,
+              (octal(0, 8))/binary, (octal(0, 8))/binary, (octal(Size, 12))/binary,
               (octal(0, 12))/binary, "        ", Type, (zeros(100))/binary, "ustar", 0, "00",
               (zeros(32))/binary, (zeros(32))/binary, (octal(0, 8))/binary, (octal(0, 8))/binary,
               (zeros(155 + 12))/binary>>,
     <<Before:148/binary, _:8/binary, After/binary>> = Blank,
     Sum = list_to_binary(io_lib:format("~6.8.0B", [lists:sum(binary_to_list(Blank))])),
-    <<Before/binary, Sum/binary, 0, " ", After/binary, Bytes/binary,
-      (zeros((512 - byte_size(Bytes) rem 512) rem 512))/binary>>.
+    <<Before/binary, Sum/binary, 0, " ", After/binary>>.
 
 octal(Value, Width) ->
     <<(list_to_binary(io_lib:format("~*.8.0B", [Width - 1, Value])))/binary, 0>>.
@@ -711,6 +812,29 @@ package_archive(Name, Version, Members) ->
     archive([{<<Dir/binary, "/package.conf">>, $0, 8#644, manifest_text([])},
              {<<Dir/binary, "/VERSION">>, $0, 8#644, list_to_binary([Version, "\n"])}
              | Members]).
+
+%% The archive of the package Name at Version, its manifest and its
+%% `VERSION` followed by a file `zeros` of Size zero bytes, a multiple of a
+%% MB, compressed a MB at a time, so that the test holds no more of the
+%% file than that.
+zeros_archive(Name, Version, Size) ->
+    Dir = list_to_binary([Name, "-", Version]),
+    Stream = zlib:open(),
+    try
+        ok = zlib:deflateInit(Stream, default, deflated, 31, 8, default),
+        Head = zlib:deflate(Stream,
+                            [member(<<Dir/binary, "/package.conf">>, $0, 8#644, manifest_text([])),
+                             member(<<Dir/binary, "/VERSION">>, $0, 8#644,
+                                    list_to_binary([Version, "\n"])),
+                             header(<<Dir/binary, "/zeros">>, $0, 8#644, Size)]),
+        Megabyte = zeros(1 bsl 20),
+        Body = [zlib:deflate(Stream, Megabyte) || _ <- lists:seq(1, Size bsr 20)],
+        Tail = zlib:deflate(Stream, zeros(1024), finish),
+        ok = zlib:deflateEnd(Stream),
+        iolist_to_binary([Head, Body, Tail])
+    after
+        zlib:close(Stream)
+    end.
 
 put_archive(Name, Version, Bytes) ->
     write(["lib/", Name, "-", Version, ".tar.gz"], Bytes).

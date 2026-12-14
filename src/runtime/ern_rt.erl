@@ -92,8 +92,7 @@
 -compile({no_auto_import, [spawn/2, self/0, monitor/2, demonitor/1, now/0]}).
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
--receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, tracing_ended/1,
-                          tracers_ended/1,
+-receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, tracer_ended/2,
                           opened_ended/1, new_run_told/1, end_with_program/0,
                           waited_deliveries/1,
                           waited_reports/0, tell_restart_monitors/0,
@@ -107,8 +106,7 @@
 -receives({own_process, [said_later/0, wait_for_later/0, kept_loop/2, reaper_loop/2, settler/4,
                          killer_loop/0, wait_for_ends/1, ended_program/0, counted_link/3,
                          delivery_ended/1, fault_courier/0, courier_ended/1,
-                         tracer/2, tracing/1, end_watch/2, traces_taken/2, routing/1,
-                         routed_until/2,
+                         tracer/4, tracing/1, traces_taken/1, routing/1, routed_until/2,
                          waited/4, told_how/3, entry_end/2,
                          end_program/3, sink_flushed/1, stop/1, stopped_in_order/1]}).
 
@@ -162,8 +160,8 @@
 %% nothing of the key.
 -define(ASK_ALIAS, '$ern_ask_alias').
 %% Report Appendix E.24, §6.9: in a process that waits in Test.reaches,
-%% each tracer it began, with the order it began in, which a restart of
-%% the run that began it ends (tracing_begun/2, tracers_ended/1).
+%% each tracer it began, a #noted_tracer{}, which a restart of the run
+%% that began it ends (tracing_begun/2, tracers_ended/1).
 -define(TRACERS, '$ern_tracers').
 %% Report Appendix G.1, E.28, §11.2: in every process that made a table, the
 %% tables it made, newest first, which it owns until it ends or a table is
@@ -204,7 +202,7 @@
 -define(SAY_LATER, ern_say_later).
 %% Report Appendix E.24: the registered name of the router of
 %% Test.reaches's trace (trace_router/0), and what the trace shows of each
-%% process it follows: its runs, what it takes in, its links and its end.
+%% process it traces: its runs, what it takes in, its links and its end.
 -define(TRACE_ROUTER, ern_trace_router).
 -define(REACHES_TRACE, [running, 'receive', procs]).
 -define(PROCESSES, ern_processes).
@@ -399,21 +397,28 @@
 -record(launch, {runner, tag, reaper = none, killer = none, stderr = none, reporter = none,
                  unasked = none, arguments = [], exit = program, carrier = false}).
 
-%% Report Appendix E.24: the tracer of a Test.reaches (tracer/2): its
+%% Report Appendix E.24, §6.9: a tracer a caller of Test.reaches began,
+%% noted in the caller's own dictionary (?TRACERS): the order it began in,
+%% which a restart reads, the tag of its watch at the router, and the limit
+%% of the wait for its next answer, none until its first answer, the read
+%% at the call.
+-record(noted_tracer, {order, tracer, tag, limit = infinity}).
+%% Report Appendix E.24: the tracer of a Test.reaches (tracer/4): its
 %% monitor of its caller, the processes it follows in the order the caller
-%% gave them, the router that traces them (trace_router/0) and its monitor
-%% of the router, whose reference tags the router's answers, each traced
-%% process's #followed{}, and the alias of the ask not yet answered, or
-%% none. Changed is whether a run of one of the processes may have changed
-%% it since the statuses were last read, Read whether they were read once,
-%% and Gone whether one has no status.
--record(tracing, {caller_ref, pids, router, router_ref, followed, asked = none,
+%% gave them, the router that traces them (trace_router/0), the tag of its
+%% watch there, which tags the router's answers, and its monitor of the
+%% router, each traced process's #followed{}, and the alias of the ask not
+%% yet answered, or none. Changed is whether a run of one of the processes
+%% may have changed it since the statuses were last read, Read whether they
+%% were read once, and Gone whether one has no status.
+-record(tracing, {caller_ref, pids, router, tag, router_ref, followed, asked = none,
                   changed = false, read = false, gone = false}).
 %% Report Appendix E.24: the router's (trace_router/0): the node's trace
-%% session for Test.reaches, none until the first watch; the tracers that
-%% follow each process it traces; and each tracer's watch, the router's
-%% monitor of the tracer and the processes the tracer follows.
--record(routing, {session = none, tracers = #{}, watches = #{}}).
+%% session for Test.reaches, none until the first watch; the tracers
+%% following each process it traces; and each tracer's watch, the router's
+%% monitor of the tracer, the watch's tag and the processes the tracer
+%% follows.
+-record(routing, {session = none, following = #{}, watches = #{}}).
 %% A followed process's: the host's status of it at its last read; whether
 %% the trace showed an event, a message or a receive's time out taken or a
 %% link made or ended, in its run that has not ended (woken), or since its
@@ -3116,20 +3121,25 @@ root_of(Pid) ->
 %% Report Appendix E.24: Test.reaches's trace of Pids begun, by a tracer, a
 %% process of the runtime's own and of no chain's, as a capture's collector
 %% is (ern_streams:capture_writes/0), so that the host's trace messages
-%% reach no process of the program's. The caller keeps the moment of its
-%% call, which Process.status gives while it waits, and the moment the
+%% reach no process of the program's. The caller asks the router for the
+%% tracer's watch itself, tagged with a reference of its own, so that the
+%% router takes the watch before any ask of its end, which the caller
+%% makes too (tracer_ended/2). The caller keeps the moment of its call,
+%% which Process.status gives while it waits, and the moment the
 %% milliseconds end (next_answer/1). The tracer ends with the call
 %% (tracing_ended/1), where the caller ends, and where the caller restarts
 %% the run that began it (tracers_ended/1), which reads it in the caller's
-%% own dictionary by the order it began in, beside the limit of the wait
-%% for its next answer: none until its first answer, the read at the call.
+%% own dictionary (#noted_tracer{}).
 -spec tracing_begun([pid()], integer()) -> {'Tracing', {pid(), integer(), integer()}}.
 tracing_begun(Pids, Ms) ->
     Since = monotonic(),
     Caller = erlang:self(),
-    Tracer = erlang:spawn(fun() -> tracer(Caller, Pids) end),
-    _ = erlang:put(?TRACERS,
-                   [{erlang:unique_integer([monotonic]), Tracer, infinity} | tracers()]),
+    Router = trace_router(),
+    Tag = erlang:make_ref(),
+    Tracer = erlang:spawn(fun() -> tracer(Caller, Router, Tag, Pids) end),
+    Router ! {watch, Tracer, Tag, lists:usort(Pids)},
+    Noted = #noted_tracer{order = erlang:unique_integer([monotonic]), tracer = Tracer, tag = Tag},
+    _ = erlang:put(?TRACERS, [Noted | tracers()]),
     {'Tracing', {Tracer, Since, deadline(Since, Ms)}}.
 
 %% Report Appendix E.24: the tracer's next answer: the statuses of the
@@ -3139,10 +3149,11 @@ tracing_begun(Pids, Ms) ->
 %% first answer, the read at the call, is waited for without a limit, and
 %% each later one until the milliseconds end, which the caller counts: a
 %% trace that comes faster than the tracer takes it, or a read the host is
-%% slow to answer in a busy process, keeps the answer no longer. The wait
-%% is marked as a wait on a peer is, so that Process.status reads it as
-%% Calling with no callee and a limit since the call (peer_wait/1), and
-%% holds TIMED for the look (timed/0).
+%% slow to answer in a busy process, keeps neither the answer nor the end
+%% of the wait longer (tracing_ended/1). The wait is marked as a wait on a
+%% peer is, so that Process.status reads it as Calling with no callee and
+%% a limit since the call (peer_wait/1), and holds TIMED for the look
+%% (timed/0).
 %%
 %% Report §10, §12.9, §6.9: it waits as a call's wait does, reading none
 %% of the messages in the caller's mailbox: every clause carries the alias
@@ -3154,7 +3165,7 @@ tracing_begun(Pids, Ms) ->
 -spec next_answer({'Tracing', {pid(), integer(), integer()}}) ->
           {'Statuses', [status()]} | 'NoStatus' | 'TimeOver'.
 next_answer({'Tracing', {Tracer, Since, Deadline}}) ->
-    {Order, Tracer, Limit} = lists:keyfind(Tracer, 2, tracers()),
+    #noted_tracer{limit = Limit} = Noted = lists:keyfind(Tracer, #noted_tracer.tracer, tracers()),
     Alias = erlang:monitor(process, Tracer, [{alias, demonitor}]),
     Tracer ! {next, Alias},
     _ = erlang:put(?ASK_ALIAS, Alias),
@@ -3163,7 +3174,8 @@ next_answer({'Tracing', {Tracer, Since, Deadline}}) ->
     try
         ask_before(),
         Answer = tracer_answer(Alias, Limit),
-        _ = erlang:put(?TRACERS, lists:keystore(Tracer, 2, tracers(), {Order, Tracer, Deadline})),
+        _ = erlang:put(?TRACERS, lists:keystore(Tracer, #noted_tracer.tracer, tracers(),
+                                                Noted#noted_tracer{limit = Deadline})),
         Answer
     after
         untimed(),
@@ -3192,30 +3204,30 @@ tracer_answer(Alias, Limit) ->
     end.
 
 %% Report Appendix E.24: Test.reaches's trace ended with its call, its
-%% tracer told to end, no longer noted in the caller and waited for. The
-%% tracer ends its watch first (end_watch/2), so that the router has turned
-%% off the trace of each process no other wait follows before the call
-%% returns: the host takes a process's locks to turn it off, and a status
-%% read that finds them taken is answered in the process, as `running`
-%% (E.21). The wait is marked as next_answer/1's is, but for the look,
-%% which reads it as a wait on what it cannot see deliver.
+%% tracer no longer noted in the caller and ended (tracer_ended/2), so
+%% that the router has turned off the trace of each process no other wait
+%% follows before the call returns: the host takes a process's locks to
+%% turn it off, and a status read that finds them taken is answered in the
+%% process, as `running` (E.21). The wait is marked as a wait on a peer
+%% is, Calling with a limit since the call (peer_wait/1), and for the look
+%% as a wait on what it cannot see deliver; a restart asked meanwhile
+%% waits for its end, which the router answers reading no status.
 -spec tracing_ended({'Tracing', {pid(), integer(), integer()}}) -> 'Unit'.
 tracing_ended({'Tracing', {Tracer, Since, _}}) ->
-    case lists:keydelete(Tracer, 2, tracers()) of
+    {value, #noted_tracer{tag = Tag}, Standing} =
+        lists:keytake(Tracer, #noted_tracer.tracer, tracers()),
+    case Standing of
         [] -> erlang:erase(?TRACERS);
-        Standing -> erlang:put(?TRACERS, Standing)
+        _ -> erlang:put(?TRACERS, Standing)
     end,
     peer_wait(Since),
     entered_foreign(),
-    MonitorRef = erlang:monitor(process, Tracer),
-    Tracer ! ended,
-    receive {'DOWN', MonitorRef, process, _, _} -> ok end,
+    tracer_ended(Tracer, Tag),
     left_foreign(),
     peer_waited(),
     ?UNIT.
 
-%% The tracers the calling process noted, each with the order it began in
-%% and the limit of the wait for its next answer.
+%% The tracers the calling process noted, each a #noted_tracer{}.
 tracers() ->
     case erlang:get(?TRACERS) of
         undefined -> [];
@@ -3223,48 +3235,60 @@ tracers() ->
     end.
 
 %% Report Appendix E.24, §6.9: a restart of a caller of Test.reaches ends
-%% the tracers its run began, those begun after Begun, as its end does,
-%% each told and waited for; one begun before the run, around a
-%% restarting function the caller calls, stands. A tracer answers only
-%% through the alias of a wait, which the wait let go as it left, so
-%% nothing of it reaches the new run.
+%% the tracers its run began, those begun after Begun, as its end does
+%% (tracer_ended/2); one begun before the run, around a restarting
+%% function the caller calls, stands. A tracer answers only through the
+%% alias of a wait, which the wait let go as it left, so nothing of it
+%% reaches the new run.
 tracers_ended(Begun) ->
-    {Ended, Standing} = lists:partition(fun({Order, _, _}) -> Order > Begun end, tracers()),
+    {Ended, Standing} = lists:partition(fun(#noted_tracer{order = Order}) -> Order > Begun end,
+                                        tracers()),
     case Standing of
         [] -> erlang:erase(?TRACERS);
         _ -> erlang:put(?TRACERS, Standing)
     end,
-    lists:foreach(fun({_, Tracer, _}) ->
-                      MonitorRef = erlang:monitor(process, Tracer),
-                      Tracer ! ended,
-                      receive {'DOWN', MonitorRef, process, _, _} -> ok end
-                  end, Ended).
+    lists:foreach(fun(#noted_tracer{tracer = Tracer, tag = Tag}) -> tracer_ended(Tracer, Tag) end,
+                  Ended).
+
+%% Report Appendix E.24: Tracer's watch ended by the router, asked by the
+%% caller and waited for, and then the tracer killed, which is not waited
+%% for. Once the router answers, the trace of each process no other wait
+%% follows is off, and the router reads no status, so a busy process the
+%% tracer reads holds up neither the answer nor the caller; killed, the
+%% tracer begins no read after the wait. Where no router runs, the one
+%% that held the watch has ended, and the watch with it.
+tracer_ended(Tracer, Tag) ->
+    case erlang:whereis(?TRACE_ROUTER) of
+        undefined ->
+            ok;
+        Router ->
+            Alias = erlang:monitor(process, Router, [{alias, demonitor}]),
+            Router ! {watch_ended, Tracer, Tag, Alias},
+            receive
+                {Alias, watch_ended} -> erlang:demonitor(Alias, [flush]);
+                {'DOWN', Alias, process, _, _} -> ok
+            end
+    end,
+    erlang:exit(Tracer, kill).
 
 %% Report Appendix E.24: the tracer, which follows each process's runs,
-%% what it takes in, its links and its end through the trace the router
-%% makes and hands on (trace_router/0); one that had ended, or is of
-%% another node, cannot be traced and has no status. It monitors none of
-%% them, the trace telling an end, so that a monitor's end sends none a
-%% signal as the wait ends. It ends where Caller ends, where it is told to
-%% (tracing_ended/1, tracers_ended/1) and with the run, Caller's end, each
-%% time ending its watch first (end_watch/2); and with the router. The
-%% router takes the end of a tracer killed before it ended its watch as
-%% the watch's end.
-tracer(Caller, Pids) ->
+%% what it takes in, its links and its end through the trace Router makes
+%% and hands on (trace_router/0), the watch Caller asked of Router under
+%% Tag (tracing_begun/2); one that had ended, or is of another node,
+%% cannot be traced and has no status. It monitors none of them, the trace
+%% telling an end, so that a monitor's end sends none a signal as the wait
+%% ends. It ends where Caller ends, where Caller kills it once its watch
+%% has ended (tracer_ended/2), and where the router ends. The router takes
+%% a tracer's end as its watch's end where Caller has not ended it first.
+tracer(Caller, Router, Tag, Pids) ->
     CallerRef = erlang:monitor(process, Caller),
-    Router = trace_router(),
     RouterRef = erlang:monitor(process, Router),
-    Unique = lists:usort(Pids),
-    Router ! {watch, erlang:self(), RouterRef, Unique},
     receive
-        {RouterRef, watching, Traced} ->
+        {Tag, watching, Traced} ->
             Followed = maps:from_list([{Pid, #followed{}} || Pid <- Traced]),
-            case tracing(#tracing{caller_ref = CallerRef, pids = Pids, router = Router,
-                                  router_ref = RouterRef, followed = Followed,
-                                  gone = length(Traced) < length(Unique)}) of
-                ended -> end_watch(Router, RouterRef);
-                router_ended -> ok
-            end;
+            tracing(#tracing{caller_ref = CallerRef, pids = Pids, router = Router, tag = Tag,
+                             router_ref = RouterRef, followed = Followed,
+                             gone = length(Traced) < length(lists:usort(Pids))});
         {'DOWN', RouterRef, process, _, _} ->
             ok
     end.
@@ -3278,21 +3302,9 @@ tracing(#tracing{caller_ref = CallerRef, router_ref = RouterRef} = Tracing) ->
         {trace, Pid, Event, _, _} ->
             tracing(answered(traced_event(Pid, Event, Tracing)));
         {'DOWN', CallerRef, process, _, _} ->
-            ended;
+            ok;
         {'DOWN', RouterRef, process, _, _} ->
-            router_ended;
-        ended ->
-            ended
-    end.
-
-%% Report Appendix E.24: the tracer's watch ended by the router, which
-%% answers once each process the tracer followed is traced no longer, or
-%% stays traced for the tracers that still follow it (watch_ended/2).
-end_watch(Router, RouterRef) ->
-    Router ! {unwatch, erlang:self(), RouterRef},
-    receive
-        {RouterRef, unwatched} -> ok;
-        {'DOWN', RouterRef, process, _, _} -> ok
+            ok
     end.
 
 %% The ask answered where it can be: `NoStatus` once a process has none;
@@ -3330,9 +3342,9 @@ statuses_answered(#tracing{asked = Alias, pids = Pids} = Tracing) ->
 statuses_read(#tracing{followed = Followed} = Tracing) ->
     held_still(maps:keys(Followed), #{}, Tracing).
 
-held_still([], Read, #tracing{router = Router, router_ref = RouterRef} = Tracing) ->
-    Router ! {delivered, erlang:self(), RouterRef},
-    #tracing{followed = Followed} = Tracing1 = traces_taken(RouterRef, Tracing),
+held_still([], Read, #tracing{router = Router, tag = Tag} = Tracing) ->
+    Router ! {delivered, erlang:self(), Tag},
+    #tracing{followed = Followed} = Tracing1 = traces_taken(Tracing),
     case [Pid || Pid := #followed{status = {status, waiting}, moved = Moved} <- Followed,
                  Moved orelse erlang:process_info(Pid, status) =/= {status, waiting}] of
         [] -> {Read, Tracing1};
@@ -3348,17 +3360,17 @@ held_still([Pid | Pids], Read, #tracing{followed = Followed} = Tracing) ->
             held_still(Pids, Read#{Pid => Status}, Tracing#tracing{followed = Followed1})
     end.
 
-%% The trace messages the host delivered before the router was asked
+%% The trace messages the host delivered before the router took the ask
 %% taken, in their order, which the router hands on before it answers
 %% (routed_until/2); those delivered after wait for the tracer's loop, so
 %% that a trace that comes faster than the tracer takes it does not keep
 %% the reading from its end. Where the router has ended no answer comes,
-%% and the tracer ends with it.
-traces_taken(RouterRef, Tracing) ->
+%% and the tracer ends with it here, as its loop does (tracing/1).
+traces_taken(#tracing{tag = Tag, router_ref = RouterRef} = Tracing) ->
     receive
-        {trace, Pid, Event, _} -> traces_taken(RouterRef, traced_event(Pid, Event, Tracing));
-        {trace, Pid, Event, _, _} -> traces_taken(RouterRef, traced_event(Pid, Event, Tracing));
-        {RouterRef, delivered} -> Tracing;
+        {trace, Pid, Event, _} -> traces_taken(traced_event(Pid, Event, Tracing));
+        {trace, Pid, Event, _, _} -> traces_taken(traced_event(Pid, Event, Tracing));
+        {Tag, delivered} -> Tracing;
         {'DOWN', RouterRef, process, _, _} -> erlang:exit(normal)
     end.
 
@@ -3377,8 +3389,9 @@ traces_taken(RouterRef, Tracing) ->
 %% tracer's own or another process's, which asks nothing again.
 %%
 %% Pid's `exit`, the last event the trace shows of it, tells its end, after
-%% which it has no status.
-traced_event(Pid, exit, #tracing{followed = Followed} = Tracing) when is_map_key(Pid, Followed) ->
+%% which it has no status. The router hands the tracer the trace of the
+%% processes it follows and of no other (routed/3).
+traced_event(_, exit, Tracing) ->
     Tracing#tracing{gone = true};
 traced_event(Pid, Event, #tracing{followed = Followed, changed = Changed} = Tracing) ->
     case Followed of
@@ -3388,9 +3401,7 @@ traced_event(Pid, Event, #tracing{followed = Followed, changed = Changed} = Trac
         #{Pid := _} when Event =:= in ->
             Tracing;
         #{Pid := Each} ->
-            Tracing#tracing{followed = Followed#{Pid := Each#followed{woken = true, moved = true}}};
-        #{} ->
-            Tracing
+            Tracing#tracing{followed = Followed#{Pid := Each#followed{woken = true, moved = true}}}
     end.
 
 %% Whether a run of Pid that ended may have changed it, Status the host's
@@ -3418,122 +3429,143 @@ has_moved(_, _, _) ->
 %% reaches a program's mailbox and a test's own trace, in another session,
 %% refuses nothing.
 %%
-%% The session is never destroyed: a destroyed session's cleaner signals
-%% every process of the node, and the host answers a status read in a
-%% process while a signal waits there as `running` (E.21), so a read just
-%% after a wait read the wait's end (the log's *A Wait Leaves Nothing
-%% Behind, Decided*). The host turns a process's trace on and off without
-%% a signal to it.
+%% The session is destroyed only where the router ends: a destroyed
+%% session's cleaner signals every process of the node, and the host
+%% answers a status read in a process while a signal waits there as
+%% `running` (E.21), so a read just after a wait read the wait's end (the
+%% log's *A Wait Leaves Nothing Behind, Decided*). The host turns a
+%% process's trace on and off without a signal to it.
 trace_router() ->
-    case erlang:whereis(?TRACE_ROUTER) of
-        undefined ->
-            Started = erlang:spawn(fun() -> routing(#routing{}) end),
-            try erlang:register(?TRACE_ROUTER, Started) of
-                true -> Started
-            catch
-                %% another wait started it first, and that one stays; this
-                %% one was sent nothing, so it made no session
-                error:badarg -> erlang:exit(Started, kill), trace_router()
-            end;
-        Router ->
-            Router
-    end.
+    registered(?TRACE_ROUTER, fun() -> routing(#routing{}) end).
 
 %% The router's loop. Its session is made at the first watch, so that a
 %% router killed as it loses the race to be registered made none, whose
 %% end would destroy it.
-routing(#routing{session = Session} = Routing) ->
+%%
+%% It acts on a request only where the request names a watch it holds, by
+%% the tracer and the watch's tag, and on a tracer's end only where its
+%% monitor of the tracer gives it, so that another message, which foreign
+%% code could send, ends no watch and does not end the router. A watch's
+%% end asked of one it does not hold is answered, with nothing to end: the
+%% tracer's end, or the end of the router that held it, ended it first.
+routing(#routing{session = Session, watches = Watches} = Routing) ->
     receive
         {watch, Tracer, Tag, Pids} ->
             routing(watch_begun(Tracer, Tag, Pids, Routing));
         {delivered, Tracer, Tag} ->
-            Routing1 = routed_until(trace:delivered(Session, all), Routing),
-            Tracer ! {Tag, delivered},
-            routing(Routing1);
+            case Watches of
+                #{Tracer := {_, Tag, _}} ->
+                    Routing1 = routed_until(trace:delivered(Session, all), Routing),
+                    Tracer ! {Tag, delivered},
+                    routing(Routing1);
+                #{} ->
+                    routing(Routing)
+            end;
         {trace, Pid, _, _} = Event ->
             routing(routed(Pid, Event, Routing));
         {trace, Pid, _, _, _} = Event ->
             routing(routed(Pid, Event, Routing));
-        {unwatch, Tracer, Tag} ->
-            Routing1 = watch_ended(Tracer, Routing),
-            Tracer ! {Tag, unwatched},
+        {watch_ended, Tracer, Tag, Alias} ->
+            Routing1 = case Watches of
+                           #{Tracer := {_, Tag, _}} -> watch_ended(Tracer, Routing);
+                           #{} -> Routing
+                       end,
+            Alias ! {Alias, watch_ended},
             routing(Routing1);
-        {'DOWN', _, process, Tracer, _} ->
-            routing(watch_ended(Tracer, Routing))
+        {'DOWN', MonitorRef, process, Tracer, _} ->
+            case Watches of
+                #{Tracer := {MonitorRef, _, _}} -> routing(watch_ended(Tracer, Routing));
+                #{} -> routing(Routing)
+            end
     end.
 
-%% Report Appendix E.24: Tracer's watch of Pids begun, Tracer monitored so
-%% that its end, however it comes, ends the watch (watch_ended/2): each
-%% process traced where no other tracer follows it, and Tracer told those
-%% it follows, in their order, a process that has ended or is of another
-%% node left out. Several tracers may follow one process at once.
+%% Report Appendix E.24: Tracer's watch of Pids begun, under Tag, Tracer
+%% monitored so that its end, however it comes, ends the watch
+%% (watch_ended/2): each process traced where no other tracer follows it,
+%% and Tracer told those it follows, a process that has ended or is of
+%% another node left out. Several tracers may follow one process at once.
 watch_begun(Tracer, Tag, Pids, #routing{session = none} = Routing) ->
     Session = trace:session_create(ern_reaches, erlang:self(), []),
     watch_begun(Tracer, Tag, Pids, Routing#routing{session = Session});
 watch_begun(Tracer, Tag, Pids,
-            #routing{session = Session, tracers = Tracers, watches = Watches} = Routing) ->
+            #routing{session = Session, following = Following, watches = Watches} = Routing) ->
     MonitorRef = erlang:monitor(process, Tracer),
-    Traced = [Pid || Pid <- Pids, is_map_key(Pid, Tracers) orelse is_traced(Session, Pid)],
+    Traced = [Pid || Pid <- Pids, is_map_key(Pid, Following) orelse traced_in(Session, Pid)],
     Tracer ! {Tag, watching, Traced},
-    Routing#routing{tracers = lists:foldl(fun(Pid, Acc) ->
-                                              Acc#{Pid => [Tracer | maps:get(Pid, Acc, [])]}
-                                          end, Tracers, Traced),
-                    watches = Watches#{Tracer => {MonitorRef, Traced}}}.
+    Routing#routing{following = lists:foldl(fun(Pid, Acc) ->
+                                                Acc#{Pid => [Tracer | maps:get(Pid, Acc, [])]}
+                                            end, Following, Traced),
+                    watches = Watches#{Tracer => {MonitorRef, Tag, Traced}}}.
 
-%% Report Appendix E.24, §6.9: Tracer's watch ended, as the tracer asks at
-%% the end of its call and at its caller's end or restart (end_watch/2),
-%% or at its end where it asked nothing, killed. Each process it followed
-%% is traced no longer where no other tracer follows it, and stays traced
-%% for those that do. The tracer's end is no longer watched, since its
-%% watch ends once.
-watch_ended(Tracer, #routing{session = Session, tracers = Tracers, watches = Watches} = Routing) ->
-    {{MonitorRef, Pids}, Watches1} = maps:take(Tracer, Watches),
+%% Report Appendix E.24, §6.9: Tracer's watch ended, as its caller asks at
+%% the end of its call and at its restart (tracer_ended/2), or at the
+%% tracer's end where its caller asked nothing: at the caller's end, or
+%% killed. Each process it followed is traced no longer where no other
+%% tracer follows it, and stays traced for those that do. The tracer is no
+%% longer monitored, since its watch ends once.
+watch_ended(Tracer, #routing{session = Session, following = Following,
+                             watches = Watches} = Routing) ->
+    {{MonitorRef, _, Pids}, Watches1} = maps:take(Tracer, Watches),
     erlang:demonitor(MonitorRef, [flush]),
     Unfollowed = fun(Pid, Acc) -> unfollowed(Session, Pid, Tracer, Acc) end,
-    Routing#routing{tracers = lists:foldl(Unfollowed, Tracers, Pids), watches = Watches1}.
+    Routing#routing{following = lists:foldl(Unfollowed, Following, Pids), watches = Watches1}.
 
-unfollowed(Session, Pid, Tracer, Tracers) ->
-    case Tracers of
+unfollowed(Session, Pid, Tracer, Following) ->
+    case Following of
         #{Pid := [Tracer]} ->
             untraced(Session, Pid),
-            maps:remove(Pid, Tracers);
-        #{Pid := Following} ->
-            Tracers#{Pid := lists:delete(Tracer, Following)};
+            maps:remove(Pid, Following);
+        #{Pid := Tracers} ->
+            Following#{Pid := lists:delete(Tracer, Tracers)};
         #{} ->
-            Tracers
+            Following
     end.
 
 %% Whether Pid's trace in Session is on, turned on here; one that has ended
 %% or is of another node cannot be traced.
-is_traced(Session, Pid) when node(Pid) =:= node() ->
+traced_in(Session, Pid) when node(Pid) =:= node() ->
     try trace:process(Session, Pid, true, ?REACHES_TRACE) of
         _ -> true
     catch
         error:badarg -> false
     end;
-is_traced(_, _) ->
+traced_in(_, _) ->
     false.
 
 %% Pid's trace in Session turned off, where Pid has not ended first.
 untraced(Session, Pid) ->
-    try trace:process(Session, Pid, false, ?REACHES_TRACE)
-    catch error:badarg -> 0
+    try trace:process(Session, Pid, false, ?REACHES_TRACE) of
+        _ -> ok
+    catch
+        error:badarg -> ok
     end.
 
 %% Report Appendix E.24: a trace message of Pid handed to each tracer that
 %% follows it. Pid's `exit`, the last the trace shows of it, ends its
-%% trace, and the router follows it no longer.
-routed(Pid, Event, #routing{tracers = Tracers} = Routing) ->
-    case Tracers of
-        #{Pid := Following} ->
-            lists:foreach(fun(Tracer) -> Tracer ! Event end, Following),
-            case Event of
-                {trace, Pid, exit, _} -> Routing#routing{tracers = maps:remove(Pid, Tracers)};
-                _ -> Routing
+%% trace, and no tracer follows it any longer. The host sends it once Pid
+%% is exiting, which is_process_alive/1 reads without waiting on Pid, the
+%% router having sent it no signal: an `exit` of a process still alive is
+%% no message of the session's, which foreign code could send, and is
+%% handed to none, the process followed and traced still.
+routed(Pid, {trace, Pid, exit, _} = Event, #routing{following = Following} = Routing) ->
+    case Following of
+        #{Pid := Tracers} ->
+            case erlang:is_process_alive(Pid) of
+                false ->
+                    lists:foreach(fun(Tracer) -> Tracer ! Event end, Tracers),
+                    Routing#routing{following = maps:remove(Pid, Following)};
+                true ->
+                    Routing
             end;
         #{} ->
             Routing
-    end.
+    end;
+routed(Pid, Event, #routing{following = Following} = Routing) ->
+    case Following of
+        #{Pid := Tracers} -> lists:foreach(fun(Tracer) -> Tracer ! Event end, Tracers);
+        #{} -> ok
+    end,
+    Routing.
 
 %% The trace messages the host delivered before the marker of Delivered
 %% handed on, in their order; those delivered after it wait for the
@@ -5555,17 +5587,25 @@ say_later(Line, Outside) ->
 %% by the job's start (ern_out:logged/0), a run's, or the first such line.
 -spec later_sayer() -> pid().
 later_sayer() ->
-    case erlang:whereis(?SAY_LATER) of
+    registered(?SAY_LATER, fun said_later/0).
+
+%% The process registered as Name, started running Start where none runs.
+%% It is linked to the caller until it is registered, so that a caller
+%% killed first takes it along and leaves none running unregistered; where
+%% another caller registered one first, that one stays, and this one,
+%% which no one knows, is killed.
+registered(Name, Start) ->
+    case erlang:whereis(Name) of
         undefined ->
-            Started = erlang:spawn(fun said_later/0),
-            try erlang:register(?SAY_LATER, Started) of
-                true -> Started
-            catch
-                %% another caller started it first, and that one stays
-                error:badarg -> exit(Started, kill), later_sayer()
+            Started = erlang:spawn_link(Start),
+            Registered = try erlang:register(Name, Started) catch error:badarg -> false end,
+            erlang:unlink(Started),
+            case Registered of
+                true -> Started;
+                false -> erlang:exit(Started, kill), registered(Name, Start)
             end;
-        Sayer ->
-            Sayer
+        Running ->
+            Running
     end.
 
 said_later() ->

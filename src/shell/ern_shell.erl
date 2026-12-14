@@ -4064,8 +4064,21 @@ needed_one(Session, Namespace, #placing{forms = Forms} = Placing) ->
 %% A module the load takes from its compiled form Beam, at File, placed,
 %% after what it uses, among the load's modules from the load path; or
 %% failed, where it is refused, where a module it uses is found nowhere,
-%% and where the host cannot place it (report §11.2).
-compiled_placed(Session, Namespace, File, Beam, Hash, #placing{waiting = Waiting} = Placing) ->
+%% and where the host cannot place it (report §11.2). Report §11.2, §11.1:
+%% a form another build of `ern` wrote is refused before anything it uses
+%% is looked at, as `ern run` refuses one, in its words.
+compiled_placed(Session, Namespace, File, Beam, Hash, Placing) ->
+    {ok, Chunk} = ern_interface:read(Beam),
+    Recorded = maps:get(compiler, Chunk, none),
+    case Recorded =:= ern_build:compiler_build() of
+        true ->
+            same_build_placed(Session, Namespace, File, Beam, Hash, Placing);
+        false ->
+            Refusal = ern_build:another_build(ern_job:path_text(File), Recorded),
+            failed(Namespace, unicode:characters_to_binary([Refusal, "\n"]), Placing)
+    end.
+
+same_build_placed(Session, Namespace, File, Beam, Hash, #placing{waiting = Waiting} = Placing) ->
     Dependencies = form_uses(Beam),
     Used = needed_placed(Session, Dependencies, Placing#placing{waiting = [Namespace | Waiting]}),
     case used_placed(Namespace, Dependencies, Used#placing{waiting = Waiting}) of
@@ -5525,12 +5538,13 @@ source_of(#session{source_root = SourceRoot} = Session, Namespace) ->
 %% source root and then on the load path (load_path/1), or none; one that
 %% cannot be read is refused with the file and its reason, as the build
 %% refuses a file it cannot read (ern_job:regular_bytes/1), one that holds
-%% another module as `ern run` refuses it, and one that holds no interface
-%% the toolchain reads, or whose code the host will not load, as `ern run`
-%% refuses a dependency so (§11), the file named from the working
-%% directory (§11.5). Report §11.9: one at a named package's namespace
-%% under a root other than the package's build is refused as `ern run`
-%% refuses it, before it is read (ern_build:found_out_of_place/4).
+%% another module as `ern run` refuses it, one whose interface is another
+%% build's as `ern run` refuses it (unread_form/2), and one that holds no
+%% interface, or whose code the host will not load, as `ern run` refuses a
+%% dependency so (§11), the file named from the working directory
+%% (§11.5). Report §11.9: one at a named package's namespace under a root
+%% other than the package's build is refused as `ern run` refuses it,
+%% before it is read (ern_build:found_out_of_place/4).
 compiled_of(Session, Namespace) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
@@ -5560,11 +5574,25 @@ compiled_read(Namespace, File) ->
                     {error, unicode:characters_to_binary(ern_job:control_free(
                               ern_build:held_another(File, Held, Namespace, rebuild)))};
                 {error, _} ->
-                    not_compiled(File)
+                    unread_form(File, Beam)
             end;
         {error, Error} ->
             {error, unicode:characters_to_binary([ern_job:bytes_text(File), ": ",
                                                   ern_job:reason(Error)])}
+    end.
+
+%% Report §11.2: a compiled form whose interface chunk does not read,
+%% refused as `ern run` refuses one: as another build's, naming the build
+%% it records, where it holds a chunk of another format or of another
+%% shape (ern_interface:recorded_build/1), and as no compiled module where
+%% it holds none.
+unread_form(File, Beam) ->
+    case ern_interface:recorded_build(Beam) of
+        {ok, Recorded} ->
+            {error, unicode:characters_to_binary(
+                      ern_build:another_build(ern_job:path_text(File), Recorded))};
+        error ->
+            not_compiled(File)
     end.
 
 not_compiled(File) ->

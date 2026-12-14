@@ -11,6 +11,10 @@
 %% and a write each wait their own milliseconds (E.0 shape rule 8), and a
 %% read without a time, a ReadForever, waits with no deadline and no timer.
 %%
+%% A write is given the helper a piece at a time, the next once the helper
+%% has answered the last, so that neither the host's port nor the helper
+%% holds more of it than a piece.
+%%
 %% The program runs until it exits, until its process is killed or a fault
 %% ends it (§6.5), since the port closing ends the helper, or until its
 %% owner dies (E.23). Its process lives on after the exit, as a socket's
@@ -19,12 +23,12 @@
 %% until it has exited or been killed.
 -module(ern_os).
 
--export([loop/0, spawned/1, input/5, signal/2, locked/2, node_signaled/3, job_locked/1,
+-export([loop/0, spawned/1, signal/2, locked/2, node_signaled/3, job_locked/1,
          signal_number/1, host/0, umask/0, working_directory/0]).
 
-%% The most bytes an `i` frame carries after its tag: the host writes a
-%% frame's length, its tag among it, in 4 bytes, and cuts a longer one.
--define(INPUT_MOST, 16#FFFFFFFE).
+%% The most bytes of a write an `i` frame carries, the most the helper reads
+%% of its input at once, CHUNK in c_src/ern_exec.c.
+-define(PIECE, 65536).
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
 %% The host's facts are read from a port, and a job's lock waited for at
@@ -39,14 +43,15 @@
 %% Report Appendix E.23: a running program's own, beside the reads that
 %% wait and what the helper owes them (running/4): the helper's port, the
 %% writer that gives it every frame (writing/1), its owner and the owner's
-%% monitor, the inputs the helper has yet to answer
-%% and the timers of the writes still waiting, the signals and the resizes
-%% it has been asked for and has yet to answer, whether the program runs
-%% under a terminal, which a resize needs, whether `closeInput` has ended
-%% its input, and the replies of the closes that wait for the terminal's
-%% hangup, newest first.
+%% monitor, the input whose piece the helper was given last and has yet to
+%% answer, and the inputs that wait behind it (input/3), and the timers of
+%% the writes still waiting, the signals and the resizes it has been asked
+%% for and has yet to answer, whether the program runs under a terminal,
+%% which a resize needs, whether `closeInput` has ended its input, and the
+%% replies of the closes that wait for the terminal's hangup, newest first.
 -record(program, {helper :: port(), writer :: pid(), owner :: pid(), monitor_ref :: reference(),
-                  writes :: queue:queue(), timers = #{} :: #{term() => reference()},
+                  giving = none :: none | {term(), binary()},
+                  writes = queue:new() :: queue:queue(), timers = #{} :: #{term() => reference()},
                   asked = queue:new() :: queue:queue(), terminal :: boolean(),
                   input_closed = false :: boolean(), hangups = [] :: [term()]}).
 
@@ -250,29 +255,111 @@ give(Writer, Frame) ->
 %% that a run its owner begins once the start has answered is not the run
 %% that opened it (ern_rt:opened_now/1).
 wait_for_start(Helper, Writer, Input, Terminal, Directory, Owner, Reply) ->
-    %% the input given at the start is answered by the helper as a write is,
-    %% with no one waiting for it
-    Writes = input(Writer, Input, ?INPUT_MOST, none, queue:new()),
     MonitorRef = erlang:monitor(process, Owner),
     ern_rt:opened_now(erlang:self()),
-    starting(#program{helper = Helper, writer = Writer, owner = Owner, monitor_ref = MonitorRef,
-                      writes = Writes, terminal = Terminal}, Directory, Reply).
+    %% the input given at the start is answered by the helper as a write is,
+    %% with no one waiting for it
+    Running = input(none, Input, #program{helper = Helper, writer = Writer, owner = Owner,
+                                          monitor_ref = MonitorRef, terminal = Terminal}),
+    starting(Running, Directory, Reply).
 
-%% Report Appendix E.23: a write's bytes given the helper as `i` frames in
-%% order, through Writer, the program's writer, each its tag and at most
-%% Most of the bytes, parts of them that the runtime does not copy; and an
-%% entry added to Writes for each frame, which the helper answers: `none`
-%% for each but the last, whose answer answers no one, and Last, the
-%% write's, for the last. The runtime gives Most as ?INPUT_MOST, the
-%% longest a frame of the host's can be.
--spec input(pid(), binary(), pos_integer(), term(), queue:queue()) -> queue:queue().
-input(Writer, Bytes, Most, Last, Writes) when byte_size(Bytes) > Most ->
-    <<Part:Most/binary, Rest/binary>> = Bytes,
-    give(Writer, [$i, Part]),
-    input(Writer, Rest, Most, Last, queue:in(none, Writes));
-input(Writer, Bytes, _Most, Last, Writes) ->
-    give(Writer, [$i, Bytes]),
-    queue:in(Last, Writes).
+%% Report Appendix E.23: a write's bytes, Reply its caller's or `none` for
+%% the input given at the start, given the helper after every input before
+%% them: its first piece at once where the helper has answered every piece
+%% it was given, and otherwise behind the inputs that wait, in order
+%% (piece_answered/2).
+input(Reply, Bytes, #program{giving = none} = Running) ->
+    piece_given(Reply, Bytes, Running);
+input(Reply, Bytes, #program{writes = Writes} = Running) ->
+    Running#program{writes = queue:in({Reply, Bytes}, Writes)}.
+
+%% The next piece of the input of Reply given the helper, through the
+%% program's writer, as an `i` frame of its tag and the piece, a part of the
+%% write's own bytes that the runtime does not copy, and what is left of it
+%% kept until the helper answers the piece. Under pipes the end of the
+%% input, where `closeInput` has made it and it is next (input_ended/1), is
+%% given straight after the input's last piece.
+piece_given(Reply, Bytes, #program{writer = Writer} = Running) ->
+    {Piece, Rest} = cut(Bytes),
+    give(Writer, [$i, Piece]),
+    case Rest of
+        <<>> -> end_given(Running#program{giving = {Reply, Rest}});
+        _ -> Running#program{giving = {Reply, Rest}}
+    end.
+
+%% A write's next piece and what is left after it, at most ?PIECE bytes, so
+%% that the host's port and the helper each hold a piece of the write at
+%% most, however much waits.
+cut(Bytes) when byte_size(Bytes) =< ?PIECE ->
+    {Bytes, <<>>};
+cut(Bytes) ->
+    <<Piece:?PIECE/binary, Rest/binary>> = Bytes,
+    {Piece, Rest}.
+
+%% Report Appendix E.23: the helper's answer to the piece it was given last,
+%% `a` that the program took it or `d` that it was dropped: the write's
+%% next piece given where the program took this one, and otherwise the write
+%% answered, `Right(Unit)` once the program has taken its last piece and
+%% `Left(Closed)` once one is dropped, the rest of it dropped with it, since
+%% the helper drops every input after one it dropped. The next input that
+%% waits is then given.
+piece_answered(Tag, #program{giving = {Reply, Rest}} = Running) when Tag =:= $a, Rest =/= <<>> ->
+    piece_given(Reply, Rest, Running);
+piece_answered(Tag, #program{giving = {Reply, _}} = Running) ->
+    next_given(answered_write(Reply, written(Tag), Running#program{giving = none})).
+
+%% The input that waits first given the helper, once it has answered every
+%% piece before it: a write's first piece, or the end of the input.
+next_given(#program{writer = Writer, writes = Writes} = Running) ->
+    case queue:out(Writes) of
+        {{value, {Reply, Bytes}}, Others} ->
+            piece_given(Reply, Bytes, Running#program{writes = Others});
+        {{value, ended}, Others} ->
+            give(Writer, <<"e">>),
+            Running#program{writes = Others};
+        {empty, _} ->
+            Running
+    end.
+
+%% Under pipes the end of the input given the helper behind every byte
+%% written before it: at once where the helper has been given every piece,
+%% and otherwise after the last (piece_given/3), the end kept behind the
+%% writes that wait.
+input_ended(#program{writer = Writer, giving = Giving, writes = Writes} = Running) ->
+    AllGiven = case Giving of
+                   none -> true;
+                   {_, Rest} -> Rest =:= <<>>
+               end,
+    case AllGiven andalso queue:is_empty(Writes) of
+        true -> give(Writer, <<"e">>), Running;
+        false -> Running#program{writes = queue:in(ended, Writes)}
+    end.
+
+%% The end of the input given the helper where it is the next input that
+%% waits, and the last.
+end_given(#program{writer = Writer, writes = Writes} = Running) ->
+    case queue:peek(Writes) of
+        {value, ended} -> give(Writer, <<"e">>), Running#program{writes = queue:drop(Writes)};
+        _ -> Running
+    end.
+
+%% Report Appendix E.23: under a terminal its hangup drops the input the
+%% program has not taken. Each write that waits behind the piece the helper
+%% was given last is answered `Left(Closed)` at once, its bytes dropped, and
+%% so is the write of that piece where more of it waits, the helper's
+%% answer to the piece then answering no one. Where the piece is its
+%% write's last, the helper's answer answers the write, `Right(Unit)` where
+%% the terminal took it.
+input_hung_up(#program{giving = Giving, writes = Writes} = Running) ->
+    Running1 = case Giving of
+                   {Reply, Rest} when Rest =/= <<>> ->
+                       answered_write(Reply, {'Left', 'Closed'},
+                                      Running#program{giving = {none, <<>>}});
+                   _ ->
+                       Running
+               end,
+    lists:foldl(fun({Reply, _}, Dropping) -> answered_write(Reply, {'Left', 'Closed'}, Dropping)
+                end, Running1#program{writes = queue:new()}, queue:to_list(Writes)).
 
 %% Report §7.4, Appendix E.23: the helper's failure is the runtime's own,
 %% which faults the caller that meets it.
@@ -469,16 +556,16 @@ starting(#program{helper = Helper} = Running, Directory, Reply) ->
 %% as it begins, whatever has arrived, and takes nothing; a write given no
 %% time has too, and gives the program nothing.
 %%
-%% A write is answered when the helper says the program has taken its
-%% bytes, `a`, or dropped them, `d`, one for each input in order, each
-%% input's entry kept in the program's `writes`: the write's reply for its
-%% last frame, and `none` for a frame whose answer answers no one (input/5).
-%% A write still waiting has its timer in the program's `timers` by its
-%% reply, so that its time passing finds it there; `Left(Timeout)` answers
-%% it first, which does not undo it, and takes it from `timers`, the
-%% helper's answer then answering no one. A write after `closeInput`
-%% answers `Left(Closed)` at once, and gives the helper nothing. A request
-%% answered lets go of its timer, and a read of its caller's monitor.
+%% A write is given the helper a piece at a time, each piece once the
+%% helper has answered the one before, whichever write that was of (input/3),
+%% and is answered when the helper says the program has taken its last
+%% piece, `a`, or dropped a piece, `d` (piece_answered/2). A write still
+%% waiting has its timer in the program's `timers` by its reply, so that its
+%% time passing finds it there; `Left(Timeout)` answers it first, which does
+%% not undo it, and takes it from `timers`, the helper's answer then
+%% answering no one. A write after `closeInput` answers `Left(Closed)` at
+%% once, and gives the helper nothing. A request answered lets go of its
+%% timer, and a read of its caller's monitor.
 %%
 %% A signal and a resize are answered when the helper says it sent the
 %% signal or set the size, `g`, or that the program had exited or, for a
@@ -488,14 +575,14 @@ starting(#program{helper = Helper} = Running, Directory, Reply) ->
 %% a size that told nothing must not hide (E.23).
 %%
 %% A `closeInput` answers once the close is made (E.23). Under pipes that is
-%% once the end is given the writer, after every input before it, which the
-%% helper takes in order, so it answers at once. Under a terminal it is the
-%% hangup, which the helper says it has made, `h`, and a close that comes
-%% while the hangup is owed waits for it too. One that comes once it is
-%% made, and every one under pipes after the first, answers at once. The
-%% closes still waiting are answered at the program's exit, and fault where
-%% the helper fails.
-running(#program{helper = Helper, writer = Writer, writes = Writes, timers = Timers,
+%% once the end stands behind every input before it, given the helper after
+%% them, which it takes in order (input_ended/1), so it answers at once.
+%% Under a terminal it is the hangup, which the helper says it has made,
+%% `h`, and a close that comes while the hangup is owed waits for it too.
+%% One that comes once it is made, and every one under pipes after the
+%% first, answers at once. The closes still waiting are answered at the
+%% program's exit, and fault where the helper fails.
+running(#program{helper = Helper, writer = Writer, timers = Timers,
                  asked = Asked, terminal = Terminal, input_closed = InputClosed,
                  hangups = Hangups, monitor_ref = MonitorRef} = Running, Waiting, Owed, Kept) ->
     receive
@@ -513,14 +600,11 @@ running(#program{helper = Helper, writer = Writer, writes = Writes, timers = Tim
             ern_rt:answer(Reply, {'Left', 'Closed'}),
             running(Running, Waiting, Owed, Kept);
         {'Write', Bytes, Ms, Reply} ->
-            Writes1 = input(Writer, Bytes, ?INPUT_MOST, Reply, Writes),
             Timer = arm({write, Reply}, ern_rt:deadline(Ms)),
-            running(Running#program{writes = Writes1, timers = Timers#{Reply => Timer}}, Waiting,
-                    Owed, Kept);
+            running(input(Reply, Bytes, Running#program{timers = Timers#{Reply => Timer}}),
+                    Waiting, Owed, Kept);
         {Helper, {data, <<Tag>>}} when Tag =:= $a; Tag =:= $d ->
-            {{value, Write}, Rest} = queue:out(Writes),
-            running(answered_write(Write, written(Tag), Running#program{writes = Rest}), Waiting,
-                    Owed, Kept);
+            running(piece_answered(Tag, Running), Waiting, Owed, Kept);
         {'SendSignal', Signal, Reply} ->
             give(Writer, <<"k", (signal_number(Signal))>>),
             running(Running#program{asked = queue:in(Reply, Asked)}, Waiting, Owed, Kept);
@@ -548,11 +632,12 @@ running(#program{helper = Helper, writer = Writer, writes = Writes, timers = Tim
             running(Running#program{hangups = [Reply | Hangups]}, Waiting, Owed, Kept);
         {'CloseInput', Reply} when Terminal ->
             give(Writer, <<"e">>),
-            running(Running#program{input_closed = true, hangups = [Reply]}, Waiting, Owed, Kept);
+            running(input_hung_up(Running#program{input_closed = true, hangups = [Reply]}),
+                    Waiting, Owed, Kept);
         {'CloseInput', Reply} ->
-            give(Writer, <<"e">>),
+            Running1 = input_ended(Running#program{input_closed = true}),
             ern_rt:answer(Reply, 'Unit'),
-            running(Running#program{input_closed = true}, Waiting, Owed, Kept);
+            running(Running1, Waiting, Owed, Kept);
         {Helper, {data, <<"h">>}} ->
             hung_up(Hangups, 'Unit'),
             running(Running#program{hangups = []}, Waiting, Owed, Kept);
@@ -631,7 +716,7 @@ failed(#program{owner = Owner, hangups = Hangups} = Running, Waiting) ->
     ern_rt:source_end(),
     ern_rt:spent(Owner),
     lists:foreach(fun(Read) -> answered_read(Read, helper_failed()) end, gb_trees:values(Waiting)),
-    over({failed, helper_failed()}, Running).
+    over({failed, helper_failed()}, without_input(Running)).
 
 %% An answer of the helper's, to the oldest read that waits, or kept for the
 %% next read where none does. The exit status is the last answer, given to
@@ -651,7 +736,7 @@ given(#program{owner = Owner} = Running, {'Right', {'Exited', _}} = Answer, Wait
     lists:foreach(fun(Read) -> answered_read(Read, Answer) end, gb_trees:values(Waiting)),
     ern_rt:source_end(),
     ern_rt:spent(Owner),
-    over({exited, queue:in(Answer, Kept)}, Running);
+    over({exited, queue:in(Answer, Kept)}, without_input(Running));
 given(Running, Answer, Waiting, Owed, Kept) ->
     case gb_trees:is_empty(Waiting) of
         false ->
@@ -747,9 +832,9 @@ arm(_, none) ->
 arm(Kind, Deadline) ->
     erlang:start_timer(ern_rt:remaining(Deadline), erlang:self(), {deadline, Kind, Deadline}).
 
-%% An input the helper has answered for: a write's caller is answered and
-%% its timer let go. One whose time had passed was answered then, and an
-%% input that is not a write's last frame has no caller.
+%% A write answered: its caller is answered and its timer let go. One whose
+%% time had passed was answered then, and the input given at the start has
+%% no caller, nor a piece whose write a hangup answered (input_hung_up/1).
 answered_write(none, _Answer, Running) ->
     Running;
 answered_write(Reply, Answer, #program{timers = Timers} = Running) ->
@@ -792,6 +877,11 @@ made($z) -> {'Left', 'Closed'}.
 unanswered(#program{timers = Timers, asked = Asked}, Answer) ->
     maps:foreach(fun(Reply, Timer) -> ern_rt:let_go(Timer), respond(Reply, Answer) end, Timers),
     lists:foreach(fun(Reply) -> respond(Reply, Answer) end, queue:to_list(Asked)).
+
+%% Report Appendix E.23: the inputs that waited when the program ended,
+%% dropped with their bytes, which its process, living on, no longer holds.
+without_input(Running) ->
+    Running#program{giving = none, writes = queue:new()}.
 
 %% Report Appendix E.23: the closes that waited for the terminal's hangup,
 %% answered Answer in the order they came: `Unit` once it is made or the

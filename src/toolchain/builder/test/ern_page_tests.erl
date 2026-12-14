@@ -298,6 +298,68 @@ list_reductions(Count) ->
            end, <<"main">>, ern_helpers:quiet()),
     ern_waits:wait(reductions).
 
+%% report Appendix G.2, §10: `Markdown.parse` and `Markdown.located` hold, as
+%% they read, what they have read for their answer and the lines still to
+%% read, and let a line go once its block is read. Each reads 2,000
+%% sections, a heading, a paragraph, a list and a code block each, whose
+%% lines take under half the words of what is read from them, so a reading
+%% holds about its answer at most; the bound, a quarter over the answer's
+%% words with the stack counted, leaves room for the block being read. A
+%% regression test, seen to fail without the mend: each recursed once per
+%% block, held the lines after every block until the text ended and
+%% gathered both answers, 1.7 times its own.
+parse_holds_what_it_reads_test_() ->
+    {timeout, 60, fun() ->
+                      Over = [{Function, Held, Words} || Function <- [parse, located],
+                                                         {Held, Words} <- [held(Function)],
+                                                         Held > Words * 5 div 4],
+                      ?assertEqual([], Over)
+                  end}.
+
+%% The most words `Markdown.Function` holds at a collection, its stack among
+%% them, and its answer's words, as it reads 2,000 sections in a process
+%% whose every collection is a full one (`fullsweep_after` 0), so that each
+%% counts all the process holds, which the host's trace of its collections
+%% reads. A run's process makes the calls that load the units first (report
+%% §11.2), as list_reductions/1 has it, and is the trace's receiver.
+held(Function) ->
+    Self = self(),
+    Section = <<"## Section\n\nA paragraph with *emphasis*, **strong** words, `code` and a\n"
+                "[link](https://example.org/), which runs over a second line.\n\n"
+                "- one item\n- another item with `code`\n- the last item\n\n"
+                "```ernest\nlet x = 1\n```\n\n">>,
+    Text = binary:copy(Section, 2000),
+    ok = ern_rt:run_main(
+           fun() ->
+               {Name, 1} = ern_code:function('ern@markdown', ['Markdown', Function]),
+               _ = apply('ern@markdown', Name, [Section]),
+               Main = self(),
+               Reader = spawn_opt(fun() ->
+                                          receive read -> ok end,
+                                          Answer = apply('ern@markdown', Name, [Text]),
+                                          Main ! {answer, self(), erts_debug:flat_size(Answer)}
+                                  end, [{fullsweep_after, 0}]),
+               1 = erlang:trace(Reader, true, [garbage_collection]),
+               Reader ! read,
+               Self ! {held, most_held(Reader, 0)}
+           end, <<"main">>, ern_helpers:quiet()),
+    ern_waits:wait(held).
+
+%% The most words the reader held after a collection, its stack among them,
+%% and then its answer's words; a wait in a test's code, the host's to the
+%% deadlock detector.
+most_held(Reader, Most) ->
+    receive
+        {trace, Reader, gc_major_end, Info} ->
+            {heap_size, Heap} = lists:keyfind(heap_size, 1, Info),
+            {stack_size, Stack} = lists:keyfind(stack_size, 1, Info),
+            most_held(Reader, max(Most, Heap + Stack));
+        {trace, Reader, _, _} ->
+            most_held(Reader, Most);
+        {answer, Reader, Words} ->
+            {Most, Words}
+    end.
+
 %% A page's headings of level two, in order.
 headings(Page) ->
     [Line || Line <- binary:split(Page, <<"\n">>, [global]),

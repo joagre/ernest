@@ -1457,7 +1457,7 @@ fn screenLoop(region : Region.Region, showing : Showing) : Unit receiving Screen
       | Noted(text) ->
             paint(Region.noted(region, text), showing)
       | Wrote(bytes) -> {
-            let #(text, cut) = String.fromUtf8Piece(showing.cut <> bytes);
+            let #(text, cut) = writtenText(showing.cut, bytes);
             let showing = Showing(..showing, =cut);
             match showing.destination {
                 None ->
@@ -1520,6 +1520,13 @@ fn paint(drawn : #(Region.Region, String), showing : Showing) : Unit receiving S
     screenLoop(region, showing)
 }
 
+// Report §11.2: a program's write read as text after the bytes of a
+// character its last write cut, and the bytes of one this write cuts. The
+// two are joined only where a character was cut, since the join copies the
+// write.
+fn writtenText(cut : Bytes, bytes : Bytes) : #(String, Bytes) =
+    String.fromUtf8Piece(if Bytes.isEmpty(cut) then bytes else cut <> bytes)
+
 // Report §11.2: once the local half has written everything the screen
 // sent it before, or `screenMs` has passed.
 fn drainLocal(local : Address(LocalMsg)) : Unit = {
@@ -1536,7 +1543,7 @@ fn plainLoop(showing : Showing) : Unit receiving ScreenMsg = {
             showing
         }
       | Wrote(bytes) -> {
-            let #(text, cut) = String.fromUtf8Piece(showing.cut <> bytes);
+            let #(text, cut) = writtenText(showing.cut, bytes);
             match showing.destination {
                 None -> {
                     writeLine(showing.local, text);

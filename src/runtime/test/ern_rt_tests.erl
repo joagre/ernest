@@ -1880,13 +1880,14 @@ reaches_asks_again_of_a_process_let_go_test() ->
     ?assertMatch({'Statuses', [{'Status', _, 0, 'Receiving', _}]}, ern_waits:wait(let_go)).
 
 %% report Appendix E.24: where `ms` milliseconds pass from the call with no
-%% ask of `check` passing, Test.reaches answers then, though a process it
-%% waits on takes messages faster than its tracer takes the trace and the
-%% host is slow to answer the tracer's reads of it: a sender floods it with
-%% ten million messages, and the wait's 100 milliseconds pass with the
-%% sender still sending. A regression test, written after the code: the
-%% tracer kept the time and read with no limit, and answered once the flood
-%% had ended, seconds after its milliseconds.
+%% ask of `check` passing, Test.reaches answers then and returns, though a
+%% process it waits on takes messages faster than its tracer takes the
+%% trace and the host is slow to answer the tracer's reads of it: a sender
+%% floods it with ten million messages, and the wait's 100 milliseconds
+%% pass and its end returns with the sender still sending. A regression
+%% test, written after the code: the tracer kept the time and read with no
+%% limit, and answered once the flood had ended, seconds after its
+%% milliseconds; and then the end waited for the tracer, still reading.
 reaches_answers_in_its_time_under_a_flood_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -1896,14 +1897,38 @@ reaches_answers_in_its_time_under_a_flood_test() ->
                Since = erlang:monotonic_time(millisecond),
                Tracing = ern_rt:tracing_begun([Taker], 100),
                Answer = last_answer(Tracing),
+               ern_rt:tracing_ended(Tracing),
                Took = erlang:monotonic_time(millisecond) - Since,
                Flooding = erlang:is_process_alive(Sender),
                ern_rt:kill(Sender),
                ern_rt:kill(Taker),
-               ern_rt:tracing_ended(Tracing),
                Self ! {flood, {Answer, Took >= 100, Flooding}}
            end, <<"M.main">>, ern_helpers:quiet()),
     ?assertEqual({'TimeOver', true, true}, ern_waits:wait(flood)).
+
+%% report Appendix E.24: Test.reaches returns once its `ms` have passed,
+%% though a process it waits on holds a burst of messages it takes one by
+%% one: the wait answers at its call, the process is sent half a million
+%% messages at once, and once the wait has ended, its 100 milliseconds
+%% passed, the process still holds part of them. A regression test,
+%% written after the code: the end waited for the tracer, whose read of
+%% the process the host answered once the process had taken every message
+%% sent it before the read.
+reaches_ends_in_its_time_beside_a_burst_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Taker = ern_rt:spawn(fun Take() -> receive tick -> Take() end end, <<"M.main:2">>),
+               Tracing = ern_rt:tracing_begun([Taker], 100),
+               {'Statuses', _} = ern_rt:next_answer(Tracing),
+               ticks(Taker, 500000),
+               Answer = last_answer(Tracing),
+               ern_rt:tracing_ended(Tracing),
+               {message_queue_len, Held} = erlang:process_info(Taker, message_queue_len),
+               ern_rt:kill(Taker),
+               Self ! {burst, {Answer, Held > 0}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertEqual({'TimeOver', true}, ern_waits:wait(burst)).
 
 %% Count ticks sent to Taker.
 ticks(_, 0) ->
@@ -2093,9 +2118,10 @@ router_takes_a_killed_tracers_end_test() ->
 %% report Appendix E.24, §7.4: the router of Test.reaches's trace killed
 %% while a wait stands, as foreign code could kill it, ends the wait's
 %% tracer, whose caller faults as at the runtime's own failure and does not
-%% wait for ever. The next waits start another router, two begun at once
-%% racing to start it, and share it, the process they both watch traced in
-%% one session. Written with the code
+%% wait for ever. The next two waits, begun at once, start another router
+%% and share it, the process they both watch traced in one session. The
+%% branch where a starter loses the race to register the router it started
+%% has no test: no run here was seen to meet it. Written with the code
 router_ended_ends_its_waits_test() ->
     Self = self(),
     ?assertMatch({fault, <<"the tracer of Test.reaches has ended">>, _},
@@ -2118,6 +2144,68 @@ router_ended_ends_its_waits_test() ->
                Self ! {routed, {Answers, reaches_sessions(Pid)}}
            end, <<"M.main">>, ern_helpers:quiet()),
     ?assertMatch({[{'Statuses', _}, {'Statuses', _}], [_]}, ern_waits:wait(routed)).
+
+%% report Appendix E.24, §8.4: the router of Test.reaches's trace acts on a
+%% request only where it names a watch the router holds, by the tracer and
+%% the watch's tag, or for a tracer's end by the router's monitor of it.
+%% Messages foreign code could send, an ask of the trace delivered, the end
+%% of a tracer that lives and a watch's end under another tag or of no
+%% watch, end no watch and do not end the router, which answers each end
+%% asked and nothing else: the wait answers again once its process takes a
+%% message. A regression test: a watch's end asked of no watch ended the
+%% router, and another monitor's end ended a watch
+router_acts_on_a_watch_it_holds_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Pid = ern_rt:spawn(fun() -> receive go -> receive stop -> ok end end end,
+                                  <<"M.main:2">>),
+               _ = answering([Pid]),
+               {'Tracing', {Tracer, _, _}} = ern_waits:wait(tracing),
+               {'Statuses', _} = ern_waits:wait(answer),
+               Router = erlang:whereis(ern_trace_router),
+               Forged = make_ref(),
+               Router ! {delivered, self(), Forged},
+               Router ! {'DOWN', make_ref(), process, Tracer, forged},
+               Answers = [begin
+                              Alias = erlang:alias(),
+                              Router ! {watch_ended, Named, Forged, Alias},
+                              Answer = ern_waits:wait(Alias),
+                              erlang:unalias(Alias),
+                              Answer
+                          end || Named <- [Tracer, self()]],
+               Delivered = receive {Forged, delivered} -> true after 0 -> false end,
+               Pid ! go,
+               Self ! {forged, {erlang:whereis(ern_trace_router) =:= Router, Answers, Delivered,
+                                ern_waits:wait(answer)}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertMatch({true, [watch_ended, watch_ended], false,
+                  {'Statuses', [{'Status', <<"M.main:2">>, 0, 'Receiving', _}]}},
+                 ern_waits:wait(forged)).
+
+%% report Appendix E.24, §8.4: an `exit` the router is sent of a process it
+%% follows that still lives, as foreign code could send one, is no end the
+%% host traced and ends no wait: the wait on the process answers again
+%% once it takes a message, and once the wait has ended the process is
+%% traced no longer. A regression test: the router handed the exit on, the
+%% wait answered that the process had no status, and the process stayed
+%% traced for its life
+router_takes_no_exit_of_a_live_process_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Pid = ern_rt:spawn(fun() -> receive go -> receive stop -> ok end end end,
+                                  <<"M.main:2">>),
+               Tracing = ern_rt:tracing_begun([Pid], 60000),
+               {'Statuses', _} = ern_rt:next_answer(Tracing),
+               ern_trace_router ! {trace, Pid, exit, forged},
+               Pid ! go,
+               Answer = ern_rt:next_answer(Tracing),
+               ern_rt:tracing_ended(Tracing),
+               Self ! {forged, {Answer, reaches_sessions(Pid)}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertMatch({{'Statuses', [{'Status', <<"M.main:2">>, 0, 'Receiving', _}]}, []},
+                 ern_waits:wait(forged)).
 
 %% Whether the router of Test.reaches's trace has taken the end of Tracer,
 %% which it monitored: it monitors Tracer no longer, and waits with nothing

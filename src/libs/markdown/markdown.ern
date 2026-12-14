@@ -215,6 +215,10 @@ export type Manual =
 // lines from that one on.
 type Opened = Opened(block : Block, leaves : List(#(Int, Block)), next : Int, later : List(String))
 
+// The blocks read so far, and those they hold that hold no block, each with
+// the number of its first line, both last first.
+type alias Gathered = #(List(Block), List(#(Int, Block)))
+
 // A list item's marker: the number an ordered item carries, the character
 // that makes it, a bullet or the delimiter after the number, and the
 // columns up to the item's text.
@@ -249,8 +253,8 @@ type Run = Run(spaces : Bool, pieces : List(Piece))
 /// // => [Markdown.Paragraph([Markdown.Text("Run "), Markdown.CodeSpan("ern")]), Markdown.Rule]
 /// ```
 export fn parse(text : String) : List(Block) = {
-    let #(found, _) = blocks(String.lines(lineFeeds(text)), 1);
-    found
+    let #(found, _) = gathered(String.lines(lineFeeds(text)), 1, #([], []), blockAdded);
+    List.reverse(found)
 }
 
 /// Each heading, paragraph, code block, thematic break, HTML block and table
@@ -270,8 +274,8 @@ export fn parse(text : String) : List(Block) = {
 ///
 /// since 0.13.0
 export fn located(text : String) : List(#(Int, Block)) = {
-    let #(_, leaves) = blocks(String.lines(lineFeeds(text)), 1);
-    leaves
+    let #(_, leaves) = gathered(String.lines(lineFeeds(text)), 1, #([], []), leavesAdded);
+    List.reverse(leaves)
 }
 
 // Report §2.2 reads CommonMark 0.31, whose lines may end in a carriage return
@@ -283,19 +287,43 @@ fn lineFeeds(text : String) : String =
 // its line's number, `number` the first line's. A quote's and a list item's
 // lines are each a line of the text, so the blocks inside them are numbered
 // from their container's first line (report Appendix G.2).
-fn blocks(lines : List(String), number : Int) : #(List(Block), List(#(Int, Block))) =
+fn blocks(lines : List(String), number : Int) : #(List(Block), List(#(Int, Block))) = {
+    let #(found, leaves) =
+        gathered(lines,
+                 number,
+                 #([], []),
+                 fn(acc, opened) = leavesAdded(blockAdded(acc, opened), opened));
+    #(List.reverse(found), List.reverse(leaves))
+}
+
+// Each block of the lines as it is read, `number` the first line's, added
+// to `acc` by `step`. A tail call takes constant stack (report §10), so the
+// lines read and what `step` drops are let go as the text is read: `parse`
+// keeps the blocks alone, and `located` the leaves alone.
+fn gathered(lines : List(String),
+            number : Int,
+            acc : Gathered,
+            step : (Gathered, Opened) -> Gathered) : Gathered =
     match lines {
         [] ->
-            #([], [])
+            acc
       | line :: rest ->
             if isBlank(line) then
-                blocks(rest, number + 1)
+                gathered(rest, number + 1, acc, step)
             else {
                 let found = block(line, rest, number);
-                let #(more, moreLeaves) = blocks(found.later, found.next);
-                #(found.block :: more, found.leaves <> moreLeaves)
+                gathered(found.later, found.next, step(acc, found), step)
             }
     }
+
+// The block read, before the blocks gathered.
+fn blockAdded(#(found, leaves) : Gathered, opened : Opened) : Gathered =
+    #(opened.block :: found, leaves)
+
+// The blocks the block read holds that hold no block, before the leaves
+// gathered.
+fn leavesAdded(#(found, leaves) : Gathered, opened : Opened) : Gathered =
+    #(found, List.foldLeft(opened.leaves, leaves, fn(acc, leaf) = leaf :: acc))
 
 // The block that begins at a line that is not blank, its number `number`:
 // the first kind of block that begins there, and a paragraph where none does.

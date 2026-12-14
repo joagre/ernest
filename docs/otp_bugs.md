@@ -19,6 +19,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-08-28 | 40, a send a busy distribution port held is not traced |
 | 2027-09-28 | 41, `erl_tar:extract/2` in memory after a directory named from `/` |
 | 2027-10-28 | 42, `file:write_file_info/2` writes what it was not given |
+| 2027-11-28 | 43, `re:run/3` checks a whole subject at each call from an offset |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -2540,3 +2541,48 @@ A field left `undefined` is not written: `change_mode/2` leaves the times as the
 **Affected versions**
 
 OTP 29.1.3, kernel and erts as that release has them, on Linux x86_64.
+
+## 43. `re:run/3` checks a unicode subject's UTF-8 whole at each call from an offset, and its global search keeps a frame per match
+
+Not filed. Found on 2026-12-14 by the release review before 0.14.1, reader W, in `Regex.replace`, `Regex.split` and `Regex.findAll` (Appendix G.13), which peak at about 9.5 times their input and answer over a text with many matches, and reproduced with OTP alone the same day. Ernest compiles every pattern with `unicode`, so it cannot loop from an offset in place of `global`.
+
+**Title:** re:run/3: a loop of matches from an offset is quadratic under unicode, and global keeps a stack frame per match
+
+**Describe the bug**
+
+With a pattern compiled with `unicode`, each `re:run/3` call checks the whole subject's UTF-8, from its start, whatever `{offset, N}` says. A caller that finds each match from where the last ended, to keep only what it needs, so takes time quadratic in the subject's length. `re`'s own `global` search avoids the check after its first call, through `re:internal_run/4`'s `FirstCall`, which no public option gives; but `loopexec/8` is body recursive, so the search keeps a frame for each match until the last, on top of the answer.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && head -c 750000 /dev/urandom | base64 -w 76 > in.txt
+cat > t.erl <<'END'
+-module(t).
+-export([main/1]).
+main([U]) ->
+    {ok, Bin} = file:read_file("in.txt"),
+    {ok, P} = re:compile(<<"\n">>, case U of "u" -> [unicode]; _ -> [] end),
+    T0 = erlang:monotonic_time(millisecond),
+    N = loop(Bin, P, 0, 0),
+    io:format("~s: ~p matches in ~p ms~n", [U, N, erlang:monotonic_time(millisecond) - T0]),
+    halt().
+loop(Bin, _, X, N) when X > byte_size(Bin) -> N;
+loop(Bin, P, X, N) ->
+    case re:run(Bin, P, [{offset, X}, {capture, first, index}]) of
+        {match, [{A, B}]} -> loop(Bin, P, A + B, N + 1);
+        nomatch -> N
+    end.
+END
+erlc t.erl && erl -noshell -run t main n && erl -noshell -run t main u
+```
+
+The first prints 13158 matches in a few milliseconds, the second the same matches in about 4000. With a subject of 10 MB, `re:run(Bin, P, [global, {capture, all, index}])` peaks at 192 MB of resident memory against 72 for a bare node, where the loop without `unicode` peaks at 137 for the same answer, 7 MB flat; at 100 MB, 1,509 against 613.
+
+**Expected behavior**
+
+A call with `{offset, N}` checks no more of the subject than it reads, or an option lets a caller say the subject was checked; and `global` keeps no frame per match.
+
+**Affected versions**
+
+OTP 29.1.3, stdlib 8.1.2, on Linux x86_64.
+

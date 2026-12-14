@@ -95,6 +95,62 @@ modes() ->
                  [mode(lib(Tree) ++ Path) || Path <- ["/tip-1.0.0.tar.gz", "/tip/src",
                                                       "/tip/build/tip.erc"]]).
 
+%% report §11.9: of a member's mode `ern install` reads whether its owner
+%% may run it, and nothing else of it reaches the disk, though the host
+%% gives each file it extracts its member's mode: from an archive, under a
+%% mask of 077, members of mode 4755, 0777 and 0000 are written 0755, 0755
+%% and 0644, and nothing stands beside the package and its archive. Written
+%% with the code, which sets each mode where no other user may reach the
+%% file
+member_modes_test_() ->
+    {timeout, 120, fun member_modes/0}.
+
+member_modes() ->
+    Tree = installation(),
+    Work = tmp(),
+    write(Work, "tip-1.0.0.tar.gz",
+          ern_unpack_tests:archive(
+            [{<<"tip-1.0.0/package.conf">>, $0, 8#644, manifest_text([])},
+             {<<"tip-1.0.0/VERSION">>, $0, 8#644, <<"1.0.0\n">>},
+             {<<"tip-1.0.0/src/tip.ern">>, $0, 8#644, <<"export fn two() : Int =\n    2\n">>},
+             {<<"tip-1.0.0/priv/setuid">>, $0, 8#4755, <<"s">>},
+             {<<"tip-1.0.0/priv/open">>, $0, 8#777, <<"o">>},
+             {<<"tip-1.0.0/priv/shut">>, $0, 8#0, <<"n">>}])),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install tip-1.0.0.tar.gz", "umask 077")),
+    ?assertEqual([8#755, 8#755, 8#755, 8#644],
+                 [mode(lib(Tree) ++ "/tip/priv" ++ Name) || Name <- ["", "/setuid", "/open",
+                                                                    "/shut"]]),
+    ?assertEqual([".unpack", "tip", "tip-1.0.0.tar.gz"], names(lib(Tree))).
+
+%% report §11.9: `ern install` copies a package's directory a file at a
+%% time, and holds no file whole: a package whose `priv` holds a file of
+%% 100 MB is installed while the most the host holds resident grows by less
+%% than 32 MB over an install of the package whose file is empty, which
+%% varies by some 10 MB from run to run. A regression test, written after
+%% the code, which read each file whole and grew by 100 MB
+big_file_test_() ->
+    {timeout, 120, fun big_file/0}.
+
+big_file() ->
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "priv/big", <<>>),
+    {0, Resting} = peak(installation(), Work, "install leaf"),
+    Tree = installation(),
+    {ok, Big} = file:open(Leaf ++ "/priv/big", [write, raw, binary]),
+    Size = 100 bsl 20,
+    Megabyte = binary:copy(<<0>>, 1 bsl 20),
+    try
+        [ok = file:write(Big, Megabyte) || _ <- lists:seq(1, Size bsr 20)],
+        ok = file:close(Big),
+        {0, Most} = peak(Tree, Work, "install leaf"),
+        ?assertEqual(Size, filelib:file_size(lib(Tree) ++ "/leaf/priv/big")),
+        ?assert(Most - Resting < 32 bsl 20)
+    after
+        file:delete(Leaf ++ "/priv/big"),
+        file:delete(lib(Tree) ++ "/leaf/priv/big")
+    end.
+
 %% report §11.9, §11.1: an install of another version of a package
 %% replaces it, entry and directory, and compiles again the package that
 %% uses it, which a program over both then runs; what was kept aside is
@@ -1111,6 +1167,20 @@ run(Ern, Dir, Words, Before) ->
                                  " < /dev/null 2> '", Err, "'; echo \"status:$?\""])),
     [Out, Status] = string:split(Said, "status:", trailing),
     {list_to_integer(string:trim(Status)), Out, binary_to_list(read(Err))}.
+
+%% The launcher of the installation's tree Tree run in the working
+%% directory Dir with the words Words, as ern/3 runs it: its status, and the
+%% most the host held resident as it ran, in bytes, which the system counts
+%% of a child that was waited for (getrusage(2)), read through python3,
+%% which the tests need.
+peak(Tree, Dir, Words) ->
+    Count = "import resource, subprocess, sys; "
+            "status = subprocess.call(sys.argv[1:], stdin=subprocess.DEVNULL); "
+            "print(status, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)",
+    Said = os:cmd(lists:flatten(["cd '", Dir, "' && python3 -c '", Count, "' '", Tree,
+                                 "/bin/ern' ", Words, " 2>&1"])),
+    [Status, Kilobytes] = string:lexemes(last_line(Said), " "),
+    {list_to_integer(Status), 1024 * list_to_integer(Kilobytes)}.
 
 %% A job run in this host by its words, ern_cli:ern/2: its status, and what
 %% it wrote on standard error.

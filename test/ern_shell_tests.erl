@@ -3630,6 +3630,46 @@ load_code_not_loadable() ->
     lacks(Output, <<"fault">>),
     has(Output, <<"1 : Int">>).
 
+%% report §11.2's **Loading and reloading**, §11.2: a compiled form with no source beside it that
+%% another build of `ern` wrote is refused by `:load` as `ern run` refuses
+%% it, in its words, whether `:load` names its module or a module `:load`
+%% compiles uses it, a form of another format among them; nothing of it is
+%% loaded, and the session goes on. A regression test: `:load` took the
+%% form and loaded it
+load_another_build_test_() ->
+    ern_harness:counted_test({waits, 2}, fun load_another_build/0).
+
+load_another_build() ->
+    Dir = ern_helpers:tmp("ern_other_"),
+    ok = file:write_file(filename:join(Dir, "greet.ern"), "export fn hi() : Int = 41\n"),
+    ok = file:write_file(filename:join(Dir, "gone.ern"), "export fn g() : Int = 42\n"),
+    {0, _} = ern_pty:sh("../bin/ern build --source-root " ++ Dir ++ " --build-root " ++ Dir
+                        ++ " " ++ Dir),
+    Forge = fun(Leaf, Change) ->
+                Erc = filename:join(Dir, Leaf),
+                {ok, Beam} = file:read_file(Erc),
+                ok = file:write_file(Erc, ern_helpers:forge(Beam, Change)),
+                ok = file:delete(filename:rootname(Erc) ++ ".ern")
+            end,
+    Forge("greet.erc", fun(Chunk) -> Chunk#{compiler => <<"0.14.0+0a1b">>} end),
+    Forge("gone.erc", fun(Chunk) -> Chunk#{format => 0, compiler => <<"0.13.0+0a1b">>} end),
+    ok = file:write_file(filename:join(Dir, "top.ern"), "export fn f() : Int = Greet.hi()\n"),
+    {ok, Version} = file:read_file("../VERSION"),
+    Running = string:trim(Version),
+    Refused = fun(Leaf, Recorded) ->
+                  <<(shown(Dir, Leaf))/binary, ": compiled by ern ", Recorded/binary,
+                    ", and this is ern ", Running/binary, "; ern build compiles it again\n">>
+              end,
+    {0, Output} = source_root_session(Dir, ":load Greet\nGreet.hi()\n:load Top\n:load Gone\n1\n"),
+    has(Output, <<"> ", (Refused("greet.erc", <<"0.14.0">>))/binary, "> ">>),
+    has(Output, <<"unknown name Greet.hi">>),
+    has(Output, <<"> ", (Refused("greet.erc", <<"0.14.0">>))/binary,
+                  "Top is not loaded, since it uses Greet, which failed\n">>),
+    has(Output, <<"> ", (Refused("gone.erc", <<"0.13.0">>))/binary>>),
+    lacks(Output, <<"41 : Int">>),
+    lacks(Output, <<"fault">>),
+    has(Output, <<"1 : Int">>).
+
 %% report §11.2: `:load` of a module whose dependency does not compile
 %% gives the dependency's diagnostic and says the module is not loaded, in
 %% the build's words (§11.1). A regression test: it gave the build's advice,
@@ -6777,6 +6817,27 @@ shown_bytes() ->
     has(Output, <<"h", 16#fffd/utf8, "i\n">>),
     has(Output, <<"> ", 16#e9/utf8, "\n">>),
     has(Output, <<"h", 16#e9/utf8, "\n">>).
+
+%% report §11.2: line mode passes a program's write through, so where no
+%% character of the last write waits the screen shows the write as it came:
+%% the host's high-water mark, read before a write of 20 MB and after it,
+%% grows by the write and not by a copy, held under one and a half times
+%% the write. A regression test: the screen joined every write to the
+%% bytes of a cut character, none among them, a copy of the write, and the
+%% mark grew by twice the write
+write_shown_uncopied_test_() ->
+    ern_harness:counted_test({waits, 1}, fun write_shown_uncopied/0).
+
+write_shown_uncopied() ->
+    Size = 20000000,
+    Mark = "match Fs.read(Path(\"/proc/self/status\"), 1000) {"
+           " Right(bytes) -> Io.write(bytes) | Left(_) -> Unit }\n",
+    {0, Output} = line_session([Mark, "Io.write(Bytes.repeat(<<65>>, ",
+                                integer_to_list(Size), "))\n", Mark]),
+    {match, [[Before], [After]]} = re:run(Output, <<"VmHWM:\\s+([0-9]+) kB">>,
+                                          [global, {capture, all_but_first, binary}]),
+    Grown = (binary_to_integer(After) - binary_to_integer(Before)) * 1024,
+    ?assertMatch(Small when Small < Size * 3 div 2, Grown).
 
 %% report §9, §11.2: `:doc` finds a prelude name's documentation, a
 %% function, a type, and a value, and still finds an operation

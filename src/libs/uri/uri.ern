@@ -229,29 +229,24 @@ export fn parseAuthority(text : String) : Option(Authority) =
 ///
 /// since 0.13.0
 export fn percentDecode(text : String) : Option(Bytes) =
-    octetsDecoded(String.toUtf8(text))
+    decodedOnto(String.toUtf8(text), <<>>)
 
-// Report Appendix G.12: the octets `bytes` percent-encode, beneath
-// `percentDecode` and `parseQuery`, which reads a query's octets.
-fn octetsDecoded(bytes : Bytes) : Option(Bytes) =
-    match Bytes.split(bytes, <<'%':utf8>>) {
-        first :: encoded -> decoded(encoded, first)
-      | [] -> fault("a split answers one part at least")
-    }
-
-// The octets `acc` holds, then those of each part a `%` began: the octet
-// its first two bytes write as hexadecimal digits, and its other bytes as
-// they are.
-fn decoded(parts : List(Bytes), acc : Bytes) : Option(Bytes) =
-    match parts {
-        [] ->
-            Some(acc)
-      | <<high, low, rest:bytes>> :: more -> {
+// Report Appendix G.12: the octets `acc` holds, then those `bytes`
+// percent-encode, beneath `percentDecode` and `parseQuery`, which reads a
+// query's octets: the bytes before each `%` as they are, and the octet the
+// two bytes after it write as hexadecimal digits. Each `%` is found from
+// where the last one's digits end, so that the bytes are never held as a
+// list of their parts.
+fn decodedOnto(bytes : Bytes, acc : Bytes) : Option(Bytes) =
+    match Bytes.splitOnce(bytes, <<'%':utf8>>) {
+        None ->
+            Some(if Bytes.isEmpty(acc) then bytes else <<acc:bytes, bytes:bytes>>)
+      | Some(#(before, <<high, low, rest:bytes>>)) -> {
             let octet <- hexadecimal(high, low);
-            decoded(more, <<acc:bytes, octet, rest:bytes>>)
+            decodedOnto(rest, <<acc:bytes, before:bytes, octet>>)
         }
-      | _ ->
-            None // a part of fewer than two bytes
+      | Some(_) ->
+            None // a `%` followed by fewer than two bytes
     }
 
 // The octet two hexadecimal digits write, each digit given as its byte.
@@ -426,24 +421,30 @@ fn written(component : Option(String), write : (String) -> String) : String =
 ///
 /// since 0.14.0
 export fn parseQuery(text : String) : Option(List(#(String, String))) =
-    pairsOf(Bytes.split(String.toUtf8(text), <<'&':utf8>>))
+    pairsOf(String.toUtf8(text), [])
 
-// Report Appendix G.12: the pairs of the parts, an empty part skipped. The
-// parts are octets, as the URL Standard parts them, so that a `&`, a `=`
-// or a `+` before a combining mark is found, where a `String`'s split and
-// replace find whole graphemes.
-fn pairsOf(parts : List(Bytes)) : Option(List(#(String, String))) =
-    match parts {
-        [] ->
-            Some([])
-      | <<>> :: rest ->
-            pairsOf(rest)
-      | part :: rest -> {
-            let pair <- pairOf(part);
-            let pairs <- pairsOf(rest);
-            Some(pair :: pairs)
+// Report Appendix G.12: the pairs `acc` holds, the last first, then those
+// of the parts of `bytes` between its `&`s, an empty part skipped, in
+// order. Each `&` is found from the end of the part before it, and the
+// pairs are reversed once at the end, so that the parts are never held as
+// a list and the stack does not grow with them. The parts are octets, as
+// the URL Standard parts them, so that a `&`, a `=` or a `+` before a
+// combining mark is found, where a `String`'s split and replace find whole
+// graphemes.
+fn pairsOf(bytes : Bytes, acc : List(#(String, String))) : Option(List(#(String, String))) =
+    match Bytes.splitOnce(bytes, <<'&':utf8>>) {
+        Some(#(part, rest)) -> {
+            let acc <- pairsWith(part, acc);
+            pairsOf(rest, acc)
         }
+      | None ->
+            Option.map(pairsWith(bytes, acc), List.reverse)
     }
+
+// The pairs `acc` holds with the pair of `part` before them, or as they
+// are where the part is empty.
+fn pairsWith(part : Bytes, acc : List(#(String, String))) : Option(List(#(String, String))) =
+    if Bytes.isEmpty(part) then Some(acc) else Option.map(pairOf(part), fn(pair) = pair :: acc)
 
 // Report Appendix G.12: a part's name and value, parted at its first `=`,
 // the value empty where it has none.
@@ -454,11 +455,24 @@ fn pairOf(part : Bytes) : Option(#(String, String)) = {
     Some(#(nameText, valueText))
 }
 
-// Report Appendix G.12: a name's or a value's text, each `+` a space before
-// the octets are decoded, so that `%2B` stays a `+`.
+// Report Appendix G.12: a name's or a value's text, each `+` a space and
+// the octets between them decoded, so that `%2B` stays a `+`.
 fn formDecoded(octets : Bytes) : Option(String) =
-    Option.andThen(octetsDecoded(Bytes.replace(octets, <<'+':utf8>>, <<' ':utf8>>)),
-                   String.fromUtf8)
+    Option.andThen(spacedOnto(octets, <<>>), String.fromUtf8)
+
+// The octets `acc` holds, then those the octets between each two `+`s
+// decode to, each `+` a space. Each `+` is found from the one before it,
+// as `decodedOnto` finds each `%`, so that the octets are never held as a
+// list of their parts.
+fn spacedOnto(octets : Bytes, acc : Bytes) : Option(Bytes) =
+    match Bytes.splitOnce(octets, <<'+':utf8>>) {
+        Some(#(before, rest)) -> {
+            let acc <- decodedOnto(before, acc);
+            spacedOnto(rest, <<acc:bytes, ' ':utf8>>)
+        }
+      | None ->
+            decodedOnto(octets, acc)
+    }
 
 /// The query that writes `pairs`, in order, as the URL Standard's
 /// `application/x-www-form-urlencoded` serializer writes it: each name

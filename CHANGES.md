@@ -4,34 +4,46 @@ Each release's note, newest first, from 0.7.0 on, the next release's first while
 
 ## 0.14.1, unreleased
 
+Ernest 0.14.1 is a patch of 0.14.0, for what the first programs on 0.14.0 met. Its errors name their cause where they named another: a type whose field has an error keeps its constructors, a misspelled type or constructor gets the nearest name, a fill from a namespace that does not exist says so, and a compiled form from another build names that build. `Test.reaches` keeps one trace session for the node, so a wait costs about 80 µs where it cost 2 ms, and a process it leaves idle reads `Receiving`. `ern unpack` makes `lib` where there is none.
+
+A program written for 0.14.0 builds and runs as before once it is built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. A node of 0.14.1 and one of 0.14.0 connect, as two patches of one minor do. A `--libs-dir` that names an application's own directory, `--libs-dir erl/epx`, added nothing and is now refused, naming the directory above it, `--libs-dir erl`.
+
+Until 1.0 a release may refuse a program the previous release accepted. The report of this release is what holds. What changed since 0.14.0 is the report's diff, `git diff v0.14.0 v0.14.1 -- report/`.
+
 What changed:
 
 ### The language and the report
 
-- A doc block's text being its lines joined by line feeds, each line the text after its `///` less one space that directly follows the `///`, where it was unstated: §2.2.
-- A foreign function's native code holding its caller's scheduler until it returns, unless its library marks it as a long native call, so that other processes, their alarms and the program's end may wait for it, where §10 said that no process prevents others from running: §10, §12, and `guide/language.md` §9.2 for a signal's end.
+- A doc block's text being its lines joined by line feeds, each line the text after its `///` without one space directly after it and without a carriage return at its end, where it was unstated: §2.2.
+- A foreign function's native code, which the host loads from a shared library, holding its caller's scheduler until it returns, unless its shared library marks the function as a long native call, so that other processes, their alarms and the program's end may wait for it, where §10 said that no process prevents others from running: §10, §12, and `guide/language.md` §9.2 for a signal's end.
 
 ### The toolchain and the shell
 
 - A constructor's or a field's doc block written whole within its item of `ern doc`'s page and manual page, where each block after its first, a paragraph, a list or a code block, stood outside the list: §11.4.
 - A package whose module does not compile, and whose `ernest` names an earlier release than the running `ern`'s, named so in a line of its own, `ern install: http 0.1.0 is written for ern 0.13.0, and this is ern 0.14.0`, and `ern install`'s and `ern uninstall`'s last lines saying `and the installed http 0.1.0 stays`, where neither named the release and a line at one version read as a contradiction: §11.9.
 - A build's errors written before the lines of the modules they left uncompiled, where the two stood in the order the build met them: §11.1.
-- The refusal of a module found nowhere, by a job started outside any package, naming `--load-path` with the build of the package the file stands in where the module stands there, `and --load-path http-0.2.0/build finds Http`, and `--package-dir` only where a package its manifest names holds the module, where it named `--package-dir`, which did not find the package's own module: §11.2.
+- `ern doc src-dir` making its doc root where every module fails, and ending with the modules' errors alone, where it ended with the refusal of `_index.md`'s write: §11.4.
+- The refusal of a module found nowhere, by a job that read no root package of its own, naming `--load-path` with the build of the package the file stands in where the module stands there, `and --load-path http-0.2.0/build finds Http`, and `--package-dir` only where a package its manifest names holds the module, where it named `--package-dir`, which did not find the package's own module; and naming neither where every user may write the directory that holds the manifest and it has the sticky bit, where another user could have put there what it names: §11.2.
 - A page `ern doc` writes of a package's module names the package in its since lines, `Since http 0.1.0.`, where it wrote `Since 0.1.0.` as Ernest's own pages do, and the shell's `Shift-Tab` brief follows: §11.4, §11.2's **Documentation**.
 - A path a help or a refusal writes into a command is written with `./` before it where it begins with `-`, `--package-dir ./-work/app`, which the command then reads as a path and not an option, and `--package-dir`'s clause names the package a file stands in: §11.7, §11.2.
-- `ern unpack` makes `lib` where the manifest names a package and there is none, so that the download its refusal names runs: §11.9.
+- `ern unpack` makes `lib` where the manifest names a package and there is none, so that the download its refusal names runs; and refuses a `lib` that is a link, `ern unpack: lib is a link, which ern unpack does not follow`, or is there and no directory, before it locks or writes anything, where it unpacked through the link, outside the project: §11.9.
+- `ern unpack` and `ern install` reading an archive a piece at a time, writing each file as they read it and holding none whole but its `VERSION`, and `ern install dir` copying each file of a package's directory, where each held every file in memory: an archive of 388 KB that holds 400 MB of zeros unpacks within 103 MB, where it took 2 GB: §11.9.
+- The shell showing a program's write without a copy of it where no character of the last write waits, so that a 100 MB write costs the shell 110 MB, where it cost 200: §11.2.
 - A `--libs-dir` under which no directory holds `ebin` refused, `ern run: no directory under erl/epx holds ebin, which --libs-dir names`, with `; --libs-dir takes the directory that holds the application: --libs-dir erl` after it where the directory holds `ebin` itself, where it added nothing and the program faulted at its first foreign call: §11.2.
 - A prefix `-` on a type without `negate` refused as negation, `negation is not defined on Distance`, with ``help: `fn Distance.negate` declares it`` for a type the module or the session declares, where it was refused as `` `-` is not defined on Distance `` though the type might define `-`: §11.5.
 - A refusal of a value bound to its node that names a foreign type another module keeps private saying so, `a value of the foreign type Matrix.HostMatrix, which Matrix keeps private`, where it named a type no page has; and the type named as §11.5 names one, plain where the module or the session declares it, where it was written `M.Own`, and at the prompt `$Input1_1.Own`: §11.5.
 - A type whose field's type has an error keeping its constructors and their fields, the field left open, so that `kind.nmae` is refused as `Kind has no field nmae` and a use draws no error of its own from that field, where each use was refused as `Kind has no field name` or `unknown constructor Kind`; and a field declared twice reported alone, where its type's uses drew the same lines: §11.5.
 - A fill's namespace found nowhere refused as a qualified name's is, `R(..Lst)` with `no module Lst under the source root or on the load path` and ``help: the nearest name is `List` ``, where it was refused as `` `R(..Lst)` lacks reverse: Lst has no reverse ``: §11.5.
 - An unknown type or constructor written unqualified helped with the nearest of those in scope, the module's, the session's or the prelude's, `unknown type Optional` with ``help: the nearest name is `Option` ``, where it had no help: §11.5.
-- A compiled form another build of `ern` wrote refused naming the build it records and what mends it, `ern run: build/app.erc: compiled by ern 0.14.0, and this is ern 0.14.1; ern build compiles it again`, or `another build of ern 0.14.0` where the two versions agree, where it named neither; `ern test`, `ern shell` given a file, `ern doc` and a build's refusal of a dependency name it the same way, a form of another format among them: §11.2.
+- A compiled form another build of `ern` wrote refused naming the build it records and what mends it, `ern run: build/app.erc: compiled by ern 0.14.0, and this is ern 0.14.1; ern build compiles it again`, or `another build of ern 0.14.0` where the two versions agree, and `another build of ern` where the form records no version or one that is not three numbers, where it named neither; `ern test`, `ern shell` given a file, `ern doc`, a build's refusal of a dependency and the shell's `:load` name it the same way, a form of another format among them, where `:load` loaded a form with no source beside it: §11.2, and §11.2's **Loading and reloading**.
 
 ### The library
 
 - `Test.reaches`'s page shows a wait for a process not yet spawned, through its spawner, and says what a held process is in its terms, `Process.Suspended`: Appendix E.24.
 - A `Process.status` read, or a second `Test.reaches` given 0 ms, just after `Test.reaches` has passed on idle processes, shows each `Receiving`, where the wait's end signaled every process of the node and a read at times showed one `Running`, and a wait costs about 80 µs, where it cost 2 ms: Appendix E.24.
+- `Uri.percentDecode` and `Uri.parseQuery` reading their text once from each `%`, `&` and `+` to the next, where they split it into a list of every part first: 100 MB of `%41` decodes within 230 MB, where it took 7 GB, and a value of 10 MB of `+` within 122 MB, where it took 3.4 GB: Appendix G.12.
+- `Os.write` and `Os.run`'s input given the program's helper 64 KiB at a time, each once it has taken the last, where each was given whole: a program given 100 MB in one write runs within 204 MB, where it took 403, and its helper within 2 MB, where it took 66: Appendix E.23.
+- `Markdown.parse` and `Markdown.located` letting each line go once its block is read, each gathering its own answer alone, where both held every line and both answers until the text ended: 10 MB of text parses within 513 MB, where it took 755: Appendix G.2.
 
 ### The guides
 

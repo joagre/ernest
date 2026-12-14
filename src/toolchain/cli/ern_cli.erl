@@ -945,6 +945,9 @@ doc_dir(Options, Path, ErrorDevice) ->
                                                             <- Modules]
                                               ++ [['Prelude'] || IsStdlib],
                                           ern_build:saying(ErrorDevice)),
+    %% report §11.4: the doc root made where it is not there, with `--man`
+    %% or without, though no page was written, every module having failed
+    ok = ern_job:make_dirs(filename:join(DocRoot, "_index.md")),
     write_index(Kind, directory_namespaces(Sources, SourceRoot), IsStdlib, DocRoot),
     Status.
 
@@ -2841,8 +2844,7 @@ unread_package({Job, File}, Namespace) ->
                        true -> "the installation's package";
                        false -> "no package"
                    end,
-            ["; started outside any package, ern ", Job, " read ", Read,
-             finder(Job, File, Dir, Namespace)]
+            ["; ern ", Job, " read ", Read, finder(Job, File, Dir, Namespace)]
     end.
 
 %% Report §11.2: what finds the module Namespace, which the job Job, given
@@ -2851,10 +2853,19 @@ unread_package({Job, File}, Namespace) ->
 %% module's compiled form stands there, `--package-dir` with Dir where it
 %% stands in the build of a package Dir's manifest names (in_named_build/3),
 %% and nothing where it stands in neither; each path as §11.5 writes it.
+%% Nothing is read in Dir, and nothing named, where every user may write it
+%% and it has the sticky bit, which §11.9 refuses as a root package, since
+%% another user may have put there what the ending would name.
 %% Report §11.7: the path is a word a shell reads back, and the clause that
 %% holds it is left out where it holds a character the job escapes
 %% (ern_job:command_clause/3).
 finder(Job, File, Dir, Namespace) ->
+    case ern_package:is_sticky_open(Dir) of
+        true -> "";
+        false -> finder_clause(Job, File, Dir, Namespace)
+    end.
+
+finder_clause(Job, File, Dir, Namespace) ->
     Path = ern_namespace:module_path(Namespace),
     Build = filename:join(Dir, "build"),
     case filelib:is_regular(filename:join(Build, Path ++ ".erc")) of
@@ -2930,7 +2941,7 @@ held_chunk(Namespace, File, Beam, Reader) ->
 -spec unread(file:filename(), binary(), string()) -> no_return().
 unread(Named, Beam, Error) ->
     case ern_interface:recorded_build(Beam) of
-        {ok, Recorded} -> ern_job:fail(another_build(Named, Recorded));
+        {ok, Recorded} -> ern_job:fail(ern_build:another_build(Named, Recorded));
         error -> ern_job:fail(Named ++ ": " ++ Error)
     end.
 
@@ -2941,13 +2952,7 @@ unread(Named, Beam, Error) ->
 same_build(File, Chunk) ->
     Recorded = maps:get(compiler, Chunk, none),
     Recorded =:= ern_build:compiler_build()
-        orelse ern_job:fail(another_build(ern_job:shown(File), Recorded)).
-
-%% Report §11.2: the refusal of a compiled form another build of `ern`
-%% wrote, the file named as Named, naming the build it records, Recorded
-%% (ern_build:compiled_by/1), and what mends it.
-another_build(Named, Recorded) ->
-    Named ++ ": " ++ ern_build:compiled_by(Recorded) ++ "; ern build compiles it again".
+        orelse ern_job:fail(ern_build:another_build(ern_job:shown(File), Recorded)).
 
 %% Report §11.1, §11.2: a compiled form compiled against another standard
 %% library than the run's is refused, naming the module, which a build

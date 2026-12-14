@@ -472,36 +472,34 @@ write_times_out_test() ->
     ?assertEqual({'Left', 'Timeout'}, ern_waits:wait(written)).
 
 %% report Appendix E.23: once the program has taken the input it was behind
-%% on, its helper holds none of it. The program takes nothing until it is
-%% told, and the helper has read the whole write once the signal sent after
-%% it is answered; the helper's memory, as the host counts what it holds,
-%% is read before the write, then, and once the program has taken it all,
-%% which the answer of the write after it shows. The helper held the write,
-%% and gives back at least half of what it held. A program that exits
-%% instead of reading is exit_lets_input_go_test_'s
+%% on, its helper holds none of it. The runtime gives the helper a write a
+%% piece at a time (write_given_a_piece_at_a_time_test), and the helper
+%% takes an input of any size: here one is given it whole, as one frame,
+%% which the program takes nothing of until it is told. The helper has read
+%% the whole input once the signal sent after it is answered; its memory,
+%% as the host counts what it holds, is read before the input, then, and
+%% once the program has taken it all, which the answer to the input after
+%% it shows. The helper held the input, and gives back at least half of
+%% what it held. A program that exits instead of reading is
+%% exit_lets_input_go_test_'s
 drained_input_let_go_test_() ->
     plain_helper(fun() ->
                      Size = 32 bsl 20,
                      {Before, Held, After} =
-                         held_and_given_back(<<"exec cat > /dev/null">>,
-                                             fun(Program) -> write(Program, <<"x">>, 60000) end,
-                                             {'Right', 'Unit'}, Size),
+                         held_and_given_back(<<"exec cat > /dev/null">>, <<"a">>, Size),
                      ?assert(Held - Before >= Size div 1024),
                      ?assert(After - Before < (Held - Before) div 2)
                  end).
 
 %% report Appendix E.23: once the program has exited, its helper holds none
 %% of the input it was behind on, though no read has taken the exit and the
-%% helper lives on for one. A write after the exit answers `Left(Closed)`
-%% once the helper has dropped the input, and the helper's memory is read
-%% as drained_input_let_go_test_ reads it
+%% helper lives on for one. An input after the exit is answered `d` once
+%% the helper has dropped the input before it, and the helper's memory is
+%% read as drained_input_let_go_test_ reads it
 exit_lets_input_go_test_() ->
     plain_helper(fun() ->
                      Size = 32 bsl 20,
-                     {Before, Held, After} =
-                         held_and_given_back(<<"exit 3">>,
-                                             fun(Program) -> write(Program, <<"x">>, 60000) end,
-                                             {'Left', 'Closed'}, Size),
+                     {Before, Held, After} = held_and_given_back(<<"exit 3">>, <<"d">>, Size),
                      ?assert(Held - Before >= Size div 1024),
                      ?assert(After - Before < (Held - Before) div 2)
                  end).
@@ -516,26 +514,29 @@ plain_helper(Test) ->
         _ -> []
     end.
 
-%% The helper's resident memory, in kilobytes, before a write of Size bytes
-%% to a program behind it (behind/1), once the helper has read the write,
-%% and once the program, told to run Then, has given After's answer.
-held_and_given_back(Then, After, Answer, Size) ->
-    Self = self(),
-    ok = ern_rt:run_main(
-           fun() ->
-               {'Right', Program} = start(<<"sh">>, [<<"-c">>, behind(Then)]),
-               Number = first_line(Program),
-               Helper = helper_number(Program),
-               Before = status_kb(Helper, "VmRSS"),
-               {'Left', 'Timeout'} = write(Program, binary:copy(<<"x">>, Size), 1),
-               {'Right', 'Unit'} = signal(Program, 'Interrupt'),
-               Held = status_kb(Helper, "VmRSS"),
-               signaled(Number, "USR1"),
-               Answer = After(Program),
-               Self ! {resident, {Before, Held, status_kb(Helper, "VmRSS")}},
-               ern_rt:kill(Program)
-           end, <<"main">>, ern_helpers:quiet()),
-    ern_waits:wait(resident).
+%% The helper's resident memory, in kilobytes, before an input of Size bytes
+%% is given it whole, as one frame, for a program behind it (behind/1); once
+%% the helper has read the input; and once the program, told to run Then,
+%% has had the helper answer that input and one after it, each Answer.
+held_and_given_back(Then, Answer, Size) ->
+    Helper = helper(["sh", "-c", behind(Then)]),
+    receive {Helper, {data, <<"s">>}} -> ok after 5000 -> erlang:error(no_start) end,
+    true = port_command(Helper, <<"n">>),
+    Number = receive {Helper, {data, <<"o", Line/binary>>}} -> binary_to_integer(string:trim(Line))
+             end,
+    {os_pid, HelperNumber} = erlang:port_info(Helper, os_pid),
+    Before = status_kb(HelperNumber, "VmRSS"),
+    true = port_command(Helper, [$i, binary:copy(<<"x">>, Size)]),
+    true = port_command(Helper, <<"k", 2>>),
+    ?assertEqual(<<"g">>, receive {Helper, {data, Signaled}} -> Signaled end),
+    Held = status_kb(HelperNumber, "VmRSS"),
+    signaled(Number, "USR1"),
+    true = port_command(Helper, <<"i", "x">>),
+    Answers = [receive {Helper, {data, Frame}} -> Frame end || _ <- [whole, later]],
+    After = status_kb(HelperNumber, "VmRSS"),
+    port_close(Helper),
+    ?assertEqual([Answer, Answer], Answers),
+    {Before, Held, After}.
 
 %% Appendix E.23: once every input is answered, the helper holds no record
 %% of one. A hundred thousand empty inputs wait behind one the program is
@@ -784,46 +785,50 @@ child_number(Number) ->
     [Child] = string:lexemes(binary_to_list(Listed), " \n"),
     Child.
 
-%% report Appendix E.23: a write's bytes are copied once on the node, by the
-%% host's port, which queues what the helper has not read, and once in the
-%% helper, into the input the program is behind on, the program here not
-%% reading. The node's binaries are read as the host's allocator of them
-%% counts the most it held since its last reading, and the helper's memory
-%% as the host counts the most it held; each grows by less than half again
-%% of the write. The host's own copy of a command, which it gives its port
-%% and frees as the command returns, is not counted, since it is not a
-%% binary
-write_copied_once_test() ->
-    Size = 32 bsl 20,
-    {Node, InHelper} = held_for_a_write(Size),
-    ?assert(Node < 3 * Size div 2),
-    ?assert(InHelper < 3 * Size div 2).
+%% report Appendix E.23: a write's bytes are held once on the node, the
+%% caller's own, and of them a piece at most in the host's port and in the
+%% helper, which the runtime gives them a piece at a time. The program
+%% takes nothing until it is told and then takes it all, which the answer
+%% to a write after it shows. The node's allocators of binaries, of
+%% temporary copies and of its ports' data are read for the most each held,
+%% and the helper's memory for the most it held. A piece is 64 KiB, which the
+%% helper reads into a buffer of twice its size, so each grows by less
+%% than a MiB, sixteen pieces, for a write of 10 MiB. A regression test:
+%% the host's port copied a write given it whole twice, as its command and
+%% in its queue, and the helper read it whole
+write_held_once_test() ->
+    Grown = held_for_a_write(10 bsl 20),
+    ?assertEqual([], [{Where, Bytes} || {Where, Bytes} <- Grown, Bytes >= 1 bsl 20]).
 
-%% The most bytes the node's binaries and the helper grew by, the write's
-%% caller's own bytes not counted, for one write of Size bytes to a program
-%% that does not read.
+%% The most bytes the node's allocators that hold a command's bytes and the
+%% helper grew by, the write's caller's own bytes not counted, for one
+%% write of Size bytes to a program that takes it once it is told.
 held_for_a_write(Size) ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
                {'Right', Program} = start(<<"sh">>, [<<"-c">>, behind(<<"exec cat > /dev/null">>)]),
-               _ = first_line(Program),
+               Number = first_line(Program),
                Helper = helper_number(Program),
                Bytes = binary:copy(<<"x">>, Size),
-               {Base, _} = binaries_held(),
+               {Base, _} = allocated(),
                HelperBase = status_kb(Helper, "VmHWM"),
                {'Left', 'Timeout'} = write(Program, Bytes, 1),
-               {'Right', 'Unit'} = signal(Program, 'Interrupt'),
-               {_, Most} = binaries_held(),
-               Self ! {held, {Most - Base, 1024 * (status_kb(Helper, "VmHWM") - HelperBase)}},
+               signaled(Number, "USR1"),
+               {'Right', 'Unit'} = write(Program, <<"x">>, 60000),
+               {_, Most} = allocated(),
+               Self ! {held, [{node, Most - Base},
+                              {helper, 1024 * (status_kb(Helper, "VmHWM") - HelperBase)}]},
                ern_rt:kill(Program)
            end, <<"main">>, ern_helpers:quiet()),
     ern_waits:wait(held).
 
-%% The bytes the host's allocator of binaries holds, and the most it held
-%% since this was last asked, each summed over its instances.
-binaries_held() ->
-    Sizes = [Size || {instance, _, Info} <- erlang:system_info({allocator, binary_alloc}),
+%% The bytes the host's allocators of binaries, of temporary copies and of
+%% its drivers' data hold, and the most each held since this was last
+%% asked, each summed over the allocators and their instances.
+allocated() ->
+    Sizes = [Size || Allocator <- [binary_alloc, temp_alloc, driver_alloc],
+                     {instance, _, Info} <- erlang:system_info({allocator, Allocator}),
                      {Kind, Carriers} <- Info, Kind =:= mbcs orelse Kind =:= sbcs,
                      {blocks, Blocks} <- [lists:keyfind(blocks, 1, Carriers)],
                      {_, Block} <- Blocks,
@@ -831,35 +836,79 @@ binaries_held() ->
     {lists:sum([Now || {size, Now, _, _} <- Sizes]),
      lists:sum([Most || {size, _, Most, _} <- Sizes])}.
 
-%% report Appendix E.23: a write is given the helper in frames of at most a
-%% number of bytes, the most a frame of the host's can say for a write and
-%% three here, and only the last frame's answer answers the write: the
-%% program takes the frames whole and in order, and the helper answers
-%% each. A regression test, written after the code, which the host's most
-%% for a frame needs; a write of 4 GiB or more, which is cut so, is not run.
-%% The test stands as the program's writer, given the frames, which it
-%% gives the helper in the order they came
-write_split_into_frames_test() ->
-    Helper = helper(["cat"]),
-    receive {Helper, {data, <<"s">>}} -> ok after 5000 -> erlang:error(no_start) end,
-    Writes = ern_os:input(self(), <<"abcdefghij">>, 3, last, queue:new()),
-    [true = port_command(Helper, Frame) || Frame <- ern_helpers:taken(frame)],
-    true = port_command(Helper, <<"e">>),
-    true = port_command(Helper, <<"n">>),
-    ?assertEqual({[none, none, none, last], {<<"abcdefghij">>, 4}},
-                 {queue:to_list(Writes), taken_and_written(Helper, <<>>, 0)}),
-    port_close(Helper).
+%% report Appendix E.23: a write is given the helper a piece at a time, as
+%% `i` frames of at most 65,536 bytes, the most the helper reads of its
+%% input at once, each given once the helper has answered the one before:
+%% the pieces of two writes that wait reach it whole and in order, and the
+%% end of the input closeInput makes comes after the last. The program
+%% takes nothing until it is told, so both writes time out first and wait.
+%% The helper's port is traced once it has answered every input before,
+%% the trace showing each command it takes and each frame it sends, in
+%% order. A regression test: a write was given the helper whole, as one
+%% frame, which the host's port copied and queued and the helper read whole
+write_given_a_piece_at_a_time_test() ->
+    Self = self(),
+    First = << <<(N rem 251)>> || N <- lists:seq(1, 300000) >>,
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Program} = start(<<"sh">>, [<<"-c">>, behind(<<"exec cat > /dev/null">>)]),
+               Number = first_line(Program),
+               {'Right', 'Unit'} = write(Program, <<>>, 60000),
+               Helper = helper_of(Program),
+               1 = erlang:trace(Helper, true, ['receive', send]),
+               Written = [write(Program, First, 1), write(Program, <<"last">>, 1)],
+               'Unit' = close_input(Program),
+               signaled(Number, "USR1"),
+               {<<>>, 0} = read_to_end(Program, <<>>),
+               TraceRef = erlang:trace_delivered(all),
+               receive {trace_delivered, all, TraceRef} -> ok end,
+               Self ! {given, {Written, inputs_given(Helper, 0, [])}},
+               ern_rt:kill(Program)
+           end, <<"main">>, ern_helpers:quiet()),
+    {Written, Given} = ern_waits:wait(given),
+    Pieces = [Piece || {piece, Piece, _} <- Given],
+    ?assertEqual({[{'Left', 'Timeout'}, {'Left', 'Timeout'}], <<First/binary, "last">>, ended},
+                 {Written, iolist_to_binary(Pieces), lists:last(Given)}),
+    ?assertEqual([], [{byte_size(Piece), Unanswered} || {piece, Piece, Unanswered} <- Given,
+                                                         byte_size(Piece) > 65536
+                                                             orelse Unanswered > 0]).
 
-%% What the program wrote, read a piece at a time, and how many inputs the
-%% helper said it took, until the helper's exit status.
-taken_and_written(Helper, Output, Taken) ->
+%% report Appendix E.23: a command's input is the program's first, given
+%% the helper a piece at a time as a write's bytes are, and `closeInput`
+%% ends the input after it: `cat`, given 300,000 bytes and its input closed
+%% at once, writes them back whole and in order, and exits. Written after
+%% the code, which gives the input at the start in pieces; it passed under
+%% the old code too, which gave it whole
+input_given_at_the_start_test() ->
+    Self = self(),
+    Input = << <<(N rem 251)>> || N <- lists:seq(1, 300000) >>,
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Cat} = started(setelement(4, inheriting(<<"cat">>, []), Input)),
+               'Unit' = close_input(Cat),
+               Self ! {ran, read_to_end(Cat, <<>>)},
+               ern_rt:kill(Cat)
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({Input, 0}, ern_waits:wait(ran)).
+
+%% The inputs the traced port of a helper took, in order, until no trace of
+%% it is left: `{piece, Bytes, Unanswered}` for each `i` frame, Unanswered
+%% the count of those before it the helper had yet to answer with `a` or
+%% `d`, and `ended` for the end of the input.
+inputs_given(Helper, Unanswered, Given) ->
     receive
-        {Helper, {data, <<"o", Bytes/binary>>}} ->
-            true = port_command(Helper, <<"n">>),
-            taken_and_written(Helper, <<Output/binary, Bytes/binary>>, Taken);
-        {Helper, {data, <<"a">>}} -> taken_and_written(Helper, Output, Taken + 1);
-        {Helper, {data, <<"x", _/binary>>}} -> {Output, Taken}
-    after 20000 -> timeout
+        {trace, Helper, 'receive', {_, {command, <<"i", Piece/binary>>}}} ->
+            inputs_given(Helper, Unanswered + 1, [{piece, Piece, Unanswered} | Given]);
+        {trace, Helper, 'receive', {_, {command, <<"e">>}}} ->
+            inputs_given(Helper, Unanswered, [ended | Given]);
+        {trace, Helper, send, {Helper, {data, <<Answer>>}}, _} when Answer =:= $a; Answer =:= $d ->
+            inputs_given(Helper, Unanswered - 1, Given);
+        {trace, Helper, _, _} ->
+            inputs_given(Helper, Unanswered, Given);
+        {trace, Helper, _, _, _} ->
+            inputs_given(Helper, Unanswered, Given)
+    after 0 ->
+        lists:reverse(Given)
     end.
 
 %% report Appendix E.23: a request answered holds no timer: a write and a
@@ -1159,6 +1208,47 @@ close_input_waits_while_the_hangup_is_owed_test() ->
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual({[{message_queue_len, 0}, {message_queue_len, 0}], [{'Unit', 0}, {'Unit', 0}]},
                  ern_waits:wait(closes)).
+
+%% report Appendix E.23: under a terminal the hangup drops the input the
+%% program has not taken, each write of it answering `Left(Closed)`. With
+%% the helper stopped by the host, a write of a MiB, whose first piece the
+%% helper has been given and whose rest waits, a write of a byte behind it
+%% and a close each wait in their calls, the program's process having taken
+%% each in turn; once the helper goes on, both writes answer so and the
+%% close answers once the terminal is hung up. `sh`, ignoring the hangup,
+%% reads nothing. Written after the code, which gives a write a piece at a
+%% time and drops at the hangup what it has not given; it passed under the
+%% old code too, whose helper dropped what the terminal had not taken
+close_input_drops_the_writes_that_wait_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Sh} = start_terminal(<<"sh">>, [<<"-c">>, ?IGNORING_HANGUP], ?SIZE),
+               _ = read_until(Sh, <<"ready\r\n">>, <<>>),
+               EntryProcess = self(),
+               Calling = fun(Tag, Call) ->
+                                 Answer = fun() -> EntryProcess ! {answered, Tag, Call()} end,
+                                 Caller = ern_rt:spawn_monitored(Answer,
+                                                                 fun(Down) -> {Tag, Down} end,
+                                                                 <<"caller">>),
+                                 ok = ern_waits:calling(ern_rt:process_of(Caller)),
+                                 ok = ern_waits:until(Sh, fun(Status) ->
+                                                                  Status =:= waiting
+                                                                      andalso is_taken(Sh)
+                                                          end)
+                         end,
+               Large = binary:copy(<<"x">>, 1 bsl 20),
+               stopped(Sh, fun() ->
+                               Calling(large, fun() -> write(Sh, Large, 600000) end),
+                               Calling(small, fun() -> write(Sh, <<"y">>, 600000) end),
+                               Calling(closed, fun() -> close_input(Sh) end)
+                           end),
+               Answers = [receive {answered, Tag, Answer} -> Answer end
+                          || Tag <- [large, small, closed]],
+               Self ! {answers, Answers},
+               ern_rt:kill(Sh)
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual([{'Left', 'Closed'}, {'Left', 'Closed'}, 'Unit'], ern_waits:wait(answers)).
 
 %% report Appendix E.23: `closeInput` on a program whose process has ended
 %% does nothing, and returns: one that waits for the hangup as the program
@@ -2316,18 +2406,18 @@ piece_ahead_of_the_down_kept_test() ->
     ?assertEqual({'Right', {'Stdout', <<"x\n">>}}, ern_waits:wait(read)).
 
 %% report Appendix E.21, E.23: a running program's process is not held at
-%% its helper's port when the port takes no more: while a write waits for
-%% the port, which the program's writer gives it, the process reads
-%% `Receiving`, and once the port takes again it waits as it did before. A
-%% regression test, written after the code: the process wrote to the port
-%% itself, and read `Suspended`, the host holding it there.
+%% its helper's port when the port takes no more: while the program's
+%% writer, which gives the helper every frame, waits for the port, the
+%% process reads `Receiving`, and once the port takes again it waits as it
+%% did before. A regression test, written after the code: the process wrote
+%% to the port itself, and read `Suspended`, the host holding it there.
 %%
 %% The helper is stopped by its signal before anything is written, so that
-%% it reads nothing of its port: the first write, more than the port holds,
-%% fills it past its limit, and the second waits. The process is read once
-%% it has taken both. Continued, the helper gives the program both, which
-%% it takes to its end. It does not cover a port of the node's own other
-%% than a program's helper's.
+%% it reads nothing of its port, which a write and reads then fill past its
+%% limit (port_filled/2). The process is read once it has taken them.
+%% Continued, the helper gives the program the write, which it takes to its
+%% end. It does not cover a port of the node's own other than a program's
+%% helper's.
 held_at_its_port_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -2342,12 +2432,12 @@ held_at_its_port_test() ->
                Before = activity_of(Program),
                _ = os:cmd("kill -STOP " ++ Number),
                Held = try
-                          writes_taken(Program, Bytes, 600000, 2),
+                          port_filled(Program, Bytes),
                           activity_of(Program)
                       after
                           os:cmd("kill -CONT " ++ Number)
                       end,
-               [receive {written, _} -> ok end || _ <- [first, second]],
+               receive {written, _} -> ok end,
                ok = ern_waits:waiting(Program),
                After = activity_of(Program),
                ern_rt:untimed(),
@@ -2356,24 +2446,37 @@ held_at_its_port_test() ->
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual(['Receiving', 'Receiving', 'Receiving'], ern_waits:wait(activities)).
 
-%% Count writes of Bytes to Program, each given Ms, from writers of their
-%% own, whose ends come to this process as `{written, Down}`; returned once
-%% the program's process has taken each, its mailbox empty and the process
-%% waiting, or held where the host holds it.
-writes_taken(Program, Bytes, Ms, Count) ->
-    Callers = [ern_rt:spawn_monitored(fun() -> write(Program, Bytes, Ms) end,
-                                      fun(Down) -> {written, Down} end, <<"M.writer:1">>)
-               || _ <- lists:seq(1, Count)],
-    lists:foreach(fun(Caller) -> ok = ern_waits:calling(ern_rt:process_of(Caller)) end, Callers),
-    ok = ern_waits:until(Program,
-                         fun(Status) ->
-                             {message_queue_len, Queued} =
-                                 erlang:process_info(Program, message_queue_len),
-                             Queued =:= 0 andalso lists:member(Status, [waiting, suspended])
-                         end).
+%% The port of Program's helper filled past the host's limit while the
+%% helper, stopped, reads nothing, so that the program's writer waits at
+%% it: a write of Bytes gives the port its first piece, which fills the
+%% pipe to the helper (write_waiting/2), and reads without a time, of this
+%% process's, give it a request for output each, five bytes, 2,000 of them
+%% past the 8 KiB the host's port queues before it takes no more. Returned
+%% once the host holds the writer and the program's process has taken
+%% every request, its mailbox empty and the process waiting.
+port_filled(Program, Bytes) ->
+    write_waiting(Program, Bytes),
+    lists:foreach(fun(_) -> Program ! {'ReadForever', {alias(), self()}} end,
+                  lists:seq(1, 2000)),
+    ok = ern_waits:until(writer_of(Program), fun(Status) -> Status =:= suspended end),
+    ok = ern_waits:until(Program, fun(Status) -> Status =:= waiting andalso is_taken(Program) end).
+
+%% A write of Bytes to Program, given a time it does not run out, from a
+%% writer of its own, whose end comes to this process as `{written, Down}`;
+%% returned once the writer waits for the answer and the program's process
+%% has taken the write.
+write_waiting(Program, Bytes) ->
+    Caller = ern_rt:spawn_monitored(fun() -> write(Program, Bytes, 600000) end,
+                                    fun(Down) -> {written, Down} end, <<"M.writer:1">>),
+    ok = ern_waits:calling(ern_rt:process_of(Caller)),
+    ok = ern_waits:until(Program, fun(Status) -> Status =:= waiting andalso is_taken(Program) end).
+
+%% Whether Pid has taken every message in its mailbox.
+is_taken(Pid) ->
+    erlang:process_info(Pid, message_queue_len) =:= {message_queue_len, 0}.
 
 %% report §6.9, §8.6, Appendix E.23: a program's process ends at once while
-%% its helper takes nothing and a write waits for it, by a kill, by its
+%% its helper takes nothing and its writer waits for it, by a kill, by its
 %% owner's end and by the program's end, its `DOWN` coming while the helper
 %% is still stopped, as held_at_its_port_test holds it; continued, the
 %% helper and its program are gone. A regression test, written after the
@@ -2402,7 +2505,7 @@ held_and_ended(End) ->
                ern_rt:timed(),
                ok = ern_waits:waiting(Program),
                signaled(Helper, "STOP"),
-               writes_taken(Program, binary:copy(<<"x">>, 1 bsl 20), 600000, 2),
+               port_filled(Program, binary:copy(<<"x">>, 1 bsl 20)),
                MonitorRef = erlang:monitor(process, Program),
                case End of
                    kill -> ern_rt:kill(Program);
@@ -2435,8 +2538,8 @@ owned(_, EntryProcess, Name, Arguments) ->
     {Program, EntryProcess}.
 
 %% report Appendix E.23: a read's and a write's milliseconds hold while the
-%% helper takes nothing and a write waits for it: a read given a time, and
-%% a write given one that waits behind the first, each answer
+%% helper takes nothing and the program's writer waits for it: a read given
+%% a time, and a write given one that waits behind another, each answer
 %% `Left(Timeout)` once the time has passed. The bound is derived from the
 %% time given: an answer cannot come before it, and what comes after it is
 %% the host's timer reaching the program's process and the answer's
@@ -2457,8 +2560,8 @@ times_held_while_a_write_waits_test() ->
                ern_rt:timed(),
                ok = ern_waits:waiting(Program),
                signaled(Helper, "STOP"),
-               %% the first write fills the port, which takes no more
-               writes_taken(Program, Bytes, 600000, 1),
+               %% the port filled, which takes no more
+               port_filled(Program, Bytes),
                EntryProcess = self(),
                Asked = [erlang:spawn(fun() ->
                                          Began = erlang:monotonic_time(millisecond),
@@ -2479,13 +2582,14 @@ times_held_while_a_write_waits_test() ->
     ?assertEqual([], [Took || {_, Took} <- Answers, Took < Ms orelse Took >= 2 * Ms]).
 
 %% report Appendix E.21, E.23: a running program's memory counts its
-%% writer's, which holds a write that waits for the helper, where the
-%% program's own process has let the bytes go. The helper is stopped by its
-%% signal before anything is written: the first write fills its port, and
-%% the second waits in the writer. The program's process is collected
-%% before it is read, so that it holds nothing it has dropped.
+%% writer's, which holds what it gave the helper until it is next
+%% collected, where the program's own process has let the bytes go. The
+%% helper is stopped by its signal before anything is written, so that a
+%% write of one piece, which the writer gives it, waits. The program's
+%% process is collected before it is read, so that it holds nothing it has
+%% dropped, and the writer is read once it has given the piece.
 program_memory_counts_its_writer_test() ->
-    Size = 1 bsl 20,
+    Size = 1 bsl 16,
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
@@ -2497,7 +2601,12 @@ program_memory_counts_its_writer_test() ->
                ok = ern_waits:waiting(Program),
                _ = os:cmd("kill -STOP " ++ Number),
                Counted = try
-                             writes_taken(Program, binary:copy(<<0>>, Size), 600000, 2),
+                             write_waiting(Program, binary:copy(<<0>>, Size)),
+                             Writer = writer_of(Program),
+                             ok = ern_waits:until(Writer, fun(Status) ->
+                                                              Status =:= waiting
+                                                                  andalso is_taken(Writer)
+                                                          end),
                              erlang:garbage_collect(Program),
                              {binary, Own} = erlang:process_info(Program, binary),
                              {'Some', {'Status', _, _, _, Memory}} = ern_rt:status(Program),
@@ -2505,7 +2614,7 @@ program_memory_counts_its_writer_test() ->
                          after
                              os:cmd("kill -CONT " ++ Number)
                          end,
-               [receive {written, _} -> ok end || _ <- [first, second]],
+               receive {written, _} -> ok end,
                ern_rt:untimed(),
                Self ! {counted, Counted},
                ern_rt:kill(Program)

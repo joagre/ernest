@@ -17,15 +17,15 @@
 %% unpack` or `ern build`. Those two jobs read the installation's manifest
 %% by this module's reader too, and a package's name and version and the
 %% namespace it takes by its tests (entries_read/1, named_in/1, is_name/1,
-%% is_version/1, taken_by/1).
+%% ern_build:is_version/1, taken_by/1).
 %%
 %% Whether a directory holds a manifest, the look, is the job's
 %% (ern_cli:root_package/3), so that a job started where there is none
 %% loads nothing of this module.
 -module(ern_package).
 
--export([read/4, written_earlier/1, packages/1, entries/1, entries_read/1, named_in/1,
-         built_order/1, said/1, version_held/1, version_of/1, is_name/1, is_version/1,
+-export([read/4, is_sticky_open/1, written_earlier/1, packages/1, entries/1, entries_read/1,
+         named_in/1, built_order/1, said/1, version_held/1, version_of/1, is_name/1,
          taken_by/1, running_release/0]).
 
 -include_lib("kernel/include/file.hrl").
@@ -218,13 +218,17 @@ text(Manifest) ->
         {error, Error} -> {fault, ern_job:reason(Error)}
     end.
 
-%% Report §11.9: whether every user may write the working directory, Dir,
-%% and it has the sticky bit: its mode lets those write it who are neither
-%% its owner nor of its group, and its owner is not tested. One stat, made
-%% only where the job has a root package there. A directory whose mode the
-%% host will not give refuses the job with the host's reason, as one whose
-%% manifest's name cannot be looked for does: only a directory changed
-%% since that look gives it.
+%% Report §11.9: whether every user may write the directory Dir, and it has
+%% the sticky bit: its mode lets those write it who are neither its owner
+%% nor of its group, and its owner is not tested. One stat, made only where
+%% Dir holds the name `package.conf`: the working directory where the job
+%% has a root package there, and, report §11.2, the directory whose
+%% manifest the ending of a module found nowhere would read
+%% (ern_cli:finder/4). A directory whose mode the host will not give
+%% refuses the job with the host's reason, as one whose manifest's name
+%% cannot be looked for does: only a directory changed since that look
+%% gives it.
+-spec is_sticky_open(file:filename()) -> boolean().
 is_sticky_open(Dir) ->
     case file:read_file_info(Dir) of
         {ok, #file_info{mode = Mode}} -> Mode band 8#1002 =:= 8#1002;
@@ -404,7 +408,7 @@ version_of(Text) ->
     version_line(binary:split(Text, <<"\n">>)).
 
 version_line([Version, <<>>]) ->
-    case is_version(Version) of
+    case ern_build:is_version(Version) of
         true -> {version, binary_to_list(Version)};
         false -> not_of_form
     end;
@@ -522,7 +526,7 @@ name_of(_) ->
 version_given(Field, Said) ->
     case lists:keyfind(Field, 2, Said) of
         {field, _, Version} when is_binary(Version) ->
-            case is_version(Version) of
+            case ern_build:is_version(Version) of
                 true -> binary_to_list(Version);
                 false -> none
             end;
@@ -566,7 +570,7 @@ entry_faults(What, {field, <<"sha256">>, Value}) ->
 
 version_faults(What, Value) when is_binary(Value) ->
     [What ++ " is not three numbers joined by `.`, none written with a leading zero: "
-     ++ ern_conf:quoted(Value) || not is_version(Value)];
+     ++ ern_conf:quoted(Value) || not ern_build:is_version(Value)];
 version_faults(What, _Value) ->
     [What ++ " is not a string"].
 
@@ -574,20 +578,6 @@ version_faults(What, _Value) ->
 -spec is_name(binary()) -> boolean().
 is_name(Name) ->
     ern_namespace:is_component(unicode:characters_to_list(Name)).
-
-%% Report §11.9: three numbers joined by `.`, none written with a leading
-%% zero.
--spec is_version(binary()) -> boolean().
-is_version(Text) ->
-    case binary:split(Text, <<".">>, [global]) of
-        [_, _, _] = Numbers -> lists:all(fun is_numeral/1, Numbers);
-        _ -> false
-    end.
-
-is_numeral(<<"0">>) -> true;
-is_numeral(<<First, Rest/binary>>) when First >= $1, First =< $9 ->
-    lists:all(fun(Digit) -> Digit >= $0 andalso Digit =< $9 end, binary_to_list(Rest));
-is_numeral(_) -> false.
 
 %% Report §11.9: an https URL, its scheme read as RFC 3986 reads one, with
 %% no regard to case.

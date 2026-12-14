@@ -3,17 +3,33 @@
 %% `Ernest.Unpack.Rules` (src/shell/ernest/unpack/rules.ern), the rules it
 %% shares with `ern install`, which do the rest over `Fs` and `Crypto`: the
 %% root package's entries, which the command read (ern_cli:unpack/3); an
-%% archive's members and its regular files' bytes, as the host's `erl_tar`
-%% reads them; the job's lock on `lib/.unpack`, held by the helper
+%% archive's members, a regular file's bytes and its regular files written
+%% under a directory, as the host's `erl_tar` reads them, a piece at a time
+%% (read/2); the job's lock on `lib/.unpack`, held by the helper
 %% (ern_os:job_locked/1); whether a `.beam` is named as a module §11.2 finds
 %% first; and a `VERSION`'s form, by the one test `ern build` holds a named
 %% package to (ern_package).
 -module(ern_unpack).
 
--export([given/2, entries/0, is_verbose/0, members/1, files/2, hold/1, is_found_first/1,
-         held_version/1, version_of/1]).
+-export([given/2, entries/0, is_verbose/0, members/1, files/2, extracted/3, hold/1,
+         is_found_first/1, held_version/1, version_of/1]).
 
 -include_lib("builder/include/ern_build.hrl").
+
+%% Report §11.9: an archive as `erl_tar` reads it through read/2's reader:
+%% the stream that inflates it, the inflated bytes read and not yet given,
+%% where the first of them stands in the inflated archive, which is where
+%% the reader stands, whether the stream has given all it will, and whether
+%% it broke. The calling process's dictionary holds it under ?INFLATING
+%% while read/2 runs, since `erl_tar` gives its reader the same handle at
+%% each call.
+-record(inflating, {stream :: zlib:zstream(),
+                    pending = <<>> :: binary(),
+                    at = 0 :: non_neg_integer(),
+                    ended = false :: boolean(),
+                    broken = false :: boolean()}).
+
+-define(INFLATING, {?MODULE, inflating}).
 
 %% Report §11.9: the root package's entries, each of its form and the first
 %% of its name, in the manifest's order, and whether the job was given
@@ -53,7 +69,7 @@ is_verbose() ->
                       integer()}]}
               | {'Left', binary()}.
 members(Bytes) ->
-    case erl_tar:table({binary, Bytes}, [verbose, compressed]) of
+    case read(Bytes, fun(Archive) -> erl_tar:table(Archive, [verbose]) end) of
         {ok, Listed} ->
             named(2, [{'Member', Name, kind(Kind), Mode}
                       || {Name, Kind, _Size, _MTime, Mode, _Uid, _Gid} <- Listed]);
@@ -69,15 +85,146 @@ kind(_) -> 'Other'.
 %% Report §11.9: the names and the bytes of the archive's regular files,
 %% Names, which members/1 listed, as `erl_tar` extracts them into memory, in
 %% the archive's order, a name given twice given twice; a reason as
-%% members/1 answers one. No other member is extracted, since in memory
-%% `erl_tar` faults on a regular file after one whose name begins with `/`,
-%% a name §11.9 reads as any other.
+%% members/1 answers one. Each file is held whole, and the job asks for its
+%% `VERSION` alone. No other member is extracted, since in memory `erl_tar`
+%% faults on a regular file after one whose name begins with `/`, a name
+%% §11.9 reads as any other.
 -spec files(binary(), [binary()]) -> {'Right', [{binary(), binary()}]} | {'Left', binary()}.
 files(Bytes, Names) ->
     Files = [unicode:characters_to_list(Name) || Name <- Names],
-    case erl_tar:extract({binary, Bytes}, [memory, compressed, {files, Files}]) of
+    case read(Bytes, fun(Archive) -> erl_tar:extract(Archive, [memory, {files, Files}]) end) of
         {ok, Extracted} -> named(1, Extracted);
         {error, Reason} -> {'Left', reason(Reason)}
+    end.
+
+%% Report §11.9: the archive's regular files Names, which members/1 listed,
+%% written by `erl_tar` under the directory Dir, each at its name there, in
+%% the archive's order, a name given twice written twice, each in pieces as
+%% the archive is read; Io.Error for the host's reason, a file it could not
+%% write among them, in `erl_tar`'s words. `erl_tar` gives each file its
+%% member's mode and time, a set-user-ID bit among it, so Dir is one no
+%% other user may reach until the job has set each file's mode.
+-spec extracted(binary(), [binary()], {'Path', binary()}) -> {'Right', 'Unit'} | {'Left', term()}.
+extracted(Bytes, Names, {'Path', Dir}) ->
+    Options = [{cwd, filename:absname(unicode:characters_to_list(Dir))},
+               {files, [unicode:characters_to_list(Name) || Name <- Names]}],
+    case read(Bytes, fun(Archive) -> erl_tar:extract(Archive, Options) end) of
+        ok -> {'Right', 'Unit'};
+        {error, Reason} when is_atom(Reason) ->
+            {'Left', ern_io:host_error(Reason, fun erl_tar:format_error/1)};
+        {error, Reason} -> {'Left', {'Other', reason(Reason)}}
+    end.
+
+%% Report §11.9: what Read answers of the archive Bytes, a tar archive
+%% compressed by gzip, read as `erl_tar` reads one it is given whole with
+%% `compressed` (open1/4): inflated where the whole of it inflates, and
+%% else as it stands. Read is given a reader (erl_tar:init/3) that inflates
+%% the archive a piece at a time as `erl_tar` reads on, so that no more of
+%% it is held than the piece `erl_tar` asks for; what `erl_tar` leaves
+%% unread is inflated after it and let go, to learn whether the whole
+%% inflates. Where it does not, Read is given the bytes as they stand.
+read(Bytes, Read) ->
+    Stream = zlib:open(),
+    try
+        ok = zlib:inflateInit(Stream, 31, cut),
+        put(?INFLATING, more(#inflating{stream = Stream}, Bytes)),
+        {ok, Reader} = erl_tar:init(?INFLATING, read, fun inflating/2),
+        Answer = Read(Reader),
+        case inflates_whole(get(?INFLATING)) of
+            true -> Answer;
+            false -> Read({binary, Bytes})
+        end
+    after
+        erase(?INFLATING),
+        zlib:close(Stream)
+    end.
+
+%% Report §11.9: each call `erl_tar` makes of read/2's reader, answered as
+%% the host's file of the inflated archive answers it (file:read/2,
+%% file:position/2), a position past its end among them, after which a read
+%% is at its end. `erl_tar` asks where the reader stands and for a position
+%% after it, which the reader reaches by reading on, and for none before it
+%% (skip_file/1, skip_unread/1), which is refused. A stream that breaks
+%% answers an error, and `erl_tar` reads no further.
+inflating(position, {?INFLATING, {cur, 0}}) ->
+    {ok, (get(?INFLATING))#inflating.at};
+inflating(position, {?INFLATING, To}) when is_integer(To) ->
+    case get(?INFLATING) of
+        #inflating{at = At} when To < At ->
+            {error, einval};
+        #inflating{at = At} = Inflating ->
+            case passed(Inflating, To - At) of
+                #inflating{broken = true} = Passed -> put(?INFLATING, Passed), {error, eio};
+                Passed -> put(?INFLATING, Passed), {ok, To}
+            end
+    end;
+inflating(position, {?INFLATING, _}) ->
+    {error, einval};
+inflating(read2, {?INFLATING, Count}) ->
+    case holding(get(?INFLATING), Count) of
+        #inflating{broken = true} = Held ->
+            put(?INFLATING, Held),
+            {error, eio};
+        #inflating{pending = <<>>} = Held when Count > 0 ->
+            put(?INFLATING, Held),
+            eof;
+        #inflating{pending = Pending, at = At} = Held ->
+            Given = min(Count, byte_size(Pending)),
+            <<Bytes:Given/binary, Rest/binary>> = Pending,
+            put(?INFLATING, Held#inflating{pending = Rest, at = At + Given}),
+            {ok, Bytes}
+    end;
+inflating(close, ?INFLATING) ->
+    ok.
+
+%% Inflating holding Count bytes of the inflated archive not yet given, or
+%% all that is left of it where it ends first.
+holding(#inflating{pending = Pending, ended = Ended} = Inflating, Count)
+  when byte_size(Pending) >= Count; Ended ->
+    Inflating;
+holding(Inflating, Count) ->
+    holding(more(Inflating, []), Count).
+
+%% Inflating with Count bytes of the inflated archive passed over, each
+%% piece let go as it is passed, its place past the end where it ends first.
+passed(#inflating{pending = Pending, at = At} = Inflating, Count)
+  when byte_size(Pending) >= Count ->
+    <<_:Count/binary, Rest/binary>> = Pending,
+    Inflating#inflating{pending = Rest, at = At + Count};
+passed(#inflating{ended = true, at = At} = Inflating, Count) ->
+    Inflating#inflating{pending = <<>>, at = At + Count};
+passed(#inflating{pending = Pending, at = At} = Inflating, Count) ->
+    Size = byte_size(Pending),
+    passed(more(Inflating#inflating{pending = <<>>, at = At + Size}, []), Count - Size).
+
+%% Inflating with the next piece the stream gives after what it holds,
+%% Input the bytes the stream is given first, its end where the stream has
+%% given all it will, and broken where it breaks (zlib:safeInflate/2).
+more(#inflating{stream = Stream, pending = Pending} = Inflating, Input) ->
+    try zlib:safeInflate(Stream, Input) of
+        {continue, Piece} ->
+            Inflating#inflating{pending = <<Pending/binary, (iolist_to_binary(Piece))/binary>>};
+        {finished, Piece} ->
+            Inflating#inflating{pending = <<Pending/binary, (iolist_to_binary(Piece))/binary>>,
+                                ended = true};
+        {need_dictionary, _, _} ->
+            Inflating#inflating{ended = true, broken = true}
+    catch
+        error:_ -> Inflating#inflating{ended = true, broken = true}
+    end.
+
+%% Whether the whole of the archive inflates, as erl_tar's open1/4 asks:
+%% what `erl_tar` left unread inflated and let go, and the stream ended
+%% where its gzip says it ends (zlib:inflateEnd/1).
+inflates_whole(#inflating{broken = true}) ->
+    false;
+inflates_whole(#inflating{ended = false} = Inflating) ->
+    inflates_whole(more(Inflating#inflating{pending = <<>>}, []));
+inflates_whole(#inflating{stream = Stream}) ->
+    try zlib:inflateEnd(Stream) of
+        ok -> true
+    catch
+        error:_ -> false
     end.
 
 %% Items, each a tuple whose element at Position is a name as `erl_tar`

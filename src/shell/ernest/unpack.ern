@@ -53,21 +53,34 @@ export fn main() : Unit = {
 }
 
 // Report §11.9: `lib` made where the manifest names a package and nothing
-// stands at `lib`, no link there followed; a file or a link there is left
-// as it is, and each entry is refused as what stands there gives. Where
-// `lib` cannot be made, the job is refused with the host's reason, as a
-// write that fails is.
+// stands at `lib`. A link there, one that leads nowhere among them, is
+// refused and not followed, and anything else there that is no directory
+// is refused and left as it is, each before the job locks or writes
+// anything, whatever the manifest names. Where `lib` cannot be made, or
+// what stands there cannot be read, the job is refused with the host's
+// reason, as a write that fails is.
 fn libMade(named : List(Rules.Entry)) : Either(String, Unit) =
-    match #(named, Fs.readLink(Path(lib), Rules.fileMs)) {
-        #(_ :: _, Left(Io.NotFound)) ->
-            Rules.refusedAt(Path(lib), Fs.makeDir(Path(lib), Rules.fileMs))
-      | _ ->
+    match Fs.readLink(Path(lib), Rules.fileMs) {
+        Left(Io.NotFound) when List.isEmpty(named) ->
             Right(Unit)
+      | Left(Io.NotFound) ->
+            Rules.refusedAt(Path(lib), Fs.makeDir(Path(lib), Rules.fileMs))
+      | Right(Some(_)) or Left(Io.NotUtf8(_)) ->
+            Left("\{lib} is a link, which ern unpack does not follow")
+      | Right(None) ->
+            match Fs.stat(Path(lib), Rules.fileMs) {
+                Right(entry) when entry.kind == Fs.Directory -> Right(Unit)
+              | Right(_) -> Left("\{lib} is no directory; remove it, and ern unpack makes \{lib}")
+              | Left(error) -> Left(Rules.refusal(Path(lib), error))
+            }
+      | Left(error) ->
+            Left(Rules.refusal(Path(lib), error))
     }
 
-// Report §11.9: `lib/.unpack` locked where `lib` is a directory; a root
-// package with no `lib`, whose manifest names no package, has nothing to
-// unpack, and takes no lock, nor does one whose `lib` is no directory.
+// Report §11.9: `lib/.unpack` locked where `lib` is a directory, as
+// `libMade` leaves it where it does not refuse it; a root package with no
+// `lib`, whose manifest names no package, has nothing to unpack, and takes
+// no lock.
 fn locked() : Either(String, Unit) =
     match Fs.stat(Path(lib), Rules.fileMs) {
         Right(entry) when entry.kind == Fs.Directory -> Rules.locked(Path(lib) <> Path(".unpack"))
@@ -263,7 +276,7 @@ fn ebinHeld(judged : Judged) : List(String) =
 fn unpackedOne(judged : Judged) : List(String) =
     match #(judged.standing, judged.archive, judged.refusals) {
         #(Absent, Some(archive), []) or #(Linked, Some(archive), []) ->
-            match unpacking(judged.entry, judged.standing == Linked, archive.unpacked) {
+            match unpacking(judged.entry, judged.standing == Linked, archive) {
                 Right(_) -> {
                     let path = archivePath(judged.entry);
                     let package = packagePath(judged.entry);
@@ -293,12 +306,12 @@ fn sayVerbose(line : String) : Unit =
 
 fn unpacking(entry : Rules.Entry,
              linked : Bool,
-             unpacked : List(Rules.Unpacked)) : Either(List(String), Unit) = {
-    let archive = archiveName(entry);
-    let staging = Path(lib) <> Path(".\{archive}");
+             archive : Rules.Archive) : Either(List(String), Unit) = {
+    let directory = archiveName(entry);
+    let staging = Path(lib) <> Path(".\{directory}");
     let target = packagePath(entry);
     let _ <- Either.mapLeft(Rules.leftoversRemoved(Path(lib), entry.name), fn(refusal) = [refusal]);
-    let _ <- Rules.staged(staging, unpacked, Rules.Masked);
+    let _ <- Rules.staged(staging, archive.source, archive.unpacked, Rules.Masked);
     Rules.withdrawnUnless(staging, {
         let _ <- if linked then {
             let _ <- Rules.refusedAt(target, Fs.remove(target, Rules.fileMs));

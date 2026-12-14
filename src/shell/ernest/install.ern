@@ -57,12 +57,12 @@ type Page = Page(path : Path, newText : Option(String))
 type Unwritable = Denied(String) | ReadOnly(String)
 
 // A package to enter, judged whole: its name, its version, what it holds,
-// and, where it came as an archive, the archive's bytes.
+// and where its files are read from, its directory or its archive.
 type Entering =
     Entering(name : String,
              version : String,
              unpacked : List(Unpack.Rules.Unpacked),
-             archive : Option(Bytes))
+             source : Unpack.Rules.Source)
 
 // The installation's package as a job reads it: where it stands, its
 // `lib`, its manifest, whether the manifest stood as the job began, and the
@@ -327,29 +327,33 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
             <> Unpack.Rules.sharedBeams(path, ebin, othersEbin(place, name));
     match #(refusals, name, version) {
         #([], Some(name), Some(version)) ->
-            Right(Entering(=name, =version, =unpacked, archive = None))
+            Right(Entering(=name,
+                           =version,
+                           =unpacked,
+                           source = Unpack.Rules.FromDirectory(directory)))
       | _ ->
             Left(refusals)
     }
 }
 
 // Report §11.9: what a package's directory holds at the found entry, by its
-// segments under it, copied as an archive holds it: a regular file with its
-// bytes, which may be run where its owner may run it, and a directory with
-// what it holds, in the order of the names, a name that begins with a dot
-// passed over, whatever stands at it, as every job that walks a directory
-// passes one over; a link, a named pipe, a device or a socket refused, a
-// line each, and a file the job cannot read with the host's reason.
+// segments under it, copied as an archive holds it: a regular file, which
+// may be run where its owner may run it, and a directory with what it
+// holds, in the order of the names, a name that begins with a dot passed
+// over, whatever stands at it, as every job that walks a directory passes
+// one over; a link, a named pipe, a device or a socket refused, a line
+// each, and a file the job cannot open to read with the host's reason. No
+// file is read here: each is copied as the package is written.
 fn copied(entry : Fs.Entry,
           segments : List(String)) : #(List(String), List(Unpack.Rules.Unpacked)) =
     match entry.kind {
         Fs.File ->
-            match Fs.read(entry.path, Unpack.Rules.fileMs) {
-                Right(bytes) ->
+            match Fs.open(entry.path, Unpack.Rules.fileMs) {
+                Right(file) -> {
+                    Fs.close(file);
                     #([],
-                      [Unpack.Rules.Written(=segments,
-                                            =bytes,
-                                            runs = Int.bitAnd(entry.mode, 0o100) != 0)])
+                      [Unpack.Rules.Written(=segments, runs = Int.bitAnd(entry.mode, 0o100) != 0)])
+                }
               | Left(error) ->
                     #([Unpack.Rules.refusal(entry.path, error)], [])
             }
@@ -408,7 +412,7 @@ fn fromArchive(place : Place, path : String) : Either(List(String), Entering) =
                     Right(Entering(=name,
                                    =version,
                                    unpacked = archive.unpacked,
-                                   archive = Some(bytes)))
+                                   source = archive.source))
               | #(all, _) ->
                     Left(all)
             }
@@ -455,19 +459,23 @@ fn written(place : Place, entering : Entering) : Either(List(String), Unit) = {
     let archive = place.lib <> Path("\{name}-\{version}.tar.gz");
     let stagedArchive = place.lib <> Path(".\{name}-\{version}.tar.gz");
     let stood = List.find(place.entries, fn(entry) = entry.name == name);
+    let archiveBytes = match entering.source {
+        Unpack.Rules.FromArchive(=bytes) -> Some(bytes)
+      | Unpack.Rules.FromDirectory(_) -> None
+    };
     let entry =
         Unpack.Rules.Entry(=name,
                            =version,
                            url = None,
-                           sha256 = Option.map(entering.archive,
+                           sha256 = Option.map(archiveBytes,
                                                fn(bytes) = Bytes.toHex(Crypto.sha256(bytes))));
-    let renames = match entering.archive {
+    let renames = match archiveBytes {
         Some(_) -> [#(staging, package), #(stagedArchive, archive)]
       | None -> [#(staging, package)]
     };
     let _ <- asList(Unpack.Rules.leftoversRemoved(place.lib, name));
-    let _ <- Unpack.Rules.staged(staging, entering.unpacked, Unpack.Rules.Open);
-    let _ <- Unpack.Rules.withdrawnUnless(staging, match entering.archive {
+    let _ <- Unpack.Rules.staged(staging, entering.source, entering.unpacked, Unpack.Rules.Open);
+    let _ <- Unpack.Rules.withdrawnUnless(staging, match archiveBytes {
         Some(bytes) -> {
             let _ <-
                 Unpack.Rules.refusedAt(stagedArchive,
@@ -851,7 +859,7 @@ foreign fn isName(text : String) : Bool =
 // Report §11.9: whether a text is a version, three numbers joined by `.`,
 // by the toolchain's one test.
 foreign fn isVersion(text : String) : Bool =
-    "ern_package:is_version/1"
+    "ern_build:is_version/1"
 
 // Report §11.9: the installation's manifest written whole, holding the
 // entries, or the refusal of the write.

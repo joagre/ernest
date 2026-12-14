@@ -25,7 +25,8 @@
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
-         compiler_build/0, compiled_by/1, sweep_documents/5, compile_source/5, compile_source/6]).
+         compiler_build/0, another_build/2, is_version/1, sweep_documents/5, compile_source/5,
+         compile_source/6]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -2814,9 +2815,9 @@ compiler_build() ->
 %% refuses one: its version and this build's where the two differ,
 %% `compiled by ern 0.14.0, and this is ern 0.14.1`, its version alone
 %% where they agree, the code having changed, and neither where it records
-%% none of the form compiler_build/0 writes. Both versions are the ones the
-%% builds record, which the build compares.
--spec compiled_by(term()) -> string().
+%% none of the form compiler_build/0 writes, or one whose version is not
+%% three numbers (build_version/1). Both versions are the ones the builds
+%% record, which the build compares.
 compiled_by(Recorded) ->
     Running = build_version(compiler_build()),
     case build_version(Recorded) of
@@ -2825,20 +2826,48 @@ compiled_by(Recorded) ->
         Version -> "compiled by ern " ++ Version ++ ", and this is ern " ++ Running
     end.
 
-%% Report §11.1: the version of a build of `ern`, what stands before the
-%% last `+` of its text, the digest of its code after it; none where the
-%% text holds no `+`, nothing before it, or is no text in UTF-8.
+%% Report §11.2: the refusal of a compiled form another build of `ern`
+%% wrote, the file named as Named, naming the build it records, Recorded
+%% (compiled_by/1), and what mends it, in every job that refuses one and in
+%% the shell's `:load`, in the same words.
+-spec another_build(file:filename(), term()) -> string().
+another_build(Named, Recorded) ->
+    Named ++ ": " ++ compiled_by(Recorded) ++ "; ern build compiles it again".
+
+%% Report §11.1, §11.2: the version of a build of `ern`, what stands before
+%% the last `+` of its text, the digest of its code after it; none where
+%% the text holds no `+`, or what stands before it is not three numbers as
+%% a version is written (is_version/1), so that a refusal names no text a
+%% form was crafted to hold.
 build_version(Build) when is_binary(Build) ->
-    Version = case binary:matches(Build, <<"+">>) of
-                  [] -> <<>>;
-                  Pluses -> binary:part(Build, 0, element(1, lists:last(Pluses)))
-              end,
-    case unicode:characters_to_list(Version) of
-        [_ | _] = Text -> Text;
-        _ -> none
+    case binary:matches(Build, <<"+">>) of
+        [] ->
+            none;
+        Pluses ->
+            Version = binary:part(Build, 0, element(1, lists:last(Pluses))),
+            case is_version(Version) of
+                true -> binary_to_list(Version);
+                false -> none
+            end
     end;
 build_version(_) ->
     none.
+
+%% Report §11.9, §11.7: a version, a package's and a release's: three
+%% numbers joined by `.`, none written with a leading zero. The one test,
+%% which the root package's reader, `ern install` and the build's record of
+%% its own version (build_version/1) hold a version to.
+-spec is_version(binary()) -> boolean().
+is_version(Text) ->
+    case binary:split(Text, <<".">>, [global]) of
+        [_, _, _] = Numbers -> lists:all(fun is_numeral/1, Numbers);
+        _ -> false
+    end.
+
+is_numeral(<<"0">>) -> true;
+is_numeral(<<First, Rest/binary>>) when First >= $1, First =< $9 ->
+    lists:all(fun(Digit) -> Digit >= $0 andalso Digit =< $9 end, binary_to_list(Rest));
+is_numeral(_) -> false.
 
 %% A module's code as the host digests it: as loaded, which is the code
 %% that compiles, where the host has loaded the module; else as its file
