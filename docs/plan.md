@@ -54,10 +54,8 @@ measured them are kept by the session.
 - **295. The guide's line reader**, built (the log's *The Guide's Line Reader in Linear
   Time*).
 
-- **296. A supervisor's group in time linear in its children**: the watcher checks a new child
-  against every member and walks the list to append it (`supervisor.ern`, `watching` and
-  `inOrder`), so 32,000 children take 12 s, against 0.25 s for the host's supervisor. Keep the
-  members newest first, and membership in a map.
+- **296. A supervisor's group in time linear in its children**, built (the log's *A
+  Supervisor's Group in Linear Time*).
 
 - **297. A paste the terminal does not bracket**: the shell's editor edits and repaints the
   whole input at each key of it, so 1,000 characters take 1.8 s and 10,000 take 244 s, where

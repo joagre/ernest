@@ -4,7 +4,7 @@
 
 -include_lib("eunit/include/eunit.hrl").
 
--export([until_asked/0]).
+-export([until_asked/0, reductions_at_rest/1]).
 
 -define(LIMIT, "RestartLimit(restarts = 3, within = 5000)").
 %% An Ernest function that calls c with request until it answers: a call a
@@ -1026,3 +1026,68 @@ supervisor_restarts_whole() ->
         "    Io.println(Io.show(Address.call(y, fn(r) = Count(reply = r), 2000)))\n"
         "}\n"),
     ?assertEqual(<<"Some(0)\n">>, Output).
+
+%% Appendix E.22, and CLAUDE.md's *What the user wants of Ernest*: a child
+%% joins its group at a cost that does not grow with the children already
+%% in it, as a child is placed in the host's supervisor. The work is the
+%% host's count of the reductions of the process that keeps the group's
+%% children, as a number of children join and as four times as many do.
+%% Work that grows with the children already in the group grows sixteen
+%% times, and work that does not four times and a little more; the bound is
+%% eight, between the two. A regression test: each join was checked against
+%% every child and placed by a walk from the oldest
+group_joins_without_a_scan_test_() ->
+    {timeout, 60, fun() ->
+                      One = joined_reductions(2000),
+                      ?assert(joined_reductions(8000) < 8 * One)
+                  end}.
+
+%% The reductions of a group's watcher, found as the one process the call
+%% of `group` starts, as Count children join it, from the moment it rests
+%% with its first child to the moment it rests with them all.
+joined_reductions(Count) ->
+    {ok, Output} = ern_program:run(
+        ["type Msg = Joined\n"
+         "foreign fn atRest(process : Process) : Int ="
+         " \"ern_supervisor_tests:reductions_at_rest/1\"\n"
+         "fn joining(sup : Address(Supervisor.GroupMsg), parent : Address(Msg),\n"
+         "           count : Int) : Unit =\n"
+         "    if count == 0 then\n"
+         "        Unit\n"
+         "    else {\n"
+         "        let _ = spawn(Supervisor.child(sup, fn() : Unit receiving Unit = {\n"
+         "            send(parent, Joined);\n"
+         "            receive { _ -> Unit }\n"
+         "        }));\n"
+         "        joining(sup, parent, count - 1)\n"
+         "    }\n"
+         "fn joined(count : Int) : Unit receiving Msg =\n"
+         "    if count == 0 then Unit else receive { Joined -> joined(count - 1) }\n"
+         "export fn main() : Unit receiving Msg = {\n"
+         "    let before = Process.live();\n"
+         "    let group = Supervisor.group(Supervisor.OneForOne, Unlimited);\n"
+         "    let watcher = match List.filter(Process.live(), fn(process) =\n"
+         "                                        !List.contains(before, process)) {\n"
+         "        [kept] -> kept\n"
+         "      | _ -> fault(\"not one watcher\")\n"
+         "    };\n"
+         "    let sup = spawn(group);\n"
+         "    joining(sup, self(), 1);\n"
+         "    joined(1);\n"
+         "    let first = atRest(watcher);\n"
+         "    joining(sup, self(), ", integer_to_list(Count), ");\n"
+         "    joined(", integer_to_list(Count), ");\n"
+         "    Io.println(Int.toString(atRest(watcher) - first))\n"
+         "}\n"]),
+    binary_to_integer(string:trim(Output)).
+
+%% The reductions of Pid once it waits with nothing in its mailbox.
+-spec reductions_at_rest(pid()) -> integer().
+reductions_at_rest(Pid) ->
+    ok = ern_waits:until(Pid, fun(Status) ->
+                                  Status =:= waiting
+                                      andalso erlang:process_info(Pid, message_queue_len)
+                                              =:= {message_queue_len, 0}
+                              end),
+    {reductions, Reductions} = erlang:process_info(Pid, reductions),
+    Reductions.

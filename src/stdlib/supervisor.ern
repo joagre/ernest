@@ -307,7 +307,7 @@ fn isAsked(waiting : List(Waiter), child : Process) : Bool =
 fn without(waiting : List(Waiter), child : Process) : List(Waiter) =
     List.filter(waiting, fn(waiter) = waiter.process != child)
 
-// The children spawned after `child`, which the watcher holds in that order.
+// The children spawned after `child`, which the watcher answers in that order.
 fn spawnedAfter(children : List(Process), child : Process) : List(Process) =
     match children {
         [] -> []
@@ -329,46 +329,55 @@ foreign fn isOnThisNode(process : Process) : Bool =
     "ern_rt:on_this_node/1"
 
 // Where a process stands in the order the runtime spawned its processes,
-// which `RestForOne` reads and the watcher keeps its children in.
+// which `RestForOne` reads and the watcher places its children by.
 foreign fn spawnOrder(process : Process) : Int =
     "ern_rt:spawn_order/1"
 
-// The watcher: it holds the children in spawn order and their questions,
-// which it passes on, forgets one that ends and tells the supervisor, and
-// when the supervisor dies kills them, the last first.
+// The watcher: it holds the children and their questions, which it passes
+// on, forgets one that ends and tells the supervisor, and when the
+// supervisor dies kills them, the last first.
 fn watch() : Unit receiving WatcherMsg =
     receive {
         Run(=supervisor, =reply) -> {
             monitor(Process.fromAddress(supervisor), fn(_) = SupervisorDied);
             answer(reply, Some(Begun(waiting = [], last = 0)));
-            watching(supervisor, [], [], 0)
+            watching(supervisor, [], Set.empty, [], 0)
         }
     }
 
-// The watcher's loop: the members, each waiting child's latest question,
-// numbered as it came, with the reply that lets the child go, kept until
-// the supervisor does or the child ends, and the last question's number.
+// The watcher's loop: the members, the last spawned first, and their
+// processes, by which a child that joins twice across the supervisor's
+// restart is kept once; each waiting child's latest question, numbered as
+// it came, with the reply that lets the child go, kept until the
+// supervisor does or the child ends; and the last question's number. A
+// join costs the same however many members the group holds, as a child
+// placed in the host's supervisor does.
 fn watching(supervisor : Address(GroupMsg),
             members : List(Member),
+            known : Set(Process),
             questions : List(#(Waiter, Reply(Unit))),
             last : Int) : Unit receiving WatcherMsg =
     receive {
         Add(member) ->
-            if List.any(members, fn(known) = known.process == member.process) then
-                watching(supervisor, members, questions, last)
+            if Set.contains(known, member.process) then
+                watching(supervisor, members, known, questions, last)
             else {
                 monitor(member.process, fn(_) = Gone(member.process));
-                watching(supervisor, inOrder(members, member), questions, last)
+                watching(supervisor,
+                         placed(members, member),
+                         Set.put(known, member.process),
+                         questions,
+                         last)
             }
       | Children(reply) -> {
-            answer(reply, List.map(members, fn(member) = member.process));
-            watching(supervisor, members, questions, last)
+            answer(reply, List.reverse(List.map(members, fn(member) = member.process)));
+            watching(supervisor, members, known, questions, last)
         }
       | Run(supervisor = other, =reply) -> {
             let runsGroup = Process.fromAddress(other) == Process.fromAddress(supervisor);
             let waiting = List.map(questions, fn(#(waiter, _)) = waiter);
             answer(reply, if runsGroup then Some(Begun(=waiting, =last)) else None);
-            watching(supervisor, members, questions, last)
+            watching(supervisor, members, known, questions, last)
         }
       // a question takes the place of the child's earlier one, which a
       // restart taken at its wait has ended
@@ -376,22 +385,27 @@ fn watching(supervisor : Address(GroupMsg),
             let number = last + 1;
             send(supervisor, Paused(=process, =cause, question = number));
             let waiter = Waiter(=process, question = number, asked = []);
-            watching(supervisor, members, #(waiter, reply) :: unasked(questions, process), number)
+            let asking = #(waiter, reply) :: unasked(questions, process);
+            watching(supervisor, members, known, asking, number)
         }
       // a question a later one has taken the place of lets nothing go
       | Go(number) -> {
             let #(answered, held) =
                 List.partition(questions, fn(#(waiter, _)) = waiter.question == number);
             List.forEach(answered, fn(#(_, reply)) = answer(reply, Unit));
-            watching(supervisor, members, held, last)
+            watching(supervisor, members, known, held, last)
         }
       | Gone(process) -> {
             send(supervisor, Settled(process));
             let left = List.filter(members, fn(member) = member.process != process);
-            watching(supervisor, left, unasked(questions, process), last)
+            watching(supervisor,
+                     left,
+                     Set.remove(known, process),
+                     unasked(questions, process),
+                     last)
         }
       | SupervisorDied ->
-            stopAll(List.reverse(members))
+            stopAll(members)
     }
 
 // The questions but `child`'s.
@@ -399,16 +413,18 @@ fn unasked(questions : List(#(Waiter, Reply(Unit))),
            child : Process) : List(#(Waiter, Reply(Unit))) =
     List.filter(questions, fn(#(waiter, _)) = waiter.process != child)
 
-// The members with a new one among them, in the order they were spawned.
-fn inOrder(members : List(Member), member : Member) : List(Member) =
+// The members, the last spawned first, with a new one among them. A child
+// joins about when it was spawned, so the walk from the last spawned ends
+// within a few members.
+fn placed(members : List(Member), member : Member) : List(Member) =
     match members {
         [] ->
             [member]
       | head :: rest ->
-            if member.spawned < head.spawned then
+            if member.spawned > head.spawned then
                 member :: members
             else
-                head :: inOrder(rest, member)
+                head :: placed(rest, member)
     }
 
 fn stopAll(members : List(Member)) : Unit receiving WatcherMsg =

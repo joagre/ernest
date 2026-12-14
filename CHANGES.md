@@ -11,6 +11,10 @@ What changed:
 - A build reading the standard library's files once and checking every module against one prelude environment, where it read all 27 files about five times a module and built the environment again for each module it checked: a build of 100 modules that compiles nothing takes 0.29 s, where it took 0.42 s, and one that compiles them 0.58 s, where it took 1.04 s: §11.1.
 - The shell listing only the bytes it shows of a `Bytes` value, where it listed every byte before it cut them to its length: a value of 10 MB at the prompt takes the shell 124 MB, where it took 2.2 GB: §11.2.
 
+### The library
+
+- A child joining a `Supervisor` group at a cost that does not grow with the children already in it, where each join was checked against every child and placed by a walk from the oldest: 32,000 children joining one `OneForOne` group, then stopped with it, take 0.72 s, where they took 12.6 s: Appendix E.22.
+
 ### The guides
 
 - The socket server's line reader searching only the piece just read, where it searched every byte it held at each piece: a line of 1 MB sent in pieces of 1 KB takes 36 ms, where it took 12.6 s; `examples/shout.ern` reads its lines the same way: the guide's §8.8.
