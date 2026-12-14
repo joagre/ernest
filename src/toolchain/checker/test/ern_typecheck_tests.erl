@@ -358,7 +358,75 @@ redundant_clause_test() ->
         check("fn f(b : Bool) : Int = match b { true -> 1 | false -> 2 | _ -> 3 }"),
     ?assertEqual([{{1, 46, {1, 51}},
                    "with those before it, this one matches every value it would"}],
-                 CoveredByAll#diagnostic.labels).
+                 CoveredByAll#diagnostic.labels),
+    %% the label names the earliest clause with which the cover is
+    %% complete, where a clause stands between it and the one refused
+    {error, [CoveredByOneEarlier | _]} =
+        check("fn f(x : Option(Int)) : Int ="
+              " match x { Some(_) -> 1 | None -> 0 | Some(1) -> 2 }"),
+    ?assertEqual([{{1, 41, {1, 48}}, "this pattern matches every value it would"}],
+                 CoveredByOneEarlier#diagnostic.labels),
+    {error, [CoveredByEarlier | _]} =
+        check("fn f(p : #(Bool, Bool)) : Int = match p {"
+              " #(true, true) -> 1 | #(false, true) -> 2 | #(_, false) -> 3 | #(_, true) -> 4 }"),
+    ?assertEqual([{{1, 64, {1, 78}},
+                   "with those before it, this one matches every value it would"}],
+                 CoveredByEarlier#diagnostic.labels).
+
+%% report §5.9: the checks that no clause is redundant and that the clauses
+%% cover the scrutinee's type take time that grows with the clauses and not
+%% with their square. Each shape is checked at 1,000 clauses and at 4,000,
+%% and the host's count of reductions grows under eight times: integer
+%% literals then `_`, a clause for each constructor of a type, and integer
+%% literals whose last is refused as redundant. A regression test, seen to
+%% fail without the mend: each clause was judged against every row before
+%% it, each constructor of the type against every row, and the clause that
+%% covers a redundant one found by a judgment of every run of rows from the
+%% first, so the work grew 12 to 14 times.
+clauses_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      Shapes = [{literals, fun literal_clauses/1, ok},
+                                {constructors, fun constructor_clauses/1, ok},
+                                {covered, fun covered_clauses/1, "this clause can never match"}],
+                      Over = [{Name, One, Four}
+                              || {Name, Shape, Answer} <- Shapes,
+                                 One <- [check_reductions(Shape(1000), Answer)],
+                                 Four <- [check_reductions(Shape(4000), Answer)],
+                                 Four >= 8 * One],
+                      ?assertEqual([], Over)
+                  end}.
+
+%% A `match` on Int of Count integer literals, then `_`.
+literal_clauses(Count) ->
+    ["fn f(x : Int) : Int = match x { ",
+     lists:join(" | ", [[integer_to_list(Literal), " -> 1"] || Literal <- lists:seq(1, Count)]),
+     " | _ -> 0 }\n"].
+
+%% A type of Count constructors, and a `match` with a clause for each.
+constructor_clauses(Count) ->
+    Names = ["C" ++ integer_to_list(Index) || Index <- lists:seq(1, Count)],
+    ["type T = ", lists:join(" | ", Names), "\n",
+     "fn f(x : T) : Int = match x { ", lists:join(" | ", [[Name, " -> 1"] || Name <- Names]),
+     " }\n"].
+
+%% A `match` on Int of Count integer literals and the last again, which
+%% only the clause before it covers.
+covered_clauses(Count) ->
+    ["fn f(x : Int) : Int = match x { ",
+     lists:join(" | ", [[integer_to_list(Literal), " -> 1"] || Literal <- lists:seq(1, Count)]),
+     " | ", integer_to_list(Count), " -> 2 | _ -> 0 }\n"].
+
+%% The host's reductions of checking Text, whose answer is Answer: ok, or
+%% its first diagnostic's message.
+check_reductions(Text, Answer) ->
+    {reductions, Before} = erlang:process_info(self(), reductions),
+    Result = check(Text),
+    {reductions, After} = erlang:process_info(self(), reductions),
+    Answer = case Result of
+                 {ok, _, _, _} -> ok;
+                 {error, [#diagnostic{message = Message} | _]} -> Message
+             end,
+    After - Before.
 
 %% report §5.9, §6.3: a guard is read neither for redundancy nor for
 %% coverage: a clause whose guard is the literal `false` builds, in `match`

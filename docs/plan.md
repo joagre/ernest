@@ -88,9 +88,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **306. `ern format` in time linear in a line**, built (the log's *`ern format` in Time
   Linear in a Line*).
 
-- **307. The redundancy check in time linear in a `match`**: each clause is judged against
-  every row before it (`ern_exhaust`), so 16,000 clauses take 6.7 s. Judge a clause against
-  the rows of its first column's key and the rows that begin with a wildcard.
+- **307. The redundancy check in time linear in a `match`**, built (the log's *The Redundancy
+  Check in Time Linear in a `match`*).
 
 - **308. A module's examples checked against one environment**: each doc example seeds the
   checker's environment again with the interface of every module its module reaches

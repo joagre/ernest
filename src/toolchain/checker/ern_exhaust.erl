@@ -17,6 +17,12 @@
 %% QualifiedName is the constructor's, as the checker keeps it, so a
 %% constructor is read back by it with no name to resolve (report §4.2).
 
+%% Rows grouped by the key of their first column: under each key its rows,
+%% the key's sub-patterns in place of the column, and the default rows,
+%% those whose first column is a wildcard, without it. No answer of
+%% useful/3 depends on the order of its rows, so each group is newest first.
+-record(grouped_rows, {by_key = #{}, default = []}).
+
 -spec check(tuple(), ern_typecheck:env()) -> ok.
 check(Node, Env) ->
     walk(fun(#e_match{span = Span, scrutinee = Scrutinee, clauses = Clauses}) ->
@@ -67,20 +73,23 @@ listed([First, Second, Third | _]) -> [First, ", ", Second, ", ", Third, " and m
 %% the clauses before it leave is an error. The label names the earliest
 %% clause with which the cover is complete.
 redundant(Clauses, Env) ->
-    lists:foldl(fun(Clause, Earlier) -> rows_through(Clause, Earlier, Env) end, [], Clauses),
+    lists:foldl(fun(Clause, Earlier) -> rows_through(Clause, Earlier, Env) end,
+                {[], #grouped_rows{}}, Clauses),
     ok.
 
 %% Report §5.9: the rows the clauses before this one cover, and this
-%% one's own, each beside its pattern, once each of its alternatives is
-%% judged. A guard is not read: a guarded clause is judged by its pattern
-%% and adds no row, since its guard may fail; the alternatives before one
-%% in its own clause cover what they match.
+%% one's own, once each of its alternatives is judged: newest first, each
+%% beside its pattern, and grouped, so that a clause is judged without a
+%% walk of the rows under other keys. A guard is not read: a guarded clause
+%% is judged by its pattern and adds no row, since its guard may fail; the
+%% alternatives before one in its own clause cover what they match.
 rows_through(#clause{pattern = Pattern, guard = Guard}, Earlier, Env) ->
     Alternatives = alternatives(Pattern),
     IsAlternative = length(Alternatives) > 1,
-    Own = lists:foldl(fun(Alternative, Before) ->
+    Own = lists:foldl(fun(Alternative, {Entries, Grouped} = Before) ->
                           judge(Alternative, IsAlternative, Before, Env),
-                          Before ++ [{[simplify(Alternative, Env)], Alternative}]
+                          Row = [simplify(Alternative, Env)],
+                          {[{Row, Alternative} | Entries], added(Row, Grouped)}
                       end, Earlier, Alternatives),
     case Guard of
         undefined -> Own;
@@ -90,16 +99,16 @@ rows_through(#clause{pattern = Pattern, guard = Guard}, Earlier, Env) ->
 alternatives(#p_or{alternatives = Alternatives}) -> Alternatives;
 alternatives(Pattern) -> [Pattern].
 
-judge(Alternative, IsAlternative, Before, Env) ->
+judge(Alternative, IsAlternative, {Entries, Grouped}, Env) ->
     Candidate = [relax(simplify(Alternative, Env))],
-    case useful([Row || {Row, _} <- Before], Candidate, Env) of
+    case grouped_useful(Grouped, Candidate, Env) of
         {yes, _} -> ok;
         no ->
             What = case IsAlternative of
                        true -> "alternative";
                        false -> "clause"
                    end,
-            [{Last, Covering} | _] = cover(Before, Candidate, [], Env),
+            {Last, Covering} = cover(lists:reverse(Entries), Candidate, Env),
             Label = case useful([Last], Candidate, Env) of
                         no -> "this pattern matches every value it would";
                         {yes, _} -> "with those before it, this one matches every value it would"
@@ -111,13 +120,20 @@ judge(Alternative, IsAlternative, Before, Env) ->
                                help = "remove it, or move it above the patterns that cover it"}})
     end.
 
-%% The shortest run of rows from the first that leaves Candidate useless:
-%% the entries, each a row and its pattern, from the last of them on.
-cover([Entry | Rest], Candidate, Taken, Env) ->
-    Taken1 = Taken ++ [Entry],
-    case useful([TakenRow || {TakenRow, _} <- Taken1], Candidate, Env) of
-        no -> [Entry | Rest];
-        {yes, _} -> cover(Rest, Candidate, Taken1, Env)
+%% The entry, a row and its pattern, that ends the shortest run of entries
+%% from the first that leaves Candidate useless. A row added never makes a
+%% candidate useful again, so the run is found by halving: the first Low
+%% entries leave Candidate useful, and the first High do not.
+cover(Entries, Candidate, Env) ->
+    cover(Entries, Candidate, 0, length(Entries), Env).
+
+cover(Entries, _Candidate, Low, High, _Env) when High =:= Low + 1 ->
+    lists:nth(High, Entries);
+cover(Entries, Candidate, Low, High, Env) ->
+    Middle = (Low + High) div 2,
+    case useful([Row || {Row, _} <- lists:sublist(Entries, Middle)], Candidate, Env) of
+        no -> cover(Entries, Candidate, Low, Middle, Env);
+        {yes, _} -> cover(Entries, Candidate, Middle, High, Env)
     end.
 
 %% A bitstring pattern counts as matching nothing among the rows that
@@ -184,19 +200,22 @@ useful(_Rows, [], _Env) ->
     no;
 useful(Rows, [{con, Key, SubPatterns} | Vector], Env) ->
     Arity = length(SubPatterns),
-    case useful(specialize(Rows, Key, Arity), SubPatterns ++ Vector, Env) of
-        no -> no;
-        {yes, Witnesses} ->
-            {SubWitnesses, RestWitnesses} = lists:split(Arity, Witnesses),
-            {yes, [{con, Key, SubWitnesses} | RestWitnesses]}
-    end;
-useful(Rows, [wild | Vector], Env) ->
-    Keys = lists:usort([Key || [{con, Key, _} | _] <- Rows]),
-    case complete(Keys, Env) of
+    under(Key, Arity, useful(specialize(Rows, Key, Arity), SubPatterns ++ Vector, Env));
+useful(Rows, [wild | _] = Vector, Env) ->
+    %% a wildcard may try every key, so the rows are grouped by key once
+    grouped_useful(grouped(Rows), Vector, Env).
+
+%% useful/3 over rows grouped by their first column, so that the rows of
+%% one key are found without a walk of the others'.
+grouped_useful(Grouped, [{con, Key, SubPatterns} | Vector], Env) ->
+    Arity = length(SubPatterns),
+    under(Key, Arity, useful(key_rows(Grouped, Key, Arity), SubPatterns ++ Vector, Env));
+grouped_useful(#grouped_rows{by_key = ByKey, default = Default} = Grouped, [wild | Vector],
+               Env) ->
+    case complete(lists:sort(maps:keys(ByKey)), Env) of
         {true, AllKeys} ->
-            try_keys(AllKeys, Rows, Vector, Env);
+            try_keys(AllKeys, Grouped, Vector, Env);
         {false, Missing} ->
-            Default = [Rest || [wild | Rest] <- Rows],
             case useful(Default, Vector, Env) of
                 no -> no;
                 {yes, Witnesses} ->
@@ -208,16 +227,22 @@ useful(Rows, [wild | Vector], Env) ->
             end
     end.
 
-try_keys([], _Rows, _Vector, _Env) ->
+try_keys([], _Grouped, _Vector, _Env) ->
     no;
-try_keys([Key | Keys], Rows, Vector, Env) ->
+try_keys([Key | Keys], Grouped, Vector, Env) ->
     Arity = arity(Key, Env),
-    case useful(specialize(Rows, Key, Arity), [wild || _ <- lists:seq(1, Arity)] ++ Vector, Env) of
-        no -> try_keys(Keys, Rows, Vector, Env);
-        {yes, Witnesses} ->
-            {SubWitnesses, RestWitnesses} = lists:split(Arity, Witnesses),
-            {yes, [{con, Key, SubWitnesses} | RestWitnesses]}
+    case useful(key_rows(Grouped, Key, Arity), [wild || _ <- lists:seq(1, Arity)] ++ Vector, Env) of
+        no -> try_keys(Keys, Grouped, Vector, Env);
+        Useful -> under(Key, Arity, Useful)
     end.
+
+%% A witness found for a key's sub-patterns and the columns after them,
+%% with the sub-patterns' put back under the key.
+under(_Key, _Arity, no) ->
+    no;
+under(Key, Arity, {yes, Witnesses}) ->
+    {SubWitnesses, RestWitnesses} = lists:split(Arity, Witnesses),
+    {yes, [{con, Key, SubWitnesses} | RestWitnesses]}.
 
 specialize(Rows, Key, Arity) ->
     lists:append([case Row of
@@ -225,6 +250,21 @@ specialize(Rows, Key, Arity) ->
                       [wild | Rest] -> [[wild || _ <- lists:seq(1, Arity)] ++ Rest];
                       _ -> []
                   end || Row <- Rows]).
+
+grouped(Rows) ->
+    lists:foldl(fun added/2, #grouped_rows{}, Rows).
+
+added([wild | Rest], #grouped_rows{default = Default} = Grouped) ->
+    Grouped#grouped_rows{default = [Rest | Default]};
+added([{con, Key, SubPatterns} | Rest], #grouped_rows{by_key = ByKey} = Grouped) ->
+    Grouped#grouped_rows{by_key = ByKey#{Key => [SubPatterns ++ Rest
+                                                 | maps:get(Key, ByKey, [])]}}.
+
+%% specialize/3 of grouped rows: the rows of the key, and the default rows
+%% with a wildcard for each of its sub-patterns.
+key_rows(#grouped_rows{by_key = ByKey, default = Default}, Key, Arity) ->
+    Wilds = [wild || _ <- lists:seq(1, Arity)],
+    maps:get(Key, ByKey, []) ++ [Wilds ++ Rest || Rest <- Default].
 
 %% Is the set of keys a complete signature? Returns {true, AllKeys} or
 %% {false, MissingKey | any}.
