@@ -104,6 +104,16 @@ The time, 9 s at 10 MB, is three quarters the host's: a process that holds part 
 
 ## The round
 
+K read, at `ca842eca`, what the review's fixes wrote in the report, the guides, the tour, `README.md` and the release's section of `CHANGES.md`, and ran each case it could: ten defects, six matters of clarity, seven sentences read twice, and no example that fails.
+
+**Fixed in the report**, each the review's own sentence:
+- §11.9: a member is written with its own mode until the job sets the file's, so a file whose member's mode keeps its owner from writing it, and a file before a member under it, are refused as an entry, not the job (1, 10, 15). The archive is held as checked and inflated a piece at a time (16). A `lib` the job cannot write into is refused at its lock, and one it cannot read once it holds it (5).
+- §11 and §11.2: `ern build` and `ern doc` name another build's form they cannot read as `ern run` does, shown by a forged form (2). A form records its build as a version, a `+` and a mark of its code, and the refusal writes the running `ern`'s three numbers (3).
+- §11.5: the refusal of an operator without its member is the one with no other help (4); a type's fields are reported past its first error (6); the near-name help points at the measure above (13). The `--libs-dir` refusals stand between §11's of the path and §11.2's of the program (8).
+- §11.4: a constructor without a doc block has an item only where a field has one (9); the doc root made in a sentence of its own. §11.2's ending names the path the job was given, `ern test dir` among them (14). The shell's **Loading and reloading** refuses a form of a module without a source (12). §10's full collection and §12's native code in sentences a reader takes once.
+
+**Dropped.** A cost line of `CHANGES.md` names its function's entry, as 0.14.0's did (7); a field is a name, which §11.5's list holds (7); a job that reads through a linked `lib` follows it as the host does, and only `ern unpack` writes there (10); shell's bare §11.2 is true; the other sentences read twice are right as written.
+
 ## The lists
 
 ### K, cold reader, 0.14.1 review, the report's diff v0.14.0..af46dbfa
