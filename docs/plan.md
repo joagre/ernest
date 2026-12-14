@@ -61,10 +61,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **297. A paste the terminal does not bracket**, built (the log's *A Paste the Terminal Does
   Not Bracket, Edited Once*).
 
-- **298. `Markdown`'s inline text in linear time**: emphasis or a link that opens and never
-  closes is searched again for each opener, so a paragraph of 100 KB takes 17 to 42 s, and a
-  long paragraph is held as lists of its characters, 180 to 560 times its text. Take
-  CommonMark's own delimiter stack, with its openers' bottom, over the text itself.
+- **298. `Markdown`'s inline text in linear time**, built (the log's *`Markdown`'s Inline Text
+  in Linear Time*).
 
 - **299. `ern test` of a directory loads each unit once**: for each tested module, the run
   reads, decodes and loads again every module it reaches, so a tree of 497 modules tests in

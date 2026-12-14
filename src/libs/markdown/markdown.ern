@@ -25,10 +25,10 @@
 /// least.
 ///
 /// **Emphasis, more simply than CommonMark.** A run of `*` or `_` opens
-/// emphasis where a character other than a space or a tab follows it. The
-/// nearest later run of the same number of marks that follows a character other
-/// than a space or a tab closes the emphasis. A run of three or more marks is
-/// text.
+/// emphasis where a character other than a space or a tab follows it. A run
+/// that follows a character other than a space or a tab closes the nearest run
+/// of the same number of marks still open before it. A run of three or more
+/// marks is text.
 ///
 /// **HTML blocks, more simply than CommonMark.** An HTML block begins with a
 /// comment, a declaration, a processing instruction or a CDATA section,
@@ -223,6 +223,50 @@ type alias Gathered = #(List(Block), List(#(Int, Block)))
 // that makes it, a bullet or the delimiter after the number, and the
 // columns up to the item's text.
 type Marker = Marker(start : Option(Int), mark : Char, width : Int)
+
+// What the inline reader has read of a text before it reads emphasis, in
+// the text's order (report Appendix G.2): text, its bytes from an index to
+// an end, a line feed among them read as a space; an inline read whole, a
+// code span, a hard break, an autolink or a link; a run of one or two
+// marks, the byte of its mark, that may open emphasis or close it; and the
+// bracket of a link or an image, from its index to its end, which is text
+// unless a link closes it.
+type Token =
+    Spanned(index : Int, end : Int)
+  | Whole(Inline)
+  | Marks(index : Int, size : Int, mark : Int, opens : Bool, closes : Bool)
+  | Bracket(index : Int, end : Int)
+
+// A bracket the inline reader has opened and not closed: its index, and
+// whether it opens an image.
+type Opening = Opening(index : Int, image : Bool)
+
+// A run of marks open as emphasis is read: its index, its size and the byte
+// of its mark, how many runs are open with it, and the tokens read after
+// the run open below it and before this one, the last first.
+type Frame = Frame(index : Int, size : Int, mark : Int, depth : Int, outer : List(Token))
+
+// What the inline reader holds beside its place in the text: the text's
+// bytes and the end it is read to; the brackets open, the last first; the
+// index after the last link, before which a `[` opens no link; the start
+// of the last backtick run of each size, from where a search passed to the
+// text's end; the parentheses read ahead; and the last title read, by the
+// space before it, with the index after its `)`.
+type Reader =
+    Reader(bytes : Bytes,
+           end : Int,
+           brackets : List(Opening),
+           linked : Int,
+           ticks : Option(Map(Int, Int)),
+           ahead : Ahead,
+           title : Option(#(Int, Option(Int))))
+
+// The parentheses the inline reader reads ahead to end the destinations
+// that begin after a `](`: the index read to, how many parentheses are
+// open there, each destination not yet ended with the depth it began at,
+// the deepest first, and the index each ended at: a space, a line's end, or
+// the `)` that balances.
+type Ahead = Ahead(index : Int, depth : Int, waiting : List(#(Int, Int)), found : Map(Int, Int))
 
 // The font text is set in: roff has one for each of the four.
 type Font = Roman | Bold | Italic | BoldItalic
@@ -988,8 +1032,77 @@ fn fitted(row : TableRow, count : Int) : TableRow =
 // Reading the inlines
 //
 
-fn inlines(text : String) : List(Inline) =
-    merged(scan(stripped(String.toList(text)), []))
+// The ASCII bytes the inline reader names, each by its character. Every
+// mark is one, so the text's bytes cut at a mark are UTF-8.
+let tab = 0x09
+
+let lineFeed = 0x0A
+
+let space = 0x20
+
+let exclamation = 0x21
+
+let doubleQuote = 0x22
+
+let singleQuote = 0x27
+
+let leftParen = 0x28
+
+let rightParen = 0x29
+
+let asterisk = 0x2A
+
+let leftAngle = 0x3C
+
+let rightAngle = 0x3E
+
+let leftBracket = 0x5B
+
+let backslash = 0x5C
+
+let rightBracket = 0x5D
+
+let underscore = 0x5F
+
+let backtick = 0x60
+
+// Report Appendix G.2: the inlines of the text without the spaces and tabs
+// at its ends, read in one pass over its bytes as CommonMark 0.31 reads
+// them, with a stack of brackets and one of runs of marks. A code span, an
+// autolink and a link are read as they close, emphasis once a link's text
+// or the text ends. A search ahead is kept where a later one would read
+// the same bytes again, so that time grows with the text.
+fn inlines(text : String) : List(Inline) = {
+    let bytes = String.toUtf8(text);
+    let first = textBegins(bytes, 0, Bytes.size(bytes));
+    let reader =
+        Reader(=bytes,
+               end = textEnds(bytes, first, Bytes.size(bytes)),
+               brackets = [],
+               linked = 0,
+               ticks = None,
+               ahead = Ahead(index = 0, depth = 0, waiting = [], found = Map.empty),
+               title = None);
+    inlinesFrom(reader, first, first, [])
+}
+
+// The index of the first byte at or after `index` that is no space or tab.
+fn textBegins(bytes : Bytes, index : Int, end : Int) : Int =
+    if index < end && isSpaceOrTabByte(Bytes.get(bytes, index)) then
+        textBegins(bytes, index + 1, end)
+    else
+        index
+
+fn isSpaceOrTabByte(byte : Option(Int)) : Bool =
+    byte == Some(space) || byte == Some(tab)
+
+// The index after the last byte before `end` that is no space or tab, or
+// `first` where there is none.
+fn textEnds(bytes : Bytes, first : Int, end : Int) : Int =
+    if end > first && isSpaceOrTabByte(Bytes.get(bytes, end - 1)) then
+        textEnds(bytes, first, end - 1)
+    else
+        end
 
 // Report Appendix G.2: the characters without the spaces and tabs at their
 // ends, as CommonMark 0.31 strips a paragraph's, so that a line a blank one
@@ -1003,295 +1116,728 @@ fn stripped(chars : List(Char)) : List(Char) = {
 fn strippedText(text : String) : String =
     String.fromList(stripped(String.toList(text)))
 
-// The inlines of the characters, `pending` holding the text read so far,
-// last first.
-fn scan(chars : List(Char), pending : List(Char)) : List(Inline) =
-    match chars {
-        [] ->
-            flushed(pending, [])
-      | '\\' :: '\n' :: rest ->
-            flushed(pending, Break :: scan(rest, []))
-      | '\\' :: char :: rest when isAsciiPunctuation(char) ->
-            scan(rest, char :: pending)
-      | '\n' :: rest -> {
-            let #(spaces, before) = List.splitWhile(pending, fn(char) = char == ' ');
-            if List.size(spaces) >= 2 then
-                flushed(before, Break :: scan(rest, []))
-            else
-                scan(rest, ' ' :: before)
-        }
-      | '`' :: _ -> {
-            let #(ticks, rest) = List.splitWhile(chars, fn(char) = char == '`');
-            match closingTicks(rest, List.size(ticks), []) {
-                Some(#(code, later)) -> flushed(pending, CodeSpan(code) :: scan(later, []))
-              | None -> scan(rest, List.reverse(ticks) <> pending)
-            }
-        }
-      | char :: _ when char == '*' || char == '_' ->
-            emphasis(char, chars, pending)
-      | '!' :: '[' :: rest ->
-            match linked(rest) {
-                Some(#(link, later)) -> flushed(pending, link :: scan(later, []))
-              | None -> scan(rest, '[' :: '!' :: pending)
-            }
-      | '[' :: rest ->
-            match linked(rest) {
-                Some(#(link, later)) -> flushed(pending, link :: scan(later, []))
-              | None -> scan(rest, '[' :: pending)
-            }
-      | '<' :: rest ->
-            match autolink(rest, []) {
-                Some(#(link, later)) -> flushed(pending, link :: scan(later, []))
-              | None -> scan(rest, '<' :: pending)
-            }
-      | char :: rest ->
-            scan(rest, char :: pending)
+fn byteAt(reader : Reader, index : Int) : Option(Int) =
+    if index >= 0 && index < reader.end then Bytes.get(reader.bytes, index) else None
+
+// The inlines of the text from `index`, `tokens` those read before it, the
+// last first, and `pending` the index where the text not yet among them
+// begins.
+fn inlinesFrom(reader : Reader, index : Int, pending : Int, tokens : List(Token)) : List(Inline) = {
+    let next = nextActed(reader.bytes, index, reader.end);
+    match byteAt(reader, next) {
+        Some(byte) -> actedOn(reader, byte, next, pending, tokens)
+      | None -> emphasized(reader.bytes, List.reverse(spanned(pending, next, tokens)))
+    }
+}
+
+// The tokens with the text from `index` to `end` added, where there is any.
+fn spanned(index : Int, end : Int, tokens : List(Token)) : List(Token) =
+    if index < end then Spanned(=index, =end) :: tokens else tokens
+
+// The index of the first byte at or after `index` that the reader acts on,
+// or the end.
+fn nextActed(bytes : Bytes, index : Int, end : Int) : Int =
+    if index >= end then
+        end
+    else match Bytes.get(bytes, index) {
+        Some(byte) when byte == lineFeed
+            || byte == exclamation
+            || byte == asterisk
+            || byte == leftAngle
+            || byte == leftBracket
+            || byte == backslash
+            || byte == rightBracket
+            || byte == underscore
+            || byte == backtick -> index
+      | _ -> nextActed(bytes, index + 1, end)
     }
 
-fn flushed(pending : List(Char), later : List(Inline)) : List(Inline) =
-    if pending == [] then later else Text(String.fromList(List.reverse(pending))) :: later
+fn actedOn(reader : Reader,
+           byte : Int,
+           index : Int,
+           pending : Int,
+           tokens : List(Token)) : List(Inline) =
+    if byte == backslash then
+        backslashed(reader, index, pending, tokens)
+    else if byte == lineFeed then
+        lineEnded(reader, index, pending, tokens)
+    else if byte == backtick then
+        codeSpanned(reader, index, pending, tokens)
+    else if byte == asterisk || byte == underscore then
+        emphasisRun(reader, byte, index, pending, tokens)
+    else if byte == exclamation then
+        imageOpened(reader, index, pending, tokens)
+    else if byte == leftBracket then
+        bracketOpened(reader, Opening(=index, image = false), 1, pending, tokens)
+    else if byte == rightBracket then
+        bracketClosed(reader, index, pending, tokens)
+    else if byte == leftAngle then
+        autolinked(reader, index, pending, tokens)
+    else
+        fault("the inline reader stops only at a byte it acts on")
 
-fn merged(scanned : List(Inline)) : List(Inline) =
-    match scanned {
-        Text(left) :: Text(right) :: rest -> merged(Text(left <> right) :: rest)
-      | inline :: rest -> inline :: merged(rest)
-      | [] -> []
+// A backslash before ASCII punctuation makes it text, which opens and
+// closes nothing, and one before a line's end breaks the line; before any
+// other character it is text.
+fn backslashed(reader : Reader, index : Int, pending : Int, tokens : List(Token)) : List(Inline) =
+    match byteAt(reader, index + 1) {
+        Some(byte) when byte == lineFeed ->
+            inlinesFrom(reader,
+                        index + 2,
+                        index + 2,
+                        Whole(Break) :: spanned(pending, index, tokens))
+      | Some(byte) ->
+            if isAsciiPunctuation(byte) then
+                inlinesFrom(reader, index + 2, index + 1, spanned(pending, index, tokens))
+            else
+                inlinesFrom(reader, index + 1, pending, tokens)
+      | None ->
+            inlinesFrom(reader, index + 1, pending, tokens)
     }
 
 // CommonMark's ASCII punctuation character, the set a backslash escapes,
 // which holds `$`, `+` and other symbols `Char.isPunctuation` does not.
-fn isAsciiPunctuation(char : Char) : Bool =
-    String.contains("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", Char.toString(char))
+fn isAsciiPunctuation(byte : Int) : Bool =
+    (byte >= 0x21 && byte <= 0x2F)
+        || (byte >= 0x3A && byte <= 0x40)
+        || (byte >= 0x5B && byte <= 0x60)
+        || (byte >= 0x7B && byte <= 0x7E)
 
-// A code span closes at a run of exactly as many backticks; a line break
-// in it is a space, and one space at each end is dropped when both are
-// there and the span is not all spaces.
-fn closingTicks(chars : List(Char), size : Int, acc : List(Char)) : Option(#(String, List(Char))) =
-    match chars {
-        [] ->
-            None
-      | '`' :: _ -> {
-            let #(ticks, rest) = List.splitWhile(chars, fn(char) = char == '`');
-            if List.size(ticks) == size then
-                Some(#(spanText(List.reverse(acc)), rest))
-            else
-                closingTicks(rest, size, ticks <> acc)
-        }
-      | '\n' :: rest ->
-            closingTicks(rest, size, ' ' :: acc)
-      | char :: rest ->
-            closingTicks(rest, size, char :: acc)
-    }
+// A line's end is a space, and the spaces before it are dropped; two or
+// more of them make it a hard break. The line feed stays in the text, which
+// is written with a space for it.
+fn lineEnded(reader : Reader, index : Int, pending : Int, tokens : List(Token)) : List(Inline) = {
+    let spaces = spacesBefore(reader.bytes, index, pending, 0);
+    if spaces >= 2 then
+        inlinesFrom(reader,
+                    index + 1,
+                    index + 1,
+                    Whole(Break) :: spanned(pending, index - spaces, tokens))
+    else if spaces == 1 then
+        inlinesFrom(reader, index + 1, index, spanned(pending, index - 1, tokens))
+    else
+        inlinesFrom(reader, index + 1, pending, tokens)
+}
 
-fn spanText(chars : List(Char)) : String =
-    match chars {
-        ' ' :: rest when rest != []
-            && List.last(rest) == Some(' ')
-            && List.any(rest, fn(char) = char != ' ') -> String.fromList(List.dropLast(rest, 1))
-      | _ -> String.fromList(chars)
-    }
+// How many spaces stand before the index, after `pending`.
+fn spacesBefore(bytes : Bytes, index : Int, pending : Int, count : Int) : Int =
+    if index - count > pending && Bytes.get(bytes, index - count - 1) == Some(space) then
+        spacesBefore(bytes, index, pending, count + 1)
+    else
+        count
 
-// Emphasis is one `*` or `_`, strong emphasis two, around text that does
-// not begin or end with a space or a tab; `_` inside a word is text. A run
-// with no closing one, and a run of three or more, is text.
-fn emphasis(mark : Char, chars : List(Char), pending : List(Char)) : List(Inline) = {
-    let #(run, rest) = List.splitWhile(chars, fn(char) = char == mark);
-    let size = List.size(run);
-    // what is read so far is held last first, so its head is the character
-    // before the run
-    let intraword = mark == '_' && startsWord(pending);
-    let opens = match rest {
-        char :: _ -> isEmphasisEdge(char)
-      | [] -> false
-    };
-    if size > 2 || intraword || !opens then
-        scan(rest, run <> pending)
-    else match closingRun(rest, mark, size, []) {
-        Some(#(inner, later)) -> {
-            let text = inlines(String.fromList(inner));
-            let styled = if size == 2 then Strong(text) else Emphasis(text);
-            flushed(pending, styled :: scan(later, []))
-        }
+// A code span opens at a run of backticks and closes at the next run of
+// exactly as many; a run that none closes is text.
+fn codeSpanned(reader : Reader, index : Int, pending : Int, tokens : List(Token)) : List(Inline) = {
+    let open = runEnd(reader.bytes, reader.end, index, backtick);
+    let size = open - index;
+    let #(close, reader) = closingTicks(reader, open, size);
+    match close {
+        Some(end) ->
+            inlinesFrom(reader,
+                        end + size,
+                        end + size,
+                        Whole(CodeSpan(spanText(reader.bytes, open, end)))
+                            :: spanned(pending, index, tokens))
       | None ->
-            scan(rest, run <> pending)
+            inlinesFrom(reader, open, pending, tokens)
     }
 }
 
-// The text up to a run of exactly that many marks that follows a
-// character other than a space or a tab; a code span is passed over whole,
-// so a mark inside it closes nothing.
-fn closingRun(chars : List(Char),
-              mark : Char,
-              size : Int,
-              acc : List(Char)) : Option(#(List(Char), List(Char))) =
-    match chars {
-        [] ->
-            None
-      | '`' :: _ -> {
-            let #(ticks, rest) = List.splitWhile(chars, fn(char) = char == '`');
-            match closingTicks(rest, List.size(ticks), []) {
-                Some(#(_, later)) -> {
-                    let spanned = List.take(chars, List.size(chars) - List.size(later));
-                    closingRun(later, mark, size, List.reverse(spanned) <> acc)
-                }
-              | None ->
-                    closingRun(rest, mark, size, ticks <> acc)
-            }
-        }
-      | char :: _ when char == mark -> {
-            let #(run, rest) = List.splitWhile(chars, fn(next) = next == mark);
-            let afterText = match acc {
-                previous :: _ -> isEmphasisEdge(previous)
-              | [] -> fault("the opening run is followed by a character that is no mark")
-            };
-            let intraword = mark == '_' && startsWord(rest);
-            if List.size(run) == size && afterText && !intraword then
-                Some(#(List.reverse(acc), rest))
-            else
-                closingRun(rest, mark, size, run <> acc)
-        }
-      | char :: rest ->
-            closingRun(rest, mark, size, char :: acc)
+// The index after the run of the byte that stands at the index.
+fn runEnd(bytes : Bytes, end : Int, index : Int, byte : Int) : Int =
+    if index < end && Bytes.get(bytes, index) == Some(byte) then
+        runEnd(bytes, end, index + 1, byte)
+    else
+        index
+
+// The index of the run of exactly `size` backticks that closes a code
+// span opened before `index`. A search that reaches the text's end keeps
+// the last run of each size it passed, so that a later run with none of
+// its size after it is told so at once, as CommonMark 0.31 has it, and the
+// text is searched to its end once.
+fn closingTicks(reader : Reader, index : Int, size : Int) : #(Option(Int), Reader) =
+    if isUnclosed(reader.ticks, index, size) then
+        #(None, reader)
+    else match ticksFrom(reader.bytes, reader.end, index, size, Map.empty) {
+        Right(close) -> #(Some(close), reader)
+      | Left(last) -> #(None, Reader(..reader, ticks = Some(last)))
     }
 
-// Report Appendix G.2: whether the character may stand at emphasis's edge,
-// the first inside its opening run or the last inside its closing one: one
-// other than a space or a tab, a line's end being read as a space.
-fn isEmphasisEdge(char : Char) : Bool =
-    !isSpaceOrTab(char) && char != '\n'
+fn isUnclosed(ticks : Option(Map(Int, Int)), index : Int, size : Int) : Bool =
+    match ticks {
+        Some(last) ->
+            match Map.get(last, size) {
+                Some(start) -> start < index
+              | None -> true
+            }
+      | None ->
+            false
+    }
+
+// The index of the first run of exactly `size` backticks from `index`, or
+// the last run of each size there, `seen` those passed.
+fn ticksFrom(bytes : Bytes,
+             end : Int,
+             index : Int,
+             size : Int,
+             seen : Map(Int, Int)) : Either(Map(Int, Int), Int) =
+    match Bytes.indexOf(Bytes.slice(bytes, index, end), <<backtick>>) {
+        Some(offset) -> {
+            let run = index + offset;
+            let runOver = runEnd(bytes, end, run, backtick);
+            if runOver - run == size then
+                Right(run)
+            else
+                ticksFrom(bytes, end, runOver, size, Map.put(seen, runOver - run, run))
+        }
+      | None ->
+            Left(seen)
+    }
+
+// A code span's line ends are spaces, and one space at each end is dropped
+// where both are there and the span is not all spaces.
+fn spanText(bytes : Bytes, index : Int, end : Int) : String = {
+    let code = feedsAsSpaces(Bytes.slice(bytes, index, end));
+    let size = Bytes.size(code);
+    if size >= 2
+        && Bytes.get(code, 0) == Some(space)
+        && Bytes.get(code, size - 1) == Some(space)
+        && !isSpaces(code, 0) then
+        utf8(Bytes.slice(code, 1, size - 1))
+    else
+        utf8(code)
+}
+
+fn isSpaces(bytes : Bytes, index : Int) : Bool =
+    match Bytes.get(bytes, index) {
+        Some(byte) -> byte == space && isSpaces(bytes, index + 1)
+      | None -> true
+    }
+
+// Report Appendix G.2: a run of one or two `*`s or `_`s opens emphasis
+// before a character other than a space or a tab, a line's end being read
+// as a space, and closes it after one; a `_` opens none after a letter or
+// a digit, and closes none before one. A run of three or more is text.
+fn emphasisRun(reader : Reader,
+               mark : Int,
+               index : Int,
+               pending : Int,
+               tokens : List(Token)) : List(Inline) = {
+    let end = runEnd(reader.bytes, reader.end, index, mark);
+    let size = end - index;
+    let opens =
+        size <= 2
+            && isEmphasisEdge(byteAt(reader, end))
+            && !(mark == underscore && isWordBefore(reader, index));
+    let closes =
+        size <= 2
+            && isEmphasisEdge(byteAt(reader, index - 1))
+            && !(mark == underscore && isWordAt(reader, end));
+    if opens || closes then
+        inlinesFrom(reader,
+                    end,
+                    end,
+                    Marks(=index, =size, =mark, =opens, =closes) :: spanned(pending, index, tokens))
+    else
+        inlinesFrom(reader, end, pending, tokens)
+}
+
+// Whether the byte may stand at emphasis's edge, the first inside its
+// opening run or the last inside its closing one: one other than a space
+// or a tab, a line's end being read as a space.
+fn isEmphasisEdge(byte : Option(Int)) : Bool =
+    match byte {
+        Some(found) -> found != space && found != tab && found != lineFeed
+      | None -> false
+    }
+
+// Whether the character that ends before the index is a letter or a digit,
+// as a word's is: the whole character, from the byte that begins it.
+fn isWordBefore(reader : Reader, index : Int) : Bool =
+    match byteAt(reader, index - 1) {
+        Some(byte) when byte < 0x80 -> isAsciiWord(byte)
+      | Some(_) -> isWordText(Bytes.slice(reader.bytes, leadBefore(reader.bytes, index - 1), index))
+      | None -> false
+    }
+
+// Whether the character that begins at the index is a letter or a digit.
+fn isWordAt(reader : Reader, index : Int) : Bool =
+    match byteAt(reader, index) {
+        Some(byte) when byte < 0x80 ->
+            isAsciiWord(byte)
+      | Some(byte) -> {
+            let size = if byte >= 0xF0 then 4 else if byte >= 0xE0 then 3 else 2;
+            isWordText(Bytes.slice(reader.bytes, index, index + size))
+        }
+      | None ->
+            false
+    }
+
+// The index of the byte that begins the character the index is within: a
+// byte from 0x80 to 0xBF continues one.
+fn leadBefore(bytes : Bytes, index : Int) : Int =
+    match Bytes.get(bytes, index) {
+        Some(byte) when byte >= 0x80 && byte < 0xC0 && index > 0 -> leadBefore(bytes, index - 1)
+      | _ -> index
+    }
+
+fn isAsciiWord(byte : Int) : Bool =
+    (byte >= 0x30 && byte <= 0x39)
+        || (byte >= 0x41 && byte <= 0x5A)
+        || (byte >= 0x61 && byte <= 0x7A)
+
+fn isWordText(bytes : Bytes) : Bool =
+    match Option.map(String.fromUtf8(bytes), String.toList) {
+        Some([char]) -> isWordChar(char)
+      | _ -> fault("a character's bytes, from the byte that begins it, are one character")
+    }
 
 fn isWordChar(char : Char) : Bool =
     Char.isAlpha(char) || Char.isDigit(char)
 
-// Whether the characters begin with a letter or a digit, as a word's do.
-fn startsWord(chars : List(Char)) : Bool =
-    match chars {
-        char :: _ -> isWordChar(char)
-      | [] -> false
+// A `!` before a `[` opens an image, and is text before any other byte.
+fn imageOpened(reader : Reader, index : Int, pending : Int, tokens : List(Token)) : List(Inline) =
+    if byteAt(reader, index + 1) == Some(leftBracket) then
+        bracketOpened(reader, Opening(=index, image = true), 2, pending, tokens)
+    else
+        inlinesFrom(reader, index + 1, pending, tokens)
+
+fn bracketOpened(reader : Reader,
+                 opening : Opening,
+                 size : Int,
+                 pending : Int,
+                 tokens : List(Token)) : List(Inline) = {
+    let end = opening.index + size;
+    inlinesFrom(Reader(..reader, brackets = opening :: reader.brackets),
+                end,
+                end,
+                Bracket(index = opening.index, =end) :: spanned(pending, opening.index, tokens))
+}
+
+// As CommonMark 0.31 reads a link, a `]` closes the last bracket open,
+// which makes a link where `(`, a URL and `)` follow; a bracket that makes
+// none is text. A link holds no link: once one is made, a `[` open before
+// it makes none, and an image's `![` still does.
+fn bracketClosed(reader : Reader, index : Int, pending : Int, tokens : List(Token)) : List(Inline) =
+    match reader.brackets {
+        opening :: rest -> {
+            let reader = Reader(..reader, brackets = rest);
+            let #(found, reader) = if !opening.image && opening.index < reader.linked then
+                #(None, reader)
+            else
+                linkTail(reader, index + 1);
+            match found {
+                Some(#(url, next)) ->
+                    linkMade(reader, opening, url, next, spanned(pending, index, tokens))
+              | None ->
+                    inlinesFrom(reader, index + 1, pending, tokens)
+            }
+        }
+      | [] ->
+            inlinesFrom(reader, index + 1, pending, tokens)
     }
 
-// A link: its text up to the `]` that balances the `[`, then `(`, the
-// URL, an optional title in quotes, and `)`.
-fn linked(chars : List(Char)) : Option(#(Inline, List(Char))) =
-    match bracketed(chars, 0, []) {
-        Some(#(text, '(' :: rest)) ->
-            match url(rest) {
-                Some(#(url, later)) ->
-                    Some(#(Link(text = inlines(String.fromList(text)), =url), later))
+// The link the bracket opens, its text the tokens read after the bracket,
+// without the spaces and tabs at their ends, and their emphasis read with
+// the bracket as its bottom, as CommonMark 0.31 reads it.
+fn linkMade(reader : Reader,
+            opening : Opening,
+            url : String,
+            next : Int,
+            tokens : List(Token)) : List(Inline) = {
+    let #(text, before) = linkText(trimmedEnd(reader.bytes, tokens), opening.index, []);
+    let link = Link(text = emphasized(reader.bytes, trimmedStart(reader.bytes, text)), =url);
+    let linked = if opening.image then reader.linked else next;
+    inlinesFrom(Reader(..reader, =linked), next, next, Whole(link) :: before)
+}
+
+// The tokens after the bracket at the index, in order, and those before
+// it, the last first.
+fn linkText(tokens : List(Token), index : Int, acc : List(Token)) : #(List(Token), List(Token)) =
+    match tokens {
+        Bracket(index = opened) :: before when opened == index -> #(acc, before)
+      | token :: before -> linkText(before, index, token :: acc)
+      | [] -> fault("the bracket a link closes is among the tokens read")
+    }
+
+// The tokens, in order, without the spaces and tabs that begin them.
+fn trimmedStart(bytes : Bytes, tokens : List(Token)) : List(Token) =
+    match tokens {
+        Spanned(=index, =end) :: rest -> {
+            let first = textBegins(bytes, index, end);
+            if first == end then trimmedStart(bytes, rest) else Spanned(index = first, =end) :: rest
+        }
+      | _ ->
+            tokens
+    }
+
+// The tokens, the last first, without the spaces and tabs that end them.
+fn trimmedEnd(bytes : Bytes, tokens : List(Token)) : List(Token) =
+    match tokens {
+        Spanned(=index, =end) :: rest -> {
+            let last = textEnds(bytes, index, end);
+            if last == index then trimmedEnd(bytes, rest) else Spanned(=index, end = last) :: rest
+        }
+      | _ ->
+            tokens
+    }
+
+// The URL of a link whose `]` stands before the index, and the index after
+// its `)`: a `(`, the URL, an optional title, and `)`.
+fn linkTail(reader : Reader, index : Int) : #(Option(#(String, Int)), Reader) =
+    if byteAt(reader, index) != Some(leftParen) then
+        #(None, reader)
+    else if byteAt(reader, index + 1) == Some(leftAngle) then
+        enclosedUrl(reader, index + 2)
+    else
+        destinationUrl(reader, index + 1)
+
+// A URL between `<` and `>`, which may hold spaces, then `)` or a title
+// after a space or a line's end.
+fn enclosedUrl(reader : Reader, index : Int) : #(Option(#(String, Int)), Reader) =
+    match enclosed(reader, index, index, []) {
+        Some(#(close, pieces)) -> {
+            let url = utf8(Bytes.join(pieces, <<>>));
+            match byteAt(reader, close + 1) {
+                Some(byte) when byte == rightParen ->
+                    #(Some(#(url, close + 2)), reader)
+              | Some(byte) when byte == space || byte == lineFeed ->
+                    titledUrl(reader, url, close + 1)
+              | _ ->
+                    #(None, reader)
+            }
+        }
+      | None ->
+            #(None, reader)
+    }
+
+// The index of the `>` that closes a URL in angle brackets, and the URL's
+// bytes: a line's end or a `<` within it makes none, and a backslash
+// escapes the character after it. The search ends at the next `<`, where
+// a later one begins, so each byte is passed once.
+fn enclosed(reader : Reader,
+            index : Int,
+            pending : Int,
+            pieces : List(Bytes)) : Option(#(Int, List(Bytes))) =
+    match byteAt(reader, index) {
+        Some(byte) when byte == rightAngle ->
+            Some(#(index, List.reverse(Bytes.slice(reader.bytes, pending, index) :: pieces)))
+      | Some(byte) when byte == backslash ->
+            match byteAt(reader, index + 1) {
+                Some(next) when next != lineFeed ->
+                    enclosed(reader,
+                             index + 2,
+                             index + 1,
+                             Bytes.slice(reader.bytes, pending, index) :: pieces)
+              | _ ->
+                    enclosed(reader, index + 1, pending, pieces)
+            }
+      | Some(byte) when byte != leftAngle && byte != lineFeed ->
+            enclosed(reader, index + 1, pending, pieces)
+      | _ ->
+            None
+    }
+
+// A URL that runs to a space, a line's end or the `)` that balances, and
+// a title after a space.
+fn destinationUrl(reader : Reader, index : Int) : #(Option(#(String, Int)), Reader) = {
+    let #(close, ahead) = destinationEnd(reader, index);
+    let reader = Reader(..reader, =ahead);
+    match close {
+        Some(end) -> {
+            let url = utf8(Bytes.slice(reader.bytes, index, end));
+            if byteAt(reader, end) == Some(rightParen) then
+                #(Some(#(url, end + 1)), reader)
+            else
+                titledUrl(reader, url, end)
+        }
+      | None ->
+            #(None, reader)
+    }
+}
+
+fn titledUrl(reader : Reader, url : String, gap : Int) : #(Option(#(String, Int)), Reader) = {
+    let #(next, reader) = titled(reader, gap);
+    #(Option.map(next, fn(index) = #(url, index)), reader)
+}
+
+// Where a destination that begins at `start`, after a `](`, ends. The
+// parentheses are read ahead once: each destination that begins after a
+// `](` they pass waits at its depth, and ends at the first space or line's
+// end, or at the `)` that closes its depth. A `]` is read in order, so a
+// destination at or past where they stopped begins them afresh.
+fn destinationEnd(reader : Reader, start : Int) : #(Option(Int), Ahead) =
+    if start >= reader.ahead.index then
+        aheadTo(reader.bytes,
+                reader.end,
+                Ahead(index = start, depth = 0, waiting = [#(0, start)], found = Map.empty),
+                start)
+    else
+        aheadTo(reader.bytes, reader.end, reader.ahead, start)
+
+fn aheadTo(bytes : Bytes, end : Int, ahead : Ahead, start : Int) : #(Option(Int), Ahead) =
+    match Map.get(ahead.found, start) {
+        Some(close) ->
+            #(Some(close), Ahead(..ahead, found = Map.remove(ahead.found, start)))
+      | None ->
+            if ahead.index >= end then
+                #(None, ahead)
+            else
+                aheadTo(bytes, end, stepped(bytes, ahead), start)
+    }
+
+// The parentheses read one byte further.
+fn stepped(bytes : Bytes, ahead : Ahead) : Ahead = {
+    let index = ahead.index;
+    match Bytes.get(bytes, index) {
+        Some(byte) when byte == leftParen -> {
+            let depth = ahead.depth + 1;
+            let waiting = if Bytes.get(bytes, index - 1) == Some(rightBracket) then
+                #(depth, index + 1) :: ahead.waiting
+            else
+                ahead.waiting;
+            Ahead(..ahead, index = index + 1, =depth, =waiting)
+        }
+      | Some(byte) when byte == rightParen -> {
+            let #(ended, waiting) =
+                List.splitWhile(ahead.waiting, fn(#(depth, _)) = depth == ahead.depth);
+            Ahead(index = index + 1,
+                  depth = ahead.depth - 1,
+                  =waiting,
+                  found = endsFound(ahead.found, ended, index))
+        }
+      | Some(byte) when byte == space || byte == lineFeed ->
+            Ahead(..ahead,
+                  index = index + 1,
+                  waiting = [],
+                  found = endsFound(ahead.found, ahead.waiting, index))
+      | _ ->
+            Ahead(..ahead, index = index + 1)
+    }
+}
+
+fn endsFound(found : Map(Int, Int), ended : List(#(Int, Int)), index : Int) : Map(Int, Int) =
+    List.foldLeft(ended, found, fn(acc, #(_, start)) = Map.put(acc, start, index))
+
+// The index after the `)` of a link whose title follows the space or the
+// line's end at `gap`. Destinations that end at one gap share its title,
+// which is read once.
+fn titled(reader : Reader, gap : Int) : #(Option(Int), Reader) =
+    match reader.title {
+        Some(#(read, next)) when read == gap ->
+            #(next, reader)
+      | _ -> {
+            let next = titleEnd(reader, gap + 1);
+            #(next, Reader(..reader, title = Some(#(gap, next))))
+        }
+    }
+
+// A title is read past and not kept: spaces and line ends, then `)`, or a
+// title between `"`s or `'`s, spaces and `)`.
+fn titleEnd(reader : Reader, index : Int) : Option(Int) = {
+    let first = skipped(reader, index, fn(byte) = byte == space || byte == lineFeed);
+    match byteAt(reader, first) {
+        Some(byte) when byte == rightParen ->
+            Some(first + 1)
+      | Some(quote) when quote == doubleQuote || quote == singleQuote ->
+            match Bytes.indexOf(Bytes.slice(reader.bytes, first + 1, reader.end), <<quote>>) {
+                Some(offset) -> {
+                    let last = skipped(reader, first + offset + 2, fn(byte) = byte == space);
+                    if byteAt(reader, last) == Some(rightParen) then Some(last + 1) else None
+                }
               | None ->
                     None
             }
       | _ ->
             None
     }
-
-fn bracketed(chars : List(Char),
-             depth : Int,
-             acc : List(Char)) : Option(#(List(Char), List(Char))) =
-    match chars {
-        [] ->
-            None
-      | '\\' :: char :: rest ->
-            bracketed(rest, depth, char :: '\\' :: acc)
-      | ']' :: rest ->
-            if depth == 0 then
-                Some(#(List.reverse(acc), rest))
-            else
-                bracketed(rest, depth - 1, ']' :: acc)
-      | '[' :: rest ->
-            bracketed(rest, depth + 1, '[' :: acc)
-      | char :: rest ->
-            bracketed(rest, depth, char :: acc)
-    }
-
-// The URL between `<` and `>`, which may hold spaces, or else one that
-// runs to a space or to the `)` that balances; a title after a space is
-// read past and not kept.
-fn url(chars : List(Char)) : Option(#(String, List(Char))) =
-    match chars {
-        '<' :: inside ->
-            match enclosed(inside, []) {
-                Some(#(found, ')' :: later)) ->
-                    Some(#(found, later))
-              | Some(#(found, char :: later)) when char == ' ' || char == '\n' ->
-                    Option.map(titled(later), fn(rest) = #(found, rest))
-              | _ ->
-                    None
-            }
-      | _ ->
-            destination(chars, 0, [])
-    }
-
-// A URL in angle brackets runs to the `>` that closes it, a line
-// ending or a `<` within it making none, and a backslash escaping the
-// character after it.
-fn enclosed(chars : List(Char), acc : List(Char)) : Option(#(String, List(Char))) =
-    match chars {
-        '>' :: rest -> Some(#(String.fromList(List.reverse(acc)), rest))
-      | '\\' :: char :: rest when char != '\n' -> enclosed(rest, char :: acc)
-      | char :: rest when char != '<' && char != '\n' -> enclosed(rest, char :: acc)
-      | _ -> None
-    }
-
-fn destination(chars : List(Char), depth : Int, acc : List(Char)) : Option(#(String, List(Char))) =
-    match chars {
-        [] ->
-            None
-      | ')' :: rest ->
-            if depth == 0 then
-                Some(#(String.fromList(List.reverse(acc)), rest))
-            else
-                destination(rest, depth - 1, ')' :: acc)
-      | '(' :: rest ->
-            destination(rest, depth + 1, '(' :: acc)
-      | char :: rest when char == ' ' || char == '\n' ->
-            match titled(rest) {
-                Some(later) -> Some(#(String.fromList(List.reverse(acc)), later))
-              | None -> None
-            }
-      | char :: rest ->
-            destination(rest, depth, char :: acc)
-    }
-
-fn titled(chars : List(Char)) : Option(List(Char)) = {
-    let #(_, rest) = List.splitWhile(chars, fn(char) = char == ' ' || char == '\n');
-    match rest {
-        ')' :: later ->
-            Some(later)
-      | quote :: more when quote == '"' || quote == '\'' -> {
-            let #(_, tail) = List.splitWhile(more, fn(char) = char != quote);
-            match tail {
-                _ :: later -> {
-                    let #(_, closing) = List.splitWhile(later, fn(char) = char == ' ');
-                    match closing {
-                        ')' :: beyond -> Some(beyond)
-                      | _ -> None
-                    }
-                }
-              | [] ->
-                    None
-            }
-        }
-      | _ ->
-            None
-    }
 }
 
-// An autolink: `<`, a scheme and `:` or an email address with `@`, and `>`,
-// with no space inside.
-fn autolink(chars : List(Char), acc : List(Char)) : Option(#(Inline, List(Char))) =
-    match chars {
-        '>' :: rest -> {
-            let url = String.fromList(List.reverse(acc));
+// The index of the first byte at or after `index` that fails the test, or
+// the end.
+fn skipped(reader : Reader, index : Int, test : (Int) -> Bool) : Int =
+    match byteAt(reader, index) {
+        Some(byte) -> if test(byte) then skipped(reader, index + 1, test) else index
+      | None -> index
+    }
+
+// An autolink: `<`, a scheme and `:` or an email address with `@`, and
+// `>`, with no space inside.
+fn autolinked(reader : Reader, index : Int, pending : Int, tokens : List(Token)) : List(Inline) =
+    match autolinkEnd(reader, index + 1) {
+        Some(close) -> {
+            let url = utf8(Bytes.slice(reader.bytes, index + 1, close));
             if String.contains(url, ":") || String.contains(url, "@") then
-                Some(#(Link(text = [Text(url)], =url), rest))
+                inlinesFrom(reader,
+                            close + 1,
+                            close + 1,
+                            Whole(Link(text = [Text(url)], =url))
+                                :: spanned(pending, index, tokens))
             else
-                None
+                inlinesFrom(reader, index + 1, pending, tokens)
         }
-      | char :: rest when char != ' ' && char != '<' && char != '\n' ->
-            autolink(rest, char :: acc)
+      | None ->
+            inlinesFrom(reader, index + 1, pending, tokens)
+    }
+
+// The index of the `>` that closes an autolink. The search ends at the
+// next `<`, where a later one begins, so each byte is passed once.
+fn autolinkEnd(reader : Reader, index : Int) : Option(Int) =
+    match byteAt(reader, index) {
+        Some(byte) when byte == rightAngle ->
+            Some(index)
+      | Some(byte) when byte != space && byte != leftAngle && byte != lineFeed ->
+            autolinkEnd(reader, index + 1)
       | _ ->
             None
+    }
+
+// Report Appendix G.2: emphasis read over the tokens, in order, as
+// CommonMark 0.31 processes emphasis, by a simpler rule: a run that may
+// close closes the nearest run still open before it of the same mark and
+// size, and the runs open between them are text; one that closes none
+// stays open where it may open. A run that closes none marks the depth at
+// or below which a run of its mark and size is not looked for again,
+// CommonMark's openers bottom, so that a run open is passed over once.
+fn emphasized(bytes : Bytes, tokens : List(Token)) : List(Inline) =
+    emphasisRead(bytes, tokens, [], [], Map.empty)
+
+// `read` the tokens after the run open on top of `frames`, or from the
+// first where none is, the last first, and `bottoms` the depth for each
+// mark and size at or below which no run of them is looked for.
+fn emphasisRead(bytes : Bytes,
+                tokens : List(Token),
+                read : List(Token),
+                frames : List(Frame),
+                bottoms : Map(#(Int, Int), Int)) : List(Inline) =
+    match tokens {
+        Marks(=index, =size, =mark, =opens, =closes) :: rest -> {
+            let bottom = Option.withDefault(Map.get(bottoms, #(mark, size)), 0);
+            let found = if closes then openRun(frames, mark, size, bottom, []) else None;
+            match found {
+                Some(#(above, frame, below)) -> {
+                    let inner = inlinesOf(bytes, collapsed(above, read), [], []);
+                    let styled = if size == 2 then Strong(inner) else Emphasis(inner);
+                    let height = frame.depth - 1;
+                    emphasisRead(bytes,
+                                 rest,
+                                 Whole(styled) :: frame.outer,
+                                 below,
+                                 Map.map(bottoms, fn(_, depth) = Int.min(depth, height)))
+                }
+              | None -> {
+                    let height = heightOf(frames);
+                    let bottoms = if closes then
+                        Map.put(bottoms, #(mark, size), height)
+                    else
+                        bottoms;
+                    if opens then
+                        emphasisRead(bytes,
+                                     rest,
+                                     [],
+                                     Frame(=index, =size, =mark, depth = height + 1, outer = read)
+                                         :: frames,
+                                     bottoms)
+                    else
+                        emphasisRead(bytes,
+                                     rest,
+                                     Spanned(=index, end = index + size) :: read,
+                                     frames,
+                                     bottoms)
+                }
+            }
+        }
+      | token :: rest ->
+            emphasisRead(bytes, rest, token :: read, frames, bottoms)
+      | [] ->
+            inlinesOf(bytes, collapsed(List.reverse(frames), read), [], [])
+    }
+
+// The run open of the mark and size nearest the top of the frames and
+// above the bottom: the frames above it, the lowest first, the run's
+// frame, and those below it.
+fn openRun(frames : List(Frame),
+           mark : Int,
+           size : Int,
+           bottom : Int,
+           above : List(Frame)) : Option(#(List(Frame), Frame, List(Frame))) =
+    match frames {
+        frame :: below when frame.depth > bottom ->
+            if frame.mark == mark && frame.size == size then
+                Some(#(above, frame, below))
+            else
+                openRun(below, mark, size, bottom, frame :: above)
+      | _ ->
+            None
+    }
+
+fn heightOf(frames : List(Frame)) : Int =
+    match frames {
+        frame :: _ -> frame.depth
+      | [] -> 0
+    }
+
+// The tokens read within the frames, the lowest first, each frame's run
+// text, then `read`, the last first.
+fn collapsed(frames : List(Frame), read : List(Token)) : List(Token) =
+    read
+        <> List.foldLeft(frames,
+                         [],
+                         fn(acc, frame) =
+                             Spanned(index = frame.index, end = frame.index + frame.size)
+                                 :: frame.outer <> acc)
+
+// The inlines of the tokens, the last first, the text of tokens side by
+// side joined into one, `pieces` the ranges of the text after them.
+fn inlinesOf(bytes : Bytes,
+             tokens : List(Token),
+             pieces : List(#(Int, Int)),
+             acc : List(Inline)) : List(Inline) =
+    match tokens {
+        Whole(inline) :: rest ->
+            inlinesOf(bytes, rest, [], inline :: textAdded(bytes, pieces, acc))
+      | Spanned(=index, =end) :: rest ->
+            inlinesOf(bytes, rest, pieceAdded(index, end, pieces), acc)
+      | Marks(=index, =size) :: rest ->
+            inlinesOf(bytes, rest, pieceAdded(index, index + size, pieces), acc)
+      | Bracket(=index, =end) :: rest ->
+            inlinesOf(bytes, rest, pieceAdded(index, end, pieces), acc)
+      | [] ->
+            textAdded(bytes, pieces, acc)
+    }
+
+// The ranges with the one from `index` to `end` before them, one range
+// where it meets the first.
+fn pieceAdded(index : Int, end : Int, pieces : List(#(Int, Int))) : List(#(Int, Int)) =
+    match pieces {
+        #(next, last) :: rest when next == end -> #(index, last) :: rest
+      | _ -> #(index, end) :: pieces
+    }
+
+// The text of the ranges before the inlines, where there are any. A text of
+// one range is a slice of the text's bytes, and no copy.
+fn textAdded(bytes : Bytes, pieces : List(#(Int, Int)), acc : List(Inline)) : List(Inline) =
+    match pieces {
+        [#(index, end)] ->
+            Text(utf8(feedsAsSpaces(Bytes.slice(bytes, index, end)))) :: acc
+      | [] ->
+            acc
+      | _ -> {
+            let joined =
+                Bytes.join(List.map(pieces, fn(#(index, end)) = Bytes.slice(bytes, index, end)),
+                           <<>>);
+            Text(utf8(feedsAsSpaces(joined))) :: acc
+        }
+    }
+
+fn feedsAsSpaces(bytes : Bytes) : Bytes =
+    Bytes.replace(bytes, <<lineFeed>>, <<space>>)
+
+fn utf8(bytes : Bytes) : String =
+    match String.fromUtf8(bytes) {
+        Some(text) -> text
+      | None -> fault("the text's bytes cut at an ASCII byte are UTF-8")
     }
 
 //
@@ -2228,6 +2774,87 @@ let links =
 let notALink =
     Test.Case(name = "brackets with no URL after them are text",
               run = fn() = inlinesAre("[a] and [b][ref]", [Text("[a] and [b][ref]")]))
+
+// report Appendix G.2: a closing run closes the nearest run of as many
+// marks still open before it, so a note in emphasis holds the emphasis of a
+// title inside it
+let nearestRun =
+    Test.Case(name = "a closing run closes the nearest run open before it",
+              run = fn() =
+                  Test.equal(List.map(["2*3 is *six*", "*Superseded (§8.7; *The Reasons, Kept*).*"],
+                                      parse),
+                             [[Paragraph([Text("2*3 is "), Emphasis([Text("six")])])],
+                              [Paragraph([Emphasis([Text("Superseded (§8.7; "),
+                                                    Emphasis([Text("The Reasons, Kept")]),
+                                                    Text(").")])])]]))
+
+// report Appendix G.2: the runs open between a closing run and the run it
+// closes are text, and close nothing after it
+let runsBetween =
+    Test.Case(name = "the runs open between two that close each other are text",
+              run = fn() =
+                  Test.equal(List.map(["*a **b* c**", "*a _b* c_"], parse),
+                             [[Paragraph([Emphasis([Text("a **b")]), Text(" c**")])],
+                              [Paragraph([Emphasis([Text("a _b")]), Text(" c_")])]]))
+
+// report Appendix G.2: a mark a backslash escapes is text, and opens and
+// closes nothing, as CommonMark 0.31 has it
+let escapedMark =
+    Test.Case(name = "an escaped mark closes nothing",
+              run = fn() = inlinesAre("*a\\*", [Text("*a*")]))
+
+// report Appendix G.2: an autolink, a code span and a link's text bind
+// before emphasis, as CommonMark 0.31 has it, so a mark inside one closes
+// nothing outside it, and the emphasis inside a link's text is its own
+let bindingFirst =
+    Test.Case(name = "a mark in an autolink, a code span or a link's text closes nothing outside",
+              run = fn() =
+                  Test.equal(List.map(["*<http://x*y>", "*a `b*` c", "*[a*](u)", "[*a*](u)"],
+                                      parse),
+                             [[Paragraph([Text("*"),
+                                          Link(text = [Text("http://x*y")], url = "http://x*y")])],
+                              [Paragraph([Text("*a "), CodeSpan("b*"), Text(" c")])],
+                              [Paragraph([Text("*"), Link(text = [Text("a*")], url = "u")])],
+                              [Paragraph([Link(text = [Emphasis([Text("a")])], url = "u")])]]))
+
+// report Appendix G.2: a link holds no link, and an image may, as CommonMark
+// 0.31 reads them
+let noLinkInALink =
+    Test.Case(name = "a link holds no link, and an image holds one",
+              run = fn() =
+                  Test.equal(List.map(["[[a](u)](v)", "![[a](u)](v)"], parse),
+                             [[Paragraph([Text("["),
+                                          Link(text = [Text("a")], url = "u"),
+                                          Text("](v)")])],
+                              [Paragraph([Link(text = [Link(text = [Text("a")], url = "u")],
+                                               url = "v")])]]))
+
+// report Appendix G.2: a `_` after or before a letter that takes several
+// bytes is inside a word as after or before an ASCII one
+let intrawordAccented =
+    Test.Case(name = "an underscore beside an accented letter is inside a word",
+              run = fn() =
+                  inlinesAre("caf\u{e9}_x_ and _\u{e9}t\u{e9}_",
+                             [Text("caf\u{e9}_x_ and "), Emphasis([Text("\u{e9}t\u{e9}")])]))
+
+// report Appendix G.2: runs of marks, brackets, destinations and backticks
+// that nothing closes are text, however many there are. A regression test:
+// each was searched to the text's end again, and a paragraph of 100 KB of
+// them took half a minute; src/toolchain/builder/test/ern_page_tests.erl
+// holds the time
+let unclosedAtLength =
+    Test.Case(name = "a long text of marks that nothing closes is text", run = fn() = {
+        let texts =
+            List.map(["*a ", "_a ", "**a ", "*a _a ", "[a ", "![a ", "[a](", "[a](b", "\\``a"],
+                     fn(unit) = String.repeat(unit, 1000))
+                <> [String.repeat("[", 1000) <> "a" <> String.repeat("]", 1000),
+                    String.join(List.map(List.range(1, 60), fn(size) = String.repeat("`", size)),
+                                "a")];
+        Test.equal(List.map(texts, parse),
+                   List.map(texts,
+                            fn(text) =
+                                [Paragraph([Text(String.replace(String.trim(text), "\\`", "`"))])]))
+    })
 
 // report Appendix G.2
 let lineEndings =

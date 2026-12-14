@@ -14,6 +14,8 @@ What changed:
 
 ### The library
 
+- `Markdown.parse` reading a paragraph's inlines in one pass over its bytes, where it searched to the paragraph's end again from each run of marks, bracket and backtick run that nothing closed: 100 KB of emphasis marks that nothing closes takes 40 ms, where it took 44 s: Appendix G.2.
+- `Markdown.parse` closing emphasis at the nearest run of as many marks still open, where it closed the first, so a stray mark no longer takes the emphasis after it; and reading an escaped mark as text, a code span, an autolink and a link's text before emphasis, and no link inside a link, as CommonMark 0.31 has them: Appendix G.2.
 - A child joining a `Supervisor` group at a cost that does not grow with the children already in it, where each join was checked against every child and placed by a walk from the oldest: 32,000 children joining one `OneForOne` group, then stopped with it, take 0.72 s, where they took 12.6 s: Appendix E.22.
 
 ### The guides

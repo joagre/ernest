@@ -298,6 +298,78 @@ list_reductions(Count) ->
            end, <<"main">>, ern_helpers:quiet()),
     ern_waits:wait(reductions).
 
+%% report Appendix G.2, §10: `Markdown.parse` reads a paragraph's inlines
+%% in one pass over its bytes, so that its work grows with the text and not
+%% with its square: four times at four times the text. Each shape is read
+%% at 2,000 bytes and at 8,000, and the host's count of the reductions of
+%% the parse grows under eight times. A regression test, seen to fail
+%% without the mend: each run of marks, bracket and backtick run that
+%% nothing closed, and each `](` whose destination did not end, was searched
+%% to the text's end, and a link's text found was read a second time; the
+%% work grew 13 to 16 times, and 7.9 for backtick runs of growing size.
+inlines_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      Shapes = inline_shapes(),
+                      Small = parse_reductions([Shape(2000) || {_, Shape} <- Shapes]),
+                      Large = parse_reductions([Shape(8000) || {_, Shape} <- Shapes]),
+                      Over = [{Name, One, Four}
+                              || {{Name, _}, One, Four} <- lists:zip3(Shapes, Small, Large),
+                                 Four >= 8 * One],
+                      ?assertEqual([], Over)
+                  end}.
+
+%% Each shape the inline reader once read in time that grew with the
+%% square of its text, as a paragraph of about Size bytes: runs of marks
+%% that open emphasis nothing closes, brackets and images that open no
+%% link, brackets nested, destinations that do not end, links nested in a
+%% link's text, and backtick runs that nothing closes, of one size after a
+%% backslash and of growing sizes.
+inline_shapes() ->
+    Repeated = fun(Unit) -> fun(Size) -> binary:copy(Unit, Size div byte_size(Unit)) end end,
+    [{marks, Repeated(<<"*a ">>)},
+     {underscores, Repeated(<<"_a ">>)},
+     {strong_marks, Repeated(<<"**a ">>)},
+     {alternating_marks, Repeated(<<"*a _a ">>)},
+     {brackets, Repeated(<<"[a ">>)},
+     {images, Repeated(<<"![a ">>)},
+     {nested_brackets,
+      fun(Size) -> iolist_to_binary([binary:copy(<<"[">>, Size div 2), "a",
+                                     binary:copy(<<"]">>, Size div 2)]) end},
+     {open_destinations, Repeated(<<"[a](">>)},
+     {destinations, Repeated(<<"[a](b">>)},
+     {nested_links,
+      fun(Size) -> iolist_to_binary([binary:copy(<<"[">>, Size div 5), "a",
+                                     binary:copy(<<"](u)">>, Size div 5)]) end},
+     {escaped_ticks, Repeated(<<"\\``a">>)},
+     {growing_ticks, fun(Size) -> growing_ticks(1, Size, []) end}].
+
+%% Runs of backticks of sizes 1, 2, 3 and on, an `a` after each, to about
+%% Size bytes.
+growing_ticks(Run, Size, Acc) when Size =< Run ->
+    iolist_to_binary(lists:reverse(Acc));
+growing_ticks(Run, Size, Acc) ->
+    growing_ticks(Run + 1, Size - Run - 1, [[binary:copy(<<"`">>, Run), "a"] | Acc]).
+
+%% The reductions of `Markdown.parse` over each text, each read as one
+%% paragraph, in a run's process as list_reductions/1 counts them, which a
+%% text of each kind of inline makes the first calls in.
+parse_reductions(Texts) ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {Parse, 1} = ern_code:function('ern@markdown', ['Markdown', parse]),
+               First = <<"*a* **b** `c` [d](e \"f\") ![g](<h>) <i:j>">>,
+               [{'Paragraph', _}] = apply('ern@markdown', Parse, [First]),
+               Self ! {reductions, [paragraph_reductions(Parse, Text) || Text <- Texts]}
+           end, <<"main">>, ern_helpers:quiet()),
+    ern_waits:wait(reductions).
+
+paragraph_reductions(Parse, Text) ->
+    {reductions, Before} = erlang:process_info(self(), reductions),
+    [{'Paragraph', _}] = apply('ern@markdown', Parse, [Text]),
+    {reductions, After} = erlang:process_info(self(), reductions),
+    After - Before.
+
 %% report Appendix G.2, §10: `Markdown.parse` and `Markdown.located` hold, as
 %% they read, what they have read for their answer and the lines still to
 %% read, and let a line go once its block is read. Each reads 2,000
@@ -309,30 +381,47 @@ list_reductions(Count) ->
 %% block, held the lines after every block until the text ended and
 %% gathered both answers, 1.7 times its own.
 parse_holds_what_it_reads_test_() ->
-    {timeout, 60, fun() ->
-                      Over = [{Function, Held, Words} || Function <- [parse, located],
-                                                         {Held, Words} <- [held(Function)],
-                                                         Held > Words * 5 div 4],
-                      ?assertEqual([], Over)
-                  end}.
-
-%% The most words `Markdown.Function` holds at a collection, its stack among
-%% them, and its answer's words, as it reads 2,000 sections in a process
-%% whose every collection is a full one (`fullsweep_after` 0), so that each
-%% counts all the process holds, which the host's trace of its collections
-%% reads. A run's process makes the calls that load the units first (report
-%% §11.2), as list_reductions/1 has it, and is the trace's receiver.
-held(Function) ->
-    Self = self(),
     Section = <<"## Section\n\nA paragraph with *emphasis*, **strong** words, `code` and a\n"
                 "[link](https://example.org/), which runs over a second line.\n\n"
                 "- one item\n- another item with `code`\n- the last item\n\n"
                 "```ernest\nlet x = 1\n```\n\n">>,
-    Text = binary:copy(Section, 2000),
+    {timeout, 60, fun() ->
+                      Over = [{Function, Held, Words} || Function <- [parse, located],
+                                                         {Held, Words} <- [held(Function, Section)],
+                                                         Held > Words * 5 div 4],
+                      ?assertEqual([], Over)
+                  end}.
+
+%% report Appendix G.2, §10: `Markdown.parse` reads a paragraph's inlines
+%% from the paragraph's bytes, and holds as it reads them its answer and
+%% what it has read for it, which is under half its answer's words. It
+%% reads one paragraph of 2,000 pieces, each with emphasis, strong
+%% emphasis, a code span and a link, and the bound is twice the answer's
+%% words. A regression test, seen to fail without the mend: the reader held
+%% the paragraph as lists of its characters, and copies of them, near three
+%% times its answer here.
+paragraph_held_test_() ->
+    Piece = <<"A paragraph with *emphasis*, **strong** words, `code` and a\n"
+              "[link](https://example.org/), which runs over a second line.\n">>,
+    {timeout, 60, fun() ->
+                      {Held, Words} = held(parse, Piece),
+                      ?assert(Held < 2 * Words)
+                  end}.
+
+%% The most words `Markdown.Function` holds at a collection, its stack among
+%% them, and its answer's words, as it reads 2,000 copies of Piece in a
+%% process whose every collection is a full one (`fullsweep_after` 0), so
+%% that each counts all the process holds, which the host's trace of its
+%% collections reads. A run's process makes the calls that load the units
+%% first, reading one copy (report §11.2), as list_reductions/1 has it, and
+%% is the trace's receiver.
+held(Function, Piece) ->
+    Self = self(),
+    Text = binary:copy(Piece, 2000),
     ok = ern_rt:run_main(
            fun() ->
                {Name, 1} = ern_code:function('ern@markdown', ['Markdown', Function]),
-               _ = apply('ern@markdown', Name, [Section]),
+               _ = apply('ern@markdown', Name, [Piece]),
                Main = self(),
                Reader = spawn_opt(fun() ->
                                           receive read -> ok end,
