@@ -42,9 +42,10 @@ Release, 0.14.1, Planned*). Each item is a cost of Ernest's own that W's run aft
 measured, judged against the host's best way of doing the same work, and each fix has a
 regression test that fails without it, as `memory_checks.md`'s *A job's peak against its
 input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than the Host*).
-The six that a first user or a far end meets come first. W's lists and the probes that
-measured them are kept by the session. Item 312, the projects' pages on the site, joins
-them, since it changes no listing (the log's *The Packages' Pages on the Site*).
+W's lists and the probes that measured them are kept by the session. Item 312, the projects'
+pages on the site, joins them, since it changes no listing (the log's *The Packages' Pages on
+the Site*), and so does item 313, a cost of the same kind that item 308's build found (the
+log's *The Shell's `:load` Reads Each Module Once, Planned*).
 
 - **293. The standard library read once a job**, built (the log's *The Standard Library Read
   Once a Job*).
@@ -109,15 +110,13 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
   reports of 0.14.1's review on a process that holds part of a large binary join them.
   Nothing is written around any of them.
 
-- **313. The shell's `:load` reads each module once**: found by item 308's build. The
-  shell's `:load` of a module that reaches 1,562 others takes 20.5 s, and one that reaches
-  422 takes 5.7 s, about 13 ms a module, where a build of 2,002 modules that compiles none
-  takes 4.25 s. Over the 422, the load decoded 2,137 interface chunks and 844 canonical
-  chunks, each walked byte by byte for its atoms (`ern_chunk:term/1`), prepared code for
-  loading 956 times, lexed 883 sources from 422 reads, and hashed the standard library's
-  27 interfaces once a module (`ern_build:stdlib_hash/0`). To decide with the user, the
-  session's recommendation: take it into this milestone, each read once a module and the
-  hash once a job, the cut measured by the build.
+- **313. The shell's `:load` reads each module once**: the shell's `:load` of a module that
+  reaches 1,562 others takes 20.5 s, about 13 ms a module, where a build of 2,002 modules
+  that compiles none takes 4.25 s. Over 422 modules it decoded 2,137 interface chunks and 844
+  canonical chunks, each walked byte by byte for its atoms (`ern_chunk:term/1`), prepared code
+  for loading 956 times, lexed 883 sources from 422 reads, and hashed the standard library's
+  27 interfaces once a module (`ern_build:stdlib_hash/0`). Read each once a module and the
+  hash once a job (the log's *The Shell's `:load` Reads Each Module Once, Planned*).
 
 - **312. The projects' pages on the site**: no page of ernest-lang.org holds the manual
   pages of ernest-epx, ernest-http, ernest-httpd or ernest-matrix, which their doc comments
