@@ -26,8 +26,17 @@ entry that decided it; how it came to be is the log's.
 a patch, and then 0.15.0. The tag is `v0.14.0` at `840454e7`, published on GitHub with its
 archive (the log's *Ernest 0.14.0*). Milestone 0.14.0 is done: the applications are
 released on 0.14.0, ernest-lang.org runs ernest-httpd 0.5.0 on it, and the release is
-announced (the log's *Milestone 0.14.0 Is Done*). Milestone 0.14.1 is next, and then
-Milestone 0.15.0. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date
+announced (the log's *Milestone 0.14.0 Is Done*). Milestone 0.14.1 is built and reviewed,
+and then comes Milestone 0.15.0.
+
+Ernest 0.14.1 is tagged and not pushed: `v0.14.1` at `b48d71ef`, signed, its archive
+written and tried, and `VERSION` names 0.15.0 (the log's *The Review of 0.14.1* and *Ernest
+0.14.1 Tagged*). The push of `main` and the tag, the release on GitHub with the archive, its
+checksum and `CHANGES.md`'s section as its notes, and the About text wait for the user's
+word. Once it is published, each of the tracker's 20 open issues this milestone answers, 73
+to 76, 78 to 82 and 84 to 94, is closed with a comment that names the release and its
+section; 77 waits for item 276. The milestone's items then leave the plan, `history.md` gains
+the review's row and the release's, and `docs/findings.md` is removed. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date
 (the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of

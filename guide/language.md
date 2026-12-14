@@ -129,7 +129,7 @@ The program starts `main` in a process, the *entry process*. A function that rec
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > 1 + 2
 3 : Int
 > let xs = [3, 1, 2]
@@ -238,7 +238,7 @@ A raw string, between backticks, is taken exactly as written, with no escapes an
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let number = `\d+(\.\d+)?`
 number : String
 > number
@@ -257,7 +257,7 @@ At the prompt, as in a block, `let` binds a name:
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let x = 5
 x : Int
 > let y = x + 1
@@ -330,7 +330,7 @@ For constructors that carry several things, name each field. Ernest uses `:` for
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > type Person = Person(name : String, age : Int)
 type Person
 > let alice = Person(name = "Alice", age = 30)
@@ -383,7 +383,7 @@ The fields may be given in any order, and are evaluated in the order written; a 
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let xs = 1 :: [2, 3]
 xs : List(Int)
 > match xs { [] -> "empty" | head :: _ -> "first is \{head}" }
@@ -491,7 +491,7 @@ To compare a value with a variable already bound, use a guard, `when` and a cond
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let x = 3
 x : Int
 > match 3 { n when n == x -> "same as x" | _ -> "different" }
@@ -504,7 +504,7 @@ A `let` and a parameter need an *irrefutable* pattern, one that cannot fail to m
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let #(x, y) = #(3, 4)
 x : Int
 y : Int
@@ -555,7 +555,7 @@ At the prompt, the inputs that follow a `let p <- e` stand for the rest of its b
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let n <- String.toInt("42")
 n : Int
 > let m <- String.toInt("forty-two")
@@ -570,7 +570,7 @@ A block is an `Option` chain or an `Either` chain, never both. `List.tryMap(xs, 
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > "abc" |> String.toList |> List.reverse |> String.fromList
 "cba" : String
 ```
@@ -602,7 +602,7 @@ Sections 2 to 5 build one program, a word counter, a stage in each. The first st
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let text = "the cat and the hat"
 text : String
 > let words = String.words(text)
@@ -660,7 +660,7 @@ A lambda, `fn(x) = ...`, is a function written where it is used, with no name of
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let increment = fn(x) = x + 1
 increment : (Int) -> Int
 > increment(5)
@@ -714,7 +714,7 @@ Without a source that fixes the type, `value + value` is a type error, and `(val
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > { let pair = fn(x) = #(x, x); #(pair(1), pair("a")) }
 #(#(1, 1), #("a", "a")) : #(#(Int, Int), #(String, String))
 > { let one = List.take; #(one([1, 2], 1), one(["a"], 1)) }
@@ -733,7 +733,7 @@ A top-level `let` that is not polymorphic, and a `let` at the prompt, must have 
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let xs = []
 input 1:1:1: the type of xs is not determined by this input; it is List(a)
 1 | let xs = []
@@ -800,7 +800,7 @@ A list is sorted in descending order by reversing a sort, `List.reverse(List.sor
 ```console
 $ ern build words.ern
 $ ern shell words.erc
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > Words.count("the cat and the hat")
 Map.fromList([#("and", 1), #("cat", 1), #("hat", 1), #("the", 2)]) : Map(String, Int)
 > Words.top(Words.count("the cat and the hat"), 2)
@@ -864,7 +864,7 @@ Where nothing fixes it by the end of that definition, or of the input at the pro
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let worker = spawn(fn() = Unit)
 worker : Address(Never)
 ```
@@ -955,7 +955,7 @@ fn rest() : Unit receiving e =
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > :type Address.call
 Address.call : (Address(m), (Reply(a)) -> m, Int) -> Option(a)
 ```
@@ -1245,7 +1245,7 @@ export fn tally(counts : Counts) : Unit receiving TallyMsg =
 ```console
 $ ern build words.ern
 $ ern shell words.erc
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > let tally = spawn(fn() = Words.tally(Map.empty))
 tally : Address(Words.TallyMsg)
 > send(tally, Words.Add(Words.count("the cat and the hat")))
@@ -1344,7 +1344,7 @@ A monitor tells a process when another ends:
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > :type monitor
 monitor : (Process, (Down) -> m) -> Unit receiving m
 > :type monitorRestarts
@@ -1410,7 +1410,7 @@ One process may end another:
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > :type kill
 kill : (Process) -> Unit
 ```
@@ -1435,7 +1435,7 @@ A process has one mailbox, and that mailbox has one type. The process may still 
 
 ```console
 $ ern shell
-Ernest 0.14.1, session 1. :help for help.
+Ernest 0.15.0, session 1. :help for help.
 > :type adapted
 adapted : (Address(b), (a) -> b) -> Address(a)
 ```
