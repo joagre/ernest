@@ -428,6 +428,29 @@ check_reductions(Text, Answer) ->
              end,
     After - Before.
 
+%% report §5.4: a block is checked in time that grows with the names its
+%% statements use and not with their square: of a function whose body is
+%% a block of a `let` and a chain of `+` of what it binds, of 2,000
+%% operands and of 8,000, the words the host allocates checking it are
+%% under eight times as many at four times the operands. A regression
+%% test: the uses free in a statement, which the check that a local fn is
+%% used after the lets it references reads, were gathered by copying those
+%% before each, so the work grew about N times.
+block_chain_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      One = block_chain_allocated(2000),
+                      Four = block_chain_allocated(8000),
+                      ?assert(Four < 8 * One)
+                  end}.
+
+%% The words allocated checking a function whose body is a block of a
+%% `let` and a chain of `+` of what it binds, of Count operands after the
+%% first.
+block_chain_allocated(Count) ->
+    Text = ["fn f(x : Int) : Int = {\n    let y = x;\n    y",
+            lists:duplicate(Count, "\n        + y"), "\n}\n"],
+    ern_helpers:allocated(fun() -> {ok, _, _, _} = check(Text) end).
+
 %% report §5.9, §6.3: a guard is read neither for redundancy nor for
 %% coverage: a clause whose guard is the literal `false` builds, in `match`
 %% and in `receive`, as one whose guard is `true`, `!true` or a name bound

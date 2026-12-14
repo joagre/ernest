@@ -564,14 +564,19 @@ close([Head | Tail], Linking) ->
 close(Term, _) ->
     Term.
 
-open_references({'$own', QualifiedName}) ->
-    [QualifiedName];
-open_references(Term) when is_tuple(Term) ->
-    open_references(tuple_to_list(Term));
-open_references(Terms) when is_list(Terms) ->
-    lists:usort(lists:append([open_references(Part) || Part <- Terms]));
-open_references(_) ->
-    [].
+open_references(Form) ->
+    lists:usort(open_references(Form, [])).
+
+%% The references a term makes to its own module's definitions, before
+%% Acc, so that a long chain's are gathered once.
+open_references({'$own', QualifiedName}, Acc) ->
+    [QualifiedName | Acc];
+open_references(Term, Acc) when is_tuple(Term) ->
+    open_references(tuple_to_list(Term), Acc);
+open_references(Terms, Acc) when is_list(Terms) ->
+    lists:foldl(fun open_references/2, Acc, Terms);
+open_references(_, Acc) ->
+    Acc.
 
 %% Report §8.7, Appendix H: each lambda and local function of a definition's
 %% form with its identity, its definition's hash and its position, counted
@@ -581,20 +586,23 @@ lambdas(Hash, Form) ->
     [{{Hash, Position}, Function} || {Position, Function} <- lists:enumerate(functions(Form))].
 
 functions({function, _, Scheme, Params, Body}) ->
-    within([Scheme, Params, Body]);
+    within([Scheme, Params, Body], []);
 functions(Form) ->
-    within(Form).
+    within(Form, []).
 
-within({function, _, Params, _} = Function) when is_list(Params) ->
-    [Function | within(tuple_to_list(Function))];
-within({lambda, Params, _, _} = Lambda) when is_list(Params) ->
-    [Lambda | within(tuple_to_list(Lambda))];
-within(Term) when is_tuple(Term) ->
-    within(tuple_to_list(Term));
-within(Terms) when is_list(Terms) ->
-    lists:append([within(Part) || Part <- Terms]);
-within(_) ->
-    [].
+%% The lambdas and local functions of a term, in the order the walk meets
+%% them, before Acc, those of the terms after it, so that a long chain's
+%% are gathered once.
+within({function, _, Params, _} = Function, Acc) when is_list(Params) ->
+    [Function | within(tuple_to_list(Function), Acc)];
+within({lambda, Params, _, _} = Lambda, Acc) when is_list(Params) ->
+    [Lambda | within(tuple_to_list(Lambda), Acc)];
+within(Term, Acc) when is_tuple(Term) ->
+    within(tuple_to_list(Term), Acc);
+within(Terms, Acc) when is_list(Terms) ->
+    lists:foldr(fun within/2, Acc, Terms);
+within(_, Acc) ->
+    Acc.
 
 %%
 %% Reaches, report §8.7 and §11.1
@@ -725,19 +733,21 @@ scheme_arity({scheme, _, {arrow, Params, _, _}, Requirement}) ->
 %% `{binding, QualifiedName, Hash}`; each once, in order.
 -spec references([term()]) -> [{hash, binary()} | {binding, [atom()], binary()}].
 references(Forms) ->
-    lists:usort(referenced(Forms)).
+    lists:usort(referenced(Forms, [])).
 
-referenced({hash, Hash} = Reference) when is_binary(Hash), byte_size(Hash) =:= 32 ->
-    [Reference];
-referenced({binding, QualifiedName, Hash} = Reference)
+%% What a term references by hash, before Acc, so that a long chain's are
+%% gathered once.
+referenced({hash, Hash} = Reference, Acc) when is_binary(Hash), byte_size(Hash) =:= 32 ->
+    [Reference | Acc];
+referenced({binding, QualifiedName, Hash} = Reference, Acc)
   when is_list(QualifiedName), is_binary(Hash), byte_size(Hash) =:= 32 ->
-    [Reference];
-referenced(Term) when is_tuple(Term) ->
-    referenced(tuple_to_list(Term));
-referenced(Terms) when is_list(Terms) ->
-    lists:append([referenced(Part) || Part <- Terms]);
-referenced(_) ->
-    [].
+    [Reference | Acc];
+referenced(Term, Acc) when is_tuple(Term) ->
+    referenced(tuple_to_list(Term), Acc);
+referenced(Terms, Acc) when is_list(Terms) ->
+    lists:foldl(fun referenced/2, Acc, Terms);
+referenced(_, Acc) ->
+    Acc.
 
 %% Report §12.7, Appendix H: the forms a code frame's bytes hold, where the
 %% bytes are those a definition alone that Hashes names is hashed as, or

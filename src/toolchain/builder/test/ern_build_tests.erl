@@ -100,3 +100,26 @@ most_held(Builder, Most) ->
             ?assertEqual(0, Status),
             Most
     end.
+
+%% report §11.1: the modules a module's source names are found in time
+%% that grows with the source and not with its square: a function whose
+%% body is a chain of `+` of its parameter, of 2,000 operands and of
+%% 8,000, names no module, and at four times the operands the words the
+%% host allocates finding so are under eight times as many. A regression
+%% test: each node's references were joined by copying those of the nodes
+%% before it, so the work grew about N times.
+references_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      One = naming_allocated(2000),
+                      Four = naming_allocated(8000),
+                      ?assert(Four < 8 * One)
+                  end}.
+
+%% The words allocated finding the modules a function names whose body is
+%% a chain of `+` of its parameter, of Count operands after the first.
+naming_allocated(Count) ->
+    {ok, Declarations} = ern_parser:parse_string(["fn f(x : Int) : Int =\n    x",
+                                                  lists:duplicate(Count, "\n        + x"),
+                                                  "\n"]),
+    Named = ern_build:compiled_dependencies(ern_build:load_path_of([])),
+    ern_helpers:allocated(fun() -> ?assertEqual([], Named(['M'], Declarations)) end).

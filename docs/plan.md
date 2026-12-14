@@ -95,10 +95,8 @@ log's *The Shell's `:load` Reads Each Module Once, Planned*).
 - **308. A module's examples checked against one environment**, built (the log's *Every
   Example Checked Against One Environment, Built*).
 
-- **309. A chain of one operator in linear time**: a long chain of `<>`, `|>` or `+` is walked
-  again at each level in the formatter (`start/1`), the emitter (`binary_append/2`) and the
-  build (`references_in/1`), so 32,000 operands of `<>` format in 29 s. Find a chain's
-  operands once.
+- **309. A chain of one operator in linear time**, built (the log's *A Chain of One Operator in
+  Linear Time*).
 
 - **310. The host's costs, written down**: a line of `known_issues.md` and a report in
   `otp_bugs.md`'s queue for each cost W showed with OTP alone. `string:lowercase/1`,

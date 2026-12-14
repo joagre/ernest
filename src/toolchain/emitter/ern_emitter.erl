@@ -1252,7 +1252,7 @@ expr_form({'receive', Written, After}, Source, Context) ->
     %% checker that delivered it (§8.4)
     {Clauses, {Reads, Context1}} = lists:mapfoldl(fun read_before/2, {[], Context}, Written),
     {Bindings, Receive, Context2} = receive_form(Source, Clauses, After, Context1),
-    {with_bindings(Reads ++ Bindings, Receive), Context2}.
+    {with_bindings(lists:reverse(Reads, Bindings), Receive), Context2}.
 
 %% Report §5.1: in `x |> e`, x is evaluated before a callee that is
 %% evaluated at all, and the other arguments after it.
@@ -1287,6 +1287,12 @@ operator(_, Operator, Left, Right, Supply, Context) ->
     {Applied, Context2} = member_applied(Supply, Operands, Context1),
     {ordered(Operator, Applied), Context2}.
 
+%% Report §9.6: `<>` on String or Bytes, and a chain of it, one binary of
+%% the chain's operands (appended/3).
+plain_operator(_Source, '<>', Left, Right, {tcon, [Name], []}, Context)
+  when Name =:= 'String'; Name =:= 'Bytes' ->
+    {Forms, Context1} = exprs(appended(Left, [Right], Context), Context),
+    {binary_append(Forms), Context1};
 plain_operator(Source, Operator, Left, Right, Type, Context) ->
     {[LeftForm, RightForm], Context1} = exprs([Left, Right], Context),
     case Type of
@@ -1308,14 +1314,14 @@ matched(ScrutineeForm, Written, Context) ->
             read_first(ScrutineeForm, Reads, Clauses, Context1)
     end.
 
-%% A match whose sizes read top-level lets, its scrutinee bound to a
-%% variable before the reads.
+%% A match whose sizes read top-level lets, Reads holding the reads last
+%% first: its scrutinee bound to a variable before the reads.
 read_first(ScrutineeForm, Reads, Clauses, Context) ->
     {[ScrutineeName], Context1} = fresh_variables(1, "Scrutinee", Context),
     Scrutinee = erl_syntax:variable(ScrutineeName),
     Evaluated = erl_syntax:match_expr(Scrutinee, ScrutineeForm),
     {Form, Context2} = match_clauses(Scrutinee, Clauses, Context1),
-    {with_bindings([Evaluated | Reads], Form), Context2}.
+    {with_bindings([Evaluated | lists:reverse(Reads)], Form), Context2}.
 
 %% A receive of Clauses with its `after`, if any: the bindings before it,
 %% and the receive. Appendix E.21: the host's wait holds no line, and gives
@@ -1402,7 +1408,8 @@ exprs(Exprs, Context) ->
 
 %% Report §6.3, §5.11: each top-level `let` a receive clause's guard or its
 %% pattern's sizes name, read into a fresh variable that names it in its
-%% place.
+%% place, the reads gathered last first, so that a long guard's are
+%% gathered once.
 read_before(Clause, Acc) ->
     {Clause1, Acc1} = read_sizes(Clause, Acc),
     read_guard(Clause1, Acc1).
@@ -1458,7 +1465,7 @@ read_top_node({var, Reference, _}, Expr, {Reads, Context})
     {Form, Context1} = expr(Expr, Context),
     {[ReadName], Context2} = fresh_variables(1, "Read", Context1),
     {{var, {read, ReadName}, []},
-     {Reads ++ [erl_syntax:match_expr(erl_syntax:variable(ReadName), Form)], Context2}};
+     {[erl_syntax:match_expr(erl_syntax:variable(ReadName), Form) | Reads], Context2}};
 read_top_node(Node, _, Acc) ->
     {Node, Acc}.
 
@@ -2202,8 +2209,8 @@ binop('/', {tcon, ['Int'], []}, Left, Right, _) ->
     erl_syntax:infix_expr(Left, erl_syntax:operator('div'), Right);
 binop('%', {tcon, ['Int'], []}, Left, Right, _) ->
     erl_syntax:infix_expr(Left, erl_syntax:operator('rem'), Right);
-binop('<>', {tcon, ['String'], []}, Left, Right, _) -> binary_append(Left, Right);
-binop('<>', {tcon, ['Bytes'], []}, Left, Right, _) -> binary_append(Left, Right);
+binop('<>', {tcon, ['String'], []}, Left, Right, _) -> binary_append([Left, Right]);
+binop('<>', {tcon, ['Bytes'], []}, Left, Right, _) -> binary_append([Left, Right]);
 %% Report §9.6: `<>` on `List`, of any element type, is the runtime's own
 %% operation, the host's `++`
 binop('<>', {tcon, ['List'], _}, Left, Right, _) ->
@@ -2308,8 +2315,24 @@ ordered(Operator, Compared) ->
 
 %% <<A/binary, B/binary>>, with a string literal as a plain segment and an
 %% inner append flattened, so "a" <> f(x) <> "b" is one binary.
-binary_append(Left, Right) ->
-    erl_syntax:binary(segments(Left) ++ segments(Right)).
+binary_append(Forms) ->
+    erl_syntax:binary(lists:append([segments(Form) || Form <- Forms])).
+
+%% Report §5.1, §9.6: the operands of a chain of `<>` on String or Bytes,
+%% which groups to the left, gathered from its last operand back to its
+%% first, Acc, and evaluated left to right as one binary: an inner append's
+%% fields are its operands', so the chain is walked once.
+appended(Expr, Acc, Context) ->
+    case sourced(Expr) of
+        {_, {operator, '<>', Left, Right, {runtime, Type}}} ->
+            case checked_type(Type, Context) of
+                {tcon, [Name], []} when Name =:= 'String'; Name =:= 'Bytes' ->
+                    appended(Left, [Right | Acc], Context);
+                _ -> [Expr | Acc]
+            end;
+        _ ->
+            [Expr | Acc]
+    end.
 
 segments(Form) ->
     case erl_syntax:type(Form) of

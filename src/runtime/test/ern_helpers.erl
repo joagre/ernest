@@ -5,16 +5,16 @@
 %% forged; the messages of one tag a process's mailbox holds; a run's fault
 %% reports, sent the test and taken; the side of an Either; the options of
 %% a run whose standard output is let go; a child of a supervisor's group
-%% beside a sibling that faults; what EUnit has captured; an I/O
-%% server that keeps what it is given; a process of another node; a node's
-%% certificate forged; a document's fenced blocks, with the record of
-%% those a test checks; and an installation of Ernest made in a moment, with
-%% its installation's package.
+%% beside a sibling that faults; what EUnit has captured; the words a call
+%% allocates; an I/O server that keeps what it is given; a process of
+%% another node; a node's certificate forged; a document's fenced blocks,
+%% with the record of those a test checks; and an installation of Ernest
+%% made in a moment, with its installation's package.
 -module(ern_helpers).
 
 -export([run_dir/0, tmp/1, tmp/2, write/3, bound/1, loaded/2, unloaded/1, forge/2, taken/1,
          reporter/0, reported/0, side/1, quiet/0, quiet/1, silent/0, supervised/1,
-         captured_output/0,
+         captured_output/0, allocated/1, applied/1,
          device/0, device_bytes/1, far_process/0, forged_certificate/2, record_checked/3,
          blocks/1, record_of/1, installation/2]).
 
@@ -168,6 +168,30 @@ supervised(Child) ->
 captured_output() ->
     group_leader() ! {get_output, self()},
     receive {output, Output} -> unicode:characters_to_binary(Output) end.
+
+%% The words of heap the calling process allocates while Fun runs, by the
+%% host's count of a call's memory. A walk that copies what it has
+%% gathered at each step shows its square here, where its count of
+%% reductions hides it: the host charges a list's copy one reduction for
+%% about every sixteen of its cells.
+-spec allocated(fun(() -> term())) -> non_neg_integer().
+allocated(Fun) ->
+    Applied = {?MODULE, applied, 1},
+    1 = erlang:trace_pattern(Applied, true, [call_memory]),
+    1 = erlang:trace(self(), true, [call]),
+    try
+        _ = ?MODULE:applied(Fun),
+        {call_memory, [{_, 1, Words}]} = erlang:trace_info(Applied, call_memory),
+        Words
+    after
+        erlang:trace(self(), false, [call]),
+        erlang:trace_pattern(Applied, false, [call_memory])
+    end.
+
+%% What Fun answers, the call allocated/1 counts.
+-spec applied(fun(() -> T)) -> T.
+applied(Fun) ->
+    Fun().
 
 %% An I/O server that keeps what it is given, for a job's error device;
 %% device_bytes/1 ends it.

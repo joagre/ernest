@@ -679,6 +679,49 @@ lambda_identity_test() ->
                  [Identity || {Identity, _} <- ern_canonical:lambdas(OtherHash, OtherForm)]),
     ?assertNotEqual(Hash, OtherHash).
 
+%% report §8.7, Appendix H: a module's definitions are grouped, and a
+%% form's lambdas and what it references by hash found, in time that grows
+%% with the forms and not with their square: of a module of Count
+%% functions and one whose body is a chain of `+` of a call of each and of
+%% a lambda called, of 1,000 and of 4,000, the words the host allocates
+%% making the module's canonical form, finding the chain's lambdas and
+%% gathering what its form references are each under eight times as many
+%% at four times the functions. A regression test: each walk joined what a
+%% node's parts gave by copying what those before it had, so the work grew
+%% about N times.
+walks_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      Over = [{Walk, One, Four}
+                              || {{Walk, One}, {Walk, Four}}
+                                     <- lists:zip(walks_allocated(1000), walks_allocated(4000)),
+                                 Four >= 8 * One],
+                      ?assertEqual([], Over)
+                  end}.
+
+%% The words allocated making the canonical module of Count functions and
+%% a chain of a call of each and a lambda called, finding the chain's
+%% lambdas, and gathering what its form references by hash.
+walks_allocated(Count) ->
+    Indexes = [integer_to_list(Index) || Index <- lists:seq(1, Count)],
+    Text = [[["fn g", Index, "(n : Int) : Int =\n    n\n\n"] || Index <- Indexes],
+            "fn f(n : Int) : Int =\n    0",
+            [["\n        + g", Index, "(n)\n        + (fn(x : Int) : Int = x)(n)"]
+             || Index <- Indexes], "\n"],
+    {ok, Declarations} = ern_parser:parse_string(Text),
+    {ok, Typed, _, Env} = ern_typecheck:check(['T'], Declarations, []),
+    Module = ern_helpers:allocated(fun() -> ern_canonical:module(['T'], Typed, Env, false) end),
+    #{definitions := Definitions} = ern_canonical:module(['T'], Typed, Env, false),
+    #definition{hash = Hash, form = Form} = named(Definitions, f),
+    Lambdas = ern_helpers:allocated(fun() ->
+                                        ?assertEqual(Count,
+                                                     length(ern_canonical:lambdas(Hash, Form)))
+                                    end),
+    References = ern_helpers:allocated(fun() ->
+                                           ?assertEqual(Count,
+                                                        length(ern_canonical:references([Form])))
+                                       end),
+    [{module, Module}, {lambdas, Lambdas}, {references, References}].
+
 %% report §8.7, Appendix H: a definition of the standard library or the
 %% prelude is referenced by its qualified name
 standard_library_by_name_test() ->

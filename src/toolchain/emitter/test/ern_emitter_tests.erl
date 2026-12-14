@@ -292,6 +292,84 @@ host_appends_in_place() ->
     {ok, _, Beam} = compile:noenv_forms(ern_compile:forms(['M'], Typed, Env), [return_errors]),
     appends_in_place(Beam) =/= [].
 
+%% report §9.6, §5.1: a chain of `<>` on String, the runtime's own
+%% operation, is emitted as one binary of its operands in order, in time
+%% that grows with them and not with their square: of a function whose
+%% body is a chain of `<>` of strings, of 2,000 operands and of 8,000, the
+%% words the host allocates emitting it are under eight times as many at
+%% four times the operands. A regression test: each `<>` copied the fields
+%% its left operand's binary had gathered, so the work grew about N times.
+appends_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      One = append_allocated(2000),
+                      Four = append_allocated(8000),
+                      ?assert(Four < 8 * One)
+                  end}.
+
+%% The words the emitter allocates for a function whose body is a chain of
+%% `<>` of its parameter and Count strings, its unit made before.
+append_allocated(Count) ->
+    Text = ["fn f(x : String) : String =\n    x",
+            [["\n        <> \"", integer_to_list(Index), "\""] || Index <- lists:seq(1, Count)],
+            "\n"],
+    {ok, Typed, _, Env} = ern_typecheck:check_string(['M'], Text),
+    Canonical = ern_canonical:module(['M'], Typed, Env, false),
+    Unit = ern_compile:unit(['M'], Typed, Env, Canonical, #{}),
+    ern_helpers:allocated(fun() -> ern_emitter:unit(Unit) end).
+
+%% report §11.1, Appendix H: the references a module's forms make, which
+%% its link and its recompile read, are gathered in time that grows with
+%% the forms and not with their square: of a function whose body is a
+%% chain of `+` of integers, each `+` naming `Int`, of 2,000 operands and
+%% of 8,000, the words the host allocates gathering them are under eight
+%% times as many at four times the operands. A regression test: each
+%% node's references were joined by copying those of the nodes before it,
+%% so the work grew about N times.
+form_references_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      One = references_allocated(2000),
+                      Four = references_allocated(8000),
+                      ?assert(Four < 8 * One)
+                  end}.
+
+%% The words allocated gathering the references of a function whose body
+%% is a chain of `+` of its parameter and Count integers, its forms made
+%% before.
+references_allocated(Count) ->
+    Text = ["fn f(n : Int) : Int =\n    n",
+            [["\n        + ", integer_to_list(Index)] || Index <- lists:seq(1, Count)], "\n"],
+    {ok, Typed, _, Env} = ern_typecheck:check_string(['M'], Text),
+    #{definitions := Definitions} = ern_canonical:module(['M'], Typed, Env, false),
+    Forms = [Form || #definition{form = Form} <- Definitions],
+    ern_helpers:allocated(fun() ->
+                              ?assertEqual([{named, ['Int']}], ern_compile:references(Forms))
+                          end).
+
+%% report §6.3: the top-level lets a receive guard names are read before
+%% the receive in time that grows with the guard and not with its square:
+%% of a function whose receive guard is a chain of `&&` of comparisons with
+%% a top-level let, of 2,000 operands and of 8,000, the words the host
+%% allocates emitting it are under eight times as many at four times the
+%% operands. A regression test: each read was added after a copy of those
+%% before it, so the work grew about N times.
+guard_reads_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      One = guard_reads_allocated(2000),
+                      Four = guard_reads_allocated(8000),
+                      ?assert(Four < 8 * One)
+                  end}.
+
+%% The words the emitter allocates for a function whose receive guard is a
+%% chain of `&&` of Count comparisons with a top-level let after the
+%% first, its unit made before.
+guard_reads_allocated(Count) ->
+    Text = ["let limit : Int = 3\n\nfn first() : Int receiving Int =\n"
+            "    receive { k when k > limit", lists:duplicate(Count, " && k > limit"), " -> k }\n"],
+    {ok, Typed, _, Env} = ern_typecheck:check_string(['M'], Text),
+    Canonical = ern_canonical:module(['M'], Typed, Env, false),
+    Unit = ern_compile:unit(['M'], Typed, Env, Canonical, #{}),
+    ern_helpers:allocated(fun() -> ern_emitter:unit(Unit) end).
+
 %% report §8.6, Appendix E.0 rule 1: a function the standard library is
 %% given runs as Ernest code, not as foreign code, so that a deadlock in it
 %% is found, the host's frames of the library's primitive beneath it.

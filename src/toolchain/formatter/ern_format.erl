@@ -282,20 +282,13 @@ is_closing(Symbol) -> lists:member(Symbol, [')', ']', '}', '>>']).
 %% The code token the cursor stands at.
 next_token(#cursor{index = Index}, Code) -> element(Index, Code#code.tokens).
 
-%% Where a node's first token is: a call, an operator and a selection
-%% begin with what they apply to, or with their own parenthesis where they
-%% stand in one, which their span then begins at (report §11.5).
-start(#e_call{pipe = true, args = [Piped | _]} = Node) -> min(own_start(Node), start(Piped));
-start(#e_call{callee = Callee} = Node) -> min(own_start(Node), start(Callee));
-start(#e_binop{left = Left} = Node) -> min(own_start(Node), start(Left));
-start(#e_selection{expr = Expr} = Node) -> min(own_start(Node), start(Expr));
-start(Node) -> own_start(Node).
-
-own_start(Node) ->
+%% Where a node's first token is, where its span begins: a call, an
+%% operator and a selection span from what they apply to, or from their own
+%% parenthesis where they stand in one (report §11.5), so that a long chain
+%% finds each operand's first token without walking down to it.
+first_index(Node, Code) ->
     {Line, Column, _} = ern_ast:span(Node),
-    {Line, Column}.
-
-first_index(Node, Code) -> maps:get(start(Node), Code#code.starts).
+    maps:get({Line, Column}, Code#code.starts).
 
 last_index(Node, Code) ->
     {_, _, End} = ern_ast:span(Node),
@@ -694,19 +687,21 @@ bracketed(Call, Callee, Code) ->
         andalso ern_lexer:symbol(element(Next, Code#code.tokens)) =:= '('.
 
 %% A chain of one operator, written as one: `a <> b <> c` breaks before
-%% every `<>` or none. `::` groups to the right, every other to the left.
+%% every `<>` or none. `::` groups to the right, every other to the left,
+%% whose chain is gathered from its last operand back to its first.
 operands(#e_binop{operator = '::', left = Left, right = Right}, Code) ->
     [Left | right_chain(Right, Code)];
 operands(#e_binop{operator = Operator, left = Left, right = Right}, Code) ->
-    left_chain(Left, Operator, Code) ++ [{Operator, Right}].
+    left_chain(Left, Operator, Code, [{Operator, Right}]).
 
-left_chain(#e_binop{operator = Operator, left = Left, right = Right} = Node, Operator, Code) ->
+left_chain(#e_binop{operator = Operator, left = Left, right = Right} = Node, Operator, Code,
+           Acc) ->
     case is_parenthesized(Node, Code) of
-        false -> left_chain(Left, Operator, Code) ++ [{Operator, Right}];
-        true -> [Node]
+        false -> left_chain(Left, Operator, Code, [{Operator, Right} | Acc]);
+        true -> [Node | Acc]
     end;
-left_chain(Node, _, _) ->
-    [Node].
+left_chain(Node, _, _, Acc) ->
+    [Node | Acc].
 
 right_chain(#e_binop{operator = '::', left = Left, right = Right} = Node, Code) ->
     case is_parenthesized(Node, Code) of

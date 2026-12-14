@@ -570,7 +570,7 @@ is_own({foreign, QualifiedName, _}, #{form_names := Names}) -> is_map_key(Qualif
 %% calls, each once.
 -spec references([term()]) -> [term()].
 references(Forms) ->
-    lists:usort(references_in(Forms) ++ appended_in(Forms)).
+    lists:usort(references_in(Forms, appended_in(Forms, []))).
 
 %% Report §8.7: a reference by name to a function or a binding of the
 %% standard library or the prelude, linked as the build links it, from an
@@ -581,39 +581,41 @@ references(Forms) ->
 named(Reference, Env) ->
     linked(Reference, #{}, #scope{env = Env}).
 
-%% Every reference to a declaration a term makes (Appendix H).
-references_in({hash, Hash} = Reference) when is_binary(Hash), byte_size(Hash) =:= 32 ->
-    [Reference];
-references_in({binding, QualifiedName, Hash} = Reference)
+%% Every reference to a declaration a term makes (Appendix H), before Acc,
+%% those of the terms after it, so that a long chain's are gathered once.
+references_in({hash, Hash} = Reference, Acc) when is_binary(Hash), byte_size(Hash) =:= 32 ->
+    [Reference | Acc];
+references_in({binding, QualifiedName, Hash} = Reference, Acc)
   when is_list(QualifiedName), is_binary(Hash) ->
-    [Reference];
-references_in({named, QualifiedName} = Reference) when is_list(QualifiedName) ->
+    [Reference | Acc];
+references_in({named, QualifiedName} = Reference, Acc) when is_list(QualifiedName) ->
     case lists:all(fun is_atom/1, QualifiedName) of
-        true -> [Reference];
-        false -> references_in(QualifiedName)
+        true -> [Reference | Acc];
+        false -> references_in(QualifiedName, Acc)
     end;
-references_in({foreign, QualifiedName, Scheme} = Reference) when is_list(QualifiedName) ->
-    [Reference | references_in(Scheme)];
-references_in(Term) when is_tuple(Term) ->
-    references_in(tuple_to_list(Term));
-references_in(Terms) when is_list(Terms) ->
-    lists:append([references_in(Term) || Term <- Terms]);
-references_in(_) ->
-    [].
+references_in({foreign, QualifiedName, Scheme} = Reference, Acc) when is_list(QualifiedName) ->
+    [Reference | references_in(Scheme, Acc)];
+references_in(Term, Acc) when is_tuple(Term) ->
+    references_in(tuple_to_list(Term), Acc);
+references_in(Terms, Acc) when is_list(Terms) ->
+    lists:foldr(fun references_in/2, Acc, Terms);
+references_in(_, Acc) ->
+    Acc.
 
 %% Report §9.6: the `<>` of a prelude type whose module provides it in
 %% Ernest, `Path.<>`, which the runtime's own operation at that type calls
 %% (Appendix H's `{runtime, Type}`), by its name; `<>` on `String`, `List`
-%% and `Bytes` is the runtime's own operation, and calls none.
-appended_in({operator, '<>', Left, Right, {runtime, {applied, {named, [Name]}, _}}})
+%% and `Bytes` is the runtime's own operation, and calls none. Each before
+%% Acc, as references_in/2 gathers.
+appended_in({operator, '<>', Left, Right, {runtime, {applied, {named, [Name]}, _}}}, Acc)
   when Name =/= 'String', Name =/= 'List', Name =/= 'Bytes' ->
-    [{named, ern_canonical:member_qualified([Name], '<>')} | appended_in([Left, Right])];
-appended_in(Term) when is_tuple(Term) ->
-    appended_in(tuple_to_list(Term));
-appended_in(Terms) when is_list(Terms) ->
-    lists:append([appended_in(Term) || Term <- Terms]);
-appended_in(_) ->
-    [].
+    [{named, ern_canonical:member_qualified([Name], '<>')} | appended_in([Left, Right], Acc)];
+appended_in(Term, Acc) when is_tuple(Term) ->
+    appended_in(tuple_to_list(Term), Acc);
+appended_in(Terms, Acc) when is_list(Terms) ->
+    lists:foldr(fun appended_in/2, Acc, Terms);
+appended_in(_, Acc) ->
+    Acc.
 
 %% The qualified name a reference names, as the checker knows it: the one
 %% the walk recorded, where the form names it otherwise, and else its own.
@@ -651,7 +653,7 @@ types([Reference | References], Types, Named,
             types(References, Types#{Reference => {QualifiedName, foreign}}, Named, Scope);
         {Arity, Constructors, Links} ->
             Named1 = maps:merge(maps:from_list(Links), Named),
-            Inner = [Inner || Inner <- lists:usort(references_in(Constructors)),
+            Inner = [Inner || Inner <- lists:usort(references_in(Constructors, [])),
                               is_type(Inner, Named1, Env)],
             types(Inner ++ References,
                   Types#{Reference => {QualifiedName, {Arity, Constructors}}}, Named1, Scope)

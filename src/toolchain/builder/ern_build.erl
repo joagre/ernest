@@ -1565,27 +1565,30 @@ parent([_]) -> [];
 parent(Path) -> [lists:droplast(Path)].
 
 %% Each qualified reference of a source, its namespace and its last name; only a
-%% value's lowercase name can name a type's member.
-references(#e_var{namespace = Namespace, name = Name}) -> [{Namespace, Name}];
-references(#e_constructor{namespace = Namespace, name = Name, base = Base, args = Args}) ->
-    [{Namespace, Name} | base_references(Base) ++ references(Args)];
-references(#p_constructor{namespace = Namespace, name = Name, args = Args}) ->
-    [{Namespace, Name} | references(Args)];
-references(#t_named{namespace = Namespace, name = Name, args = Args}) ->
-    [{Namespace, Name} | references(Args)];
-references(Node) when is_tuple(Node) ->
-    lists:append([references(Child) || Child <- tuple_to_list(Node)]);
-references(Nodes) when is_list(Nodes) -> lists:append([references(Child) || Child <- Nodes]);
-references(_) -> [].
+%% value's lowercase name can name a type's member. A node's go before Acc,
+%% those of the nodes after it, so that a long chain's are gathered once.
+references(Node) ->
+    references(Node, []).
+
+references(#e_var{namespace = Namespace, name = Name}, Acc) -> [{Namespace, Name} | Acc];
+references(#e_constructor{namespace = Namespace, name = Name, base = Base, args = Args}, Acc) ->
+    [{Namespace, Name} | base_references(Base, references(Args, Acc))];
+references(#p_constructor{namespace = Namespace, name = Name, args = Args}, Acc) ->
+    [{Namespace, Name} | references(Args, Acc)];
+references(#t_named{namespace = Namespace, name = Name, args = Args}, Acc) ->
+    [{Namespace, Name} | references(Args, Acc)];
+references(Node, Acc) when is_tuple(Node) -> references(tuple_to_list(Node), Acc);
+references(Nodes, Acc) when is_list(Nodes) -> lists:foldr(fun references/2, Acc, Nodes);
+references(_, Acc) -> Acc.
 
 %% Report §5.6, §11.1: the name after `..` names a namespace where it is a
 %% qualified name of type names alone, `..Net.Http`, whose path is the whole
 %% name; any other base is an expression.
 base_references(#e_constructor{namespace = Namespace, name = Name, args = none,
-                               base = undefined}) ->
-    [{Namespace ++ [Name], Name}];
-base_references(Base) ->
-    references(Base).
+                               base = undefined}, Acc) ->
+    [{Namespace ++ [Name], Name} | Acc];
+base_references(Base, Acc) ->
+    references(Base, Acc).
 
 %% Report §11.1: the longest prefix of a qualified name that is a module,
 %% as IsModule answers for the prefix's path, `a/b/c` for A.B.C.

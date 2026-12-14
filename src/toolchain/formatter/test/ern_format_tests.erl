@@ -1264,17 +1264,51 @@ long_pair_in_examples_test() ->
 %% the line's start, so the work grew about 13 times.
 long_line_without_a_square_test_() ->
     {timeout, 60, fun() ->
-                      One = format_reductions(2000),
-                      Four = format_reductions(8000),
+                      One = format_reductions(long_line(2000)),
+                      Four = format_reductions(long_line(8000)),
                       ?assert(Four < 8 * One)
                   end}.
 
-%% The reductions of laying out a function whose body is a list of
-%% integers on one line of about Size bytes.
-format_reductions(Size) ->
+%% A function whose body is a list of integers on one line of about Size
+%% bytes.
+long_line(Size) ->
     Items = lists:join(", ", [integer_to_list(100000 + Index)
                               || Index <- lists:seq(1, Size div 8)]),
-    Text = iolist_to_binary(["fn f() : List(Int) = [", Items, "]\n"]),
+    iolist_to_binary(["fn f() : List(Int) = [", Items, "]\n"]).
+
+%% report §11.6, §5.7: a chain of one operator is laid out in time that
+%% grows with its operands and not with their square: a function whose
+%% body is a chain of `<>` of strings, of `|>` of calls or of `+` of
+%% integers, of 1,000 operands and of 4,000, takes under eight times the
+%% host's count of reductions at four times the operands. A regression
+%% test: each operand's first token was found by a walk down the chain to
+%% its first operand, and the operands gathered by copying those before
+%% each, so the work grew about N times.
+chain_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      Over = [{Operator, One, Four}
+                              || Operator <- ["<>", "|>", "+"],
+                                 One <- [format_reductions(chain(Operator, 1000))],
+                                 Four <- [format_reductions(chain(Operator, 4000))],
+                                 Four >= 8 * One],
+                      ?assertEqual([], Over)
+                  end}.
+
+%% A function whose body is a chain of Operator of Count operands after the
+%% first, each on a line of its own, as the layout writes it.
+chain(Operator, Count) ->
+    {Head, Operand} = case Operator of
+                          "<>" -> {"fn f() : String =\n    \"0\"",
+                                   fun(Index) -> ["\"", integer_to_list(Index), "\""] end};
+                          "|>" -> {"fn f(n : Int) : Int =\n    n",
+                                   fun(Index) -> ["inc(", integer_to_list(Index), ")"] end};
+                          "+" -> {"fn f(n : Int) : Int =\n    n", fun integer_to_list/1}
+                      end,
+    iolist_to_binary([Head, [["\n        ", Operator, " ", Operand(Index)]
+                             || Index <- lists:seq(1, Count)], "\n"]).
+
+%% The reductions of laying out Text.
+format_reductions(Text) ->
     {reductions, Before} = erlang:process_info(self(), reductions),
     {ok, _} = ern_format:format(Text),
     {reductions, After} = erlang:process_info(self(), reductions),

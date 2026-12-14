@@ -87,32 +87,39 @@ free_names(Node, Bound) ->
 %% a local fn's name throughout its block bind. A pattern's bitstring size
 %% expressions read names too (§5.11).
 -spec free_uses(term(), [atom()]) -> [#e_var{}].
-free_uses(#e_var{namespace = [], name = Name} = Use, Bound) ->
-    case lists:member(Name, Bound) of true -> []; false -> [Use] end;
-free_uses(#e_lambda{params = Params, body = Body}, Bound) ->
-    free_uses(Body, param_names(Params) ++ Bound);
-free_uses(#e_block{statements = Statements}, Bound) ->
-    Fns = [Name || #fn_declaration{name = Name} <- Statements],
-    {Free, _} = lists:mapfoldl(fun statement_free_uses/2, Fns ++ Bound, Statements),
-    lists:append(Free);
-free_uses(#clause{pattern = Pattern, guard = Guard, body = Body}, Bound) ->
-    Bound1 = bound_names(Pattern) ++ Bound,
-    pattern_free_uses(Pattern, Bound) ++ free_uses(Guard, Bound1) ++ free_uses(Body, Bound1);
-free_uses(Node, Bound) when is_tuple(Node) ->
-    lists:append([free_uses(Child, Bound) || Child <- tl(tuple_to_list(Node))]);
-free_uses(Nodes, Bound) when is_list(Nodes) ->
-    lists:append([free_uses(Node, Bound) || Node <- Nodes]);
-free_uses(_, _) ->
-    [].
+free_uses(Node, Bound) ->
+    lists:reverse(free_uses(Node, Bound, [])).
 
-%% A block's statement: its free uses, and the names bound from the next
-%% statement on.
-statement_free_uses(#binding{pattern = Pattern, expr = Expr}, Bound) ->
-    {free_uses(Expr, Bound) ++ pattern_free_uses(Pattern, Bound), bound_names(Pattern) ++ Bound};
-statement_free_uses(#fn_declaration{params = Params, body = Body}, Bound) ->
-    {free_uses(Body, param_names(Params) ++ Bound), Bound};
-statement_free_uses(Statement, Bound) ->
-    {free_uses(Statement, Bound), Bound}.
+%% The uses free in a node, last first, before Met, those of what comes
+%% before it, so that a long chain's are gathered once.
+free_uses(#e_var{namespace = [], name = Name} = Use, Bound, Met) ->
+    case lists:member(Name, Bound) of true -> Met; false -> [Use | Met] end;
+free_uses(#e_lambda{params = Params, body = Body}, Bound, Met) ->
+    free_uses(Body, param_names(Params) ++ Bound, Met);
+free_uses(#e_block{statements = Statements}, Bound, Met) ->
+    Fns = [Name || #fn_declaration{name = Name} <- Statements],
+    {_, Met1} = lists:foldl(fun statement_free_uses/2, {Fns ++ Bound, Met}, Statements),
+    Met1;
+free_uses(#clause{pattern = Pattern, guard = Guard, body = Body}, Bound, Met) ->
+    Bound1 = bound_names(Pattern) ++ Bound,
+    Met1 = lists:reverse(pattern_free_uses(Pattern, Bound), Met),
+    free_uses(Body, Bound1, free_uses(Guard, Bound1, Met1));
+free_uses(Node, Bound, Met) when is_tuple(Node) ->
+    free_uses(tl(tuple_to_list(Node)), Bound, Met);
+free_uses(Nodes, Bound, Met) when is_list(Nodes) ->
+    lists:foldl(fun(Node, Acc) -> free_uses(Node, Bound, Acc) end, Met, Nodes);
+free_uses(_, _, Met) ->
+    Met.
+
+%% A block's statement: the names bound from the next statement on, and
+%% its free uses before Met.
+statement_free_uses(#binding{pattern = Pattern, expr = Expr}, {Bound, Met}) ->
+    {bound_names(Pattern) ++ Bound,
+     lists:reverse(pattern_free_uses(Pattern, Bound), free_uses(Expr, Bound, Met))};
+statement_free_uses(#fn_declaration{params = Params, body = Body}, {Bound, Met}) ->
+    {Bound, free_uses(Body, param_names(Params) ++ Bound, Met)};
+statement_free_uses(Statement, {Bound, Met}) ->
+    {Bound, free_uses(Statement, Bound, Met)}.
 
 bound_names(Pattern) -> [Name || {Name, _} <- pattern_bindings(Pattern)].
 
