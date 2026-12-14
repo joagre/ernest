@@ -101,7 +101,9 @@ The loads show what grows with the work, and not what one large input costs. A j
 - a recursion whose frames keep the rest of the input: `Markdown`'s blocks, a frame each;
 - a copy where none was needed: `x <> y` copies `y` where `x` is empty (`language_feedback.md`'s 365).
 
-**What the host holds.** `Regex`'s global search keeps a frame for each match, `Json.parse` builds its value through the host's decoder, and a process that holds part of a large binary runs a full collection every other time. Each is a line of [`known_issues.md`](known_issues.md), and the first is report 43 of [`otp_bugs.md`](otp_bugs.md).
+**What the host holds.** Ernest never tries to cost less than the host. A job is measured against the host's best way of doing the same work, and one with no counterpart in the host against the work alone: time that grows with its input, and memory within the floor. A cost that is the host's own is shown with OTP alone and becomes a line of [`known_issues.md`](known_issues.md) and a report in [`otp_bugs.md`](otp_bugs.md)'s queue, and Ernest writes nothing around it. Using the host's wrong tool is Ernest's defect: `ern unpack` now reads an archive through `erl_tar`'s own reader.
+
+Three are the host's so far. `Regex`'s global search keeps a frame for each match, report 43; `Json.parse` builds its value through the host's decoder; and a process that holds part of a large binary runs a full collection every other time.
 
 **A regression test.** Each fix has one that fails without it, at a size that runs in a second:
 - a process whose `max_heap_size` counts its binaries, killed past a bound: `bounded/2` in `src/libs/uri/test/ern_uri_tests.erl`;

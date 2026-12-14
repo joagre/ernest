@@ -88,7 +88,7 @@ A reader's letter names its findings: C12 is the code reader's twelfth. The list
 
   "For each job and function that takes an input whose size a user, a far end or another program chooses, measure its peak memory and its time at 10 MB and at 100 MB, against the node at rest; for the compiler's jobs, at a module of thousands of lines and a tree of hundreds of modules. Report each that holds more than its input, its answer and the copies the host's collector makes of the answer, and each whose time grows faster than its input, with the input that shows it, the place in the code, and what the host alone does with the same work."
 
-  A cause that is the host's is shown with OTP alone and stands apart.
+  A cost is judged against the host's best way of doing the same work, since Ernest never tries to cost less than the host. A cause that is the host's is shown with OTP alone and stands apart, and no fix of Ernest's own is proposed for it.
 - **H, the shell's guide.** Knows Ernest and not the shell's code. Reads `src/shell/README.md` alone, then `src/shell/`. "Find in the shell's code what the README says is there. Report every place you were lost or it led you wrong."
 - **B, the broken program.** Has read the guide, and uses `bin/ern`. "Write a small program against each area, a process and a call, a file, a socket, a test, a peer, and break each on purpose: a fault deep in a chain of calls, in a lambda, a division by zero, a deadlock, a foreign raise, one carried from a peer. Run each under `ern run`, under `ern test` and in the shell, and judge the output by one question: could a developer who did not write the program pinpoint the fault from it alone?" A finding gives the program, the output and what could not be found.
 
