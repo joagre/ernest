@@ -25,7 +25,10 @@ entry that decided it; how it came to be is the log's.
 **Ernest 0.14.1 is the last release**, of 2026-12-14, a patch of 0.14.0, and the checkout
 works toward 0.15.0. The tag is `v0.14.1` at `b48d71ef`, published on GitHub with its archive
 (the log's *Ernest 0.14.1*). It went out with no post of its own, and each application moves
-to it at its own next release. Milestone 0.15.0 is next. Ernest stays at 0.x, with no promise
+to it at its own next release. W runs first over what the release review of 0.14.1 left
+unread, the compiler's jobs, the functions on paths it measured, `Tcp`'s reads and what needs
+a terminal, with time measured beside memory; what it finds decides, with the user, whether
+0.14.2 comes before Milestone 0.15.0 (the log's *W, a Reader of Every Review*). Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of

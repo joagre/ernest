@@ -6,7 +6,7 @@ What a release runs to be ready, and nothing else. Between releases an item clos
 
 - steps 1, 4, 5 and 6 whole;
 - of step 2, `make sections`, and each other check only where the patch changed what that check runs;
-- of step 3, K over the report's diff, C over each part where the patch added a process, a protocol or a table of state, S over what changed in the places its brief names, and the round.
+- of step 3, K over the report's diff, C over each part where the patch added a process, a protocol or a table of state, S over what changed in the places its brief names, W over what changed in what it measures, and the round.
 
 Where no bench runs, neither does `make bench-release`: the minor's release run stays the reference, and the figure in `guide/why.md` stands.
 
@@ -24,6 +24,7 @@ Where no bench runs, neither does `make bench-release`: the minor's release run 
    - **The skeptics:** L and M, the Erlang and the Gleam programmer, over `README.md`, `guide/why.md`, the tour and `guide/faq.md`, and the guide's chapters that changed since the last release.
    - **The first reader:** F over each paragraph of its pages that changed since the last release, read whole, so that a paragraph that grew one sentence at a time is read as its reader meets it.
    - **The code:** C and E in their parts, each part over what changed in it since the last release, or since the last full review where that is later, and a part with no change unread; and S, a reader of its own, over what changed in what it reads.
+   - **The costs:** W over each job and function whose code changed since the last release, measuring its peak and its time against its input.
    - **The guide:** U, when a rule of the report changed since the last release, over the sections of the guide that teach what changed.
    - **The argument:** K, when a rule [`soundness.md`](../soundness.md) covers changed since the last release, over the argument's paragraphs for those rules beside the report's sections: every step that does not follow from the rule it cites.
    - **The known issues:** one reader over each line of [`known_issues.md`](../known_issues.md) against the code at the commit the review starts on, a probe run where reading leaves a line open: each line still true, a fixed one gone, and one whose kind has a way out sent that way (the log's *What Becomes of a Known Issue*).

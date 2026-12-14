@@ -86,7 +86,7 @@ A round that sets work going for later waits for it before it marks, as the supe
 
 ## A job's peak against its input
 
-The loads show what grows with the work, and not what one large input costs. A job or a library function given a large input may hold its input, its answer and the copies the host's collector makes of that answer, and nothing more. The release review of 0.14.1 found five that held more, `ern unpack` 2 GB for an archive that holds 400 MB among them (the log's *The Review of 0.14.1*).
+The loads show what grows with the work, and not what one large input costs. A job or a library function given a large input may hold its input, its answer and the copies the host's collector makes of that answer, and nothing more. The release review of 0.14.1 found five that held more, `ern unpack` 2 GB for an archive that holds 400 MB among them (the log's *The Review of 0.14.1*). W, a reader of every review, measures so ([`reviews/full.md`](reviews/full.md)).
 
 **The floor.** A value built in one process peaks at about 3.5 times its own size, since the host's collector copies the heap as it grows. An Ernest loop that builds 10 million pairs, 400 MB, peaked 1,449 MB above the resting node. A peak is judged past that floor, and not against the input alone.
 

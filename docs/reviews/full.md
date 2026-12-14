@@ -1,6 +1,6 @@
 # The full review
 
-Seventeen readers, each over the whole of its area. Between them they read the report, the guide, every other document, and all the code: the Erlang and the Ernest, the helper in C, the site's JavaScript, the Emacs mode, the Makefiles and the launcher. It is expensive and runs seldom. What every release runs is [`release.md`](release.md)'s.
+Eighteen readers, each over the whole of its area. Between them they read the report, the guide, every other document, and all the code: the Erlang and the Ernest, the helper in C, the site's JavaScript, the Emacs mode, the Makefiles and the launcher. It is expensive and runs seldom. What every release runs is [`release.md`](release.md)'s.
 
 ## When it runs
 
@@ -84,12 +84,17 @@ A reader's letter names its findings: C12 is the code reader's twelfth. The list
 - **T, the tools.** Has read the guide, and uses `bin/ern`'s jobs, options and messages and the shell's commands, with `ern(1)` and the report's §0. "Report every job done two ways (principle 2), everything the toolchain does that its user does not see (3), and every behavior a user who knows the rest would not predict (1)." A finding gives the command, what it did and what was expected.
 - **X, the diagnostics.** Reads `docs/diagnostics.md` and the report, and not the toolchain's code. "For each program of the catalog, read the message it gives against §11.5, and say whether, having made that mistake, you would know the fix." It says how many entries it judged clear.
 - **S, security.** Reads the runtime, its helper, `ern config`, the shell, the standard library, the libraries under `src/libs/` and the site's script, `site/root/assets/js/site.js`, against the report's §8.4, §11.2, §11.3, E.17, E.18 and E.23. "Read the foreign boundary's checks, the configuration directory and its key, a path from the network, a socket's input, a program's arguments and environment, the host programs `Os` starts and what they write back, and the shell's history file. Report each place where untrusted input reaches something it should not, with an input that shows it." Real exposures stand apart from hardening.
+- **W, the costs.** Runs `bin/ern`'s jobs and the functions of `src/stdlib/` and `src/libs/`, each alone, and reads the code they run, as [`memory_checks.md`](../memory_checks.md)'s *A job's peak against its input* measures.
+
+  "For each job and function that takes an input whose size a user, a far end or another program chooses, measure its peak memory and its time at 10 MB and at 100 MB, against the node at rest; for the compiler's jobs, at a module of thousands of lines and a tree of hundreds of modules. Report each that holds more than its input, its answer and the copies the host's collector makes of the answer, and each whose time grows faster than its input, with the input that shows it, the place in the code, and what the host alone does with the same work."
+
+  A cause that is the host's is shown with OTP alone and stands apart.
 - **H, the shell's guide.** Knows Ernest and not the shell's code. Reads `src/shell/README.md` alone, then `src/shell/`. "Find in the shell's code what the README says is there. Report every place you were lost or it led you wrong."
 - **B, the broken program.** Has read the guide, and uses `bin/ern`. "Write a small program against each area, a process and a call, a file, a socket, a test, a peer, and break each on purpose: a fault deep in a chain of calls, in a lambda, a division by zero, a deadlock, a foreign raise, one carried from a peer. Run each under `ern run`, under `ern test` and in the shell, and judge the output by one question: could a developer who did not write the program pinpoint the fault from it alone?" A finding gives the program, the output and what could not be found.
 
 ## The models
 
-[`agents.md`](../agents.md) gives the models. C, E, S, H, T and B, the readers of the code and of what the toolchain does, run on the coding model at the stronger effort, each part alike; every other reader on the stronger model.
+[`agents.md`](../agents.md) gives the models. C, E, S, W, H, T and B, the readers of the code and of what the toolchain does, run on the coding model at the stronger effort, each part alike; every other reader on the stronger model.
 
 Who works a finding is *The findings*'s. An agent that makes a fix runs at the efforts `agents.md` gives a build.
 
@@ -111,4 +116,4 @@ Who works a finding is *The findings*'s. An agent that makes a fix runs at the e
 
 ## Its cost
 
-Twenty-seven agents, counting the parts of C, E and R, for most of a day; the run of 2026-11-23, with the principles review inside it, took 36. At most 20 agents run at once, so the later readers wait for a slot. Then the milestone the plan gives the findings.
+Twenty-eight agents, counting the parts of C, E and R, for most of a day; the run of 2026-11-23, with the principles review inside it, took 36. At most 20 agents run at once, so the later readers wait for a slot. Then the milestone the plan gives the findings.
