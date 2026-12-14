@@ -35,7 +35,7 @@ A finding that an item names as the release review's before 0.14.0 is a line of
 
 ---
 
-## Milestone 0.14.2 (the costs W found after 0.14.1)
+## Milestone 0.14.2 (the costs W found after 0.14.1, and the packages' pages)
 
 A patch changes no library's listing, the form's version or the protocol's (the log's *A Patch
 Release, 0.14.1, Planned*). Each item is a cost of Ernest's own that W's run after 0.14.1
@@ -43,7 +43,8 @@ measured, judged against the host's best way of doing the same work, and each fi
 regression test that fails without it, as `memory_checks.md`'s *A job's peak against its
 input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than the Host*).
 The six that a first user or a far end meets come first. W's lists and the probes that
-measured them are kept by the session.
+measured them are kept by the session. Item 312, the packages' pages on the site, joins
+them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 
 - **293. The standard library read once a job**, built (the log's *The Standard Library Read
   Once a Job*).
@@ -125,6 +126,13 @@ measured them are kept by the session.
   bindings and a deep nesting of calls, and `erl_prettypr` under `--emit-erl`. The two
   reports of 0.14.1's review on a process that holds part of a large binary join them.
   Nothing is written around any of them.
+
+- **312. The packages' pages on the site**: no page of ernest-lang.org holds the manual pages
+  of ernest-epx, ernest-http or ernest-matrix, which `man` shows once `ern install` has
+  installed them. `site/` names each listed library's release archive by its digest,
+  `make site` unpacks them with `ern unpack` and writes their pages with `ern doc`, and
+  `/man/` gains a group, Packages, at `/man/packages/<name>/`, linked from Projects (the
+  log's *The Packages' Pages on the Site*).
 
 ---
 
