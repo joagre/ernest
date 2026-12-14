@@ -109,7 +109,8 @@ Three are the host's so far. `Regex`'s global search keeps a frame for each matc
 - a process whose `max_heap_size` counts its binaries, killed past a bound: `bounded/2` in `src/libs/uri/test/ern_uri_tests.erl`;
 - the most words a process holds across its traced collections, under `fullsweep_after` 0, against its answer's: `parse_holds_what_it_reads_test_` in `src/toolchain/builder/test/ern_page_tests.erl`;
 - the peak of the host's allocators above a base, and a helper's `VmHWM`: `write_held_once_test` in `src/runtime/test/ern_os_tests.erl`, and `big_file_test_` in `src/shell/test/ern_unpack_tests.erl` and `src/shell/test/ern_installation_tests.erl`;
-- the node's high-water mark around one write: `write_shown_uncopied_test_` in `test/ern_shell_tests.erl`.
+- the node's high-water mark around one write: `write_shown_uncopied_test_` in `test/ern_shell_tests.erl`;
+- the most words a process holds on its stack across its traced collections, against its answer's, where a recursion in the body holds no more heap than a loop and its reverse: `list_builders_loop_test` in `src/runtime/test/ern_stdlib_tests.erl`.
 
 ## What the loads leave out
 

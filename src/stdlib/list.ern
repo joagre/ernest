@@ -438,15 +438,22 @@ export fn dropLast(list : List(a), count : Int) : List(a) =
 /// since 0.11.0
 export fn splitWhile(list : List(a),
                      test : (a) -> Bool receiving e) : #(List(a), List(a)) receiving e =
+    splitWhileOnto(list, test, [])
+
+// The prefix so far, the last first, reversed once where `test` fails or
+// the list ends, as the host's `lists:splitwith/2` does: a loop holds no
+// frame for each element.
+fn splitWhileOnto(list : List(a),
+                  test : (a) -> Bool receiving e,
+                  prefix : List(a)) : #(List(a), List(a)) receiving e =
     match list {
         [] ->
-            #([], [])
+            #(reverse(prefix), [])
       | head :: rest ->
-            if test(head) then {
-                let #(prefix, suffix) = splitWhile(rest, test);
-                #(head :: prefix, suffix)
-            } else
-                #([], list)
+            if test(head) then
+                splitWhileOnto(rest, test, head :: prefix)
+            else
+                #(reverse(prefix), list)
     }
 
 /// The elements `test` holds for, and those it does not, each in their
@@ -460,15 +467,23 @@ export fn splitWhile(list : List(a),
 /// ```
 export fn partition(list : List(a),
                     test : (a) -> Bool receiving e) : #(List(a), List(a)) receiving e =
+    partitionOnto(list, test, [], [])
+
+// The two lists so far, each the last first, reversed once at the end, as
+// the host's `lists:partition/2` does: a loop holds no frame for each
+// element.
+fn partitionOnto(list : List(a),
+                 test : (a) -> Bool receiving e,
+                 yes : List(a),
+                 no : List(a)) : #(List(a), List(a)) receiving e =
     match list {
         [] ->
-            #([], [])
-      | head :: rest -> {
-            // the predicate meets the elements in order, as filter's does
-            let holds = test(head);
-            let #(yes, no) = partition(rest, test);
-            if holds then #(head :: yes, no) else #(yes, head :: no)
-        }
+            #(reverse(yes), reverse(no))
+      | head :: rest ->
+            if test(head) then
+                partitionOnto(rest, test, head :: yes, no)
+            else
+                partitionOnto(rest, test, yes, head :: no)
     }
 
 /// The list without repeats: the first occurrence of each element is kept,
@@ -510,7 +525,12 @@ fn indexedFrom(list : List(a), index : Int) : List(#(Int, a)) =
 /// // => ["ha", "ha"]
 /// ```
 export fn repeat(element : a, count : Int) : List(a) =
-    if count <= 0 then [] else element :: repeat(element, count - 1)
+    repeatOnto(element, count, [])
+
+// Built onto `acc` as the count falls, as the host's `lists:duplicate/2`
+// builds: a loop holds no frame for each element.
+fn repeatOnto(element : a, count : Int, acc : List(a)) : List(a) =
+    if count <= 0 then acc else repeatOnto(element, count - 1, element :: acc)
 
 /// The elements in the opposite order.
 ///
@@ -721,7 +741,12 @@ export fn flatMap(list : List(a), f : (a) -> List(b) receiving e) : List(b) rece
 /// // => #([1, 2, 3, 4], [])
 /// ```
 export fn range(first : Int, last : Int) : List(Int) =
-    if first > last then [] else first :: range(first + 1, last)
+    rangeOnto(first, last, [])
+
+// Counted down from `last` onto `acc`, as the host's `lists:seq/2` counts:
+// a loop holds no frame for each element.
+fn rangeOnto(first : Int, last : Int, acc : List(Int)) : List(Int) =
+    if first > last then acc else rangeOnto(first, last - 1, last :: acc)
 
 /// Calls `step` on each element in order. Where every call answers `Right(y)`,
 /// the answer is `Right` of the list of the `y`s. At the first `Left(e)` the
@@ -736,13 +761,19 @@ export fn range(first : Int, last : Int) : List(Int) =
 /// ```
 export fn tryMap(list : List(a),
                  step : (a) -> Either(e, b) receiving x) : Either(e, List(b)) receiving x =
+    tryMapOnto(list, step, [])
+
+// The values so far, the last first, reversed once into the `Right` at the
+// end: a loop holds no frame for each element.
+fn tryMapOnto(list : List(a),
+              step : (a) -> Either(e, b) receiving x,
+              values : List(b)) : Either(e, List(b)) receiving x =
     match list {
         [] ->
-            Right([])
+            Right(reverse(values))
       | head :: rest -> {
             let value <- step(head);
-            let values <- tryMap(rest, step);
-            Right(value :: values)
+            tryMapOnto(rest, step, value :: values)
         }
     }
 

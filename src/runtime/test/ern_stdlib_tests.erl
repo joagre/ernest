@@ -441,6 +441,30 @@ parted({'Failed', Failure}) ->
 parted(Other) ->
     Other.
 
+%% report Appendix E.2: `repeat`, `range`, `partition`, `splitWhile` and
+%% `tryMap` of 100,000 elements, each in a process whose stack holds under
+%% a tenth of its answer's words at every collection, as the host's
+%% `lists:duplicate/2`, `lists:seq/2`, `lists:partition/2` and
+%% `lists:splitwith/2` hold. A regression test: each recursed in the body,
+%% a frame for each element, which held half to twice its answer's words
+%% on the stack here, and at 10 million elements 1.5 to 5 times what the
+%% host's counterpart held
+list_builders_loop_test() ->
+    List = ern_named:functions('ern@list'),
+    Count = 100000,
+    Whole = lists:seq(1, Count),
+    Even = fun(N) -> N rem 2 =:= 0 end,
+    Runs = [{repeat, fun() -> List(repeat)(7, Count) end, lists:duplicate(Count, 7)},
+            {range, fun() -> List(range)(1, Count) end, Whole},
+            {partition, fun() -> List(partition)(Whole, Even) end, lists:partition(Even, Whole)},
+            {splitWhile, fun() -> List(splitWhile)(Whole, fun(N) -> N > 0 end) end, {Whole, []}},
+            {tryMap, fun() -> List(tryMap)(Whole, fun(N) -> {'Right', N} end) end,
+             {'Right', Whole}}],
+    ?assertEqual([], [{Name, Stack, erts_debug:flat_size(Answer), Answer =:= Expected}
+                      || {Name, Run, Expected} <- Runs,
+                         {Stack, Answer} <- [stacked(Run)],
+                         Answer =/= Expected orelse 10 * Stack >= erts_debug:flat_size(Answer)]).
+
 %% What Function answers for Text, run where its heap and the binaries it
 %% refers to may not pass four times the text. The four are the text, an
 %% answer no larger, room for the answer to grow into as it is appended
@@ -459,6 +483,27 @@ within(Run, Bytes) ->
     receive
         {'DOWN', Monitor, process, Pid, {answered, Answer}} -> Answer;
         {'DOWN', Monitor, process, Pid, Reason} -> Reason
+    end.
+
+%% The most words a process of its own held on its stack at any of its
+%% collections, which the host's trace of them reads, and what Run answers
+%% there, which the process sends after them.
+stacked(Run) ->
+    Self = self(),
+    Pid = spawn(fun() -> receive run -> Self ! {answered, self(), Run()} end end),
+    1 = erlang:trace(Pid, true, [garbage_collection]),
+    Pid ! run,
+    most_stacked(Pid, 0).
+
+%% The most words on the stack the trace of Pid's collections shows, and
+%% then its answer.
+most_stacked(Pid, Most) ->
+    receive
+        {trace, Pid, _, Info} ->
+            {stack_size, Stack} = lists:keyfind(stack_size, 1, Info),
+            most_stacked(Pid, max(Most, Stack));
+        {answered, Pid, Answer} ->
+            {Most, Answer}
     end.
 
 %% report Appendix E.5: `split`, `lines` and `replace` read the string

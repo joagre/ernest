@@ -76,10 +76,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **302. A failing `Test.equal` of large texts**, built (the log's *A Failing `Test.equal`
   Counts Only the Bytes Alike*).
 
-- **303. `List`'s builders loop as the host's do**: `repeat`, `range`, `tryMap`, `partition` and
-  `splitWhile` recurse in the body. At 10 million elements they hold 2.4 to 3.2 times what
-  `lists:duplicate/2`, `lists:seq/2` and `lists:partition/2` hold, and `tryMap` 5.4 GB for an
-  answer of 160 MB. Rest on the host's functions, or loop and reverse once.
+- **303. `List`'s builders loop as the host's do**, built (the log's *`List`'s Builders Loop
+  as the Host's Do*).
 
 - **304. `Map`'s and `Set`'s searches stop at their answer**: `any`, `all`, `find` and
   `forEach` of both, and `Set.fold`, build the list of every entry before they look. Walk the
@@ -204,5 +202,5 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
   scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
   become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion. Neither closes the square, and each is weighed against E.0 rule 1 and
+  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
   against keeping no code only for speed.
