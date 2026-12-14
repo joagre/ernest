@@ -3271,7 +3271,7 @@ A socket is read by pulling. `Tcp.read(socket, ms)` answers what has arrived, at
 
 One process may read a socket while another writes to it, and a read that waits answers `Left(Io.Closed)` when the socket is closed. The host takes a write whole, whatever its size. A write given while the host holds nothing returns at once. A write given behind earlier bytes returns at once where it and the earlier bytes come to fewer than 8192 bytes. Otherwise it returns, within its milliseconds, once the host holds 4096 or fewer. When the kernel's buffer for sending is full, that wait depends on the far end reading (report Appendix E.18). A write answers `Left(Io.Closed)` once the far end has gone.
 
-Bytes arrive in pieces that may end inside a line or inside a character, so lines are split off the bytes before they become text. The bytes up to the last line feed, `Bytes.lastIndexOf(bytes, <<10>>)`, are whole lines, and those after it wait for the next piece. A stream of text whose pieces may cut a character is read with `String.fromUtf8Piece`. `String.fromUtf8Piece` answers the text of a piece, and the bytes of the character the piece ends inside, which go before the next piece (report Appendix E.5).
+Bytes arrive in pieces that may end inside a line or inside a character, so lines are split off the bytes before they become text. The bytes up to the last line feed, `Bytes.lastIndexOf(bytes, <<10>>)`, are whole lines, and those after it wait for the next piece. Only the piece just read is searched, since the bytes that wait hold no line feed, so a long line is not read again at each piece. A stream of text whose pieces may cut a character is read with `String.fromUtf8Piece`. `String.fromUtf8Piece` answers the text of a piece, and the bytes of the character the piece ends inside, which go before the next piece (report Appendix E.5).
 
 A server that sends each line back, and says it is still there every ten seconds:
 
@@ -3317,18 +3317,16 @@ fn reader(socket : Address(Tcp.SocketMsg), recipient : Address(Option(Bytes))) :
 
 fn talk(socket : Address(Tcp.SocketMsg), rest : Bytes) : Unit receiving Session =
     receive {
-        Arrived(Some(bytes)) -> {
-            let received = rest <> bytes;
-            match Bytes.lastIndexOf(received, <<10>>) {
+        Arrived(Some(bytes)) ->
+            match Bytes.lastIndexOf(bytes, <<10>>) {
                 Some(index) ->
-                    match Tcp.write(socket, Bytes.slice(received, 0, index + 1), 5000) {
-                        Right(_) -> talk(socket, Bytes.drop(received, index + 1))
+                    match Tcp.write(socket, rest <> Bytes.slice(bytes, 0, index + 1), 5000) {
+                        Right(_) -> talk(socket, Bytes.drop(bytes, index + 1))
                       | Left(_) -> Tcp.close(socket)
                     }
               | None ->
-                    talk(socket, received)
+                    talk(socket, rest <> bytes)
             }
-        }
       | Ticked(_) ->
             match Tcp.write(socket, String.toUtf8("still here\n"), 5000) {
                 Right(_) -> {

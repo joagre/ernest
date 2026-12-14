@@ -11,6 +11,10 @@ What changed:
 - A build reading the standard library's files once and checking every module against one prelude environment, where it read all 27 files about five times a module and built the environment again for each module it checked: a build of 100 modules that compiles nothing takes 0.29 s, where it took 0.42 s, and one that compiles them 0.58 s, where it took 1.04 s: §11.1.
 - The shell listing only the bytes it shows of a `Bytes` value, where it listed every byte before it cut them to its length: a value of 10 MB at the prompt takes the shell 124 MB, where it took 2.2 GB: §11.2.
 
+### The guides
+
+- The socket server's line reader searching only the piece just read, where it searched every byte it held at each piece: a line of 1 MB sent in pieces of 1 KB takes 36 ms, where it took 12.6 s; `examples/shout.ern` reads its lines the same way: the guide's §8.8.
+
 ## 0.14.1, 2026-12-14
 
 Ernest 0.14.1 is a patch of 0.14.0, for what the first programs on 0.14.0 met. Its errors name their cause where they named another: a type whose field has an error keeps its constructors, a misspelled type or constructor gets the nearest name, a fill from a namespace that does not exist says so, and a compiled form from another build names that build. `Test.reaches` keeps one trace session for the node, so a wait costs about 80 µs where it cost 2 ms, and a process it leaves idle reads `Receiving`. `ern unpack` makes `lib` where there is none. `ern unpack` and `ern install` inflate an archive a piece at a time, so one that holds 400 MB unpacks within 103 MB where it took 2 GB, and a program's input, `Uri`'s decoding, `Markdown.parse` and the shell's screen hold a fraction of what they held.

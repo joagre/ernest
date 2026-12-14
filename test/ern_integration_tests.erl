@@ -739,13 +739,16 @@ interrupt() ->
 
 %% report Appendix E.18, §8.6: shout listens on the port the system gives
 %% it, which it prints, answers each line a client sends in capitals, a
-%% connection's lines one after another, and serves until it is stopped. A
-%% regression test, written when the example became a server; it does not
-%% cover a line that arrives in parts, a line that is no UTF-8 text, nor a
-%% connection silent past the server's minute. Its steps: the build, the
-%% wait for the server's line, the connection and the two answers.
+%% connection's lines one after another, two lines of one write, and a line
+%% sent in two writes, and serves until it is stopped. A regression test,
+%% written when the example became a server. A line sent in two writes may
+%% reach the server in one read, so the test covers a line that arrives in
+%% parts only where the reads part it; it does not cover a line that is no
+%% UTF-8 text, nor a connection silent past the server's minute. Its steps:
+%% the build, the wait for the server's line, the connection and the five
+%% answers.
 shout_test_() ->
-    ern_harness:counted_test({waits, 5}, fun shout/0).
+    ern_harness:counted_test({waits, 8}, fun shout/0).
 
 shout() ->
     0 = build(?BUILD ++ "../examples/shout.ern"),
@@ -759,6 +762,12 @@ shout() ->
         ?assertEqual({ok, <<"HELLO\n">>}, ern_harness:received(Socket, 0)),
         ok = gen_tcp:send(Socket, <<"ernest\n">>),
         ?assertEqual({ok, <<"ERNEST\n">>}, ern_harness:received(Socket, 0)),
+        ok = gen_tcp:send(Socket, <<"one\ntwo\n">>),
+        ?assertEqual({ok, <<"ONE\n">>}, ern_harness:received(Socket, 0)),
+        ?assertEqual({ok, <<"TWO\n">>}, ern_harness:received(Socket, 0)),
+        ok = gen_tcp:send(Socket, <<"par">>),
+        ok = gen_tcp:send(Socket, <<"ts\n">>),
+        ?assertEqual({ok, <<"PARTS\n">>}, ern_harness:received(Socket, 0)),
         gen_tcp:close(Socket)
     after
         os:cmd("kill " ++ integer_to_list(OsPid)),

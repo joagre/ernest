@@ -51,9 +51,8 @@ measured them are kept by the session.
 - **294. The shell's view of large bytes**, built (the log's *The Shell's View of Large
   Bytes*).
 
-- **295. The guide's line reader**: the reader of guide §8.8 searches the whole buffer for its
-  last line feed at each piece, so a line of 10 MB takes 200 s, and one client stalls a server built
-  from it. Search the piece just read. `examples/shout.ern` has the same shape.
+- **295. The guide's line reader**, built (the log's *The Guide's Line Reader in Linear
+  Time*).
 
 - **296. A supervisor's group in time linear in its children**: the watcher checks a new child
   against every member and walks the list to append it (`supervisor.ern`, `watching` and
