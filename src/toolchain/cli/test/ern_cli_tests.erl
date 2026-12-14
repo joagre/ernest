@@ -6268,6 +6268,99 @@ test_directory_test() ->
     ok = file:make_dir(Empty),
     ?assertEqual({0, <<"no tests\n">>}, said(["test", Empty])).
 
+%% report §11.2: `ern test` over a directory runs each module as a program
+%% of its own, and reads each module's `.erc` a fixed number of times,
+%% however many modules after it use it: over a chain of three modules and
+%% one of six, each using the one before and each with a test and a doc
+%% example, every file is read as often. A trace session of the test's
+%% own counts the reads. A regression test: each module's run read again,
+%% and loaded again, every module it reaches, so a chain's first module was
+%% read once more for each module after it
+directory_reads_each_module_alike_test() ->
+    ?assertEqual(chain_reads(3), chain_reads(6)).
+
+%% report §11.2: a directory may hold several roots, each module run from
+%% its own: two builds of one source, in roots at different depths, hold
+%% the same code with different source paths, and the second root's run
+%% takes each module with the chunk of the file it loaded it from. A
+%% regression test, written with the load that reads the chunk it kept:
+%% the unit kept both chunks, and the second root's run ended as a defect
+%% of `ern`
+two_builds_of_one_source_test() ->
+    Dir = tmp(),
+    write(Dir, "src/top.ern",
+          "export fn one() : Int = 1\n"
+          "let first = Test.Case(name = \"one\", run = fn() = Test.equal(one(), 1))\n"),
+    write(Dir, "src/user.ern",
+          "export fn two() : Int = Top.one() + 1\n"
+          "let second = Test.Case(name = \"two\", run = fn() = Test.equal(two(), 2))\n"),
+    in_directory(Dir, fun() ->
+        ?assertEqual(0, ern(["build", "--build-root", "d/b1", "src"])),
+        ?assertEqual(0, ern(["build", "--build-root", "d/x/b2", "src"])),
+        ?assertEqual({0, <<"Top\none: passed\nUser\ntwo: passed\n"
+                           "Top\none: passed\nUser\ntwo: passed\n4 cases, 0 failed\n">>},
+                     said(["test", "d"]))
+    end).
+
+%% How often `ern test` over a built chain of Count modules read each of
+%% their `.erc` files, the counts in order without repeats.
+chain_reads(Count) ->
+    Dir = tmp(),
+    [write(Dir, "src/c" ++ integer_to_list(N) ++ ".ern", chained(N))
+     || N <- lists:seq(1, Count)],
+    Build = filename:join(Dir, "build"),
+    ?assertEqual(0, ern(["build", "--build-root", Build, Dir ++ "/src"])),
+    Self = self(),
+    Counter = spawn(fun() -> read_counter(Self, #{}) end),
+    Session = trace:session_create(?MODULE, Counter, []),
+    try
+        1 = trace:function(Session, {file, read_file, 1}, true, [global]),
+        _ = trace:process(Session, all, true, [call]),
+        ?assertMatch({0, _}, said(["test", Build])),
+        Delivered = trace:delivered(Session, all),
+        receive {trace_delivered, all, Delivered} -> ok end,
+        Counter ! {counts, Self},
+        Counts = receive {counts, Counter, Counted} -> Counted end,
+        ?assertEqual(Count, map_size(Counts)),
+        lists:usort(maps:values(Counts))
+    after
+        trace:session_destroy(Session),
+        exit(Counter, kill)
+    end.
+
+%% The source of the chain's module N, which uses the one before it.
+chained(1) ->
+    chained_module(1, "n");
+chained(N) ->
+    chained_module(N, "C" ++ integer_to_list(N - 1) ++ ".plus(n)").
+
+chained_module(N, Body) ->
+    Name = "C" ++ integer_to_list(N),
+    Value = integer_to_list(N + 1),
+    "/// The number and the chain's length to here.\n"
+    "///\n"
+    "/// ```ernest\n"
+    "/// " ++ Name ++ ".plus(1)\n"
+    "/// // => " ++ Value ++ "\n"
+    "/// ```\n"
+    "export fn plus(n : Int) : Int = " ++ Body ++ " + 1\n"
+    "let adds = Test.Case(name = \"adds\", run = fn() = Test.equal(plus(1), " ++ Value ++ "))\n".
+
+%% Counts the reads of each `.erc` traced to it, by the file's name, until
+%% Owner asks for them.
+read_counter(Owner, Counts) ->
+    receive
+        {trace, _, call, {file, read_file, [File]}} ->
+            Name = unicode:characters_to_list(filename:basename(File)),
+            case filename:extension(Name) of
+                ".erc" -> read_counter(Owner, maps:update_with(Name, fun(C) -> C + 1 end, 1,
+                                                                Counts));
+                _ -> read_counter(Owner, Counts)
+            end;
+        {counts, Owner} ->
+            Owner ! {counts, self(), Counts}
+    end.
+
 %% report §11.2, §8.6: `ern test` runs its tests one at a time in the order
 %% the module declares them, printing each line as the test ends, after
 %% what the test wrote; a deadlock while a test runs is that test's fault,
@@ -9687,8 +9780,9 @@ load_path_test() ->
 %% from the working directory (§11.5), the file given among them, and the
 %% standard library's aside, which the program uses and which a test of
 %% one of its modules reads; `ern test` over a directory names each module
-%% as each file's run reads it, a module two files use once for each.
-%% Standard output stays the program's. Written after the code, so a
+%% as the job reads it, once, however many files' runs use it, since a
+%% unit the job holds is not read again. Standard output stays the
+%% program's. Written after the code, so a
 %% regression test. A node's start, which reads every module of its load
 %% path through the same load, is ern_nodes_tests' verbose_node_start
 verbose_run_test() ->
@@ -9709,10 +9803,7 @@ verbose_run_test() ->
         ?assertEqual({lines(["read Checked from build/checked.erc",
                              "read Store from lib/store.erc",
                              "read Main from build/main.erc",
-                             "read Net.Http from build/net/http.erc",
-                             "read Store from lib/store.erc",
-                             "read Net.Http from build/net/http.erc",
-                             "read Store from lib/store.erc"]), 0},
+                             "read Net.Http from build/net/http.erc"]), 0},
                      standard_error_of(["test", "--verbose", "--load-path", "lib", "build"]))
     end),
     Bool = filename:join(ern_prelude:stdlib_directory(), "bool.erc"),

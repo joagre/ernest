@@ -20,6 +20,17 @@
 -receives({ernest_wait, [waits/0, run_test/3, returned/2]}).
 -receives({own_process, [host_end/0, in_runtime/2, read_input/2, cases_launch/6]}).
 
+%% Report §11.2: the units a job has loaded on one load path, LoadPath,
+%% each by its Erlang name with the namespaces of the modules it uses, as
+%% its interface chunk records them, so that a directory's run, whose
+%% modules load one after another on that path, finds, reads, checks and
+%% loads each unit once (program/5, reached/5); none on another load path.
+-record(held, {load_path = none, units = #{}}).
+
+%% A load under way: the units reached, the top first, the same as a set,
+%% and the units held, those of this load among them (reached/5).
+-record(loading, {units = [], members = #{}, held = #{}}).
+
 %%
 %% Entry
 %%
@@ -1344,31 +1355,44 @@ module_root(File) ->
 %% module that cannot be loaded, or two of whose tests have one name, ends
 %% the job at its turn, and report §11: a `.erc` found that reaches no
 %% regular file is one the job cannot read (ern_job:read/1).
-tree_tests([], _Options, _Say, _ErrorDevice, _Node) ->
+%%
+%% Each module's run takes the units an earlier one loaded on its load path
+%% as held (program/5), so a unit is read once in the job, said once
+%% (--verbose), and its program still initializes the whole reach.
+tree_tests(Files, Options, Say, ErrorDevice, Node) ->
+    tree_tests(Files, Options, Say, ErrorDevice, Node, #held{}).
+
+tree_tests([], _Options, _Say, _ErrorDevice, _Node, _Held) ->
     [];
-tree_tests([File | Files], Options, Say, ErrorDevice, Node) ->
-    {Namespace, LoadPath, Loaded} = program(File, Options, Say, "test"),
+tree_tests([File | Files], Options, Say, ErrorDevice, Node, Held) ->
+    {Namespace, LoadPath, Loaded, Held1} = program(File, Options, Say, "test", Held),
     %% report §11.2: a module's doc examples are cases as its tests are
-    {Examples, _} = Cases = examples(Namespace, LoadPath, Loaded, Say),
+    {Examples, _} = Cases = examples(Namespace, LoadPath, Loaded, Say, Held1),
     case erlang:function_exported(ern_namespace:erlang_module(Namespace), '$tests', 0)
          orelse Examples =/= [] of
         false ->
-            tree_tests(Files, Options, Say, ErrorDevice, Node);
+            tree_tests(Files, Options, Say, ErrorDevice, Node, Held1);
         true ->
             Name = unicode:characters_to_binary(ern_namespace:text(Namespace)),
             case run_tests(Namespace, Loaded, Cases, Name, ErrorDevice, Node) of
-                {ran, _, _} = Ran -> [Ran | tree_tests(Files, Options, Say, ErrorDevice, Node)];
-                Ended -> [Ended]
+                {ran, _, _} = Ran ->
+                    [Ran | tree_tests(Files, Options, Say, ErrorDevice, Node, Held1)];
+                Ended ->
+                    [Ended]
             end
     end.
 
 %% Report §11.2: the doc examples of the module Namespace, which the run
 %% loaded from LoadPath with those it uses, Loaded, as ern_examples makes
 %% them: a module an example names is found on LoadPath and loaded as the
-%% run loads a module the documented one uses, said by Say as it is read.
+%% run loads a module the documented one uses, said by Say as it is read,
+%% one the run holds (Held) taken as held.
 examples(Namespace, LoadPath, Loaded, Say) ->
+    examples(Namespace, LoadPath, Loaded, Say, #held{}).
+
+examples(Namespace, LoadPath, Loaded, Say, #held{units = Units}) ->
     Reading = reading(program, Say),
-    Load = fun(Named, Waiting, Acc) -> load(Named, Waiting, LoadPath, Acc, Reading) end,
+    Load = fun(Named, Waiting, Acc) -> load(Named, Waiting, LoadPath, Acc, Units, Reading) end,
     ern_examples:cases(Namespace, Loaded, LoadPath, Load).
 
 %% Report §11.2, §11.8: a directory without a test says so; status 1 where
@@ -1883,6 +1907,13 @@ given_file(File) ->
 %% runs the file, which a refusal of a module found nowhere names
 %% (packageless_job/3).
 program(File, Options, Say, Job) ->
+    {Namespace, LoadPath, Loaded, _} = program(File, Options, Say, Job, #held{}),
+    {Namespace, LoadPath, Loaded}.
+
+%% The same, where Held holds the units the job loaded before, taken as
+%% held where the module's load path is theirs, and beside the result what
+%% the job holds after it on that load path.
+program(File, Options, Say, Job, Held) ->
     filename:extension(File) =:= ".erc" orelse ern_job:fail(not_compiled(File)),
     Absolute = ern_job:absolute(File),
     Beam = compiled(File),
@@ -1911,8 +1942,14 @@ program(File, Options, Say, Job) ->
     end,
     LoadPath = ern_build:with_root(ModuleRoot, Given),
     host_path(LoadPath),
-    {Namespace, LoadPath,
-     load(Namespace, [], LoadPath, [], reading(program, Say, packageless_job(Job, File, Options)))}.
+    Units = case Held of
+                #held{load_path = LoadPath, units = HeldUnits} -> HeldUnits;
+                #held{} -> #{}
+            end,
+    #loading{units = Loaded, held = Units1} =
+        reached(Namespace, [], LoadPath, #loading{held = Units},
+                reading(program, Say, packageless_job(Job, File, Options))),
+    {Namespace, LoadPath, Loaded, #held{load_path = LoadPath, units = Units1}}.
 
 %% Report §11.1, §11.2: each component of a `.erc`'s path from its root,
 %% Relative, of the path shape, the refusal naming the file from the
@@ -2625,36 +2662,68 @@ reading(Reader, Say) ->
 reading(Reader, Say, Unread) ->
     {Reader, ern_build:stdlib_hash(), Say, Unread}.
 
-%% Load a module and, first, its dependencies, each once; the result lists
-%% modules most recently loaded first, so dependencies come last. Waiting
-%% are the modules whose loads wait on Namespace's, the one that uses it
-%% first, and none for one loaded for itself.
-load(Namespace, Waiting, LoadPath, Loaded, {Reader, StdlibHash, Say, Unread} = Reading) ->
+%% Load a module and, first, its dependencies, each once, beside Loaded;
+%% the result lists modules most recently loaded first, so dependencies
+%% come last. Waiting are the modules whose loads wait on Namespace's, the
+%% one that uses it first, and none for one loaded for itself. Held holds
+%% the units the job loaded before on LoadPath, each with the modules it
+%% uses (#held{}).
+load(Namespace, Waiting, LoadPath, Loaded, Held, Reading) ->
+    #loading{units = Units} =
+        reached(Namespace, Waiting, LoadPath,
+                #loading{units = Loaded, members = maps:from_keys(Loaded, []), held = Held},
+                Reading),
+    Units.
+
+%% Report §11.2: a unit held, which the job loaded before on this load
+%% path, is taken as it was loaded, with the modules it uses, which were
+%% loaded before it and are held too: it is not found, read, checked or
+%% loaded again, and so not said again (--verbose). A held unit's reach
+%% holds no cycle, which its own load would have refused.
+reached(Namespace, Waiting, LoadPath, #loading{members = Members, held = Held} = Loading,
+        Reading) ->
     ErlangModule = ern_namespace:erlang_module(Namespace),
-    case lists:member(ErlangModule, Loaded) of
-        true ->
-            Loaded;
-        false ->
-            no_cycle(Namespace, Waiting),
-            File = compiled_file(Namespace, Waiting, LoadPath, Reader, Unread),
-            Beam = ern_job:read(File),
-            #{deps := DependencyHashes} = Chunk = held_chunk(Namespace, File, Beam, Reader),
-            same_build(File, Chunk),
-            say_read(Say, Namespace, File),
-            Loaded1 = lists:foldl(fun({Dependency, _}, Acc) ->
-                                      load(Dependency, [Namespace | Waiting], LoadPath, Acc,
-                                           Reading)
-                                  end, Loaded, DependencyHashes),
-            %% report §11.2: a module compiled against another interface of a
-            %% module it uses, or of the standard library, is refused, not run
-            %% to fault where they differ
-            lists:foreach(fun({Dependency, Hash}) ->
-                              same_interface(Namespace, File, Dependency, Hash)
-                          end, DependencyHashes),
-            same_stdlib(Namespace, Chunk, StdlibHash),
-            loaded_unit(ErlangModule, File, Beam, Chunk, {Reader, Waiting} =:= {program, []}),
-            [ErlangModule | Loaded1]
+    case {Members, Held} of
+        {#{ErlangModule := _}, _} ->
+            Loading;
+        {_, #{ErlangModule := Dependencies}} ->
+            reached_unit(ErlangModule,
+                         lists:foldl(fun(Dependency, Acc) ->
+                                         reached(Dependency, [Namespace | Waiting], LoadPath,
+                                                 Acc, Reading)
+                                     end, Loading, Dependencies));
+        _ ->
+            read_and_loaded(Namespace, Waiting, LoadPath, Loading, Reading)
     end.
+
+%% A unit not held: found, read, checked against the modules it uses,
+%% which are reached first, and loaded, and held from then on.
+read_and_loaded(Namespace, Waiting, LoadPath, Loading, Reading) ->
+    {Reader, StdlibHash, Say, Unread} = Reading,
+    ErlangModule = ern_namespace:erlang_module(Namespace),
+    no_cycle(Namespace, Waiting),
+    File = compiled_file(Namespace, Waiting, LoadPath, Reader, Unread),
+    Beam = ern_job:read(File),
+    #{deps := DependencyHashes} = Chunk = held_chunk(Namespace, File, Beam, Reader),
+    same_build(File, Chunk),
+    say_read(Say, Namespace, File),
+    Loading1 = lists:foldl(fun({Dependency, _}, Acc) ->
+                               reached(Dependency, [Namespace | Waiting], LoadPath, Acc, Reading)
+                           end, Loading, DependencyHashes),
+    %% report §11.2: a module compiled against another interface of a
+    %% module it uses, or of the standard library, is refused, not run to
+    %% fault where they differ
+    lists:foreach(fun({Dependency, Hash}) ->
+                      same_interface(Namespace, File, Dependency, Hash)
+                  end, DependencyHashes),
+    same_stdlib(Namespace, Chunk, StdlibHash),
+    loaded_unit(ErlangModule, File, Beam, Chunk, {Reader, Waiting} =:= {program, []}),
+    #loading{held = Held} = Loading2 = reached_unit(ErlangModule, Loading1),
+    Loading2#loading{held = Held#{ErlangModule => [Dependency
+                                                   || {Dependency, _} <- DependencyHashes]}}.
+
+reached_unit(Unit, #loading{units = Units, members = Members} = Loading) ->
+    Loading#loading{units = [Unit | Units], members = Members#{Unit => []}}.
 
 %% Report §11.2: a module loaded from its file, or taken as the host holds
 %% it, and in the code table as it loads (§8.7), with the interface chunk
@@ -2709,8 +2778,8 @@ whole_build(LoadPath, Say) ->
                          <- [ern_interface:read(Beam)]],
     Loaded = [ErlangModule || {ErlangModule, _} <- code:all_loaded()],
     Reading = reading(config_dir, Say),
-    lists:foldl(fun(Namespace, Acc) -> load(Namespace, [], LoadPath, Acc, Reading) end, Loaded,
-                Namespaces),
+    lists:foldl(fun(Namespace, Acc) -> reached(Namespace, [], LoadPath, Acc, Reading) end,
+                #loading{units = Loaded, members = maps:from_keys(Loaded, [])}, Namespaces),
     ok.
 
 %% Report §8.7, §11.2: the shell of this build of `ern`, held by a node from
@@ -2969,11 +3038,22 @@ same_stdlib(Namespace, Chunk, StdlibHash) ->
 %% library's module it uses is not that library's build's, the refusal
 %% names the form found as §11.1 names a module that hides the library's
 %% (ern_build:hiding_found/5), since no build of the program mends it. The
-%% form found is read as every file a job reads is (report §11).
+%% form found is the one loaded, its interface as the load read it
+%% (ern_code:chunk/1). A unit of the toolchain's own that the host loaded
+%% at its first call (ern_code:ensure_loaded/1), which a node's start
+%% under `--config-dir` finds loaded and passes over (whole_build/2), has
+%% none kept, and its file is read as every file a job reads is (report
+%% §11).
 same_interface(Namespace, File, Dependency, Hash) ->
-    Found = code:which(ern_namespace:erlang_module(Dependency)),
-    Beam = ern_job:read(Found),
-    {ok, #{interface := Interface}} = ern_interface:read(Beam),
+    Unit = ern_namespace:erlang_module(Dependency),
+    Found = code:which(Unit),
+    Interface = case ern_code:chunk(Unit) of
+                    {ok, #{interface := Loaded}} ->
+                        Loaded;
+                    none ->
+                        {ok, #{interface := Read}} = ern_interface:read(ern_job:read(Found)),
+                        Read
+                end,
     ern_interface:hash(Interface) =:= Hash
         orelse ern_job:fail(another_interface(Namespace, File, Dependency, Found)).
 

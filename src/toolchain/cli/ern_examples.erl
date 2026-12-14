@@ -81,7 +81,6 @@
 cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load) ->
     Erc = code:which(ErlangModule),
     Beam = ern_job:read(Erc),
-    Interfaces = interfaces(Loaded),
     Documented = documented(Namespace, Beam),
     Source = module_source(Namespace, Erc, Beam),
     Examples = [#found_example{name = iolist_to_binary([Declaration, " example ",
@@ -92,20 +91,28 @@ cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load) ->
                        <- lists:enumerate([{Where, Block, example_line(DocLine, Offset)}
                                            || {Where, Doc, DocLine} <- Docs,
                                               {Offset, Block} <- fences(Doc)])],
-    Naming = {ern_build:compiled_dependencies(LoadPath), Load, LoadPath},
-    Compiled = [example(Name, Block, Start, example_module(Where, Index, Namespace, Interfaces,
-                                                           Source, Loaded),
-                        Naming)
-                || {Index, #found_example{name = Name, where = Where, block = Block,
-                                          start = Start}} <- lists:enumerate(Examples)],
+    Compiled = compiled(Examples, Namespace, Source, Loaded, LoadPath, Load),
     {[Example || {Example, _} <- Compiled], [Unit || {_, Unit} <- Compiled, Unit =/= none]}.
 
-%% The interfaces of loaded units, those they use before them, each read
-%% from the `.erc` the unit was loaded from (report §11.1).
+%% Each example compiled, with the unit its compiling loaded, or none; the
+%% interfaces of the loaded units are taken only where there is one.
+compiled([], _Namespace, _Source, _Loaded, _LoadPath, _Load) ->
+    [];
+compiled(Examples, Namespace, Source, Loaded, LoadPath, Load) ->
+    Interfaces = interfaces(Loaded),
+    Naming = {ern_build:compiled_dependencies(LoadPath), Load, LoadPath},
+    [example(Name, Block, Start, example_module(Where, Index, Namespace, Interfaces, Source,
+                                                Loaded),
+             Naming)
+     || {Index, #found_example{name = Name, where = Where, block = Block, start = Start}}
+            <- lists:enumerate(Examples)].
+
+%% The interfaces of loaded units, those they use before them, each as its
+%% load read it from the `.erc` the unit was loaded from (report §11.1,
+%% ern_code:chunk/1).
 interfaces(Units) ->
     [Interface || Unit <- lists:reverse(Units),
-                  {ok, Compiled} <- [ern_job:regular_bytes(code:which(Unit))],
-                  {ok, #{interface := Interface}} <- [ern_interface:read(Compiled)]].
+                  {ok, #{interface := Interface}} <- [ern_code:chunk(Unit)]].
 
 %% Report §11.2: an example run by Run, its program, in an empty directory
 %% of its own, made for it under the host's directory for temporary files,

@@ -64,10 +64,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **298. `Markdown`'s inline text in linear time**, built (the log's *`Markdown`'s Inline Text
   in Linear Time*).
 
-- **299. `ern test` of a directory loads each unit once**: for each tested module, the run
-  reads, decodes and loads again every module it reaches, so a tree of 497 modules tests in
-  75 s, and one of 2,002 did not end in half an hour. Take a unit the run holds as held, and
-  read only those new to it.
+- **299. `ern test` of a directory loads each unit once**, built (the log's *A Directory's
+  Units Loaded Once*).
 
 - **300. A directory build holds what its order needs**: the build holds every module's parse
   to its end, 250 MB more at 497 modules and 1 GB at 2,002, also where nothing compiles, and

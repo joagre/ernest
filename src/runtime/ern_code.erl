@@ -324,10 +324,15 @@ chunk_kept(Unit, Chunk) ->
 
 %% A row of a unit's own beside the rows its load wrote, its key among the
 %% unit's keys, so that it goes with them; none for a module that is no
-%% unit, which holds nothing here (loaded/2).
+%% unit, which holds nothing here (loaded/2). It replaces the unit's row of
+%% that key: the same code loaded from another file, a second build of one
+%% source in another root of a directory `ern test` is given (report
+%% §11.2), keeps the unit's rows (loaded/2), and is kept with that file's
+%% chunk alone, whose source path differs.
 row_kept(Unit, {Key, Unit, _} = Row) ->
     case lookup({unit, Unit}) of
         [{_, _, {Md5, Keys, Calls}} = UnitRow] ->
+            true = ets:match_delete(?TABLE, {Key, Unit, '_'}),
             true = ets:insert(?TABLE, Row),
             true = ets:delete_object(?TABLE, UnitRow),
             true = ets:insert(?TABLE, {{unit, Unit}, Unit,
