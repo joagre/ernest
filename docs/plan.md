@@ -82,10 +82,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **304. `Map`'s and `Set`'s searches stop at their answer**, built (the log's *`Map`'s and
   `Set`'s Searches Stop at Their Answer*).
 
-- **305. A long literal of constants as one literal**: past 256 elements the emitter writes a
-  list or a tuple literal as a chain of bindings, which the host's compiler folds in time
-  that grows with its square, so 10,000 elements take 9 s and 30,000 a minute. Write one
-  whose elements are all constants as the one literal the host holds.
+- **305. A long literal of constants as one literal**, built (the log's *A Long Literal of
+  Constants as One Literal*).
 
 - **306. `ern format` in time linear in a line**: it slices each token's text from the start of
   its line (`ern_format:text/2`), so a line of 437 KB formats in 40 s, and a type of 16,000

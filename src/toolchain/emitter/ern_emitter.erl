@@ -50,8 +50,9 @@
 -include_lib("checker/include/ern_canonical.hrl").
 -include_lib("emitter/include/ern_unit.hrl").
 
-%% The elements past which a list or a tuple literal is built an element at
-%% a time, so that the host's limit of values live at a call is never met.
+%% The elements past which a list or a tuple literal that is no ground term
+%% is built an element at a time, so that the host's limit of values live
+%% at a call is never met (long_literal/2).
 -define(LONG_LITERAL, 256).
 
 %% Emission context, threaded through everything. unit: the #unit{} being
@@ -1158,11 +1159,10 @@ expr_form({var, Reference, Supplies, Extra}, Source, Context) ->
     {Form, function_value(Form, Context1)};
 expr_form({construct, Constructor, Arguments}, _, Context) ->
     constructor_expr(Constructor, Arguments, Context);
-expr_form({tuple, Elements}, _, Context) when length(Elements) > ?LONG_LITERAL ->
-    {Built, Context1} = built_in_order(Elements, Context),
-    {call_remote(erlang, list_to_tuple, [Built]), Context1};
-expr_form({list, Elements}, _, Context) when length(Elements) > ?LONG_LITERAL ->
-    built_in_order(Elements, Context);
+expr_form({tuple, Elements} = Node, _, Context) when length(Elements) > ?LONG_LITERAL ->
+    long_literal(Node, Context);
+expr_form({list, Elements} = Node, _, Context) when length(Elements) > ?LONG_LITERAL ->
+    long_literal(Node, Context);
 expr_form({tuple, Elements}, _, Context) ->
     {Forms, Context1} = exprs(Elements, Context),
     {erl_syntax:tuple(Forms), Context1};
@@ -3767,6 +3767,22 @@ segment_value(Source, #{kind := bytes} = Spec, ValueForm, SizeForm) ->
     at(Source, call_remote(ern_bits, bytes, [ValueForm, bits_form(Spec, SizeForm)]));
 segment_value(_, _, ValueForm, _) ->
     ValueForm.
+
+%% Report §5.1, §11.1: a long literal that is a ground term evaluates
+%% nothing and cannot fault, so it is written as its value, which the host
+%% keeps in its literal area; the host's compiler folds a chain of its
+%% elements in time that grows with the square of their count. Any other
+%% is built in order.
+long_literal(Node, Context) ->
+    case {ground(Node, Context), Node} of
+        {{term, Term}, _} ->
+            {term_form(Term), Context};
+        {none, {list, Elements}} ->
+            built_in_order(Elements, Context);
+        {none, {tuple, Elements}} ->
+            {Built, Context1} = built_in_order(Elements, Context),
+            {call_remote(erlang, list_to_tuple, [Built]), Context1}
+    end.
 
 %% Report §5.1: a long literal's elements, evaluated first to last, each
 %% put before the list so far, which alone stays live at the next, and the

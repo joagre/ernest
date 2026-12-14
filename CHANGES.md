@@ -13,6 +13,7 @@ What changed:
 - The shell editing and painting once the characters that arrive together from a terminal that brackets no paste, where it edited and painted the whole input at each of them: a paste of 10,000 characters at such a terminal takes 0.1 s, where it took 235 s, and one of 100,000 takes 0.9 s: §11.2.
 - A directory's build, `ern doc` of a directory and the shell's load of many sources holding one module's parse at a time, where they held every module's parse until they ended: a build of 2,002 modules peaks at 235 MB, where it peaked at 1,044 MB, and `ern doc` of them at 401 MB, where it took 977 MB; a fresh build and `ern doc` of a large tree take 3 to 18% longer, the host's collector's: §11.1, §11.2, §11.4.
 - `ern test` over a directory reading, checking and loading each module once, where each module's run read and loaded again every module it reaches, and `--verbose` saying each module once, as it is read: a tree of 497 modules tests in 30 s, where it took 48 s, and one of 2,002 in 522 s, where it did not end in half an hour; `ern run` of a module that reaches 1,992 others starts in 3.4 s, where it took 4.4 s: §11.2.
+- A list or a tuple literal of more than 256 constants compiled as the one value it is, where it was built an element at a time, which the host's compiler folds in time that grows with the square of the elements: a list of 10,000 integers in a function builds in 0.47 s, where it took 8.1 s, and one of 30,000 in 0.68 s, where it took 56 s: §5.1.
 
 ### The library
 

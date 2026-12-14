@@ -1812,14 +1812,15 @@ longest_names_test() ->
     ?assertEqual(<<"2\n">>, Output).
 
 %% report §5.1: a list literal of more calls than the host keeps live at
-%% one, and a long tuple, are built with their elements evaluated first to
-%% last. A regression test: the host's compiler refused the module
+%% one, and a long tuple of constants and two calls, are built with their
+%% elements evaluated first to last. A regression test: the host's
+%% compiler refused the module
 long_literals_test_() ->
     {timeout, 60, fun long_literals/0}.
 
 long_literals() ->
     Calls = lists:join(", ", ["f(" ++ integer_to_list(N) ++ ")" || N <- lists:seq(1, 1100)]),
-    Numbers = lists:join(", ", [integer_to_list(N) || N <- lists:seq(1, 300)]),
+    Numbers = lists:join(", ", [integer_to_list(N) || N <- lists:seq(2, 299)]),
     {ok, Output} = ern_program:run(
         "fn f(n : Int) : Int = {\n"
         "    if n == 1 || n == 1100 then Io.println(Int.toString(n)) else Unit;\n"
@@ -1828,10 +1829,46 @@ long_literals() ->
         "export fn main() : Unit = {\n"
         "    let calls = [" ++ Calls ++ "];\n"
         "    Io.println(Io.show(#(List.size(calls), List.last(calls))));\n"
-        "    Io.println(Io.show(#(" ++ Numbers ++ ")))\n"
+        "    Io.println(Io.show(#(f(1), " ++ Numbers ++ ", f(1100))))\n"
         "}\n"),
-    ?assertEqual(iolist_to_binary(["1\n1100\n#(1100, Some(1100))\n#(", Numbers, ")\n"]),
+    ?assertEqual(iolist_to_binary(["1\n1100\n#(1100, Some(1100))\n1\n1100\n#(1, ", Numbers,
+                                   ", 1100)\n"]),
                  Output).
+
+%% report §5.1: a long list and a long tuple whose every element is a
+%% constant, a negative number, a negated 0.0, a string, a character, a
+%% constructor and a list among them, evaluate nothing, so each is written
+%% as the one literal of its value, -0.0 being 0.0 (§3.1). A regression
+%% test: each was built an element at a time, which the host's compiler
+%% folds in time that grows with the square of the elements, 10,000 in 8 s
+long_literals_of_constants_test() ->
+    Count = 300,
+    Row = fun(N) -> lists:concat(["#(-", N, ", -1.5, -0.0, \"row\", 'r', true, Some(", N,
+                                  "), None, [", N, "])"]) end,
+    Negatives = lists:join(", ", [integer_to_list(-N) || N <- lists:seq(1, Count)]),
+    Text = iolist_to_binary(
+             ["fn rows() : List(#(Int, Float, Float, String, Char, Bool, Option(Int),"
+              " Option(Int), List(Int))) =\n"
+              "    [", lists:join(", ", [Row(N) || N <- lists:seq(1, Count)]), "]\n"
+              "fn wide() : #(", lists:join(", ", lists:duplicate(Count, "Int")), ") =\n"
+              "    #(", Negatives, ")\n"
+              "export fn main() : Unit = {\n"
+              "    Io.println(Io.show(List.last(rows())));\n"
+              "    Io.println(Io.show(wide()))\n"
+              "}\n"]),
+    {ok, Typed, _, Env} = ern_typecheck:check_string(['M'], Text),
+    Forms = ern_compile:forms(['M'], Typed, Env),
+    %% rows is '$1' and wide '$2', the definitions in order
+    [Rows, Wide] = [Body || {function, _, Name, 0, [{clause, _, [], [], [Body]}]} <- Forms,
+                            lists:member(Name, ['$1', '$2'])],
+    ?assertEqual({true, true}, {erl_syntax:is_literal(Rows), erl_syntax:is_literal(Wide)}),
+    ?assertEqual([{-N, -1.5, 0.0, <<"row">>, $r, true, {'Some', N}, 'None', [N]}
+                  || N <- lists:seq(1, Count)],
+                 erl_parse:normalise(Rows)),
+    ?assertEqual(list_to_tuple(lists:seq(-1, -Count, -1)), erl_parse:normalise(Wide)),
+    ?assertEqual({ok, iolist_to_binary(["Some(#(-300, -1.5, 0.0, \"row\", 'r', true, Some(300),"
+                                        " None, [300]))\n#(", Negatives, ")\n"])},
+                 ern_program:run(Text)).
 
 %% report §5.1: a call's arguments, a tuple's and a list's elements and an
 %% operator's operands are evaluated left to right. Written after the
