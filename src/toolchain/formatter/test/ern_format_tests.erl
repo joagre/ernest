@@ -1255,3 +1255,27 @@ long_pair_in_examples_test() ->
                        "export let x : Int = 1"])),
     ?assertEqual(<<"```ernest\nlet s = Snapshot(=seen)\n```\n">>,
                  ern_format:markdown(<<"```ernest\nlet s = Snapshot(seen = seen)\n```\n">>)).
+
+%% report §11.6: a module is laid out in time that grows with its text and
+%% not with its square, a long line among it: a function on one line, a
+%% list of integers of about 2,000 bytes and of about 8,000, takes under
+%% eight times the host's count of reductions at four times the text. A
+%% regression test: each token's text was cut from its line by a walk from
+%% the line's start, so the work grew about 13 times.
+long_line_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      One = format_reductions(2000),
+                      Four = format_reductions(8000),
+                      ?assert(Four < 8 * One)
+                  end}.
+
+%% The reductions of laying out a function whose body is a list of
+%% integers on one line of about Size bytes.
+format_reductions(Size) ->
+    Items = lists:join(", ", [integer_to_list(100000 + Index)
+                              || Index <- lists:seq(1, Size div 8)]),
+    Text = iolist_to_binary(["fn f() : List(Int) = [", Items, "]\n"]),
+    {reductions, Before} = erlang:process_info(self(), reductions),
+    {ok, _} = ern_format:format(Text),
+    {reductions, After} = erlang:process_info(self(), reductions),
+    After - Before.

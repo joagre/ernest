@@ -85,10 +85,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **305. A long literal of constants as one literal**, built (the log's *A Long Literal of
   Constants as One Literal*).
 
-- **306. `ern format` in time linear in a line**: it slices each token's text from the start of
-  its line (`ern_format:text/2`), so a line of 437 KB formats in 40 s, and a type of 16,000
-  constructors, laid out on one line for its page, builds in 23 s. Take each token's text by
-  its offset.
+- **306. `ern format` in time linear in a line**, built (the log's *`ern format` in Time
+  Linear in a Line*).
 
 - **307. The redundancy check in time linear in a `match`**: each clause is judged against
   every row before it (`ern_exhaust`), so 16,000 clauses take 6.7 s. Judge a clause against

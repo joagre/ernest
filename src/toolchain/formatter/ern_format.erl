@@ -173,9 +173,11 @@ indent(Pad, Line) -> <<Pad/binary, Line/binary>>.
 %% The source: its lines, its code tokens, its comments
 %%
 
-%% The source's lines as the lexer counts them, by number.
+%% The source's lines as the lexer counts them, by number, each a tuple
+%% of its characters by column, so that a token's text is cut from its
+%% line in time that grows with the token and not with the line.
 source_lines(Text) ->
-    list_to_tuple(ern_diagnostic:source_lines(Text)).
+    list_to_tuple([list_to_tuple(Line) || Line <- ern_diagnostic:source_lines(Text)]).
 
 %% The code tokens, each told that the code token before it ended where it
 %% did, so that the parser's spans end at code; and the comments and doc
@@ -200,7 +202,8 @@ trivium({comment, {Line, Column, {EndLine, _}, _}, Text}, _SourceLines, _Before)
 trivium({doc, {Line, Column, {EndLine, _}, _}, _}, SourceLines, Before) ->
     %% a doc block is kept as written, but for where its lines begin, which
     %% its examples are measured from
-    Lines = [unicode:characters_to_binary(string:trim(element(Number, SourceLines), leading))
+    Lines = [unicode:characters_to_binary(string:trim(tuple_to_list(element(Number, SourceLines)),
+                                                      leading))
              || Number <- lists:seq(Line, EndLine - 1)],
     LayoutOf = fun(Indent) -> lists:join(hardline, doc_lines(Lines, Before + Indent)) end,
     #trivium{kind = doc, line = Line, column = Column, end_line = EndLine - 1,
@@ -238,14 +241,19 @@ text({eof, _}, _SourceLines) ->
 text(Token, SourceLines) ->
     {Line, Column, {EndLine, EndColumn}, _} = ern_lexer:position(Token),
     Chars = case Line =:= EndLine of
-                true -> lists:sublist(element(Line, SourceLines), Column, EndColumn - Column);
+                true -> columns(element(Line, SourceLines), Column, EndColumn - 1);
                 false ->
-                    [lists:nthtail(Column - 1, element(Line, SourceLines)), $\n,
-                     [[element(Number, SourceLines), $\n]
+                    First = element(Line, SourceLines),
+                    [columns(First, Column, tuple_size(First)), $\n,
+                     [[tuple_to_list(element(Number, SourceLines)), $\n]
                       || Number <- lists:seq(Line + 1, EndLine - 1)],
-                     lists:sublist(element(EndLine, SourceLines), EndColumn - 1)]
+                     columns(element(EndLine, SourceLines), 1, EndColumn - 1)]
             end,
     unicode:characters_to_binary(Chars).
+
+%% A line's characters from column From to column To.
+columns(Line, From, To) ->
+    [element(Column, Line) || Column <- lists:seq(From, To)].
 
 %% Each opening bracket's index mapped to its closing one's.
 pairs([], _Open, Acc) ->
