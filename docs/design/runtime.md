@@ -180,8 +180,8 @@ The host's persistent terms, each put once at a job's start, a launch or a reloa
 - `{ern_installation, given}`, the command, whether the job was given `--verbose` and the device the build writes on, put as `ern install` or `ern uninstall` starts, which its program reads (§11.9);
 - `{ern_peer, names}`, `{ern_peer, nodes}`, `{ern_peer, named}`, `{ern_peer, services}`, `{ern_carrier, configuration}` and `{ern_carrier, peers}`, a node's configuration, peers and services, put as it starts and again at each reload (§8.7, §12.5);
 - `{ern_carrier, attached}`, the node an attached shell's session runs on, on the shell's own node (§11.2);
-- `{ern_prelude, stdlib_directory}`, the standard library's directory, found once in a host's life, and `{ern_prelude, stdlib_interfaces}`, its interfaces, replaced whole where a file of the library is added, removed or changed (§11.1);
-- `{ern_typecheck, prelude_env}`, the prelude's environment, put at its first need in a host's life, by the shell, a node's exchange or a load of a peer's code (§8.7);
+- `{ern_prelude, stdlib_directory}`, the standard library's directory, found once in a host's life and put again where a test or the library's own build sets it, and `{ern_prelude, stdlib_interfaces}`, its interfaces, put at their first need and erased where the directory is set (§11.1);
+- `{ern_typecheck, prelude_env}`, the prelude's environment, put at its first need, by a build's check, the shell, a node's exchange or a load of a peer's code, and erased where the standard library's directory is set (§8.7, §11.1);
 - `{ern_shell, loaded}` and `{ern_shell, screen}`, the shell's: what the runner loaded and the screen of the shell's own node, each put once ([`shell.md`](shell.md));
 - a top-level binding's value, under its unit's key, which a ground binding needs no read of, put as its unit is initialized and erased as the unit goes, a shell's at almost every input (§8.5, §11.2).
 

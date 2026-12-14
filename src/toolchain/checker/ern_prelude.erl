@@ -828,20 +828,24 @@ prelude_doc() ->
 %% interface chunk (report §11.1).
 %%
 %% Every check asks for them, and a build several times for each module,
-%% and decoding a chunk, which reads each of its bytes as data first
-%% (ern_chunk), costs about ten times reading the file. So the host holds, for
-%% each file, the bytes of its interface chunk and the interface they
-%% decode to, and decodes a chunk again only where its bytes differ from
-%% those held: what is answered is always the files' own. What is held is
-%% replaced whole where a file is added, removed or changed, and is never
-%% more than the files the library's directory held at the last call.
+%% so the files are read at the first ask and their interfaces held with
+%% the directory they were read from, a persistent term, which an ask does
+%% not copy. What is answered is the files as the host first read them,
+%% since the toolchain's tree does not change under a running host, as the
+%% prelude's environment built from them takes too
+%% (ern_typecheck:held_prelude_env/0); a directory set is read again
+%% (set_stdlib_directory/1).
 -spec stdlib_interfaces() -> [#interface{}].
 stdlib_interfaces() ->
-    Files = stdlib_files(),
-    Held = persistent_term:get({?MODULE, stdlib_interfaces}, #{}),
-    Read = maps:from_list([{File, stdlib_interface(File, Held)} || File <- Files]),
-    Read =:= Held orelse persistent_term:put({?MODULE, stdlib_interfaces}, Read),
-    [Interface || File <- Files, {_, Interface} <- [maps:get(File, Read)]].
+    Directory = stdlib_directory(),
+    case persistent_term:get({?MODULE, stdlib_interfaces}, none) of
+        {Directory, Interfaces} ->
+            Interfaces;
+        _ ->
+            Interfaces = [stdlib_interface(File) || File <- files_of(Directory)],
+            persistent_term:put({?MODULE, stdlib_interfaces}, {Directory, Interfaces}),
+            Interfaces
+    end.
 
 %% Report §11.1: the standard library's compiled modules, every `.erc` of
 %% its directory, in the order of their names; none while the directory is
@@ -849,11 +853,12 @@ stdlib_interfaces() ->
 %% it is built rather than by an application's name.
 -spec stdlib_files() -> [file:filename()].
 stdlib_files() ->
-    case stdlib_directory() of
-        none -> [];
-        Directory -> [filename:join(Directory, Name)
-                      || Name <- lists:sort(filelib:wildcard("*.erc", Directory))]
-    end.
+    files_of(stdlib_directory()).
+
+files_of(none) ->
+    [];
+files_of(Directory) ->
+    [filename:join(Directory, Name) || Name <- lists:sort(filelib:wildcard("*.erc", Directory))].
 
 %% Report §11.1: the directory of the standard library's compiled modules,
 %% `build/stdlib` beside the toolchain, where the library's own build
@@ -874,19 +879,22 @@ stdlib_directory() ->
 %% The standard library's directory replaced by Directory, or set aside by
 %% none, and the one it replaces, which the caller puts back: the library's
 %% own build sets it aside while it builds, and a test names a library of
-%% its own.
+%% its own. What the host held of the library, its interfaces and the
+%% prelude's environment built from them, is let go, so that the next ask
+%% reads the directory set, the same one too: the library's own build puts
+%% back the directory whose files it wrote.
 -spec set_stdlib_directory(file:filename() | none) -> file:filename() | none.
 set_stdlib_directory(Directory) ->
     Replaced = stdlib_directory(),
     persistent_term:put({?MODULE, stdlib_directory}, Directory),
+    _ = persistent_term:erase({?MODULE, stdlib_interfaces}),
+    ern_typecheck:let_go_prelude_env(),
     Replaced.
 
-%% A file's interface chunk, its bytes copied out of the file's, and its
-%% interface: the one held where the bytes are those held, else the one they
-%% decode to. A standard library module whose interface cannot be read is
-%% a broken build of the toolchain, said as such, never a namespace left
-%% out.
-stdlib_interface(File, Held) ->
+%% A file's interface. A standard library module whose interface cannot be
+%% read is a broken build of the toolchain, said as such, never a namespace
+%% left out.
+stdlib_interface(File) ->
     %% read raw, as the host's beam_lib reads, and not through its file
     %% server, which a process of a started runtime that asks, laying out
     %% the prelude's manual page (ern_cli), would wait on for each file
@@ -894,18 +902,9 @@ stdlib_interface(File, Held) ->
                {ok, Bytes} -> Bytes;
                {error, Reason} -> broken(File, file:format_error(Reason))
            end,
-    Chunk = case ern_chunk:read(Beam, ern_interface:chunk_name()) of
-                {ok, Found} -> binary:copy(Found);
-                _ -> broken(File, "not a compiled module")
-            end,
-    case Held of
-        #{File := {Chunk, _} = Same} ->
-            Same;
-        _ ->
-            case ern_interface:read(Beam) of
-                {ok, #{interface := Interface}} -> {Chunk, Interface};
-                {error, Error} -> broken(File, Error)
-            end
+    case ern_interface:read(Beam) of
+        {ok, #{interface := Interface}} -> Interface;
+        {error, Error} -> broken(File, Error)
     end.
 
 -spec broken(file:filename(), string()) -> no_return().

@@ -45,11 +45,8 @@ input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than
 The six that a first user or a far end meets come first. W's lists and the probes that
 measured them are kept by the session.
 
-- **293. The standard library read once a job**: a build reads the library's 27 compiled files
-  and inflates each about five times a module (`ern_prelude:stdlib_interfaces/0`), so a build
-  of 100 modules that compiles nothing takes 2 s. Read them once for the job, as the
-  compiler's own build is found once, and check each module against one prelude environment,
-  as the shell holds it.
+- **293. The standard library read once a job**, built (the log's *The Standard Library Read
+  Once a Job*).
 
 - **294. The shell's view of large bytes**: the shell lists every byte of a `Bytes` value
   before it cuts the list to what it shows (`ern_show:bytes/2`), so a file of 10 MB read by
@@ -144,9 +141,9 @@ item 1 is built is decided after it, since a node that lets go of a version chan
 filed on or after 2026-12-28 (`docs/otp_bugs.md`).
 
 - **276. `Json.errorText`**, built and held: a `Json.Error` in words, as `Io.errorText` gives
-  an `Io.Error`, ernest-http's issue carried as Ernest's 77. It adds to `Json`'s listing, so it
-  waited for 0.14.1's tag; its diff, kept by the session, is committed now that 0.14.1 is out
-  (the log's *A Patch Release, 0.14.1, Planned*).
+  an `Io.Error`, ernest-http's issue carried as Ernest's 77. It adds to `Json`'s listing, which
+  a patch may not, so its diff, kept in `~/claude/item276.patch`, is committed once 0.14.2 is
+  tagged (the log's *A Patch Release, 0.14.1, Planned*).
 
 - **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,

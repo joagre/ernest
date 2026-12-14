@@ -457,12 +457,15 @@ builtin_types_test() ->
     same(lists:sort(Base ++ Named),
          lists:sort([{Name, Arity} || {Name, Arity, _} <- ern_prelude:builtin_types()])).
 
-%% report §11.1: the standard library's interfaces are its files' own at
-%% every call, though the host holds those it last decoded: a file whose
-%% chunk has changed is decoded again, however soon after it was read, and
-%% a file the library's directory no longer holds is no interface. A
-%% regression test, written with the hold
-stdlib_interfaces_follow_the_files_test() ->
+%% report §11.1: the standard library's interfaces are its files as the
+%% host first read them in the directory set, and the prelude's
+%% environment the host holds is built from those: a file changed or
+%% removed after is not seen, the directory set again, the same one, is
+%% read again, and a library a test names gives its own environment, never
+%% another's. A regression test: the host read every file at each ask, and
+%% held the environment it first built for its life, whatever directory
+%% was set after
+stdlib_read_in_the_directory_set_test() ->
     Installed = ern_prelude:stdlib_directory(),
     Dir = filename:join(ern_helpers:tmp("ern_prelude_"), "stdlib"),
     ok = filelib:ensure_path(Dir),
@@ -471,20 +474,26 @@ stdlib_interfaces_follow_the_files_test() ->
            end,
     Copy("int.erc", "int.erc"),
     Copy("list.erc", "list.erc"),
-    Namespaces = fun() ->
-                         [Namespace || #interface{namespace = Namespace}
-                                           <- ern_prelude:stdlib_interfaces()]
-                 end,
+    %% the library's namespaces, and whether the environment holds List's
+    Read = fun() ->
+                   Env = ern_typecheck:held_prelude_env(),
+                   {[Namespace || #interface{namespace = Namespace}
+                                      <- ern_prelude:stdlib_interfaces()],
+                    ern_typecheck:global_scheme(['List', size], Env) =/= undefined}
+           end,
     Installed = ern_prelude:set_stdlib_directory(Dir),
     try
-        ?assertEqual([['Int'], ['List']], Namespaces()),
+        ?assertEqual({[['Int'], ['List']], true}, Read()),
         Copy("char.erc", "int.erc"),
-        ?assertEqual([['Char'], ['List']], Namespaces()),
         ok = file:delete(filename:join(Dir, "list.erc")),
-        ?assertEqual([['Char']], Namespaces())
+        ?assertEqual({[['Int'], ['List']], true}, Read()),
+        Dir = ern_prelude:set_stdlib_directory(Dir),
+        ?assertEqual({[['Char']], false}, Read())
     after
         ern_prelude:set_stdlib_directory(Installed)
-    end.
+    end,
+    {Namespaces, HasList} = Read(),
+    ?assertEqual({length(ern_prelude:stdlib_files()), true}, {length(Namespaces), HasList}).
 
 %% The report's list and the code's equal, in order; where they are not, the
 %% failure shows first what each has that the other lacks.

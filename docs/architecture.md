@@ -94,7 +94,7 @@ Every node is a record of `src/toolchain/parser/include/ern_ast.hrl`, one per pr
 
 Types are the terms of `src/toolchain/checker/include/ern_types.hrl`. Each type variable has a `#type_variable{}`, with its level and its restrictions (§3.9), in the `#type_state{}`. `ern_types` owns that state: unification, generalization, instantiation, and the printer that diagnostics and `ern doc` share.
 
-`ern_prelude` holds §9 as tables, each entry documented. `ern_typecheck:prelude_env/0` builds the starting environment from them and from `ern_prelude:stdlib_interfaces/0`, and `ern_prelude:docs/0` gives `ern_page` the prelude's page.
+`ern_prelude` holds §9 as tables, each entry documented. `ern_typecheck:prelude_env/0` builds the starting environment from them and from `ern_prelude:stdlib_interfaces/0`, which reads the library's files once and holds their interfaces; `held_prelude_env/0` holds the environment, built once, which every check of a module starts from. `ern_prelude:docs/0` gives `ern_page` the prelude's page.
 
 A module is checked in this order:
 

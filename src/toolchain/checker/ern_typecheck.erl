@@ -22,8 +22,9 @@
 
 -export([check/3, check_resolved/6, check/5, hidden_prelude_types/2, check_string/2, type_state/1,
          scope_state/2, set_type_state/2, prelude_names/1, prelude_values/1, prelude_constructor/2,
-         prelude_constructors/1, held_prelude_env/0, prelude_env/0, seeded/2, without_interface/2,
-         with_interfaces/2, lookup_type/2, identity/2, position/2, reach/2, ground_term/2, shim/2,
+         prelude_constructors/1, held_prelude_env/0, let_go_prelude_env/0, prelude_env/0, seeded/2,
+         without_interface/2, with_interfaces/2, lookup_type/2, identity/2, position/2, reach/2,
+         ground_term/2, shim/2,
          global_scheme/2,
          is_provided/2, described_type/2, let_order/1, settled/2, declared_member/2,
          foreign_implementation/1, spawned_position/1, to_string_scheme/1, expanded/2,
@@ -360,13 +361,15 @@ check(Namespace, Parsed, Interfaces) ->
 %% errors of the names written longer than their shortest form, TooLong,
 %% stand beside the checker's, which checks the module as resolved; and
 %% IsNamespace, by which the code a diagnostic writes names a name of
-%% another module in its shortest resolving form.
+%% another module in its shortest resolving form. Report §11.1: every
+%% module is checked against the one prelude's environment the host holds
+%% (held_prelude_env/0), and none is built for it.
 -spec check_resolved([atom()], [tuple()], [#interface{}], [atom()],
                      [ern_diagnostic:diagnostic()], ern_resolve:is_namespace()) ->
           {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
 check_resolved(Namespace, Declarations, Interfaces, Shortest, TooLong, IsNamespace) ->
     Forms = fun(Written) -> ern_resolve:shortest(Written, Namespace, IsNamespace) end,
-    case {checked(Namespace, Declarations, Interfaces, #{}, prelude_env(), Shortest, Forms),
+    case {checked(Namespace, Declarations, Interfaces, #{}, held_prelude_env(), Shortest, Forms),
           TooLong} of
         {{ok, _, _, _} = Checked, []} -> Checked;
         {{ok, _, _, _}, _} -> {error, TooLong};
@@ -895,23 +898,34 @@ prelude_constructor(Name, Env) ->
 prelude_constructors(#env{constructors = Constructors}) ->
     Constructors.
 
-%% Report §11.2, §12.7: the prelude's environment as prelude_env/0 builds
-%% it, built at a host's first need and held for the host's life, a
-%% persistent term set once, since the toolchain's tree does not change
-%% under a running host: the shell's sessions, a node's exchange and a load
-%% of a unit made from its forms read this one term, which a read, a spawn
-%% and a message do not copy. Two that need it at once may each build it,
-%% and the second put of an equal term changes nothing.
+%% Report §11.1, §11.2, §12.7: the prelude's environment as prelude_env/0
+%% builds it, built at a host's first need and held with the standard
+%% library's directory it was built from, a persistent term, which a read, a
+%% spawn and a message do not copy: each module a build checks, the shell's
+%% sessions, a node's exchange and a load of a unit made from its forms read
+%% this one term. The toolchain's tree does not change under a running
+%% host, so it is built again only where the directory is set, which lets it
+%% go (ern_prelude:set_stdlib_directory/1). Two that need it at once may each
+%% build it, and the second put of an equal term changes nothing.
 -spec held_prelude_env() -> env().
 held_prelude_env() ->
+    Directory = ern_prelude:stdlib_directory(),
     case persistent_term:get({?MODULE, prelude_env}, none) of
-        none ->
-            Env = prelude_env(),
-            persistent_term:put({?MODULE, prelude_env}, Env),
+        {Directory, Env} ->
             Env;
-        Env ->
+        _ ->
+            Env = prelude_env(),
+            persistent_term:put({?MODULE, prelude_env}, {Directory, Env}),
             Env
     end.
+
+%% The held prelude's environment let go, as the standard library's
+%% directory is set (ern_prelude:set_stdlib_directory/1), so that the next
+%% need builds it from the library as then read.
+-spec let_go_prelude_env() -> ok.
+let_go_prelude_env() ->
+    _ = persistent_term:erase({?MODULE, prelude_env}),
+    ok.
 
 -spec prelude_env() -> env().
 prelude_env() ->

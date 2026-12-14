@@ -6976,6 +6976,58 @@ module_cycle_leaves_no_table_test() ->
     ?assertEqual(1, build_err(Args)),
     ?assertEqual(Tables, length(ets:all())).
 
+%% report §11.1: a build reads each file of the standard library at most
+%% once, and builds the prelude's environment at most once, however many
+%% modules it checks, and none at all where the host holds them from an
+%% earlier job. Counted by a trace of the build's process, of each read of
+%% a file and each build of the environment, and not by time. A regression
+%% test: the build read every file of the library about five times a
+%% module, and built the environment again for each module it checked
+stdlib_read_once_a_build_test() ->
+    Dir = tmp(),
+    write(Dir, "src/first.ern", "export fn value(n : Int) : Int = List.size(List.reverse([n]))\n"),
+    write(Dir, "src/second.ern", "export fn value(n : Int) : Int = First.value(n) + 1\n"),
+    write(Dir, "src/third.ern",
+          "export fn shown(n : Int) : String = Int.toString(Second.value(n))\n"),
+    Stdlib = ern_prelude:stdlib_directory(),
+    Self = self(),
+    Counter = spawn(fun() -> traced_calls(#{}) end),
+    Session = trace:session_create(?MODULE, Counter, []),
+    try
+        {module, _} = code:ensure_loaded(ern_typecheck),
+        [1 = trace:function(Session, MFA, true, [local])
+         || MFA <- [{file, read_file, 1}, {file, read_file, 2},
+                    {ern_typecheck, prelude_env, 0}]],
+        1 = trace:process(Session, Self, true, [call, set_on_spawn]),
+        ?assertEqual(0, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
+        1 = trace:process(Session, Self, false, [call, set_on_spawn]),
+        Delivered = erlang:trace_delivered(all),
+        receive {trace_delivered, all, Delivered} -> ok end,
+        Counter ! {calls, Self},
+        Calls = receive {calls, Counter, Counted} -> Counted end,
+        ?assert(filelib:is_regular(Dir ++ "/build/third.erc")),
+        ?assertMatch({[], Built} when Built =< 1,
+                     {[{File, Count} || {{read, File}, Count} <- maps:to_list(Calls),
+                                        filename:dirname(File) =:= Stdlib, Count > 1],
+                      maps:get(prelude_env, Calls, 0)})
+    after
+        trace:session_destroy(Session),
+        exit(Counter, kill)
+    end.
+
+%% The calls a trace sends, each read of a file by its path and each build
+%% of the prelude's environment, counted until the test asks for them.
+traced_calls(Calls) ->
+    Counted = fun(Call) -> maps:update_with(Call, fun(Count) -> Count + 1 end, 1, Calls) end,
+    receive
+        {trace, _, call, {file, read_file, [File | _]}} ->
+            traced_calls(Counted({read, filename:absname(File)}));
+        {trace, _, call, {ern_typecheck, prelude_env, []}} ->
+            traced_calls(Counted(prelude_env));
+        {calls, Asker} ->
+            Asker ! {calls, self(), Calls}
+    end.
+
 %% Three roots: lib holds B, src holds A, which uses B, built into build,
 %% and earlier holds an A that uses nothing. B is compiled first alone, and
 %% A against it.
