@@ -20,9 +20,10 @@
 %% per definition; checking continues with the next.
 -module(ern_typecheck).
 
--export([check/3, check_resolved/6, check/5, hidden_prelude_types/2, check_string/2, type_state/1,
-         scope_state/2, set_type_state/2, prelude_names/1, prelude_values/1, prelude_constructor/2,
-         prelude_constructors/1, held_prelude_env/0, let_go_prelude_env/0, prelude_env/0, seeded/2,
+-export([check/3, check_resolved/6, check_resolved/7, check/5, hidden_prelude_types/2,
+         check_string/2, type_state/1, scope_state/2, set_type_state/2, prelude_names/1,
+         prelude_values/1, prelude_constructor/2, prelude_constructors/1, held_prelude_env/0,
+         let_go_prelude_env/0, prelude_env/0, seeded/2,
          without_interface/2, with_interfaces/2, lookup_type/2, identity/2, position/2, reach/2,
          ground_term/2, shim/2,
          global_scheme/2,
@@ -113,7 +114,7 @@
               let_locals = #{}, lambda_parameters = [], function, exported = [],
               declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{},
               aliases = #{}, local_aliases = #{}, alias_bodies = #{}, private_names = #{},
-              modules = [], own_declarations = #{}, functions = []}).
+              modules = #{}, own_declarations = #{}, functions = []}).
 %% aliases: every alias in scope by its qualified name, the module's own,
 %% the session's and those the interfaces given export, an #alias_info{}
 %% (report §3.12); local_aliases: the module's own by their names, as
@@ -126,7 +127,8 @@
 %%
 %% modules: the namespaces of the modules whose interfaces were given, the
 %% standard library's among them, which a fill's namespace names (report
-%% §5.6, named_namespace/3)
+%% §5.6, named_namespace/3), each a key of the map, so that an interface is
+%% added in time that does not grow with those added before it (§11.2)
 %%
 %% place: report §5.2's place the call being checked stands in, a #place{},
 %% or none (never_returns/4, report §11.5)
@@ -368,9 +370,20 @@ check(Namespace, Parsed, Interfaces) ->
                      [ern_diagnostic:diagnostic()], ern_resolve:is_namespace()) ->
           {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
 check_resolved(Namespace, Declarations, Interfaces, Shortest, TooLong, IsNamespace) ->
+    check_resolved(Namespace, Declarations, Interfaces, held_prelude_env(), Shortest, TooLong,
+                   IsNamespace).
+
+%% Report §11.2: a module checked as check_resolved/6 checks it, in Env,
+%% the prelude's environment or one seeded from it (seeded/2), with
+%% Interfaces added: `ern test` seeds one for a module's doc examples, and
+%% gives each example's check the interfaces of the modules it names
+%% beyond them, as the shell keeps one between its inputs.
+-spec check_resolved([atom()], [tuple()], [#interface{}], env(), [atom()],
+                     [ern_diagnostic:diagnostic()], ern_resolve:is_namespace()) ->
+          {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
+check_resolved(Namespace, Declarations, Interfaces, Env, Shortest, TooLong, IsNamespace) ->
     Forms = fun(Written) -> ern_resolve:shortest(Written, Namespace, IsNamespace) end,
-    case {checked(Namespace, Declarations, Interfaces, #{}, held_prelude_env(), Shortest, Forms),
-          TooLong} of
+    case {checked(Namespace, Declarations, Interfaces, #{}, Env, Shortest, Forms), TooLong} of
         {{ok, _, _, _} = Checked, []} -> Checked;
         {{ok, _, _, _}, _} -> {error, TooLong};
         {{error, Diagnostics}, _} -> {error, lists:sort(TooLong ++ Diagnostics)}
@@ -973,7 +986,8 @@ prelude_scheme(Text, Env) ->
 %% the place of what it held of that module, and every type they name
 %% declared among them (every_type_declared/2), as check/5 seeds the
 %% environment it checks a module in; the shell keeps one so seeded
-%% between a session's inputs, and gives it to check/5 with no interface.
+%% between a session's inputs, and gives it to check/5 with no interface,
+%% and `ern test` one for a module's doc examples (check_resolved/7).
 -spec seeded([#interface{}], env()) -> env().
 seeded(Interfaces, Env) ->
     Seeded = lists:foldl(fun add_interface/2, Env, Interfaces),
@@ -1006,7 +1020,7 @@ without_interface(#interface{namespace = Namespace, types = InterfaceTypes, valu
             declared_params = maps:without(Names, Env#env.declared_params),
             back_end = maps:without(Names ++ maps:keys(BackEnd), Env#env.back_end),
             lets = maps:without(Names ++ Lets, Env#env.lets),
-            modules = lists:delete(Namespace, Env#env.modules)}.
+            modules = maps:remove(Namespace, Env#env.modules)}.
 
 %% Report §11.1: every type the interfaces given name, in a value's scheme
 %% or a constructor's, has a declaration among them or the prelude's, or is
@@ -1099,7 +1113,7 @@ add_interface(#interface{namespace = Namespace, types = InterfaceTypes, values =
             %% it held before that the interface does not carry now
             back_end = maps:merge(maps:without(maps:keys(Values), Env#env.back_end),
                                   honored(Namespace, BackEnd, Env)),
-            modules = [Namespace | lists:delete(Namespace, Env#env.modules)]}.
+            modules = (Env#env.modules)#{Namespace => true}}.
 
 %% Report §11.1, §4.2: an interface's back-end facts, with their shims
 %% where it is the standard library's, a namespace no other module may
@@ -5222,7 +5236,7 @@ named_namespace(Span, Namespace, Env) ->
 %% module's own, the prelude's or one whose interface was given, or a type
 %% by its qualified name.
 is_module_or_type(Namespace, #env{namespace = Own, modules = Modules, types = Types}) ->
-    Namespace =:= Own orelse Namespace =:= ['Prelude'] orelse lists:member(Namespace, Modules)
+    Namespace =:= Own orelse Namespace =:= ['Prelude'] orelse is_map_key(Namespace, Modules)
         orelse is_map_key(Namespace, Types).
 
 %% Report §3.12, §5.6: a fill's namespace that names no module and no type
@@ -5270,7 +5284,8 @@ alias_segment(Span, [First | Rest], Env) ->
 %% module here, neither the module's own nor one whose interface was given,
 %% but an alias of the module's or of the session's; error otherwise.
 segment_alias(First, #env{namespace = Own, modules = Modules} = Env) ->
-    case lists:any(fun(Module) -> lists:prefix([First], Module) end, [Own | Modules]) of
+    case lists:any(fun(Module) -> lists:prefix([First], Module) end,
+                   [Own | maps:keys(Modules)]) of
         true -> error;
         false -> own_alias(First, Env)
     end.

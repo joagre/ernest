@@ -15,17 +15,17 @@
 -include_lib("builder/include/ern_build.hrl").
 
 %% Report §11.2: the module an example is compiled in: its namespace, the
-%% text before the example's, the interfaces it is checked against beside
-%% those of the modules it names, the build it is compiled with, whether
-%% its unit is the namespace's own or one of a fresh name
-%% (example_module/6), the units the example's program initializes beside
-%% its own and those of the modules it names, as the run loaded them, the
-%% top first (§8.5), and the modules the load of a module it names waits
-%% on: inside the documented module, that module, so that a module that
-%% uses it is a cycle (§4.1); and outside it, the documented module's
-%% interface, whose names the example writes as a caller does (qualifying/2),
-%% none inside.
--record(example_module, {namespace, before = <<>>, interfaces, build, unit = own, uses,
+%% text before the example's, the checker's environment seeded with the
+%% interfaces it is checked against beside those of the modules it names
+%% (compiled/6), the build it is compiled with, whether its unit is the
+%% namespace's own or one of a fresh name (example_module/6), the units
+%% the example's program initializes beside its own and those of the
+%% modules it names, as the run loaded them, the top first (§8.5), and the
+%% modules the load of a module it names waits on: inside the documented
+%% module, that module, so that a module that uses it is a cycle (§4.1);
+%% and outside it, the documented module's interface, whose names the
+%% example writes as a caller does (qualifying/2), none inside.
+-record(example_module, {namespace, before = <<>>, env, build, unit = own, uses,
                          waiting = [], documented = none}).
 
 %% Report §11.2: a doc example found: its case's name, where it is
@@ -96,13 +96,24 @@ cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load) ->
 
 %% Each example compiled, with the unit its compiling loaded, or none; the
 %% interfaces of the loaded units are taken only where there is one.
+%%
+%% Report §11.2: the checker's environment is seeded once for the module's
+%% examples, as the shell keeps one between its inputs: with the interfaces
+%% of the modules it uses, which an example inside it is checked against,
+%% and with the module's own added last, which one outside it is checked
+%% against, beside that interface, which its help reads (qualifying/2).
+%% Each example's check adds to it only the interfaces of the modules it
+%% names beyond them (checked/3), so that each sees what it would see
+%% seeded alone, and its check is its own.
 compiled([], _Namespace, _Source, _Loaded, _LoadPath, _Load) ->
     [];
-compiled(Examples, Namespace, Source, Loaded, LoadPath, Load) ->
-    Interfaces = interfaces(Loaded),
+compiled(Examples, Namespace, Source, [Documented | Used] = Loaded, LoadPath, Load) ->
+    UsedEnv = ern_typecheck:seeded(interfaces(Used), ern_typecheck:held_prelude_env()),
+    Own = interfaces([Documented]),
+    Seeds = {UsedEnv, ern_typecheck:seeded(Own, UsedEnv),
+             lists:keyfind(Namespace, #interface.namespace, Own)},
     Naming = {ern_build:compiled_dependencies(LoadPath), Load, LoadPath},
-    [example(Name, Block, Start, example_module(Where, Index, Namespace, Interfaces, Source,
-                                                Loaded),
+    [example(Name, Block, Start, example_module(Where, Index, Namespace, Seeds, Source, Loaded),
              Naming)
      || {Index, #found_example{name = Name, where = Where, block = Block, start = Start}}
             <- lists:enumerate(Examples)].
@@ -279,17 +290,16 @@ module_source(Namespace, Erc, Beam) ->
 %% tests ran, is as it was, and whose program initializes that unit in the
 %% module's place, so that the module's bindings are evaluated once in it
 %% (§8.5), and a module it names that uses the module is a cycle (§4.1).
-%% Each program initializes the modules its example names too.
-example_module(outside, Index, Namespace, Interfaces, _Source, Loaded) ->
+%% Each program initializes the modules its example names too. Seeds are
+%% what compiled/6 seeded: the environment inside the module, the one
+%% outside it, and the module's interface, false where its unit has none.
+example_module(outside, Index, _Namespace, {_UsedEnv, OwnEnv, Documented}, _Source, Loaded) ->
     #example_module{namespace = [list_to_atom("$Example" ++ integer_to_list(Index))],
-                    interfaces = Interfaces, build = #{source_hash => <<>>, deps => []},
-                    uses = Loaded,
-                    documented = lists:keyfind(Namespace, #interface.namespace, Interfaces)};
-example_module(inside, _Index, Namespace, Interfaces, {source, Source, Standard},
-               [_Documented | Used]) ->
-    Others = [Interface || #interface{namespace = Other} = Interface <- Interfaces,
-                           Other =/= Namespace],
-    #example_module{namespace = Namespace, before = <<Source/binary, "\n">>, interfaces = Others,
+                    env = OwnEnv, build = #{source_hash => <<>>, deps => []}, uses = Loaded,
+                    documented = Documented};
+example_module(inside, _Index, Namespace, {UsedEnv, _OwnEnv, _Interface},
+               {source, Source, Standard}, [_Documented | Used]) ->
+    #example_module{namespace = Namespace, before = <<Source/binary, "\n">>, env = UsedEnv,
                     build = #{source_hash => <<>>, deps => [], standard => Standard},
                     unit = fresh, uses = Used, waiting = [Namespace]}.
 
@@ -550,10 +560,10 @@ parts_at(Expected, Got, At) ->
         _ -> At
     end.
 
-%% The example's module, Text, checked against the module's interfaces and
-%% those of the modules it names, with the units its program initializes,
-%% the top first (named/3).
-checked(Text, #example_module{namespace = Namespace, interfaces = Interfaces} = Module,
+%% The example's module, Text, checked in the environment seeded with the
+%% module's interfaces, those of the modules it names added, with the units
+%% its program initializes, the top first (named/3).
+checked(Text, #example_module{namespace = Namespace, env = Seeded} = Module,
         {_, _, LoadPath} = Naming) ->
     case ern_parser:parse_string(Text) of
         {ok, Parsed} ->
@@ -564,7 +574,7 @@ checked(Text, #example_module{namespace = Namespace, interfaces = Interfaces} = 
                                           ern_build:namespace_test(hd(Namespace), none, LoadPath)),
             case named(Declarations, Module, Naming) of
                 {ok, Uses, Named} ->
-                    case ern_build:checked(Resolved, Interfaces ++ Named, none, LoadPath) of
+                    case ern_build:checked(Resolved, Seeded, Named, none, LoadPath) of
                         {ok, Typed, Interface, Env} -> {ok, Typed, Interface, Env, Uses};
                         {error, _} = Error -> Error
                     end;

@@ -91,16 +91,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **307. The redundancy check in time linear in a `match`**, built (the log's *The Redundancy
   Check in Time Linear in a `match`*).
 
-- **308. A module's examples checked against one environment**: each doc example seeds the
-  checker's environment again with the interface of every module its module reaches
-  (`ern_examples:checked/3`), in time quadratic in them (`add_interface/2`,
-  `every_type_declared/2`). Over the 21 hubs of a tree of 2,002 modules, each reaching about
-  1,560, the seeding is two thirds of 17 s. Seed once for the module, as the shell keeps one
-  seeded environment between its inputs (`ern_typecheck:seeded/2`), check each example alone
-  against it, so that each failure stays its own, and seed in time linear in the interfaces
-  (the log's *Every Example Checked Against One Environment*). A private declaration's
-  examples still compile each with its module (the log's *A Private Declaration's Examples
-  Compiled Each Alone*).
+- **308. A module's examples checked against one environment**, built (the log's *Every
+  Example Checked Against One Environment, Built*).
 
 - **309. A chain of one operator in linear time**: a long chain of `<>`, `|>` or `+` is walked
   again at each level in the formatter (`start/1`), the emitter (`binary_append/2`) and the

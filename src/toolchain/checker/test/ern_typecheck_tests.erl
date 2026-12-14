@@ -7859,6 +7859,44 @@ without_interface_test() ->
     ?assertNotEqual(Prelude, Seeded),
     ?assertEqual(Prelude, ern_typecheck:without_interface(Interface, Seeded)).
 
+%% report §11.2: the checker's environment is seeded with the interfaces
+%% given in time that grows with them and not with their square, as `ern
+%% test` seeds one for a module's doc examples and the shell one for its
+%% inputs: seeded with 1,000 interfaces and with 4,000, each of a type and
+%% a function that names it, the host's count of reductions grows under
+%% eight times. A regression test, seen to fail without the mend: each
+%% interface's namespace was taken out of the list of those before it by a
+%% walk, so the work grew 13 times.
+seeded_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      Prelude = ern_typecheck:held_prelude_env(),
+                      One = seeded_reductions(1000, Prelude),
+                      Four = seeded_reductions(4000, Prelude),
+                      ?assert(Four < 8 * One)
+                  end}.
+
+%% The host's reductions of seeding Prelude with Count interfaces.
+seeded_reductions(Count, Prelude) ->
+    Interfaces = [seeded_interface(Index) || Index <- lists:seq(1, Count)],
+    {reductions, Before} = erlang:process_info(self(), reductions),
+    _ = ern_typecheck:seeded(Interfaces, Prelude),
+    {reductions, After} = erlang:process_info(self(), reductions),
+    After - Before.
+
+%% The interface of a module `SeededN`, a type of one constructor and a
+%% function from it to Int.
+seeded_interface(Index) ->
+    Namespace = [list_to_atom("Seeded" ++ integer_to_list(Index))],
+    Type = Namespace ++ ['T'],
+    Result = {tcon, Type, []},
+    Constructor = #constructor_info{name = 'C', qualified_name = Namespace ++ ['C'],
+                                    type_qualified_name = Type, fields = none, tag_arity = 0,
+                                    scheme = #scheme{type = Result}},
+    #interface{namespace = Namespace,
+               types = #{Type => #type_info{qualified_name = Type, constructors = [Constructor]}},
+               values = #{Namespace ++ [f] => #scheme{type = {tfn, [Result], {tcon, ['Int'], []},
+                                                              none}}}}.
+
 %% report §6.3, §3.5: a field selected from a variable in scope, a
 %% pattern's, a parameter's or a lambda's capture, from a top-level `let`,
 %% or from such a selection, `s.at`, `s.lot.at`, is an operand of a

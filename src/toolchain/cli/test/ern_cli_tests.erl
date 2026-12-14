@@ -5318,6 +5318,66 @@ private_doc_example_names_a_module_test() ->
                    "2 cases, 1 failed\n">>,
                  captured()).
 
+%% report §11.2: a module's doc examples are checked in one environment,
+%% seeded once with the interfaces of the modules it uses and once more
+%% with its own, each example adding only those of the modules it names
+%% beyond them: over two examples of an exported function, one naming a
+%% module the documented one does not use, and one of a private function,
+%% each interface is seeded once. A regression test, seen to fail without
+%% the mend: each example seeded the interfaces of the whole reach again,
+%% so the work grew with the examples times the reach.
+examples_seeded_once_test() ->
+    Dir = tmp(),
+    write(Dir, "src/base.ern", "export fn one() : Int = 1\n"),
+    write(Dir, "src/other.ern", "export fn three() : Int = 3\n"),
+    write(Dir, "src/top.ern",
+          "/// Two.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Top.two()\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Top.two() + Other.three()\n"
+          "/// // => 5\n"
+          "/// ```\n"
+          "export fn two() : Int = one() + Base.one()\n"
+          "\n"
+          "/// One.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// one() + Base.one()\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "fn one() : Int = 1\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    Seeded = {ern_typecheck, seeded, 2},
+    Collector = spawn_link(fun() -> seeded_namespaces([]) end),
+    1 = erlang:trace_pattern(Seeded, [{['$1', '_'], [], [{message, '$1'}]}], [local]),
+    1 = erlang:trace(self(), true, [call, arity, {tracer, Collector}]),
+    try
+        ?assertEqual(0, ern(["test", Dir ++ "/build/top.erc"]))
+    after
+        erlang:trace(self(), false, [call]),
+        erlang:trace_pattern(Seeded, false, [local])
+    end,
+    Delivered = erlang:trace_delivered(self()),
+    receive {trace_delivered, _, Delivered} -> ok end,
+    Collector ! {namespaces, self()},
+    ?assertEqual([['Base'], ['Other'], ['Top']],
+                 receive {namespaces, Namespaces} -> lists:sort(Namespaces) end).
+
+%% The namespaces of the interfaces each traced call of seeded/2 was given.
+seeded_namespaces(Acc) ->
+    receive
+        {trace, _, call, {ern_typecheck, seeded, 2}, Interfaces} ->
+            seeded_namespaces([Namespace || #interface{namespace = Namespace} <- Interfaces]
+                              ++ Acc);
+        {namespaces, Pid} ->
+            Pid ! {namespaces, Acc}
+    end.
+
 %% report Appendix E.24, §4.9: `Test.equal` passes where the actual value
 %% equals the expected one and otherwise fails naming both as `Io.show`
 %% writes them, the expected first, at a type the program declares and

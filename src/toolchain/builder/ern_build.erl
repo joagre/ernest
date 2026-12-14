@@ -18,7 +18,7 @@
          shape/2, compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         refused_once/1, unknown_hinted/5, compare_hinted/2, equality_hinted/2,
+         checked/5, refused_once/1, unknown_hinted/5, compare_hinted/2, equality_hinted/2,
          lowercase_hinted/4, beginnings/3,
          module_taken/3, at_root/3,
          stdlib_hash/0,
@@ -1845,12 +1845,24 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 -spec checked(#build_module{}, [#interface{}], file:filename() | none, load_path()) ->
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
+checked(Module, Given, SourceRoot, LoadPath) ->
+    checked(Module, ern_typecheck:held_prelude_env(), Given, SourceRoot, LoadPath).
+
+%% Report §11.2: a parsed module checked as checked/4 checks it, in Env,
+%% the prelude's environment or one seeded from it, with the interfaces
+%% Given added (ern_typecheck:check_resolved/7), as `ern test` checks a
+%% module's doc examples.
+-spec checked(#build_module{}, ern_typecheck:env(), [#interface{}], file:filename() | none,
+              load_path()) ->
+          {ok, [tuple()], #interface{}, ern_typecheck:env()}
+          | {error, [ern_diagnostic:diagnostic()]}.
 checked(#build_module{namespace = Namespace, declarations = Declarations, shortest = Shortest,
-                      too_long = TooLong, resolved = Resolved}, Given, SourceRoot, LoadPath) ->
+                      too_long = TooLong, resolved = Resolved}, Env, Given, SourceRoot,
+        LoadPath) ->
     IsNamespace = fun(Candidate) ->
                       (namespace_test(hd(Namespace), SourceRoot, LoadPath))(Candidate)
                   end,
-    case ern_typecheck:check_resolved(Namespace, Declarations, Given, Shortest, TooLong,
+    case ern_typecheck:check_resolved(Namespace, Declarations, Given, Env, Shortest, TooLong,
                                       IsNamespace) of
         {error, Diagnostics} ->
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
