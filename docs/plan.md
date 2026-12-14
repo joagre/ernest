@@ -42,10 +42,9 @@ Release, 0.14.1, Planned*). Each item is a cost of Ernest's own that W's run aft
 measured, judged against the host's best way of doing the same work, and each fix has a
 regression test that fails without it, as `memory_checks.md`'s *A job's peak against its
 input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than the Host*).
-W's lists and the probes that measured them are kept by the session. Item 312, the projects'
-pages on the site, joins them, since it changes no listing (the log's *The Packages' Pages on
-the Site*), and so does item 313, a cost of the same kind that item 308's build found (the
-log's *The Shell's `:load` Reads Each Module Once, Planned*).
+W's lists and the probes that measured them are kept by the session. Three items join them,
+since none changes a listing: 312, the projects' pages on the site; 313, a cost of the same
+kind that item 308's build found; and 314, a defect a first user met on 0.14.1.
 
 - **293. The standard library read once a job**, built (the log's *The Standard Library Read
   Once a Job*).
@@ -115,6 +114,14 @@ log's *The Shell's `:load` Reads Each Module Once, Planned*).
   for loading 956 times, lexed 883 sources from 422 reads, and hashed the standard library's
   27 interfaces once a module (`ern_build:stdlib_hash/0`). Read each once a module and the
   hash once a job (the log's *The Shell's `:load` Reads Each Module Once, Planned*).
+
+- **314. An install refused only over what it changes**: `ern install` and `ern uninstall`
+  put back their change where any installed package fails to build, so one package written
+  for an earlier release, which no longer builds, blocks every install and uninstall of the
+  others. Each now puts back only where a module of the package entered fails, or of a
+  package that uses it, or where the build refuses; any other package that fails stands with
+  the line of `ern install` with no argument, and the last line says the change was made
+  (§11.9; the log's *An Install Refused Only Over What It Changes*).
 
 - **312. The projects' pages on the site**: no page of ernest-lang.org holds the manual
   pages of ernest-epx, ernest-http, ernest-httpd or ernest-matrix, which their doc comments
