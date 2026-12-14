@@ -1,6 +1,6 @@
 # Memory
 
-How the project checks that nothing grows with the work done: the loads that measure it, the reading that looks for it, what the host keeps, with where the design notes say what each component keeps and what lets it go, and how a growth is traced to its cause. The rule: memory that no collection reclaims is a defect. [`reviews/release.md`](reviews/release.md) says when the loads run, and [`architecture.md`](architecture.md) how each table is keyed.
+How the project checks that nothing grows with the work done, and that a large input costs no more than it must: the loads that measure growth, the reading that looks for it, what the host keeps, with where the design notes say what each component keeps and what lets it go, how a growth is traced to its cause, and how a job's peak is measured against its input. The rule: memory that no collection reclaims is a defect, and so is a peak past what the work holds. [`reviews/release.md`](reviews/release.md) says when the loads run, and [`architecture.md`](architecture.md) how each table is keyed.
 
 ## The loads
 
@@ -83,6 +83,31 @@ A growth found becomes a regression test in `make test-full` where one can show 
 A new system module, a new long-lived process, or a new kind of state the shell keeps gets a load, or a line in an existing one, and a row in the table above. A load is an Ernest program under `test/fixtures/load/`, named for what it loads and not for a module of the standard library, whose namespaces a program may not take. It declares `mark`, does the same work in each of its fourteen rounds, and is added to `LOADS` in `test/Makefile`.
 
 A round that sets work going for later waits for it before it marks, as the supervisors' load waits out its restart window. A sample that meets a delivery on its way counts a process and a row more than the node holds at rest (the log's *The Supervisors Load Sampled at Rest*).
+
+## A job's peak against its input
+
+The loads show what grows with the work, and not what one large input costs. A job or a library function given a large input may hold its input, its answer and the copies the host's collector makes of that answer, and nothing more. The release review of 0.14.1 found five that held more, `ern unpack` 2 GB for an archive that holds 400 MB among them (the log's *The Review of 0.14.1*).
+
+**The floor.** A value built in one process peaks at about 3.5 times its own size, since the host's collector copies the heap as it grows. An Ernest loop that builds 10 million pairs, 400 MB, peaked 1,449 MB above the resting node. A peak is judged past that floor, and not against the input alone.
+
+**How it is measured.**
+- Each job runs alone as the checkout's `ern run` runs it, at 10 MB and at 100 MB of input, and again with an empty input for the resting node.
+- The node's peak is the high-water mark of its process, `ru_maxrss` as `wait4` gives it and `time -v` prints it; a helper's is its `VmHWM` in `/proc`.
+- A job is read where its peak above rest passes its input, its answer and the floor's copies of the answer.
+
+**What held more.** Each was the program's, and none the host's:
+- a value held whole that could be read a piece at a time: an archive inflated in memory, a write given the helper whole;
+- a list of every part made before the work: `Bytes.split` at each `%` of a text to decode;
+- a recursion whose frames keep the rest of the input: `Markdown`'s blocks, a frame each;
+- a copy where none was needed: `x <> y` copies `y` where `x` is empty (`language_feedback.md`'s 365).
+
+**What the host holds.** `Regex`'s global search keeps a frame for each match, `Json.parse` builds its value through the host's decoder, and a process that holds part of a large binary runs a full collection every other time. Each is a line of [`known_issues.md`](known_issues.md), and the first is report 43 of [`otp_bugs.md`](otp_bugs.md).
+
+**A regression test.** Each fix has one that fails without it, at a size that runs in a second:
+- a process whose `max_heap_size` counts its binaries, killed past a bound: `bounded/2` in `src/libs/uri/test/ern_uri_tests.erl`;
+- the most words a process holds across its traced collections, under `fullsweep_after` 0, against its answer's: `parse_holds_what_it_reads_test_` in `src/toolchain/builder/test/ern_page_tests.erl`;
+- the peak of the host's allocators above a base, and a helper's `VmHWM`: `write_held_once_test` in `src/runtime/test/ern_os_tests.erl`, and `big_file_test_` in `src/shell/test/ern_unpack_tests.erl` and `src/shell/test/ern_installation_tests.erl`;
+- the node's high-water mark around one write: `write_shown_uncopied_test_` in `test/ern_shell_tests.erl`.
 
 ## What the loads leave out
 
