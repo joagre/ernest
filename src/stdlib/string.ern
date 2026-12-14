@@ -413,7 +413,7 @@ export foreign fn toUpper(text : String) : String =
 ///
 /// since 0.11.0
 export fn toAsciiLower(text : String) : String =
-    fromList(List.map(toList(text), Char.toAsciiLower))
+    mapChars(text, Char.toAsciiLower)
 
 /// `text` with the letters `a` to `z` in upper case and every other code
 /// point as written: `"ß"` stays `"ß"`, where `toUpper` writes `"SS"`.
@@ -427,7 +427,19 @@ export fn toAsciiLower(text : String) : String =
 ///
 /// since 0.11.0
 export fn toAsciiUpper(text : String) : String =
-    fromList(List.map(toList(text), Char.toAsciiUpper))
+    mapChars(text, Char.toAsciiUpper)
+
+// Report Appendix E.5: `text` with each code point through `change`, read
+// from its bytes with the bit syntax so that no list of the text is made.
+// The bytes are UTF-8 throughout, so `fromUtf8Lossy` reads them whole.
+fn mapChars(text : String, change : (Char) -> Char) : String =
+    fromUtf8Lossy(mappedFrom(toUtf8(text), change, <<>>))
+
+fn mappedFrom(bytes : Bytes, change : (Char) -> Char, acc : Bytes) : Bytes =
+    match bytes {
+        <<char:utf8, rest:bytes>> -> mappedFrom(rest, change, <<acc:bytes, (change(char)):utf8>>)
+      | _ -> acc
+    }
 
 /// The lines of `text`, split at each line feed and at each carriage return
 /// followed by a line feed. A line end at the very end adds no empty line, and
@@ -474,23 +486,8 @@ foreign fn lineParts(text : String) : List(String) =
 /// ```
 ///
 /// since 0.2.0
-export fn words(text : String) : List(String) =
-    List.reverse(wordsFrom(graphemes(text), [], []))
-
-// The words before the graphemes, in reverse, the one being read's
-// graphemes in reverse too.
-fn wordsFrom(graphemes : List(String), word : List(String), acc : List(String)) : List(String) =
-    match graphemes {
-        [] -> withWord(word, acc)
-      | grapheme :: rest when isSpaceFirst(grapheme) -> wordsFrom(rest, [], withWord(word, acc))
-      | grapheme :: rest -> wordsFrom(rest, grapheme :: word, acc)
-    }
-
-fn withWord(word : List(String), acc : List(String)) : List(String) =
-    match word {
-        [] -> acc
-      | _ -> join(List.reverse(word), "") :: acc
-    }
+export foreign fn words(text : String) : List(String) =
+    "ern_string:words/1"
 
 /// The parts of `text` between the occurrences of `separator`, empty parts
 /// included: `"a,,b"` split at `","` is `["a", "", "b"]`. An empty `separator`

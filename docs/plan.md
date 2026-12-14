@@ -70,9 +70,8 @@ them, since it changes no listing (the log's *The Packages' Pages on the Site*).
 - **300. A directory build holds what its order needs**, built (the log's *A Directory Build
   Holds What Its Order Needs*).
 
-- **301. `String.words`, `toAsciiLower` and `toAsciiUpper` walk their text**: each builds a list
-  of every grapheme or character first, and `words` holds 4.1 GB for 10 MB, where the host's
-  `string:lexemes/2` holds 516 MB. Walk the text a grapheme at a time.
+- **301. `String.words`, `toAsciiLower` and `toAsciiUpper` walk their text**, built (the log's
+  *`String.words` and the ASCII Cases Walk Their Text*).
 
 - **302. A failing `Test.equal` of large texts**: it builds both texts' graphemes to find where
   they part, 5.9 GB for 10 MB under `ern test`. Find the bytes' common prefix first, as

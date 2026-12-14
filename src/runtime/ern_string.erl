@@ -4,14 +4,17 @@
 %% One stands on a host function whose answer no Ernest value is,
 %% `binary_to_integer/2`'s raise, one on a decoder whose answer no Ernest
 %% type describes, and one on `binary:split/3` with an option no Ernest
-%% value writes.
+%% value writes. And `words` closes in Erlang its difference from
+%% `string:lexemes/2`, which splits at a grapheme equal to a separator,
+%% where E.5 splits at a grapheme whose first code point is White_Space.
+%%
 %% A String is a UTF-8 binary (report §12.2), so toUtf8 is the value itself
 %% and comparison is Erlang's on binaries, which is by code point.
 -module(ern_string).
 
 -export([graphemes/1, index_of/2, last_index_of/2, around/2, slice/3, drop/2, last_grapheme/1,
-         before_grapheme/2, line_parts/1, to_lower/1, to_upper/1, to_integer/2, to_float/1,
-         to_list/1, from_list/1, from_utf8/1, decoded/1, to_utf8/1]).
+         before_grapheme/2, line_parts/1, words/1, to_lower/1, to_upper/1, to_integer/2,
+         to_float/1, to_list/1, from_list/1, from_utf8/1, decoded/1, to_utf8/1]).
 
 %% Appendix E.5: the graphemes in order, as `string:to_graphemes/1` splits
 %% them, extended grapheme clusters by the host's Unicode data, the same
@@ -203,6 +206,50 @@ before_grapheme(Text, Offset) ->
 %% grapheme does, as a split of the graphemes would.
 -spec line_parts(binary()) -> [binary()].
 line_parts(Text) -> binary:split(Text, [<<"\r\n">>, <<"\n">>], [global]).
+
+%% Appendix E.5: the parts between runs of whitespace, none empty, where
+%% whitespace is a grapheme whose first code point `Char.isSpace` is true
+%% for. `string:lexemes/2` splits only at a grapheme equal to a separator,
+%% so the space of `" \u{301}"`, one grapheme with its combining mark,
+%% splits no word there. One walk of the host's graphemes, each word a
+%% part of the text, as `split`'s are, and no list of every grapheme.
+-spec words(binary()) -> [binary()].
+words(Text) -> lists:reverse(words(Text, Text, 0, [])).
+
+%% The words of Rest, the text's tail, the one being read begun at the
+%% byte Start, before Words, the words before it in reverse.
+words(Text, Rest, Start, Words) ->
+    At = byte_size(Text) - byte_size(Rest),
+    case string:next_grapheme(Rest) of
+        [] ->
+            word(Text, Start, At, Words);
+        [Grapheme | After] ->
+            Tail = tail(Text, At, Grapheme, After),
+            case ern_char:is_space(first(Grapheme)) of
+                true -> words(Text, Tail, byte_size(Text) - byte_size(Tail),
+                              word(Text, Start, At, Words));
+                false -> words(Text, Tail, Start, Words)
+            end
+    end.
+
+%% The text after the grapheme at the byte At. The host answers it as a
+%% binary, but at a string's end after a prepend code point as a list, and
+%% there the grapheme is measured instead.
+tail(_, _, _, After) when is_binary(After) ->
+    After;
+tail(Text, At, Grapheme, _) ->
+    End = At + byte_size(unicode:characters_to_binary([Grapheme])),
+    binary:part(Text, End, byte_size(Text) - End).
+
+%% The word from the byte Start to End before Words, none where it is
+%% empty.
+word(_, Start, Start, Words) -> Words;
+word(Text, Start, End, Words) -> [binary:part(Text, Start, End - Start) | Words].
+
+%% A grapheme's first code point; the host answers a grapheme of one as the
+%% code point itself.
+first([CodePoint | _]) -> CodePoint;
+first(CodePoint) -> CodePoint.
 
 -spec to_lower(binary()) -> binary().
 to_lower(Text) -> unicode:characters_to_binary(string:lowercase(Text)).

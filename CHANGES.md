@@ -19,6 +19,7 @@ What changed:
 - `Markdown.parse` reading a paragraph's inlines in one pass over its bytes, where it searched to the paragraph's end again from each run of marks, bracket and backtick run that nothing closed: 100 KB of emphasis marks that nothing closes takes 40 ms, where it took 44 s: Appendix G.2.
 - `Markdown.parse` closing emphasis at the nearest run of as many marks still open, where it closed the first, so a stray mark no longer takes the emphasis after it; and reading an escaped mark as text, a code span, an autolink and a link's text before emphasis, and no link inside a link, as CommonMark 0.31 has them: Appendix G.2.
 - A child joining a `Supervisor` group at a cost that does not grow with the children already in it, where each join was checked against every child and placed by a walk from the oldest: 32,000 children joining one `OneForOne` group, then stopped with it, take 0.72 s, where they took 12.6 s: Appendix E.22.
+- `String.words` walking the text's graphemes once, each word a part of the text, and `String.toAsciiLower` and `toAsciiUpper` walking its code points, where each made a list of every grapheme or code point first: of 10 MB of English words, `words` takes 1.3 s and 651 MB, where it took 1.7 s and 4,065 MB, `toAsciiLower` 0.2 s and 124 MB, where it took 0.8 s and 1,495 MB, and `toAsciiUpper` 0.4 s and 122 MB, where it took 4.6 s and 3,600 MB: Appendix E.5.
 
 ### The guides
 

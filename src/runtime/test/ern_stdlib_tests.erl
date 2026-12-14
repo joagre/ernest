@@ -8,6 +8,9 @@
 -include_lib("kernel/include/file.hrl").
 -include_lib("runtime/include/ern_rt.hrl").
 
+%% The size of a text whose function's heap a test bounds, 1 MB.
+-define(STRING_SIZE, 1000000).
+
 %% report Appendix E.2
 list_test() ->
     List = ern_named:functions('ern@list'),
@@ -369,6 +372,62 @@ string_words_test() ->
     ?assertEqual([<<"a">>, <<"b">>, <<"c">>],
                  String(words)(<<" a\x{A0}b\x{2028}\r\n c "/utf8>>)),
     ?assertEqual([<<"e\x{301}"/utf8>>], String(words)(<<"e\x{301}"/utf8>>)).
+
+%% report Appendix E.5: `words` at the edges of its walk of the graphemes.
+%% A space with a combining mark is one grapheme, whitespace by its first
+%% code point; a prepend code point joins the space after it into a
+%% grapheme that is no whitespace, and at the text's end the host answers
+%% the rest of the text in another form than a binary
+string_words_edges_test() ->
+    String = ern_named:functions('ern@string'),
+    Words = String(words),
+    ?assertEqual([], Words(<<" \t\n">>)),
+    ?assertEqual([<<"a">>, <<"b">>], Words(<<"a\t\n\r\n \x{A0}\x{3000}b"/utf8>>)),
+    ?assertEqual([], Words(<<" \x{301}"/utf8>>)),
+    ?assertEqual([<<"a">>, <<"b">>], Words(<<"a \x{301}b"/utf8>>)),
+    ?assertEqual([<<"e\x{301}"/utf8>>, <<"x\x{301}y"/utf8>>],
+                 Words(<<"\re\x{301} x\x{301}y\r\n"/utf8>>)),
+    ?assertEqual([<<"a\x{600} b"/utf8>>], Words(<<"a\x{600} b"/utf8>>)),
+    ?assertEqual([<<"a">>, <<"\x{600}"/utf8>>], Words(<<"a \x{600}"/utf8>>)),
+    ?assertEqual([<<"a\x{600}\x{600}"/utf8>>], Words(<<"a\x{600}\x{600}"/utf8>>)),
+    ?assertEqual([<<"\x{600}"/utf8>>, <<"b">>], Words(<<"\x{600}\r\nb"/utf8>>)),
+    ?assertEqual([<<"one">>, <<"two">>], Words(<<"one two">>)).
+
+%% report Appendix E.5: `words` of 1 MB that holds one word, and of 1 MB of
+%% whitespace alone, each within four times the text. A regression test:
+%% the text was made a list of every grapheme before any word was read
+string_words_bounded_test() ->
+    String = ern_named:functions('ern@string'),
+    Word = binary:copy(<<"a">>, ?STRING_SIZE),
+    ?assertEqual([Word], bounded(String(words), Word)),
+    ?assertEqual([], bounded(String(words), binary:copy(<<" ">>, ?STRING_SIZE))).
+
+%% report Appendix E.5: `toAsciiLower` and `toAsciiUpper` of 1 MB, each
+%% within four times the text. A regression test: the text was made a list
+%% of every code point, and the answer built from a second
+string_ascii_cases_bounded_test() ->
+    String = ern_named:functions('ern@string'),
+    Mixed = binary:copy(<<"ÅbC\x{3000}d"/utf8>>, ?STRING_SIZE div 8),
+    ?assertEqual(binary:copy(<<"Åbc\x{3000}d"/utf8>>, ?STRING_SIZE div 8),
+                 bounded(String(toAsciiLower), Mixed)),
+    ?assertEqual(binary:copy(<<"ÅBC\x{3000}D"/utf8>>, ?STRING_SIZE div 8),
+                 bounded(String(toAsciiUpper), Mixed)).
+
+%% What Function answers for Text, run in a process of its own that the
+%% host ends where its heap and the binaries it refers to pass four times
+%% the text, or why the process ended otherwise, `killed` where the host
+%% ended it. The four are the text, an answer no larger, room for the
+%% answer to grow into as it is appended to, and the collector's copies of
+%% a heap that holds a few terms at once.
+bounded(Function, Text) ->
+    Limit = #{size => 4 * byte_size(Text) div erlang:system_info(wordsize),
+              kill => true, error_logger => false, include_shared_binaries => true},
+    {Pid, Monitor} = spawn_opt(fun() -> exit({answered, Function(Text)}) end,
+                               [monitor, {max_heap_size, Limit}]),
+    receive
+        {'DOWN', Monitor, process, Pid, {answered, Answer}} -> Answer;
+        {'DOWN', Monitor, process, Pid, Reason} -> Reason
+    end.
 
 %% report Appendix E.5: `split`, `lines` and `replace` read the string
 %% once, so that 64,000 parts take a fraction of EUnit's five seconds. A

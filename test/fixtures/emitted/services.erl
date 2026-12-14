@@ -160,54 +160,63 @@
 
 %% Services.parsed
 '$16'(Line_40) ->
-    case ern@string:'$23'(Line_40) of
-        [<<"add">>, Key_41, Count_42] ->
-            ern@option:'$5'('$17'(Count_42),
-                            fun (N_43) -> {'Add', Key_41, N_43} end);
-        [<<"take">>, Key_44, Count_45] ->
+    case try ern_string:words(Line_40) catch
+             Class_41:Error_42:Trace_43 ->
+                 ern_boundary:shim_raised(ern_string,
+                                          words,
+                                          1,
+                                          Class_41,
+                                          Error_42,
+                                          Trace_43)
+         end
+        of
+        [<<"add">>, Key_44, Count_45] ->
             ern@option:'$5'('$17'(Count_45),
-                            fun (N_46) -> {'Take', Key_44, N_46} end);
-        [<<"count">>, Key_47] -> {'Some', {'Count', Key_47}};
+                            fun (N_46) -> {'Add', Key_44, N_46} end);
+        [<<"take">>, Key_47, Count_48] ->
+            ern@option:'$5'('$17'(Count_48),
+                            fun (N_49) -> {'Take', Key_47, N_49} end);
+        [<<"count">>, Key_50] -> {'Some', {'Count', Key_50}};
         [<<"audit">>] -> {'Some', 'Audit'};
         _ -> 'None'
     end.
 
 %% Services.counted
-'$17'(Text_48) ->
-    case ern@list:'$15'(try ern_string:to_list(Text_48)
+'$17'(Text_51) ->
+    case ern@list:'$15'(try ern_string:to_list(Text_51)
                         catch
-                            Class_49:Error_50:Trace_51 ->
+                            Class_52:Error_53:Trace_54 ->
                                 ern_boundary:shim_raised(ern_string,
                                                          to_list,
                                                          1,
-                                                         Class_49,
-                                                         Error_50,
-                                                         Trace_51)
+                                                         Class_52,
+                                                         Error_53,
+                                                         Trace_54)
                         end,
                         fun ern@char:'$1'/1)
         of
-        true -> ern@string:'$30'(Text_48);
+        true -> ern@string:'$29'(Text_51);
         false -> 'None'
     end.
 
 %% Services.inStock
-'$18'(Stock_52, Key_53) ->
-    ern@option:'$4'(try ern_map:get(Stock_52, Key_53) catch
-                        Class_54:Error_55:Trace_56 ->
+'$18'(Stock_55, Key_56) ->
+    ern@option:'$4'(try ern_map:get(Stock_55, Key_56) catch
+                        Class_57:Error_58:Trace_59 ->
                             ern_boundary:shim_raised(ern_map,
                                                      get,
                                                      2,
-                                                     Class_54,
-                                                     Error_55,
-                                                     Trace_56)
+                                                     Class_57,
+                                                     Error_58,
+                                                     Trace_59)
                     end,
                     0).
 
 %% Services.audited
-'$19'(Entries_57) ->
-    case ern@list:'$3'(Entries_57) of
+'$19'(Entries_60) ->
+    case ern@list:'$3'(Entries_60) of
         true -> <<"none">>;
-        false -> ern@string:'$29'(Entries_57, <<", ">>)
+        false -> ern@string:'$28'(Entries_60, <<", ">>)
     end.
 
 '$init'() ->
