@@ -42,9 +42,10 @@ Release, 0.14.1, Planned*). Each item is a cost of Ernest's own that W's run aft
 measured, judged against the host's best way of doing the same work, and each fix has a
 regression test that fails without it, as `memory_checks.md`'s *A job's peak against its
 input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than the Host*).
-W's lists and the probes that measured them are kept by the session. Three items join them,
+W's lists and the probes that measured them are kept by the session. Four items join them,
 since none changes a listing: 312, the projects' pages on the site; 313, a cost of the same
-kind that item 308's build found; and 314, a defect a first user met on 0.14.1.
+kind that item 308's build found; 314, a defect a first user met on 0.14.1; and 315, a cost
+of Ernest's own that the plan had counted as the host's.
 
 - **293. The standard library read once a job**, built (the log's *The Standard Library Read
   Once a Job*).
@@ -117,6 +118,14 @@ kind that item 308's build found; and 314, a defect a first user met on 0.14.1.
   for loading 956 times, lexed 883 sources from 422 reads, and hashed the standard library's
   27 interfaces once a module (`ern_build:stdlib_hash/0`). Read each once a module and the
   hash once a job (the log's *The Shell's `:load` Reads Each Module Once, Planned*).
+
+- **315. A text shown in memory linear in it**: `Io.show` of a `String`, the shell's print
+  of one, a fault's cause and a case's line under `ern test` make a list of every code point
+  of the text (`ern_literal:string_text/1`, `ern_show:controls/2`), and `Io.show` of `Bytes`
+  lists every byte (`ern_show:bytes/2`). 10 MB of text peaks at 2.1 GB, and 10 MB of bytes at
+  4.1 GB. The host's `io_lib:bwrite_string/3` writes the same text with its escapes in
+  18 MB over the resting node. Each walks the binary and appends to its answer, the text it
+  writes unchanged (the log's *A Text Shown Is Ernest's Own Cost*).
 
 - **312. The projects' pages on the site**: no page of ernest-lang.org holds the manual
   pages of ernest-epx, ernest-http, ernest-httpd or ernest-matrix, which their doc comments
