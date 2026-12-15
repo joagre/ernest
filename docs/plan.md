@@ -26,8 +26,12 @@ entry that decided it; how it came to be is the log's.
 works toward 0.15.0. The tag is `v0.14.1` at `b48d71ef`, published on GitHub with its archive
 (the log's *Ernest 0.14.1*). It went out with no post of its own, and each application moves
 to it at its own next release. W's run over what the release review of 0.14.1 left unread
-found seventeen costs of Ernest's own, and Milestone 0.14.2 builds them before Milestone
-0.15.0 (the log's *A Patch Release, 0.14.2, Planned*). Ernest stays at 0.x, with no promise
+found seventeen costs of Ernest's own, and Milestone 0.14.2 built them before Milestone
+0.15.0 (the log's *A Patch Release, 0.14.2, Planned*).
+
+Ernest 0.14.2 is tagged, `v0.14.2` at `a3b6cb1a`, its archive written and tried (the log's
+*Ernest 0.14.2 Tagged*). Once it is published, the milestone's items leave the plan,
+`history.md` gains its rows, and `docs/findings.md` is removed. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
