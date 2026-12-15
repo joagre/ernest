@@ -338,7 +338,8 @@ timeline_comment_test() ->
                "|\\(([A-Z]{1,2}[0-9]+(, | and |\\)))+|findings\\.md|\\bfeedback (line )?[0-9]"
                "|\\b20[0-9]{2}-[01][0-9]-[0-3][0-9]\\b(?!T)|\\(finding\\b"
                "|\\([A-Z]{1,2}[0-9]+(-[0-9]+\\)|;)|\\breview before\\b"
-               "|\\bbefore [0-9]+\\.[0-9]+\\.[0-9]+|\\bcold read|\\bcold[0-9]+\\b|\\bfinding \\("
+               "|\\bbefore [0-9]+\\.[0-9]+\\.[0-9]+|\\b(review|release) of [0-9]+\\.[0-9]+"
+               "|\\bcold read|\\bcold[0-9]+\\b|\\bfinding \\("
                "|\\bfix of the (full|release) review\\b|\\breading(s'|'s) programs?\\b",
     ?assertEqual([], [{File, Number}
                       || {File, Marker} <- Files,

@@ -6356,9 +6356,9 @@ reload_hiding_through_a_form() ->
 %% parse. Every failure is reported once, the parse's first, and nothing is
 %% loaded; A's line says that B, which it names, is not loaded, since B was
 %% itself left. Written before the code and run against the code before it,
-%% where it failed: the parse's failure was the load's only answer; and
-%% since the release review of 0.14.2, where it failed too: A's line said
-%% that B failed
+%% where it failed: the parse's failure was the load's only answer; and its
+%% check of A's line, written later, was run against the code before that,
+%% where it failed too: A's line said that B failed
 load_names_each_user_of_a_failed_module_test_() ->
     ern_harness:counted_test({waits, 1}, fun load_names_each_user_of_a_failed_module/0).
 
@@ -6390,8 +6390,9 @@ load_names_each_user_of_a_failed_module() ->
 %% its check. Top's line says that Main is not loaded, since Main was itself
 %% left, as `ern build` says that one is not compiled (§11.1). Written
 %% before the code and run against the code before it, where it failed:
-%% neither was named; and since the release review of 0.14.2, where it
-%% failed too: Top's line said that Main failed
+%% neither was named; and its check of Top's line, written later, was run
+%% against the code before that, where it failed too: Top's line said that
+%% Main failed
 load_names_users_through_a_form_test_() ->
     ern_harness:counted_test({waits, 1}, fun load_names_users_through_a_form/0).
 
@@ -6580,8 +6581,9 @@ load_names_users_of_a_cycle() ->
 %% module new to the session, which uses C, whose source fails its check,
 %% and A's line says that B is not loaded. Nothing is reloaded. Written
 %% before the code and run against the code before it, where it failed:
-%% the lines said that C and B do not compile; and since the release review
-%% of 0.14.2, where it failed too: A's line said that B failed
+%% the lines said that C and B do not compile; and its check of A's line,
+%% written later, was run against the code before that, where it failed
+%% too: A's line said that B failed
 reload_names_users_of_a_failed_module_test_() ->
     ern_harness:counted_test({waits, 1}, fun reload_names_users_of_a_failed_module/0).
 

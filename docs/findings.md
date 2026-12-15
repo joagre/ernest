@@ -58,10 +58,12 @@ Each line is sorted as fixed, decided with the user, known, or dropped.
 
 - **W 2** `ern format` of a chain that mixes the operators of one level, faster than the square of its length past thousands of terms: a line of [`known_issues.md`](known_issues.md), since only a generated sum meets it.
 - **W's host's line** a module of tens of thousands of distinct string literals, the host's assembler: a line of the known issues, and report 46 in [`otp_bugs.md`](otp_bugs.md)'s queue. W found `Markdown.parse`'s peak on a paragraph of megabytes at 500 times where the known issue said 375, and its line now says so.
+- **K's note on a downgrade** an installation run by an earlier `ern` than built it refuses every install by a line with no way out: a line of the known issues, since only a downgrade meets it.
 - **C2 5** a source edited during a directory build, between its first read and its turn: a line of [`known_issues.md`](known_issues.md).
 
 ### Dropped
 
+- **What the builds found and left**: the tracer's mailbox on its heap, measured linear on the heap and off it; a canceled test's processes left in the host, the harness's by the log's *A Reaper That Outlives Its Runner*; children with no spawn order standing in a map's order, where E.22 gives none; the relative link's refusal, still true since another scheme is refused before it. The timeline pattern's gap the comments' fix found is closed, with the two comments that had slipped through it.
 - **W's `:load` of one large module from its source**, 6 to 16% slower than 0.14.1, the peak up to 28% higher: item 313's, measured by the fix of C2 3 against a tree with item 313 reverted. The fix brings the reductions and the words allocated back to before item 313, and the time stays, in fewer collections that each cost more. A constant factor of the collector's, where the same item made a load of 1,561 modules 35% faster.
 - **K 2** a user of the package entered that is only left uncompiled, for a third package that failed: that package did not build before the job either, so no package that built before fails after (the log's *An Install That Fails Changes Nothing*), and putting back would block again what item 314 unblocked.
 - **K 14** a count of `Map`'s and `Set`'s private primitives: nothing a user does with it.
