@@ -20,6 +20,8 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-09-28 | 41, `erl_tar:extract/2` in memory after a directory named from `/` |
 | 2027-10-28 | 42, `file:write_file_info/2` writes what it was not given |
 | 2027-11-28 | 43, `re:run/3` checks a whole subject at each call from an offset |
+| 2027-12-28 | 44, `string:lowercase/1` of a binary keeps a frame for each character |
+| 2028-01-28 | 45, the compiler on a long chain of bindings or calls |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -2586,3 +2588,86 @@ A call with `{offset, N}` checks no more of the subject than it reads, or an opt
 
 OTP 29.1.3, stdlib 8.1.2, on Linux x86_64.
 
+## 44. `string:lowercase/1`, `uppercase/1` and `casefold/1` of a binary keep a stack frame and a list cell for each character
+
+Not filed. Found on 2026-12-14 by W's run after the release of 0.14.1, in `String.toLower` and `String.toUpper` (Appendix E.5), which are the host's functions exactly, and reproduced with OTP alone on 2026-12-15. No other function of the host's maps case.
+
+**Title:** string:lowercase/1 of a binary peaks at about 170 times the binary's size
+
+**Describe the bug**
+
+`string:lowercase/1`, `uppercase/1` and `casefold/1` of a binary peak at about 170 bytes of memory for each byte of the binary. `lowercase_bin/3` in `string.erl` is body recursive: it keeps a stack frame and a list cell for each character until the last, and `unicode:characters_to_binary/1` then converts the list. Lowercasing a 10 MB file takes 1.8 GB, and 100 MB took 23 GB.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && cat > t.erl <<'END'
+-module(t).
+-export([main/1]).
+main([F]) ->
+    Text = binary:copy(<<"Some English Words ">>, 526315),
+    T0 = erlang:monotonic_time(millisecond),
+    Result = case F of
+                 "none" -> Text;
+                 _ -> string:(list_to_atom(F))(Text)
+             end,
+    io:format("~s: ~p bytes in ~p ms, ~s",
+              [F, byte_size(Result), erlang:monotonic_time(millisecond) - T0,
+               os:cmd("grep VmHWM /proc/" ++ os:getpid() ++ "/status")]),
+    halt().
+END
+erlc t.erl && for f in none lowercase uppercase casefold; do erl -noshell -run t main $f; done
+```
+
+On a machine at rest, `none` peaks at 88 MB, and each of the three at 1,798 MB, in 0.6 to 0.7 s.
+
+**Expected behavior**
+
+A case mapping of a binary holds about its input and its answer.
+
+**Affected versions**
+
+OTP 29.1.3, stdlib 8.1.2, on Linux x86_64. `lowercase_bin/3` is the same on `master` on 2026-12-15.
+
+## 45. The compiler takes time quadratic in a long chain of bindings and in a deep nesting of calls
+
+Not filed. Found on 2026-12-14 by W's run after the release of 0.14.1, in `ern build` of a block of thousands of `let`s, a long list literal with an element to evaluate and a long pipe, which the emitter writes as a chain of bindings and as nested calls, and reproduced with OTP alone on 2026-12-15. Only a generated function meets it.
+
+**Title:** Compile time quadratic in a long chain of bindings (erl_lint, v3_core, sys_core_fold) and in deeply nested calls (v3_core, beam_ssa_pre_codegen)
+
+**Describe the bug**
+
+A function body of n bindings, each consing onto the one before, `L1 = [1 | L0], L2 = [2 | L1], ...`, takes time that grows with n² in `erl_lint`, `v3_core` and `sys_core_fold`. An expression of n nested calls, `inc(inc(...inc(N, 0)..., 8), 9)`, takes time that grows with n² in `v3_core` and `beam_ssa_pre_codegen`. At n = 16,000 the two compile in 9.0 and 6.5 seconds. At n = 4,000, `ordsets:union/2` takes 19 million calls for the chain and 32 million for the nesting, and `orddict:find/2` and `orddict:merge/3` 16 and 14 million for the chain. A code generator meets it, where it writes a table or a long pipeline as one function.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && for n in 1000 4000 16000; do
+  awk -v n=$n 'BEGIN { print "-module(chain_" n ").\n-export([t/0]).\nt() ->\n    L0 = [],"
+                       for (i = 1; i <= n; i++) print "    L" i " = [" i " | L" i-1 "],"
+                       print "    lists:reverse(L" n ")." }' > chain_$n.erl
+  awk -v n=$n 'BEGIN { print "-module(nested_" n ").\n-export([t/1]).\ninc(N, By) -> N + By.\nt(N) ->"
+                       printf "    "; for (i = 0; i < n; i++) printf "inc("
+                       printf "N"; for (i = 0; i < n; i++) printf ", %d)", i % 10
+                       print "." }' > nested_$n.erl
+done
+for f in chain_1000 chain_4000 chain_16000 nested_1000 nested_4000 nested_16000; do
+  echo "$f"; erlc +time "$f.erl" 2>&1 | grep -E '^ (lint_module|core|sys_core_fold|beam_ssa_pre_codegen) '
+done
+```
+
+Each fourfold n takes nine to seventeen times as long in those passes:
+
+| n | Chain: `lint_module` | Chain: `core` | Chain: `sys_core_fold` | Nesting: `core` | Nesting: `beam_ssa_pre_codegen` |
+|---|---|---|---|---|---|
+| 1,000 | 0.04 s | 0.02 s | 0.01 s | 0.02 s | 0.01 s |
+| 4,000 | 0.37 s | 0.19 s | 0.13 s | 0.25 s | 0.11 s |
+| 16,000 | 4.30 s | 3.00 s | 1.72 s | 3.90 s | 1.05 s |
+
+**Expected behavior**
+
+Each pass takes time about linear in the length of the chain, as the compiler's other passes do on the same input.
+
+**Affected versions**
+
+OTP 29.1.3, compiler 10.0.8, stdlib 8.1.2, on Linux x86_64.

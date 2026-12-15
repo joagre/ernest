@@ -101,15 +101,8 @@ of Ernest's own that the plan had counted as the host's.
 - **314. An install refused only over what it changes**, built (the log's *An Install Refused
   Only Over What It Changes, Built*).
 
-- **310. The host's costs, written down**: a line of `known_issues.md` and a report in
-  `otp_bugs.md`'s queue for each cost W showed with OTP alone. `string:lowercase/1`,
-  `uppercase/1` and `casefold/1` hold a frame for each character of a binary, about 220 times
-  the text. The others are the host's writer of a text with its escapes, which `Io.show` of
-  a text and a case's line under `ern test` cost as much as, a process that spawns while its
-  mailbox floods, the compiler's `sys_core_fold` and `v3_core` on a long chain of bindings
-  and a deep nesting of calls, and `erl_prettypr` under `--emit-erl`. The two
-  reports of 0.14.1's review on a process that holds part of a large binary join them.
-  Nothing is written around any of them.
+- **310. The host's costs, written down**, built (the log's *The Host's Costs, Written
+  Down*).
 
 - **313. The shell's `:load` reads each module once**: the shell's `:load` of a module that
   reaches 1,562 others takes 20.5 s, about 13 ms a module, where a build of 2,002 modules
