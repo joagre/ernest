@@ -1730,9 +1730,9 @@ kill(Pid) ->
 %% them: the prelude's kill and a peer's (kill/1, ern_peer:frame/2), a
 %% delivery ended with its recipient (abandoned/1), an end's teller cut
 %% short (cut_short/2), a compute's process its second note ends
-%% (drop_note/1), a courier (ern_tty, courier_ended/1), what a refused load
-%% started (kill_all/1), and a deadlock's fault or a system process's
-%% given to the entry process (found_fault/2).
+%% (drop_note/1), a courier (ern_tty, courier_ended/1), and a deadlock's
+%% fault or a system process's given to the entry process (found_fault/2);
+%% what a case or a refused load started comes to killed_together/1.
 %%
 %% A process ended so runs no `after`, so the call it waits in is ended
 %% first (killing/2), by a process no process can name, and so none can
@@ -1769,12 +1769,30 @@ killed(Pid, How) ->
             ok
     end.
 
+%% Report §11.2, §6.9, Appendix E.28: Pids, processes of this node a case
+%% or a refused load started, killed as killed/2 kills one, and together,
+%% by one kill of the launch's killer (killing_together/1), so that none
+%% runs once one of them has ended: a caller whose callee the kill ends
+%% first does not fault with `callee was killed`. Where no run is in
+%% progress, as the program's end has met the kill, each is ended at once,
+%% as killed/2 ends one.
+killed_together(Pids) ->
+    case launch_field(#launch.killer, none) of
+        none ->
+            lists:foreach(fun(Pid) -> exit(Pid, {ern, killed}) end, Pids);
+        Killer ->
+            Kill = make_ref(),
+            source_begin(Kill),
+            Killer ! {kill_together, Pids, Kill},
+            ok
+    end.
+
 %% Report §6.9, §8.6, §12.9: the launch's killer, a process of the runtime's
 %% own that no process can name, which carries out every kill, one after
-%% another (killed/2). It is started with the run and held by the reaper,
-%% so that it ends with the run (reaper_held/2). Report §8.7: it waits on no
-%% peer, the host placing a call's second note however much waits for the
-%% callee's node.
+%% another (killed/2, killed_together/1). It is started with the run and
+%% held by the reaper, so that it ends with the run (reaper_held/2). Report
+%% §8.7: it waits on no peer, the host placing a call's second note however
+%% much waits for the callee's node.
 killer() ->
     _ = erlang:process_flag(async_dist, true),
     killer_loop().
@@ -1783,6 +1801,9 @@ killer_loop() ->
     receive
         {kill, Pid, How, Kill} ->
             try killing(Pid, How) after source_end(Kill) end,
+            killer_loop();
+        {kill_together, Pids, Kill} ->
+            try killing_together(Pids) after source_end(Kill) end,
             killer_loop()
     end.
 
@@ -1806,23 +1827,50 @@ killing(Pid, How) ->
     end.
 
 suspended_kill(Pid, How) ->
-    try erlang:suspend_process(Pid) of
+    case suspended(Pid) of
         true ->
-            case erlang:process_info(Pid, [{dictionary, ?CALL} | stack_asked(How)]) of
-                [{_, Call} | Stack] ->
-                    uncalled(Pid, Call),
-                    exit(Pid, exit_reason(Pid, How, Call, Stack));
-                undefined ->
-                    ok
-            end,
-            _ = try erlang:resume_process(Pid) catch error:badarg -> false end,
+            suspended_ended(Pid, How),
+            unsuspended(Pid);
+        false ->
             ok
-    catch
-        %% it had ended, or ended as it was being suspended, killed by
-        %% another kill among the ways
-        error:badarg -> ok;
-        error:exited -> ok
     end.
+
+%% Kills carried out together, as killing/2 carries out each: every one of
+%% Pids but an open file suspended before any is ended, then each ended,
+%% and then let go. A suspended process takes its exit as it stands and
+%% runs no more, so none runs once one has ended, and none meets the end of
+%% another, its callee among them.
+killing_together(Pids) ->
+    {Files, Others} = lists:partition(fun is_open_file/1, Pids),
+    Suspended = [Pid || Pid <- Others, suspended(Pid)],
+    lists:foreach(fun(Pid) -> exit(Pid, {ern, killed}) end, Files),
+    lists:foreach(fun(Pid) -> suspended_ended(Pid, {ern, killed}) end, Suspended),
+    lists:foreach(fun unsuspended/1, Suspended).
+
+%% Pid suspended, or false where it had ended, or ended as it was being
+%% suspended, killed by another kill among the ways.
+suspended(Pid) ->
+    try
+        erlang:suspend_process(Pid)
+    catch
+        error:badarg -> false;
+        error:exited -> false
+    end.
+
+%% A suspended Pid ended: its CALL key read, its call's records dropped as
+%% its own end of the call drops them (uncalled/2), and its exit sent.
+suspended_ended(Pid, How) ->
+    case erlang:process_info(Pid, [{dictionary, ?CALL} | stack_asked(How)]) of
+        [{_, Call} | Stack] ->
+            uncalled(Pid, Call),
+            exit(Pid, exit_reason(Pid, How, Call, Stack));
+        undefined ->
+            true
+    end.
+
+unsuspended(Pid) ->
+    _ = try erlang:resume_process(Pid) catch error:badarg -> false end,
+    ok.
 
 stack_asked({found, _}) -> [current_stacktrace];
 stack_asked(_) -> [].
@@ -2971,11 +3019,12 @@ started_by(Root) ->
                     Pid =/= Root, erlang:is_process_alive(Pid)].
 
 %% Report §11.2, §6.9, Appendix E.28: the processes each of Roots started,
-%% directly or through one it started (started_by/1), killed and waited for,
-%% each root's in the order they were spawned, and their spawn sites; asked
-%% again once they have ended, until none is left. A refused load undoes
-%% what its evaluators started so (withdraw_load/2), and `ern test` what a
-%% case started as the case's process ends (ern_cli:run_test/3).
+%% directly or through one it started (started_by/1), killed together and
+%% waited for, and their spawn sites; asked again once they have ended,
+%% until none is left. A refused load undoes what its evaluators started so
+%% (withdraw_load/2), and `ern test` what a case started as the case's
+%% process ends (ern_cli:run_test/3); the kill leaves none of them to fault
+%% with `callee was killed` (killed_together/1).
 %%
 %% Each root is marked first, for the launch's life, so that a spawn the
 %% reaper takes once the mark is written, which a look may miss, is ended
@@ -2997,13 +3046,13 @@ spawns_killed(Roots) ->
             [Site || {_, Site} <- Started] ++ spawns_killed(Roots)
     end.
 
-%% Report §6.9: each process killed, and waited for, so that a refused
-%% load answers, and a case has ended, once what it killed has ended
-%% (§11.2).
+%% Report §6.9: each process killed, together (killed_together/1), and
+%% waited for, so that a refused load answers, and a case has ended, once
+%% what it killed has ended (§11.2).
 -spec kill_all([pid()]) -> ok.
 kill_all(Pids) ->
     MonitorRefs = [erlang:monitor(process, Pid) || Pid <- Pids],
-    lists:foreach(fun(Pid) -> killed(Pid, {ern, killed}) end, Pids),
+    killed_together(Pids),
     lists:foreach(fun(MonitorRef) -> receive {'DOWN', MonitorRef, process, _, _} -> ok end end,
                   MonitorRefs).
 

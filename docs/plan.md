@@ -115,13 +115,8 @@ that a test's flake showed.
 - **312. The projects' pages on the site**, built (the log's *The Projects' Pages Under
   Projects, Built*).
 
-- **316. A fault the case's end causes**: the end of a case kills its chain one process
-  after another (`ern_rt:kill_all/1`), so a caller whose callee goes first faults with
-  `callee was killed`, and `ern test` writes that fault ahead of the case's line.
-  `deadlock_lists_the_waiting_test` fails so about one run in four (`known_issues.md`).
-  §11.2 now says such a fault is not written. An agent confirms the order on a probe and
-  builds it, with a test that fails without it, and the known issue's line goes (the log's
-  *A Fault the Case's End Causes, Planned*).
+- **316. A fault the case's end causes**, built (the log's *A Fault the Case's End Causes,
+  Built*).
 
 ---
 

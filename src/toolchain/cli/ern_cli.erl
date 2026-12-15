@@ -2443,7 +2443,9 @@ tests_entry(ErlangModule, HasExamples, Caller, Running) ->
 %% deadlock while it runs is its fault (§11.2). As its process ends, every
 %% process it started, directly or through one it started, is killed and
 %% waited for, so that the case has ended once they have, and no later
-%% case meets one (§11.2, ern_rt:kill_started/1).
+%% case meets one; they are killed together, so that none faults with
+%% `callee was killed` for a callee the kill took first (§11.2,
+%% ern_rt:kill_started/1).
 %%
 %% Its line goes through standard output's process then, after what the
 %% test wrote there, a fault's cause followed by the callee or the peer it

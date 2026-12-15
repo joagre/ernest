@@ -3845,6 +3845,68 @@ fault_after_its_case_test() ->
                  untraced(Errors)),
     ?assertEqual(<<"waited: passed\n1 case, 0 failed\n">>, Said).
 
+%% report §11.2: no process the case's end kills faults with `callee was
+%% killed` for a callee the end killed. The case leaves a caller waiting in
+%% `callForever` on a process it spawned first, with a hundred processes
+%% spawned between the two, so that a kill that takes them one after
+%% another, in the order they were spawned, ends the callee long before
+%% the caller. A regression test: the caller's fault was written ahead of
+%% the case's line in 20 runs of 20
+callee_killed_by_its_case_end_test() ->
+    Dir = tmp(),
+    write(Dir, "src/crowd.ern",
+          "type Asked = Ask(Reply(Int)) | Stop\n"
+          "type Waits = Waits\n"
+          "fn held() : Unit receiving Asked = receive { Stop -> Unit }\n"
+          "fn caller(callee : Address(Asked)) : Unit = {\n"
+          "    let _ = Address.callForever(callee, Ask);\n"
+          "    Unit\n"
+          "}\n"
+          "fn worker() : Unit receiving Waits = receive { Waits -> Unit }\n"
+          "let crowd = Test.Case(name = \"crowd\",\n"
+          "    run = fn() : Test.Result receiving Waits = {\n"
+          "    let callee = spawn(held);\n"
+          "    List.forEach(List.range(1, 100), fn(_) = { let _ = spawn(worker); Unit });\n"
+          "    let _ = spawn(fn() = caller(callee));\n"
+          "    receive { Waits -> Test.Passed }\n"
+          "})\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual({1, <<"crowd: faulted: deadlock\n"
+                       "    Crowd.crowd:14\n"
+                       "    1 process of Crowd.crowd:11 waits in Crowd.held:3\n"
+                       "    100 processes of Crowd.crowd:12 wait in Crowd.worker:8\n"
+                       "    1 process of Crowd.crowd:13 waits in Crowd.caller:5 on Crowd.crowd:11\n"
+                       "1 case, 1 failed\n">>},
+                 said(["test", Dir ++ "/build/crowd.erc"])).
+
+%% report §11.2 *Loading and reloading*, Appendix E.28: no process the kill
+%% of a refused load takes faults with `callee was killed` for a callee it
+%% killed. The load's bindings leave a caller waiting in `callForever` on a
+%% process spawned first, with a hundred processes spawned between the
+%% two, and then deadlock, which refuses the load. A regression test: the
+%% caller's fault was written ahead of the load's answer in 20 runs of 20
+callee_killed_by_a_refused_load_test() ->
+    Dir = tmp(),
+    write(Dir, "src/crowded.ern",
+          "type Asked = Ask(Reply(Int)) | Stop\n"
+          "type Waits = Waits\n"
+          "fn held() : Unit receiving Asked = receive { Stop -> Unit }\n"
+          "fn caller(callee : Address(Asked)) : Unit = {\n"
+          "    let _ = Address.callForever(callee, Ask);\n"
+          "    Unit\n"
+          "}\n"
+          "fn worker() : Unit receiving Waits = receive { Waits -> Unit }\n"
+          "let callee = spawn(held)\n"
+          "let crowd = List.forEach(List.range(1, 100), fn(_) = { let _ = spawn(worker); Unit })\n"
+          "let calling = spawn(fn() = caller(callee))\n"
+          "let stuck = Address.callForever(callee, Ask)\n"),
+    write(Dir, "src/main.ern",
+          "export fn main() : Unit =\n"
+          "    Io.println(Io.show(Code.load(Path(\"" ++ Dir ++ "/build/crowded.erc\"))))\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual({0, <<"Left(Io.Other(\"Crowded.stuck:12 faulted: deadlock\"))\n">>},
+                 said(["run", Dir ++ "/build/main.erc"])).
+
 %%
 %% ern run and ern test, report §11.2
 %%
