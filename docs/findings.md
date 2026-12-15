@@ -94,6 +94,15 @@ Each line is sorted as fixed, decided with the user, known, or dropped.
 - **K 14** a count of `Map`'s and `Set`'s private primitives: nothing a user does with it.
 - **S 3** a line of `site/package.conf` reaching curl's arguments: only a committer writes it, who may change the Makefile as well.
 
+### The round
+
+K read the fixes' own lines cold, `22317713..e6aa27ab`, on the stronger model: 5 defects, 4 silent cases, 6 of clarity and 9 sentences read twice. Its numbers here are the round's.
+
+- **Fixed in the report**: K 2 and K 6, G.2 says what a `_` beside a letter or a digit does, as the code and its tests had it and the module's page now says, what a run that may both open and close does, and what is text. K 3, K 4, K 10 and K 11, §11.9 gives the uninstall's status, its lines whole, and the lines the first paragraph left out. K 5, §11.1 and §11.2.8 leave out a module that uses one itself left. Each sentence read twice is rewritten.
+- **Fixed in `CHANGES.md`**: K 12, K 13 and K 15.
+- **Planned**: K 1, item 317. It predates the patch.
+- **Dropped**: K 5's second half, since the line names the first such module by name and any of them is true. K 7, two failures at once, whose last line the section gives. K 8, since an earlier job wrote those pages. K 9, since a function called with each entry is called once. K 14, since G.2 names CommonMark for what it does not change.
+
 ## The builds
 
 Each by an agent of its own, in the checkout, compiled and tested in a scratch tree of its own, since four ran at once; each new test seen failing on the old code where it holds a defect, and each diff read back by the session.
@@ -187,6 +196,42 @@ E.24 Test.equal's place of difference in five cases (p1/eq.ern); E.5 String.word
 
 #### Sections read
 toolchain.md §11 opening, §11.1, §11.2 (its part), §11.8, §11.9 whole; shell.md §11.2.8; language.md §6.6, §6.8, §6.9, §8.6; library.md E opening, E.0, E.2 opening, E.3, E.4, E.5, E.6 opening, E.24, G opening, G.1, G.2; E.28's kill lines. Both listings; unchecked blocks outside the diff not judged.
+
+### K, the round, 0.14.2 review, the fixes' diff 22317713..e6aa27ab
+
+Read at `e6aa27ab`, cold, with a clone built and installed in a scratch directory.
+
+#### Defects
+
+1. §11.9, "and where the build refuses, whose refusals are then its last lines": the refusal says the entered version is installed, and the job then puts the old one back. `ern install` of epx 0.2.0 over 0.3.0, where foo needs 0.3.0, writes only `ern install: foo 0.1.0 needs epx from 0.3.0, and epx 0.2.0 is installed; ern install puts a later one there`, status 1, and the manifest still names epx 0.3.0. No line says what stays, unlike every other put-back. Fix: a last line as the first bullet's, or the refusal speaks of the version entered.
+2. G.2, "a mark opens before a character that is not a space or a tab, and closes after such a character": as written, `_` inside a word opens and closes like `*`. `parse` reads it as text: `snake_case_word and a*b*c` is emphasis at `b` alone, `_a_b`, `a_b_ c` and `a__b__c` are text, and `x _a_b_ y` is emphasis of `a_b`. Fix: say what a `_` beside a letter or a digit does.
+3. §11.9, `ern uninstall`, "the job's last lines are as `ern install`'s where its change stands": only the lines are likened, and the status is not said. §11.8 gives 0 to a job that has done what it was asked. The run gives 1 in both cases, and `CHANGES.md` says 1. Fix: say it.
+4. §11.9, "Each says nothing but its refusals ...": the words now exclude the line after a refused page where the build passed, and the line of a package that does not build. Fix: name them.
+5. §11.1 and §11.2.8, "or `which is not compiled` where `Util` was itself left": the sentence before still has every module compiled but one that uses a module that failed. And which module the line names, where several failed or were left, is not said. Fix: add "or was itself left", and one sentence naming the choice.
+
+#### Silent cases
+
+6. G.2, "a closing run closes the nearest run": a run between two characters may both open and close, and which wins is not said (`*a**b**c*`); nor whether an opener between a closer and its opener is still open (`*a **b* c**`); nor that a run nothing closes is text. Nothing names `*` and `_`.
+7. §11.9, a refused page where the change stands: the order of the packages' lines and the page's refusal is not given.
+8. §11.9, "writes the page of each module that compiled, and so does a job whose change stands": for an uninstall whose build refuses, nothing compiles in that run.
+9. E.3 and E.4 give the count of calls for `any`, `all` and `find` only, where E.2 says "once each".
+
+#### Clarity
+
+10. §11.9: the uninstall's likeness to `ern install`'s standing change holds for half the list, since an install never stands where the build refuses.
+11. §11.9, "what does not build, what stays and the way out": the first bullet's line gives no way out.
+12. `CHANGES.md`'s opening leaves out that `ern uninstall` keeps the package out where the build refuses, and says "as many marks" where G.2 says "of the same mark".
+13. `CHANGES.md`, the long literal, §5.1: that section is evaluation order. §11.1 is nearest.
+14. `CHANGES.md`, the second `Markdown.parse` line, G.2: the section has no sentence on an escaped mark, an autolink, a link inside a link or their order, which hold through "CommonMark 0.31" alone.
+15. `CHANGES.md`, `ern format`, §11.6: its second figure is a build's, §11.1.
+
+#### Read twice
+
+§11.2's "No process the case's end kills faults for a callee the end killed" and §11.2.8's "No process the kill takes faults"; three sentences of §11.9; G.2's "the nearest run of as many of the same mark still open before it"; and in `CHANGES.md` the opening's sentence on `ern install` and the first and third `Markdown.parse` lines.
+
+#### Cases worked through
+
+`ern install` and `ern uninstall` with the package entered failing, left uncompiled, a user of it failing, another package failing, the build refusing, and those combined: each agrees with the report in its lines, and in its status where the report gives one.
 
 ### C1, the runtime's code, 0.14.2 review, clone at 22317713
 

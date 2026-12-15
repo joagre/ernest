@@ -134,6 +134,14 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   `Site.Manifest` word a `site/package.conf` that is not JSON with it, where it shows the
   `Json.Error` by `Io.show`.
 
+- **317. A refused install that says what stays**: where the installation's build refuses,
+  `ern install` puts its change back, and its refusal still says that the version it entered
+  is installed. `ern install` of epx 0.2.0 over 0.3.0, where foo needs 0.3.0, ends with
+  `foo 0.1.0 needs epx from 0.3.0, and epx 0.2.0 is installed`, and epx 0.3.0 stays (§11.9;
+  the release review before 0.14.2, *The round*, K 1). To decide with the user, the words. The
+  session's recommendation: a last line as its other failures have,
+  `ern install: epx 0.2.0 is not installed, and the installed epx 0.3.0 stays`.
+
 - **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,
   line}`. To decide with the user from a proposal: a way of `Tcp`'s to read lines. It adds
