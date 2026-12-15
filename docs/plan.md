@@ -42,10 +42,12 @@ Release, 0.14.1, Planned*). Each item is a cost of Ernest's own that W's run aft
 measured, judged against the host's best way of doing the same work, and each fix has a
 regression test that fails without it, as `memory_checks.md`'s *A job's peak against its
 input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than the Host*).
-W's lists and the probes that measured them are kept by the session. Four items join them,
-since none changes a listing: 312, the projects' pages on the site; 313, a cost of the same
-kind that item 308's build found; 314, a defect a first user met on 0.14.1; and 315, a cost
-of Ernest's own that the plan had counted as the host's.
+W's lists and the probes that measured them are kept by the session.
+
+Five items join them, since none changes a listing: 312, the projects' pages on the site; 313, a cost of the same
+kind that item 308's build found; 314, a defect a first user met on 0.14.1; 315, a cost of
+Ernest's own that the plan had counted as the host's; and 316, a defect a first user meets
+that a test's flake showed.
 
 - **293. The standard library read once a job**, built (the log's *The Standard Library Read
   Once a Job*).
@@ -112,6 +114,14 @@ of Ernest's own that the plan had counted as the host's.
 
 - **312. The projects' pages on the site**, built (the log's *The Projects' Pages Under
   Projects, Built*).
+
+- **316. A fault the case's end causes**: the end of a case kills its chain one process
+  after another (`ern_rt:kill_all/1`), so a caller whose callee goes first faults with
+  `callee was killed`, and `ern test` writes that fault ahead of the case's line.
+  `deadlock_lists_the_waiting_test` fails so about one run in four (`known_issues.md`).
+  §11.2 now says such a fault is not written. An agent confirms the order on a probe and
+  builds it, with a test that fails without it, and the known issue's line goes (the log's
+  *A Fault the Case's End Causes, Planned*).
 
 ---
 

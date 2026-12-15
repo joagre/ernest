@@ -209,7 +209,7 @@ Each example runs as a program of its own (§8.5) in an empty directory of its o
 
 A deadlock while a test runs (§8.6) is that test's fault, its report carrying §12.4's lines of the waiting processes beneath the trace as `ern run`'s does, and the run goes on with the next test; under `--config-dir` a test that waits forever is not found (§8.6). Every other fault is reported on standard error as `ern run` reports it (below); a test's own fault, one that stood as the test returned among them, whatever it returned (§6.3), and the end of an example's program (above), is reported by the case's line, its trace beneath it. A module with neither tests nor examples prints `no tests`. A module two of whose tests have one name is refused before any test runs.
 
-As a case's process ends, every process the case started, directly or through one it started, is killed (§6.9); one it spawned on a peer runs on there, as at the program's end (§8.6). A case has ended once its process and each of those have ended.
+As a case's process ends, every process the case started, directly or through one it started, is killed (§6.9); one it spawned on a peer runs on there, as at the program's end (§8.6). A case has ended once its process and each of those have ended. Where the case's end kills a process's callee before the process, the process's fault, `callee was killed`, is not written.
 
 Under `ern test` the line of a fault of a process a case started, directly or through a process it started, ends by naming the case, after everything else the line names, the name written as a string literal is (§2.5): `, started by the case "via a helper"`. A process the initializers started has its plain line.
 
