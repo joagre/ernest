@@ -20,9 +20,34 @@ Five readers, each an agent of its own with the brief `brief_X.md`. K ran on the
 
 On nike, OTP 29.2, in a fresh clone at `22317713`. `make` and `make test-full` passed, alone, with no test run again. `make sections` named no section without a test.
 
-The patch changed what three checks run. The shell's reader takes the keys waiting as one run (item 297), so the panel ran against a real shell on ernest-httpd, from the clone's `make site TAG=HEAD`, which downloaded the four projects' releases: a session started from the shell page and from the homepage's Try it, a block pasted and one loaded, each Load's typed `main()` on a line of its own and run by one Enter, a transcript's input pasted, Stop, Start, Restart and the warning, each as [`design/site.md`](design/site.md) says, with no page exception and no failed request. `make load` and `make bench` run the supervisor, the shell, the emitter and the library, which the patch changed: (pending). The helper's C, the service's files, the site's client and the pages `make test-browser` measures are unchanged, so `make sanitize`, `make service` and `make test-browser` did not run.
+The patch changed what three checks run. The shell's reader takes the keys waiting as one run (item 297), so the panel ran against a real shell on ernest-httpd, from the clone's `make site TAG=HEAD`, which downloaded the four projects' releases: a session started from the shell page and from the homepage's Try it, a block pasted and one loaded, each Load's typed `main()` on a line of its own and run by one Enter, a transcript's input pasted, Stop, Start, Restart and the warning, each as [`design/site.md`](design/site.md) says, with no page exception and no failed request.
+
+`make load` and `make bench` run the supervisor, the shell, the emitter and the library, which the patch changed, and ran over `010c3449`, the review's fixes in: their results stand below. The helper's C, the service's files, the site's client and the pages `make test-browser` measures are unchanged, so `make sanitize`, `make service` and `make test-browser` did not run.
 
 The compiled form's version and the carrier's protocol are as 0.14.0's, which `patch_floor_test` holds with the listings. No foreign declaration of the shell's changed since `v0.14.1`; since `v0.14.0`, only 0.14.1's two of `ern install` and `ern unpack`. No module and no exported declaration is new since `v0.14.1`: `String.words` is now a foreign function of the same type. No OTP release came since 29.2 (2026-12-09), and none of the 30 issues and the pull requests [`otp_bugs.md`](otp_bugs.md) follows changed since 2026-12-11. No open issue of the tracker is answered by the release: #77 waits for item 276.
+
+**Over the fixes**, at `010c3449`, on the idle machine. `make sections` named no section without a test. `make load` passed, each of its seven loads flat.
+
+**The bench.** Three `make bench` runs of 480 to 486 s were read against 0.14.0's release run and the three runs before it. Of 280 rows, 22 medians stand more than a fifth above the release run, and 19 of them have a run within 0.14.0's own four. The machine has four fast cores and eight slower ones, which run one loop 1.4 times as long, so a row of one process moves with the core it lands on. The other three rows:
+
+- the host's call of `abs/1` in one process, and the foreign call over it, which moved together at the ratio they had;
+- the prelude's environment built in a fresh host, 45 to 50 ms where it took 32 to 38. The first read of the library's interfaces now takes their hash with them (item 293), and the host loads `crypto` for it, which takes the difference: with `crypto` loaded first, 0.14.1 and the fixes take the same. A node has loaded it for its cookie before any arrival, and `ern build`, `ern run` and `ern doc` of a small module take the same in both, over 40 pairs.
+
+A `let` computed at the start reads 3.8 times the host's literal, where 0.14.1 read 3.0 in three pairs of runs. Its key falls on a taken slot of the host's table of persistent terms: of 60 keys in one host, 52 read in 14 ns and the rest in 15 to 28. `make bench-release` kept the third run's tables.
+
+**The library's table**, which `make bench` compares with nothing, was run twice on the fast cores beside 0.14.1's. Only functions the patch rewrote are slower: `Set`'s walks, which the log's *`Map`'s and `Set`'s Searches Stop at Their Answer* decided, and two costs no item had said.
+
+| Function | Text | 0.14.1 | The fixes |
+|---|---|---|---|
+| `String.toAsciiLower` | 10 letters | 0.16 µs | 0.37 µs |
+| | 10,000 letters | 126 µs | 189 µs |
+| `String.toAsciiUpper` | 10 letters | 0.28 µs | 0.53 µs |
+| | 100 letters | 2.7 µs | 3.8 µs |
+| `Markdown.parse` | `README.md`, 10 KB | 1.3 ms | 1.6 ms |
+| | `report/library.md`, 207 KB | 24 ms | 35 ms |
+| | `report/language.md`, 230 KB | 32 ms | 60 ms |
+
+Of `report/language.md`'s 28 ms, 18 came with item 298 and 10 with S 4's code points. About two thirds is the host's collections, 70 full ones against 2, since the new reader holds parts of the text (erlang/otp#11840 and #11841). Item 298's entry had the report and the guide parse as fast as before, which its own commit does not bear out. Both costs are lines of the known issues, and `CHANGES.md` says them.
 
 ## The lines
 

@@ -101,14 +101,14 @@ Ernest is tested on Linux, where a node started with `--config-dir` needs a kern
 - Erlang/OTP 29 on your `PATH`. On Ubuntu 26.10 and Debian unstable it is `sudo apt install erlang`. Debian 13 and earlier Ubuntus ship an older OTP, and there OTP 29 is built from its source as below.
 - GNU make and a C compiler, the packages `make` and `gcc` on Debian and Ubuntu.
 
-To install the newest release, 0.14.1, check its archive, unpack it, build it and install it:
+To install the newest release, 0.14.2, check its archive, unpack it, build it and install it:
 
 ```
-curl -LO https://github.com/joagre/ernest/releases/download/v0.14.1/ern-0.14.1.tar.gz
-curl -LO https://github.com/joagre/ernest/releases/download/v0.14.1/ern-0.14.1.tar.gz.sha256
-sha256sum -c ern-0.14.1.tar.gz.sha256
-tar xzf ern-0.14.1.tar.gz
-cd ern-0.14.1
+curl -LO https://github.com/joagre/ernest/releases/download/v0.14.2/ern-0.14.2.tar.gz
+curl -LO https://github.com/joagre/ernest/releases/download/v0.14.2/ern-0.14.2.tar.gz.sha256
+sha256sum -c ern-0.14.2.tar.gz.sha256
+tar xzf ern-0.14.2.tar.gz
+cd ern-0.14.2
 make
 sudo make install           # into /usr/local
 cp /usr/local/share/doc/ernest/examples/hello.ern .
