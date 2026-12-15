@@ -16,7 +16,7 @@
 -module(ern_installation).
 
 -export([given/3, command/0, is_verbose/0, package/0, may_write/1, read_manifest/0, needs/1,
-         top_namespace/1, taken/1, manifest_written/1, built/1, manual_directory/0,
+         top_namespace/1, taken/1, manifest_written/1, built/2, manual_directory/0,
          manual_pages/2, page_written/2, namespace_of/1]).
 
 -include_lib("kernel/include/file.hrl").
@@ -206,35 +206,42 @@ manifest_written(Entries) ->
 %% nowhere where the build is silent. What it writes every user may read,
 %% whatever the host's mask (opened/1).
 %%
+%% Entered is the package the job entered, its name and what stays where it
+%% is refused, which the refusal of it as too early says
+%% (ern_package:read/4), and none where the job entered none.
+%%
 %% The outcome: passed; refused, every refusal a line, before anything
 %% compiles; or failed, with the packages a module of whose did not
 %% compile, in the order they were built, every package in the build's
 %% order (ern_package:built_order/1) with the packages its manifest names,
 %% and the namespaces of the modules that did not compile or were left
 %% uncompiled, whose pages are not written (§11.4).
--spec built(boolean()) ->
+-spec built(ern_rt:option({binary(), binary()}), boolean()) ->
           'Passed' | {'Refused', [binary()]}
           | {'Failed', [binary()], [{binary(), [binary()]}], [binary()]}.
-built(IsSilent) ->
+built(Entered, IsSilent) ->
     {{Job, _}, IsVerbose, JobDevice} = given(),
+    Given = [{entered, {unicode:characters_to_list(Name), unicode:characters_to_list(Stays)}}
+             || {'Some', {Name, Stays}} <- [Entered]],
     case IsSilent of
         true ->
             {ok, Null} = file:open("/dev/null", [write]),
             try
-                built(atom_to_list(Job), IsVerbose, Null)
+                built(atom_to_list(Job), Given, IsVerbose, Null)
             after
                 file:close(Null)
             end;
         false ->
-            built(atom_to_list(Job), IsVerbose, JobDevice)
+            built(atom_to_list(Job), Given, IsVerbose, JobDevice)
     end.
 
-%% The installation's packages built by the job Job, its errors and
-%% `--verbose`'s lines written on ErrorDevice.
-built(Job, IsVerbose, ErrorDevice) ->
+%% The installation's packages built by the job Job, given Given, as
+%% ern_package:read/4 takes it, its errors and `--verbose`'s lines written
+%% on ErrorDevice.
+built(Job, Given, IsVerbose, ErrorDevice) ->
     Say = ern_build:verbose([verbose || IsVerbose], ErrorDevice),
     try
-        Package = ern_package:read(ern_tree:build("package"), installation, Job, []),
+        Package = ern_package:read(ern_tree:build("package"), installation, Job, Given),
         Named = ern_package:packages(Package),
         ern_build:package_said([{package_said, Line} || Line <- ern_package:said(Package)], Say),
         Options = [{named_package, Each} || Each <- Named]

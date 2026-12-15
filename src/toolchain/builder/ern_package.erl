@@ -86,8 +86,11 @@
 %% read by the job Job, `"build"`, `"doc"`, `"run"`, `"test"`, `"shell"` or
 %% `"unpack"`, given the paths Given, as resolved (§11), each an `{argument,
 %% Path}`, the `{build_root, Path}` its `--build-root` names or the
-%% `{doc_root, Path}` its `--doc-root` names. The job's load path takes each
-%% named package's build, and its `ebin` too where the job runs code.
+%% `{doc_root, Path}` its `--doc-root` names; or by `"install"` or
+%% `"uninstall"`, given no path but, where the job entered a package,
+%% `{entered, {Name, Stays}}`, its name and what stays where it is refused.
+%% The job's load path takes each named package's build, and its `ebin` too
+%% where the job runs code.
 %%
 %% Every job refuses a running `ern` of a release earlier than the one the
 %% manifest's `ernest` names, where it is of its form, whatever the
@@ -103,7 +106,8 @@
 %% writes after its name, each holding no control character
 %% (ern_job:control_free/1).
 -spec read(file:filename(), working_directory | package_dir | installation, string(),
-           [{argument | build_root | doc_root, file:filename()}]) -> package().
+           [{argument | build_root | doc_root, file:filename()}
+            | {entered, {string(), string()}}]) -> package().
 read(Dir, Place, Job, Given) ->
     Manifest = filename:join(Dir, "package.conf"),
     Lib = filename:join(Dir, "lib"),
@@ -134,7 +138,7 @@ read(Dir, Place, Job, Given) ->
                  false -> Job =:= "build";
                  true -> is_installing(Job)
              end,
-    Words = rule_words(Shown, Installed),
+    Words = rule_words(Shown, Installed, Given),
     Manifests = [#placed_package{name = Name, version = Version, directory = Package,
                                  form_lines = FormLines, form = PackageForm}
                  || Builds, {Name, Version, Package} <- Placed,
@@ -190,14 +194,15 @@ is_installing(Job) ->
 %% Report §11.9: how the build's rules are said: `ern build`'s after the
 %% root package's manifest, `{manifest, Shown}`, and those of `ern install`
 %% and `ern uninstall`, the only jobs that build the installation's
-%% packages, `installed`, which name no manifest and speak of what is
-%% installed; and each line's beginning, the manifest and a colon or
-%% nothing.
-rule_words(_Shown, true) -> installed;
-rule_words(Shown, false) -> {manifest, Shown}.
+%% packages, `{installed, Entered}`, which name no manifest and speak of
+%% what is installed, Entered being the package the job entered and what
+%% stays where it is refused, or none; and each line's beginning, the
+%% manifest and a colon or nothing.
+rule_words(_Shown, true, Given) -> {installed, proplists:get_value(entered, Given, none)};
+rule_words(Shown, false, _Given) -> {manifest, Shown}.
 
 said_by({manifest, Shown}) -> Shown ++ ": ";
-said_by(installed) -> "".
+said_by({installed, _}) -> "".
 
 %% Report §11.9: a manifest's faults of form, read where it is a file the
 %% job can read, its fault otherwise.
@@ -659,7 +664,7 @@ given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
 %% Report §11.9: the build's rules broken, a line each: the lines of each
 %% named package under `lib`, Manifests, each with its manifest as read, in
 %% the order of the root package's entries, then each cycle's, in the Words
-%% rule_words/2 gives. The root package's manifest is read as RootForm,
+%% rule_words/3 gives. The root package's manifest is read as RootForm,
 %% whose `ernest` is none of the rules: the job held it before, where the
 %% root package is not the installation's (held_to_release/3).
 rules(Words, RootForm, Manifests) ->
@@ -749,15 +754,17 @@ version_rule(Words, Name, Version, Package) ->
                       end,
             [lists:flatten([Said, "the entry for ", Name, " says ", Version, ", and ",
                             ern_job:shown(Package), " holds ", Held, "; ", Removed,
-                            placer(Words =:= installed), " puts ", Version, " there"])]
+                            placer(element(1, Words) =:= installed), " puts ", Version, " there"])]
     end.
 
 %% Report §11.9: what the root package's manifest, RootForm, lacks of an
 %% entry of a named package's that names Needed from the version Least: an
 %% entry of that name whose version is Least or a later one, said of the
 %% manifest's entries, or, in the installation's package, of what is
-%% installed, with the way out. An entry of the name whose version is not
-%% of its form lacks nothing here, since its own fault is said.
+%% installed, with the way out, or, where the entry too early is the package
+%% the job entered, which it takes out again, of what stays. An entry of the
+%% name whose version is not of its form lacks nothing here, since its own
+%% fault is said.
 unmet(Words, Needed, Least, #form{named = Named, names = Names}) ->
     case lists:keyfind(Needed, 1, Named) of
         {_, Given} ->
@@ -771,9 +778,11 @@ unmet_text({manifest, _}, Needed, {early, Given}) ->
     "the entry for " ++ Needed ++ " says " ++ Given;
 unmet_text({manifest, _}, Needed, none) ->
     "no entry names " ++ Needed;
-unmet_text(installed, Needed, {early, Given}) ->
+unmet_text({installed, {Needed, Stays}}, Needed, {early, _Given}) ->
+    Stays;
+unmet_text({installed, _}, Needed, {early, Given}) ->
     Needed ++ " " ++ Given ++ " is installed; ern install puts a later one there";
-unmet_text(installed, Needed, none) ->
+unmet_text({installed, _}, Needed, none) ->
     "no " ++ Needed ++ " is installed; ern install puts it there".
 
 %% Report §11.9, §11.1: each module under a named package's `src` that does

@@ -128,7 +128,7 @@ A compiled form of a module without a source is refused as `ern run` refuses one
 
 `:load` answers with a line for the module it names and for each module it took whose source the source root holds, a module after those it uses. A source it compiled is `Greet, compiled from greet.ern`, and a compiled form it took is `Greet, from greet.erc`, the file named from the working directory as §11.5 names one. No other module it took has a line.
 
-A module that fails does not stop the others: every module the load takes is compiled or placed but one that uses a module that failed or was itself left, every failure is reported once, and nothing is loaded. A module so left, a source or a compiled form, is reported in a line of its own, as `ern build` reports one (§11.1), `Main is not loaded, since it uses Util, which failed`, or `which is not loaded` where `Util` was itself left.
+A module that fails does not stop the others: every module the load takes is compiled or placed but one that uses a module that failed or was itself so left, every failure is reported once, and nothing is loaded. A module so left, a source or a compiled form, is reported in a line of its own, as `ern build` reports one (§11.1), `Main is not loaded, since it uses Util, which failed`, or `which is not loaded` where `Util` was itself left.
 
 A compiled form fails where it is refused, and where a module it uses is found nowhere, a refusal that names the form's module and the source root, written as §11.5 writes a path: `no module Util, which Main uses, under the source root . or on the load path`. A module `:load` names that is found nowhere is refused so, with no module that uses it: `no module Util under the source root . or on the load path`.
 

@@ -92,8 +92,9 @@ type Kept =
 
 // Report §11.9: what a job does with its change where the build refuses:
 // `ern install` puts it back, since the package it entered was never
-// compiled, and `ern uninstall` lets it stand, as where a module fails.
-type WhenRefused = PutBack | LetStand
+// compiled, with what its line says then stays, and `ern uninstall` lets
+// it stand, as where a module fails.
+type WhenRefused = PutBack(stays : String) | LetStand
 
 /// Report §11.9, §11.8: the job, its refusals and its last lines said in
 /// the order they are made, and its status 1 where it refused anything or
@@ -238,7 +239,7 @@ fn noneInstalled() : Either(List(String), Unit) = {
 // written of each package that built, and of no module that did not
 // compile or was left uncompiled (§11.4).
 fn rebuilt(place : Place) : Either(List(String), Unit) =
-    match built(false) {
+    match built(None, false) {
         Passed ->
             manualsWritten(manualPages([], []))
       | Refused(lines) ->
@@ -526,7 +527,7 @@ fn written(place : Place, entering : Entering) : Either(List(String), Unit) = {
     let installedAt = Path.toString(package);
     finished(Kept(=place, =name, =stood, =renames),
              changed,
-             PutBack,
+             PutBack(=stays),
              blocking,
              "installed \{name} \{version} as \{installedAt}",
              "\{name} \{version} is installed",
@@ -617,17 +618,19 @@ fn renamed(from : Path, to : Path) : Either(String, Unit) =
     Unpack.Rules.refusedAt(from, Fs.rename(from, to, Unpack.Rules.fileMs))
 
 // Report §11.9, §11.8: what follows the job's change, `changed`, once
-// made: the packages built. Where the change is refused, where the build
-// is refused and `whenRefused` puts it back, or where a package fails for
-// which `blocking` gives a line, by what each package's manifest names,
-// the package changed among them where its modules were left uncompiled
-// (`withChanged`), the change is undone (`putBack`), with the change's
-// refusal, the build's refusals, or a line for each package that did not
-// build, `blocking`'s or else `unbuilt`'s. Otherwise the change stands
-// (`standing`), with the build's refusals, where no module compiled and so
-// no page is written, or with `unbuilt`'s line for each package that did
-// not build. The last lines are said after the build's errors, which the
-// host writes as they come.
+// made: the packages built, the package entered named to the build
+// where `whenRefused` puts the change back, with what then stays. Where
+// the change is refused, where the build is refused and `whenRefused`
+// puts it back, or where a package fails for which `blocking` gives a
+// line, by what each package's manifest names, the package changed
+// among them where its modules were left uncompiled (`withChanged`),
+// the change is undone (`putBack`), with the change's refusal, the
+// build's refusals, or a line for each package that did not build,
+// `blocking`'s or else `unbuilt`'s. Otherwise the change stands
+// (`standing`), with the build's refusals, where no module compiled and
+// so no page is written, or with `unbuilt`'s line for each package that
+// did not build. The last lines are said after the build's errors,
+// which the host writes as they come.
 fn finished(kept : Kept,
             changed : Either(String, Unit),
             whenRefused : WhenRefused,
@@ -638,13 +641,17 @@ fn finished(kept : Kept,
     match changed {
         Left(refusal) ->
             Left(refusal :: putBack(kept))
-      | Right(_) ->
-            match built(false) {
+      | Right(_) -> {
+            let entered = match whenRefused {
+                PutBack(=stays) -> Some(#(kept.name, stays))
+              | LetStand -> None
+            };
+            match built(entered, false) {
                 Passed ->
                     standing(kept, manualPages([], []), [], said, done, stands)
               | Refused(refusals) ->
                     match whenRefused {
-                        PutBack -> Left(refusals <> putBack(kept))
+                        PutBack() -> Left(refusals <> putBack(kept))
                       | LetStand -> standing(kept, [], refusals, said, done, stands)
                     }
               | Failed(=broken, =uses, =uncompiled) -> {
@@ -660,6 +667,7 @@ fn finished(kept : Kept,
                         standing(kept, manualPages(broken, uncompiled), lines, said, done, stands)
                 }
             }
+        }
     }
 
 // Report §11.9, §11.1: the packages that did not build, and the package
@@ -747,7 +755,7 @@ fn putBack(kept : Kept) : List(String) = {
         else
             Right(Unit)
     };
-    let _ = built(true);
+    let _ = built(None, true);
     match steps {
         Right(_) -> []
       | Left(refusal) -> [refusal]
@@ -936,9 +944,12 @@ foreign fn manifestWritten(entries : List(Unpack.Rules.Entry)) : Either(String, 
     "ern_installation:manifest_written/1"
 
 // Report §11.9: the installation's packages built, the build's errors and
-// lines written by the host, or nowhere where it is silent.
-foreign fn built(silent : Bool) : Built =
-    "ern_installation:built/1"
+// lines written by the host, or nowhere where it is silent; `entered` is
+// the package the job entered, its name and what stays where it is refused,
+// which the refusal of it as too early says, and none where the job entered
+// none.
+foreign fn built(entered : Option(#(String, String)), silent : Bool) : Built =
+    "ern_installation:built/2"
 
 // Report §11.9: `share/man/man3` beneath the prefix, named as a job names a
 // path.

@@ -44,10 +44,11 @@ regression test that fails without it, as `memory_checks.md`'s *A job's peak aga
 input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than the Host*).
 W's lists and the probes that measured them are kept by the session.
 
-Five items join them, since none changes a listing: 312, the projects' pages on the site; 313, a cost of the same
+Six items join them, since none changes a listing: 312, the projects' pages on the site; 313, a cost of the same
 kind that item 308's build found; 314, a defect a first user met on 0.14.1; 315, a cost of
-Ernest's own that the plan had counted as the host's; and 316, a defect a first user meets
-that a test's flake showed.
+Ernest's own that the plan had counted as the host's; 316, a defect a first user meets
+that a test's flake showed; and 317, a defect of a refused install that the release review
+found.
 
 - **293. The standard library read once a job**, built (the log's *The Standard Library Read
   Once a Job*).
@@ -118,6 +119,9 @@ that a test's flake showed.
 - **316. A fault the case's end causes**, built (the log's *A Fault the Case's End Causes,
   Built*).
 
+- **317. A refused install that says what stays**, built (the log's *A Refused Install Says
+  What Stays*).
+
 ---
 
 ## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
@@ -133,14 +137,6 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   tagged (the log's *A Patch Release, 0.14.1, Planned*). Its commit also has
   `Site.Manifest` word a `site/package.conf` that is not JSON with it, where it shows the
   `Json.Error` by `Io.show`.
-
-- **317. A refused install that says what stays**: where the installation's build refuses,
-  `ern install` puts its change back, and its refusal still says that the version it entered
-  is installed. `ern install` of epx 0.2.0 over 0.3.0, where foo needs 0.3.0, ends with
-  `foo 0.1.0 needs epx from 0.3.0, and epx 0.2.0 is installed`, and epx 0.3.0 stays (§11.9;
-  the release review before 0.14.2, *The round*, K 1). To decide with the user, the words. The
-  session's recommendation: a last line as its other failures have,
-  `ern install: epx 0.2.0 is not installed, and the installed epx 0.3.0 stays`.
 
 - **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,

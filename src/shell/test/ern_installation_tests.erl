@@ -488,6 +488,26 @@ needs() ->
     ?assertEqual(Manifest, read(manifest(Tree))),
     ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
 
+%% report §11.9, a regression test: a version of an installed package
+%% earlier than the one an installed package needs is refused by one line,
+%% which says what stays and not that the version refused is installed, and
+%% the installation left as it stood, so that its packages build with
+%% nothing said
+needs_later_than_entered_test_() ->
+    {timeout, 120, fun needs_later_than_entered/0}.
+
+needs_later_than_entered() ->
+    {Tree, Work} = leaf_and_mid(),
+    Manifest = read(manifest(Tree)),
+    Names = names(lib(Tree)),
+    package(Work, "leaf", "0.9.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({1, "", "ern install: mid 0.1.0 needs leaf from 1.0.0, and the installed leaf"
+                         " 1.0.0 stays\n"},
+                 ern(Tree, Work, "install leaf")),
+    ?assertEqual(Manifest, read(manifest(Tree))),
+    ?assertEqual(Names, names(lib(Tree))),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")).
+
 %% report §11.9: a package whose `ernest` names a release earlier than the
 %% running `ern`'s and whose module does not compile, entered over the
 %% installed one of its version: after the build's errors the line that

@@ -25,10 +25,10 @@
 /// least.
 ///
 /// **Emphasis, more simply than CommonMark.** A run of `*` or `_` opens
-/// emphasis where a character other than a space or a tab follows it. A run
-/// that follows a character other than a space or a tab closes the nearest run
-/// of the same number of marks still open before it. A `_` opens nothing after
-/// a letter or a digit, and closes nothing before one, so `snake_case` is text.
+/// emphasis where a character other than a space, a tab or a line's end
+/// follows it. A run that follows such a character closes the nearest run of
+/// as many of the same mark still open before it. A `_` opens nothing after a
+/// letter or a digit, and closes nothing before one, so `snake_case` is text.
 /// A run of three or more marks is text.
 ///
 /// **HTML blocks, more simply than CommonMark.** An HTML block begins with a

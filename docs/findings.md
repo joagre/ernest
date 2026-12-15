@@ -24,7 +24,7 @@ The patch changed what three checks run. The shell's reader takes the keys waiti
 
 `make load` and `make bench` run the supervisor, the shell, the emitter and the library, which the patch changed, and ran over `010c3449`, the review's fixes in: their results stand below. The helper's C, the service's files, the site's client and the pages `make test-browser` measures are unchanged, so `make sanitize`, `make service` and `make test-browser` did not run.
 
-The compiled form's version and the carrier's protocol are as 0.14.0's, which `patch_floor_test` holds with the listings. No foreign declaration of the shell's changed since `v0.14.1`; since `v0.14.0`, only 0.14.1's two of `ern install` and `ern unpack`. No module and no exported declaration is new since `v0.14.1`: `String.words` is now a foreign function of the same type. No OTP release came since 29.2 (2026-12-09), and none of the 30 issues and the pull requests [`otp_bugs.md`](otp_bugs.md) follows changed since 2026-12-11. No open issue of the tracker is answered by the release: #77 waits for item 276.
+The compiled form's version and the carrier's protocol are as 0.14.0's, which `patch_floor_test` holds with the listings. Of the shell's foreign declarations one changed since `v0.14.1`, item 317's of `ern install`, and since `v0.14.0` 0.14.1's two of `ern install` and `ern unpack`; no node runs any of them. No module and no exported declaration is new since `v0.14.1`: `String.words` is now a foreign function of the same type. No OTP release came since 29.2 (2026-12-09), and none of the 30 issues and the pull requests [`otp_bugs.md`](otp_bugs.md) follows changed since 2026-12-11. No open issue of the tracker is answered by the release: #77 waits for item 276.
 
 **Over the fixes**, at `010c3449`, on the idle machine. `make sections` named no section without a test. `make load` passed, each of its seven loads flat.
 
@@ -100,8 +100,14 @@ K read the fixes' own lines cold, `22317713..e6aa27ab`, on the stronger model: 5
 
 - **Fixed in the report**: K 2 and K 6, G.2 says what a `_` beside a letter or a digit does, as the code and its tests had it and the module's page now says, what a run that may both open and close does, and what is text. K 3, K 4, K 10 and K 11, §11.9 gives the uninstall's status, its lines whole, and the lines the first paragraph left out. K 5, §11.1 and §11.2.8 leave out a module that uses one itself left. Each sentence read twice is rewritten.
 - **Fixed in `CHANGES.md`**: K 12, K 13 and K 15.
-- **Planned**: K 1, item 317. It predates the patch.
-- **Dropped**: K 5's second half, since the line names the first such module by name and any of them is true. K 7, two failures at once, whose last line the section gives. K 8, since an earlier job wrote those pages. K 9, since a function called with each entry is called once. K 14, since G.2 names CommonMark for what it does not change.
+- **Built**: K 1, item 317, though it predates the patch: the user's word (the log's *A Refused Install Says What Stays*).
+- **Dropped**: K 7, two failures at once, whose last line the section gives. K 8, since an earlier job wrote those pages. K 9, since a function called with each entry is called once. K 14, taken up by the second round.
+
+A second reader, K2, read those fixes' lines, `e6aa27ab..dce63d8c`: 2 defects and 7 of clarity, and the nine emphasis cases it was given follow from G.2 as the run has them.
+
+- **Fixed**: K2 1, a run at a line's end, a hard line break's too. K2 2, the same mark, in the module's page. K2 3, K2 4 and K2 7, the order of §11.9's last lines. K2 6, with K 14: what is read before emphasis. K2 8, with K 5's second half: the line names one of several modules. K2 9, "so left". Its note on §11.9, that the package entered may be left uncompiled for one that does not use it: the change stands otherwise than in the cases named.
+- **The last reading**, on the user's word, of what these and item 317 wrote: item 317's line and the installation it leaves are as §11.9 says, run in an installation of its own. Two sentences on emphasis are mended, a line's end in the module's page and a run that pairs with none across a link.
+- **Dropped**: K2 5, which letters and digits `_` sees, since Appendix G is informative. Its note on the job's name before §11.1's line, which every line of a job has.
 
 ## The builds
 
@@ -232,6 +238,29 @@ Read at `e6aa27ab`, cold, with a clone built and installed in a scratch director
 #### Cases worked through
 
 `ern install` and `ern uninstall` with the package entered failing, left uncompiled, a user of it failing, another package failing, the build refusing, and those combined: each agrees with the report in its lines, and in its status where the report gives one.
+
+### K2, the second round, 0.14.2 review, the first round's fixes e6aa27ab..dce63d8c
+
+Read at `dce63d8c`, cold. `ern install` and `ern uninstall` were not run again. About 100 emphasis cases were, and they agree with G.2 but at 1.
+
+#### Defects
+
+1. G.2, "closes after such a character", beside "A line's end ... other than a hard line break, is read as a space": by the letter a run after a hard break may close. The run reads the break as a space: `*a`, two spaces, a line's end and `*` is the text `*a`, the break and `*`. Fix: a line's end is a space to a run, a hard break's too.
+2. The doc block of `markdown.ern`, "the nearest run of the same number of marks": not the same mark, as G.2 and `CHANGES.md` now say. `*a_ b` is text.
+
+#### Clarity
+
+3. §11.9, `ern uninstall`, "or a line for each package that does not build": nothing says the lines' order, or that a package left uncompiled for another's failure has none.
+4. The same paragraph, "Its last line is": read alone it gives every uninstall that line.
+5. G.2, "a letter or a digit": not said which. The run takes a code point of category L or Nd.
+6. G.2: by the letter a run in a link's text closes one before the link. `*a [b* c](u)` does not.
+7. §11.9, `ern install`: the last line where the change stands does not say what does not build, and nothing places it after the lines that do.
+8. §11.1 and §11.2.8: a module may use one that failed and one that was left, and the line names one, not said which.
+9. §11.2.8, "or was itself left": bare, before "so left" explains it.
+
+#### Not the changed lines'
+
+§11.9 puts back where a module of the package entered is left uncompiled, and lets stand where only a package that does not use it fails; both hold where the package entered uses the one that fails. §11.1's example line has no `ern build: ` before it.
 
 ### C1, the runtime's code, 0.14.2 review, clone at 22317713
 
