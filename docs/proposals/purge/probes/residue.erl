@@ -1,5 +1,5 @@
 %% What a delete and a purge never give back. One unit is made N times
-%% under N names by the back end (ern_compile:from_compiled/5), each loaded,
+%% under N names by the back end (ern_compile:from_compiled/7), each loaded,
 %% called, deleted and purged; the host's code memory, atom count and
 %% total memory are read before and after, once the code memory has
 %% stopped falling after the last purge. What is left, divided by N, is
@@ -35,9 +35,12 @@ main([File, Count]) ->
         ++ [I || D <- ["build/libs"], F <- filelib:wildcard(filename:join(D, "**/*.erc")),
                  {ok, B} <- [file:read_file(F)], {ok, #{interface := I}} <- [ern_interface:read(B)]],
     Prelude = ern_typecheck:held_prelude_env(),
+    {ok, Chunk} = ern_interface:read(Beam),
+    {ok, Recorded} = ern_canonical:read(Beam),
     Made = [begin
                 Unit = list_to_atom("ern@residue$" ++ integer_to_list(K)),
-                {ok, M} = ern_compile:from_compiled(Beam, Unit, Interfaces, Prelude, #{}),
+                {ok, M} = ern_compile:from_compiled(Beam, Chunk, Recorded, Unit, Interfaces,
+                                                    Prelude, #{}),
                 {ok, {Unit, Stripped}} = beam_lib:strip(M),
                 {Unit, Stripped}
             end || K <- lists:seq(1, N)],

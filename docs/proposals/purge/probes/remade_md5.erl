@@ -1,5 +1,5 @@
 %% A unit made again from the forms its compiled form records, by the back
-%% end a load uses (ern_compile:from_compiled/5), under its own name: is its
+%% end a load uses (ern_compile:from_compiled/7), under its own name: is its
 %% md5 the md5 of the unit as the build wrote it, and is a second make the
 %% same as the first? Run from the repository's root:
 %%
@@ -30,8 +30,12 @@ one(File, Beam, Interfaces, Prelude) ->
     {ok, {Unit, Md5}} = beam_lib:md5(Beam),
     Result =
         try
-            {ok, Made1} = ern_compile:from_compiled(Beam, Unit, Interfaces, Prelude, #{}),
-            {ok, Made2} = ern_compile:from_compiled(Beam, Unit, Interfaces, Prelude, #{}),
+            {ok, Chunk} = ern_interface:read(Beam),
+            {ok, Recorded} = ern_canonical:read(Beam),
+            {ok, Made1} = ern_compile:from_compiled(Beam, Chunk, Recorded, Unit, Interfaces,
+                                                    Prelude, #{}),
+            {ok, Made2} = ern_compile:from_compiled(Beam, Chunk, Recorded, Unit, Interfaces,
+                                                    Prelude, #{}),
             {ok, {_, Md51}} = beam_lib:md5(Made1),
             {ok, {_, Md52}} = beam_lib:md5(Made2),
             Verdict = case {Md51 =:= Md5, Md51 =:= Md52} of

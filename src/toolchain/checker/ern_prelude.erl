@@ -10,7 +10,8 @@
 -export([equality_params/1, builtin_types/0, is_builtin/1, declared_types/0, values/0,
          signature/1, parameters/1, member_types/0, is_type_module/1,
          is_runtime_ordered/1, docs/0,
-         stdlib_interfaces/0, stdlib_files/0, stdlib_directory/0, set_stdlib_directory/1]).
+         stdlib_interfaces/0, stdlib_hash/0, stdlib_files/0, stdlib_directory/0,
+         set_stdlib_directory/1]).
 
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("parser/include/ern_ast.hrl").
@@ -829,23 +830,45 @@ prelude_doc() ->
 %%
 %% Every check asks for them, and a build several times for each module,
 %% so the files are read at the first ask and their interfaces held with
-%% the directory they were read from, a persistent term, which an ask does
-%% not copy. What is answered is the files as the host first read them,
-%% since the toolchain's tree does not change under a running host, as the
-%% prelude's environment built from them takes too
-%% (ern_typecheck:held_prelude_env/0); a directory set is read again
-%% (set_stdlib_directory/1).
+%% the directory they were read from and their hash (stdlib_hash/0), a
+%% persistent term, which an ask does not copy. What is answered is the
+%% files as the host first read them, since the toolchain's tree does not
+%% change under a running host, as the prelude's environment built from
+%% them takes too (ern_typecheck:held_prelude_env/0); a directory set is
+%% read again (set_stdlib_directory/1).
 -spec stdlib_interfaces() -> [#interface{}].
 stdlib_interfaces() ->
+    {Interfaces, _} = stdlib_held(),
+    Interfaces.
+
+%% Report §11.1: one hash over every installed standard library interface,
+%% so that any change to one recompiles the modules built against it; an
+%% operator can reach a standard library module no path names, so the whole
+%% set is hashed. It is the installed library's, whatever the working
+%% directory: a run and the shell check a module against it. A shell's
+%% load asks for it at each module it takes, so it is taken once, over the
+%% interfaces as they are read, and held with them.
+-spec stdlib_hash() -> binary().
+stdlib_hash() ->
+    {_, Hash} = stdlib_held(),
+    Hash.
+
+stdlib_held() ->
     Directory = stdlib_directory(),
     case persistent_term:get({?MODULE, stdlib_interfaces}, none) of
-        {Directory, Interfaces} ->
-            Interfaces;
+        {Directory, Interfaces, Hash} ->
+            {Interfaces, Hash};
         _ ->
             Interfaces = [stdlib_interface(File) || File <- files_of(Directory)],
-            persistent_term:put({?MODULE, stdlib_interfaces}, {Directory, Interfaces}),
-            Interfaces
+            Hash = interfaces_hash(Interfaces),
+            persistent_term:put({?MODULE, stdlib_interfaces}, {Directory, Interfaces, Hash}),
+            {Interfaces, Hash}
     end.
+
+interfaces_hash(Interfaces) ->
+    Hashes = lists:sort([{Interface#interface.namespace, ern_interface:hash(Interface)}
+                         || Interface <- Interfaces]),
+    crypto:hash(sha256, term_to_binary(Hashes)).
 
 %% Report §11.1: the standard library's compiled modules, every `.erc` of
 %% its directory, in the order of their names; none while the directory is
@@ -879,10 +902,10 @@ stdlib_directory() ->
 %% The standard library's directory replaced by Directory, or set aside by
 %% none, and the one it replaces, which the caller puts back: the library's
 %% own build sets it aside while it builds, and a test names a library of
-%% its own. What the host held of the library, its interfaces and the
-%% prelude's environment built from them, is let go, so that the next ask
-%% reads the directory set, the same one too: the library's own build puts
-%% back the directory whose files it wrote.
+%% its own. What the host held of the library, its interfaces with their
+%% hash and the prelude's environment built from them, is let go, so that
+%% the next ask reads the directory set, the same one too: the library's
+%% own build puts back the directory whose files it wrote.
 -spec set_stdlib_directory(file:filename() | none) -> file:filename() | none.
 set_stdlib_directory(Directory) ->
     Replaced = stdlib_directory(),

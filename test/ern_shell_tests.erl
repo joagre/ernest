@@ -3694,6 +3694,87 @@ load_code_not_loadable() ->
     lacks(Output, <<"fault">>),
     has(Output, <<"1 : Int">>).
 
+%% report §11.2: one `:load` decodes each module's interface chunk and its
+%% canonical chunk once, reads each source once and lexes it once, and
+%% computes the standard library's hash once, counted in the shell's node
+%% by the host's call trace (test/fixtures/counts/ern_load_counts.erl).
+%% The tree has a diamond, Left and Right over Base, over a chain of three
+%% compiled forms with no source, High, Mid and Low; Left, Right and Base
+%% are taken from their current compiled forms, and Top, whose form is
+%% gone, is compiled, which lexes its source a second time from the bytes
+%% the load read, as a build parses a module again at its turn.
+%%
+%% Each form read from a file is prepared for loading twice, by the check
+%% that the host will load it and by the host's own load. A regression
+%% test, seen to fail without the change: an interface chunk was decoded
+%% up to ten times, a canonical chunk twice, a source read up to four
+%% times and lexed up to three, and the standard library hashed seven
+%% times.
+load_reads_each_module_once_test_() ->
+    ern_harness:counted_test({waits, 2}, fun load_reads_each_module_once/0).
+
+load_reads_each_module_once() ->
+    Dir = ern_helpers:tmp("ern_load_once_"),
+    Ebin = filename:join([Dir, "lib", "counts-1.0", "ebin"]),
+    ok = filelib:ensure_path(Ebin),
+    {ok, _} = compile:file("fixtures/counts/ern_load_counts.erl",
+                           [{outdir, Ebin}, {i, "../src/toolchain"}]),
+    Source = filename:join(Dir, "src"),
+    ok = filelib:ensure_path(Source),
+    Modules = [{"low", "export fn low() : Int = 1\n"},
+               {"mid", "export fn mid() : Int = Low.low() + 1\n"},
+               {"high", "export fn high() : Int = Mid.mid() + 1\n"},
+               {"base", "export fn base() : Int = High.high() + 1\n"},
+               {"left", "export fn left() : Int = Base.base() + 1\n"},
+               {"right", "export fn right() : Int = Base.base() + 2\n"},
+               {"top", "export fn top() : Int = Left.left() + Right.right()\n"}],
+    [ok = file:write_file(filename:join(Source, Name ++ ".ern"), Text) || {Name, Text} <- Modules],
+    {0, _} = ern_pty:sh("../bin/ern build --source-root " ++ Source ++ " --build-root " ++ Source
+                        ++ " " ++ Source),
+    [ok = file:delete(filename:join(Source, File))
+     || File <- ["low.ern", "mid.ern", "high.ern", "top.erc"]],
+    {0, Output} =
+        line_session_in(Source, " --libs-dir " ++ filename:join(Dir, "lib"),
+                        ["foreign fn counting(root : String) : Unit ="
+                         " \"ern_load_counts:counting/1\"\n"
+                         "foreign fn counted() : String = \"ern_load_counts:counted/0\"\n"
+                         "counting(\"", Source, "\")\n"
+                         ":load Top\n"
+                         "Io.print(counted())\n"
+                         "Top.top()\n"]),
+    has(Output, <<"Base, from base.erc\nRight, from right.erc\nLeft, from left.erc\n"
+                  "Top, compiled from top.ern\n">>),
+    has(Output, <<"> 11 : Int\n">>),
+    Units = [atom_to_binary(ern_namespace:erlang_module([list_to_atom(string:titlecase(Name))]))
+             || {Name, _} <- Modules],
+    Files = [list_to_binary(Name ++ ".ern") || Name <- ["base", "left", "right", "top"]],
+    Counted = [Line || [Kind, Name, _] = Line
+                           <- re_lines("^(?:> )?count (\\S+) (\\S+) (\\d+)$", Output),
+                       lists:member(Name, Units ++ Files ++ [<<"stdlib">>]),
+                       Kind =/= <<"prepared">> orelse lists:member(Name, Units)],
+    Expected = [[<<"decoded_canonical">>, Unit, <<"1">>] || Unit <- Units]
+               ++ [[<<"decoded_interface">>, Unit, <<"1">>] || Unit <- Units]
+               ++ [[<<"hashed">>, <<"stdlib">>, <<"1">>]]
+               ++ [[<<"lexed">>, File, lexes(File)] || File <- Files]
+               ++ [[<<"prepared">>, Unit, prepares(Unit)] || Unit <- Units]
+               ++ [[<<"read">>, File, <<"1">>] || File <- Files],
+    ?assertEqual(lists:sort(Expected), lists:sort(Counted)).
+
+%% How many times the load lexes a source of load_reads_each_module_once's
+%% tree, and prepares a unit of it for loading.
+lexes(<<"top.ern">>) -> <<"2">>;
+lexes(_) -> <<"1">>.
+
+prepares(<<"ern@top">>) -> <<"1">>;
+prepares(_) -> <<"2">>.
+
+%% The captures of Pattern at each line of Output it matches.
+re_lines(Pattern, Output) ->
+    case re:run(Output, Pattern, [multiline, global, {capture, all_but_first, binary}]) of
+        {match, Lines} -> Lines;
+        nomatch -> []
+    end.
+
 %% report §11.2's **Loading and reloading**, §11.2: a compiled form with no source beside it that
 %% another build of `ern` wrote is refused by `:load` as `ern run` refuses
 %% it, in its words, whether `:load` names its module or a module `:load`

@@ -53,7 +53,12 @@ row(File, Beam, Interfaces, Prelude) ->
     %% the make from the forms and its load
     {RemakeUs, _} = timer:tc(
                       fun() ->
-                              try ern_compile:from_compiled(Beam, Unit, Interfaces, Prelude, #{}) of
+                              try
+                                  {ok, Chunk} = ern_interface:read(Beam),
+                                  {ok, Record} = ern_canonical:read(Beam),
+                                  ern_compile:from_compiled(Beam, Chunk, Record, Unit,
+                                                            Interfaces, Prelude, #{})
+                              of
                                   {ok, Made} -> code:load_binary(Unit, File, Made)
                               catch _:_ -> failed
                               end

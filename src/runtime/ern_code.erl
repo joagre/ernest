@@ -1117,7 +1117,10 @@ made_from(Unit, Recorded, Encoded) ->
 %% comes, Dependencies being each module it uses with the unit placed for
 %% it, in the order its compiled form lists them, or `unknown` where none
 %% is placed yet. Code.load places the modules of its reach so
-%% (ern_code_load), and the shell the compiled forms it loads (ern_shell).
+%% (ern_code_load), and the shell the compiled forms it loads (ern_shell),
+%% which reads none of what they record before their install: Recorded is
+%% then none, and read here only where the host holds other code of the
+%% module's Erlang name.
 %%
 %% held: the node holds the unit, under the module's Erlang name with this
 %% very code and each module it uses under its own, or a unit an earlier
@@ -1134,7 +1137,7 @@ made_from(Unit, Recorded, Encoded) ->
 %% The units asked whether a load made them from these forms are the name's
 %% the host holds other code of, in order, the load's record encoded once
 %% at most among them (made_from/3).
--spec placement([atom()], binary(), #recorded{}, [{[atom()], module() | unknown}]) ->
+-spec placement([atom()], binary(), #recorded{} | none, [{[atom()], module() | unknown}]) ->
           {held | file | forms, module()} | {error, binary()}.
 placement(Namespace, Beam, Recorded, Dependencies) ->
     Plain = ern_namespace:erlang_module(Namespace),
@@ -1149,7 +1152,8 @@ placement(Namespace, Beam, Recorded, Dependencies) ->
         {false, true} ->
             {forms, Plain};
         {false, false} ->
-            Made = made(Recorded, fun(Unit) -> dependencies(Unit) =:= DependencyUnits end),
+            Made = made(form_recorded(Recorded, Beam),
+                        fun(Unit) -> dependencies(Unit) =:= DependencyUnits end),
             {IsMade, Encoded} = case erlang:module_loaded(Plain) of
                                     true -> Made(Plain, none);
                                     false -> {false, none}
@@ -1165,6 +1169,14 @@ placement(Namespace, Beam, Recorded, Dependencies) ->
                     end
             end
     end.
+
+%% What the compiled form Beam records, as the caller gives it or, where it
+%% gives none, read.
+form_recorded(none, Beam) ->
+    {ok, Recorded} = ern_canonical:read(Beam),
+    Recorded;
+form_recorded(Recorded, _Beam) ->
+    Recorded.
 
 %% Report §8.5: the units a unit's code depends on, which its '$deps'/0
 %% lists, none where it lists none.

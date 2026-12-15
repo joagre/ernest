@@ -2660,7 +2660,7 @@ reading(Reader, Say) ->
     reading(Reader, Say, none).
 
 reading(Reader, Say, Unread) ->
-    {Reader, ern_build:stdlib_hash(), Say, Unread}.
+    {Reader, ern_prelude:stdlib_hash(), Say, Unread}.
 
 %% Load a module and, first, its dependencies, each once, beside Loaded;
 %% the result lists modules most recently loaded first, so dependencies

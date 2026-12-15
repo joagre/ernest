@@ -39,7 +39,9 @@ main([File | Dirs]) ->
                                  {ok, #{interface := Interface}} <- [ern_interface:read(Bytes)]]
                    ++ ern_prelude:stdlib_interfaces()),
     {ok, {Unit, Md5}} = beam_lib:md5(Beam),
-    {ok, Made} = ern_compile:from_compiled(Beam, Unit, Interfaces,
+    {ok, Chunk} = ern_interface:read(Beam),
+    {ok, Recorded} = ern_canonical:read(Beam),
+    {ok, Made} = ern_compile:from_compiled(Beam, Chunk, Recorded, Unit, Interfaces,
                                            ern_typecheck:held_prelude_env(), #{}),
     {ok, {Unit, MadeMd5}} = beam_lib:md5(Made),
     io:format("~p: the md5 is the build's: ~p~n", [Unit, Md5 =:= MadeMd5]),

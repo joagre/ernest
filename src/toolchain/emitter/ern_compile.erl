@@ -17,7 +17,7 @@
 %% the host's compile of any unit (compiled/2).
 -module(ern_compile).
 
--export([compile/4, compile/5, interface/5, from_compiled/5, compiled/2, forms/3, forms/4,
+-export([compile/4, compile/5, interface/5, from_compiled/7, compiled/2, forms/3, forms/4,
          erl_source/3, erl_source/4, unit/5, references/1, named/2]).
 
 -include_lib("parser/include/ern_ast.hrl").
@@ -154,11 +154,13 @@ held(#interface{back_end = BackEnd} = Interface,
                                                 Facts#back_end{
                                                   position = ern_emitter:held_position(Unit)}}}.
 
-%% Report §11.2, §11.1: a compiled module made a unit of the name Unit from
-%% what its compiled form records, by the back end as an exchange's unit is
-%% made (§12.7): its definitions' forms with the lines of their source, its
-%% foreign declarations with theirs and its bindings' order, beside what
-%% its interface names, its exports and the modules it depends on; linked
+%% Report §11.2, §11.1: a compiled module, Beam, made a unit of the name
+%% Unit from what its compiled form records, Recorded, by the back end as
+%% an exchange's unit is made (§12.7): its definitions' forms with the
+%% lines of their source, its foreign declarations with theirs and its
+%% bindings' order, beside what its interface chunk, Chunk, names, its
+%% exports and the modules it depends on, each read once by the caller
+%% (ern_interface:read/1, ern_canonical:read/1); linked
 %% through the interfaces Interfaces, of the modules its code names, over
 %% the prelude's environment, each module's code calling the unit Units
 %% names for its namespace, as the session links a version; and compiled
@@ -170,13 +172,12 @@ held(#interface{back_end = BackEnd} = Interface,
 %% forms reference outside the module is a definition of a module whose
 %% interface the session or the node holds, so a failure here is the
 %% toolchain's.
--spec from_compiled(binary(), atom(), [#interface{}], ern_typecheck:env(),
-                    #{[atom()] => atom()}) -> {ok, binary()}.
-from_compiled(Beam, Unit, Interfaces, Prelude, Units) ->
-    {ok, #{interface := #interface{namespace = Namespace, values = Values},
-           deps := Dependencies}} = ern_interface:read(Beam),
-    {ok, #recorded{definitions = Definitions, foreign = Foreign,
-                   binding_order = BindingOrder}} = ern_canonical:read(Beam),
+-spec from_compiled(binary(), ern_interface:chunk(), #recorded{}, atom(), [#interface{}],
+                    ern_typecheck:env(), #{[atom()] => atom()}) -> {ok, binary()}.
+from_compiled(Beam, #{interface := #interface{namespace = Namespace, values = Values},
+                      deps := Dependencies},
+              #recorded{definitions = Definitions, foreign = Foreign,
+                        binding_order = BindingOrder}, Unit, Interfaces, Prelude, Units) ->
     Env = ern_typecheck:with_interfaces(Interfaces, Prelude),
     Scoped = ern_types:set_scope(Namespace, [], [], #{}, ern_typecheck:type_state(Env)),
     ForeignFunctions = [recorded_foreign(Declaration, Values) || Declaration <- Foreign],

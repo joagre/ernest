@@ -1077,7 +1077,7 @@ recorded_source_test() ->
 %% session counts and whose sites name what it declares under the session's
 %% namespace;
 %% and from what a compiled form records, as the shell and `Code.load` make
-%% a unit beside another of its name (ern_compile:from_compiled/5), the
+%% a unit beside another of its name (ern_compile:from_compiled/7), the
 %% compiled form recording each foreign declaration with its place. A
 %% regression test, written after the fix (the log's *The Full Review
 %% Before 0.5.0*: an input's foreign declaration kept the line within its
@@ -1108,8 +1108,7 @@ foreign_line_test() ->
                                                              host_function = binary_to_integer,
                                                              source = {1, 1, none}}]}},
                  ern_canonical:read(Beam)),
-    {ok, Made} = ern_compile:from_compiled(Beam, 'ern@placed$2', [], ern_typecheck:prelude_env(),
-                                           #{}),
+    {ok, Made} = from_compiled(Beam, 'ern@placed$2'),
     Frames = [?UNPARSED, <<"Placed.boom:1">>, <<"Placed.go:2">>,
               <<"Placed.main:3">>],
     ?assertEqual(Frames, Traced(Built, Beam)),
@@ -1135,8 +1134,7 @@ from_compiled_lambda_in_binding_test() ->
     {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Inbound'], Text),
     {ok, Built, Beam} = ern_compile:compile(['Inbound'], Typed, Interface, Env,
                                             #{source_hash => <<>>, deps => []}),
-    {ok, Made} = ern_compile:from_compiled(Beam, 'ern@inbound$2', [],
-                                           ern_typecheck:prelude_env(), #{}),
+    {ok, Made} = from_compiled(Beam, 'ern@inbound$2'),
     Lambdas = fun(ErlangModule, Compiled) ->
                       code:purge(ErlangModule),
                       {module, ErlangModule} = code:load_binary(ErlangModule, "test", Compiled),
@@ -1147,6 +1145,13 @@ from_compiled_lambda_in_binding_test() ->
               end,
     ?assertMatch([{lambda, _, 2, '$2.2.entry', 0, {[], []}}], Lambdas(Built, Beam)),
     ?assertEqual(Lambdas(Built, Beam), Lambdas('ern@inbound$2', Made)).
+
+%% The compiled module Beam made the unit Unit from what it records, read
+%% here, linked through no module's interface (ern_compile:from_compiled/7).
+from_compiled(Beam, Unit) ->
+    {ok, Chunk} = ern_interface:read(Beam),
+    {ok, Recorded} = ern_canonical:read(Beam),
+    ern_compile:from_compiled(Beam, Chunk, Recorded, Unit, [], ern_typecheck:prelude_env(), #{}).
 
 %% The names of the locals a form with its source's lines holds.
 local_names({'$at', {_, _, Name}, Node}) ->

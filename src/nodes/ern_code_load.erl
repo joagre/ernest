@@ -19,7 +19,7 @@
 %% uses is its own too; else a unit of its Erlang name, loaded from its
 %% file, where the host holds no code of the name and each module it uses
 %% is under its own Erlang name; and else a unit made from its forms by the
-%% back end (ern_compile:from_compiled/5), of its Erlang name where the
+%% back end (ern_compile:from_compiled/7), of its Erlang name where the
 %% host holds none and of a name of its own otherwise, `ern@counter$2`,
 %% linked to the units of the modules it uses, as the shell's load makes
 %% one beside another of its name (ern_code:placement/4).
@@ -209,7 +209,7 @@ found(File, Expected) ->
             maps:get(compiler, Chunk, none) =:= ern_build:compiler_build()
                 andalso ern_canonical:is_verified(Definitions)
                 andalso lists:member(maps:get(stdlib, Chunk, none),
-                                     [none, ern_build:stdlib_hash()])
+                                     [none, ern_prelude:stdlib_hash()])
                 andalso ern_chunk:is_loadable(ern_namespace:erlang_module(Namespace), Beam)
                 orelse refuse('Invalid'),
             #found{namespace = Namespace, file = File, beam = Beam, chunk = Chunk,
@@ -287,21 +287,21 @@ loaded(Placed) ->
 %% library's, each module's code calling the unit it was placed as.
 made(#placed{found = #found{file = File, beam = Beam}, unit = Unit, made = file}, _) ->
     #made_unit{unit = Unit, file_name = File, beam = Beam, recorded = file};
-made(#placed{found = #found{beam = Beam} = Found, unit = Unit, made = forms}, Placed) ->
+made(#placed{found = #found{beam = Beam, chunk = Chunk, recorded = Recorded} = Found, unit = Unit,
+             made = forms}, Placed) ->
     Interfaces = [Interface || #placed{found = #found{chunk = #{interface := Interface}}}
                                    <- Placed]
         ++ ern_prelude:stdlib_interfaces(),
     Units = #{Namespace => PlacedUnit
               || #placed{found = #found{namespace = Namespace}, unit = PlacedUnit} <- Placed,
                  PlacedUnit =/= ern_namespace:erlang_module(Namespace)},
-    Made = try ern_compile:from_compiled(Beam, Unit, Interfaces,
+    Made = try ern_compile:from_compiled(Beam, Chunk, Recorded, Unit, Interfaces,
                                          ern_typecheck:held_prelude_env(), Units) of
                {ok, Compiled} -> Compiled
            catch
                error:Reason -> cannot(Found, ["its back end could not compile it, ",
                                               io_lib:format("~P", [Reason, 6])])
            end,
-    {ok, Recorded} = ern_canonical:read(Made),
     #made_unit{unit = Unit, file_name = atom_to_list(Unit), beam = Made, recorded = Recorded}.
 
 %%

@@ -15,13 +15,12 @@
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
          compiled_in_order/3, module_of/2, module_of/3,
-         shape/2, compile_order/3, parse_all/3, order/1,
+         shape/2, compile_order/3, source_module/4, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
          checked/5, refused_once/1, unknown_hinted/5, compare_hinted/2, equality_hinted/2,
          lowercase_hinted/4, beginnings/3,
          module_taken/3, at_root/3,
-         stdlib_hash/0,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
@@ -228,7 +227,7 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Earl
         %% ordinary modules do, and record no hash of it
         StdlibHash = case is_stdlib_root(SourceRoot) of
                          true -> none;
-                         false -> stdlib_hash()
+                         false -> ern_prelude:stdlib_hash()
                      end,
         %% report §11.1, §4.1: a cycle through the load path's modules is
         %% refused as one among the sources is; a module of the sources
@@ -834,7 +833,7 @@ report_failure(_Job, File, Diagnostics, ErrorDevice) ->
 compiled_in_order(Order, SourceRoot, BuildRoot) ->
     StdlibHash = case is_stdlib_root(SourceRoot) of
                      true -> none;
-                     false -> stdlib_hash()
+                     false -> ern_prelude:stdlib_hash()
                  end,
     SetAside = set_aside_installed_stdlib(SourceRoot),
     try
@@ -1069,7 +1068,9 @@ compile_order(Modules, SourceRoot, DependencyRoots) ->
 %% module's dependencies are found, so that a qualified name `M.T.f` reads
 %% the names it reaches in a module of the build from what its parse gave,
 %% and parses a source no more for each module that names it (names_in/4,
-%% report §4.2). The shell's load parses its sources so (report §11.2).
+%% report §4.2). The shell's load parses each source as it finds it, and
+%% reads the names a module reaches in a source it has not parsed yet from
+%% the file (source_module/4, report §11.2).
 %%
 %% Report §11.1: a module keeps none of its declarations, so that the
 %% build holds one module's parse at a time and not the tree's: of its
@@ -1086,21 +1087,51 @@ parse_all(Modules, SourceRoot, DependencyRoots) ->
     Declared = maps:from_list([{File, Names} || {#build_module{file = File}, Names, _} <- Read,
                                                 Names =/= none]),
     {Parsed, Failed} =
-        lists:foldl(fun({_, _, {failed, Failure}}, {ParsedAcc, FailedAcc}) ->
-                            {ParsedAcc, [Failure | FailedAcc]};
-                       ({#build_module{namespace = Namespace}, _, {ok, Resolved, Naming}},
-                        {ParsedAcc, FailedAcc}) ->
-                            try with_dependencies(Resolved, Naming, SourceRoot,
-                                                  {DependencyRoots, Declared}) of
-                                Found -> {[Found | ParsedAcc], FailedAcc}
-                            catch
-                                throw:{errors, _, _} = Thrown ->
-                                    {ParsedAcc, [failure(Namespace, Thrown) | FailedAcc]};
-                                throw:{cli_error, _} = Thrown ->
-                                    {ParsedAcc, [failure(Namespace, Thrown) | FailedAcc]}
+        lists:foldl(fun({_, _, Outcome}, {ParsedAcc, FailedAcc}) ->
+                            case found_dependencies(Outcome, SourceRoot,
+                                                    {DependencyRoots, Declared}) of
+                                {ok, Found} -> {[Found | ParsedAcc], FailedAcc};
+                                {failed, Failure} -> {ParsedAcc, [Failure | FailedAcc]}
                             end
                     end, {[], []}, Read),
     {lists:reverse(Parsed), lists:reverse(Failed)}.
+
+%% Report §11.2: a source of the shell's load, Module, read once and
+%% parsed, resolved and its parse let go as parse_all/3 does each of a
+%% build's, with its dependencies found from the names a qualified name
+%% reaches in a source read before it, which Declared holds by file, and
+%% in any other as it stands (names_in/4); or its failure, as parse_all/3
+%% gives it. Beside it Declared with the names reached in it. The module
+%% carries the bytes it was read as, whose digest the load compares with a
+%% compiled form's and which it compiles (compile_source/6).
+-spec source_module(#build_module{}, file:filename(), load_path(),
+                    #{file:filename() => {[atom()], [{atom(), atom()}]}}) ->
+          {{ok, #build_module{}}
+           | {failed, {[atom()], file:filename() | {refused, string()},
+                       [ern_diagnostic:diagnostic()]}},
+           #{file:filename() => {[atom()], [{atom(), atom()}]}}}.
+source_module(#build_module{file = File} = Module, SourceRoot, LoadPath, Declared) ->
+    {Source, Bytes} = source_parsed(Module),
+    {_, Names, Outcome} = module_read(Module#build_module{source = Bytes}, Source, SourceRoot,
+                                      LoadPath, skipped(SourceRoot)),
+    Declared1 = case Names of
+                    none -> Declared;
+                    _ -> Declared#{File => Names}
+                end,
+    {found_dependencies(Outcome, SourceRoot, {LoadPath, Declared1}), Declared1}.
+
+%% A module read, Outcome, with its dependencies found (with_dependencies/4),
+%% or its failure: its read's, or report §11.1, a namespace that clashes.
+found_dependencies({failed, Failure}, _SourceRoot, _Roots) ->
+    {failed, Failure};
+found_dependencies({ok, #build_module{namespace = Namespace} = Resolved, Naming}, SourceRoot,
+                   Roots) ->
+    try with_dependencies(Resolved, Naming, SourceRoot, Roots) of
+        Found -> {ok, Found}
+    catch
+        throw:{errors, _, _} = Thrown -> {failed, failure(Namespace, Thrown)};
+        throw:{cli_error, _} = Thrown -> {failed, failure(Namespace, Thrown)}
+    end.
 
 %% A module's source parsed and resolved, and its parse let go: the names a
 %% qualified name reaches in it, none where it does not parse; and the
@@ -1108,8 +1139,12 @@ parse_all(Modules, SourceRoot, DependencyRoots) ->
 %% its dependencies reads of its declarations (naming/2), or its failure,
 %% its parse's errors or, report §11.1, a namespace that clashes, which
 %% fails this module alone.
-read_module(#build_module{namespace = Namespace} = Module, SourceRoot, DependencyRoots, Skip) ->
-    Source = source_parsed(Module),
+read_module(Module, SourceRoot, DependencyRoots, Skip) ->
+    {Source, _} = source_parsed(Module),
+    module_read(Module, Source, SourceRoot, DependencyRoots, Skip).
+
+module_read(#build_module{namespace = Namespace} = Module, Source, SourceRoot, DependencyRoots,
+            Skip) ->
     Names = case Source of
                 {ok, Parsed} -> reached_names(Parsed);
                 _ -> none
@@ -1221,18 +1256,24 @@ module_cycle(Cycle) ->
 %% name reaches in each module its qualified names name read as it stands
 %% (names_in/4).
 parse_module(Module, SourceRoot, DependencyRoots) ->
+    {Source, _} = source_parsed(Module),
+    parsed_module(Module, Source, SourceRoot, DependencyRoots).
+
+%% The same, of the parse Source.
+parsed_module(Module, Source, SourceRoot, DependencyRoots) ->
     #build_module{declarations = Declarations} = Resolved =
-        resolved_source(Module, source_parsed(Module), SourceRoot, DependencyRoots),
+        resolved_source(Module, Source, SourceRoot, DependencyRoots),
     with_dependencies(Resolved, naming(Declarations, skipped(SourceRoot)), SourceRoot,
                       {DependencyRoots, #{}}).
 
-%% A module's source parsed, as ern_parser answers, or the refusal of a
-%% source that cannot be read, which fails the module as resolved_source/4
-%% throws it.
+%% A module's source parsed, as ern_parser answers, with the bytes it was
+%% parsed from; or the refusal of a source that cannot be read, which fails
+%% the module as resolved_source/4 throws it, with none.
 source_parsed(#build_module{file = File}) ->
-    try ern_parser:parse_string(ern_job:source_bytes(File))
+    try ern_job:source_bytes(File) of
+        Bytes -> {ern_parser:parse_string(Bytes), Bytes}
     catch
-        throw:{cli_error, _} = Refused -> Refused
+        throw:{cli_error, _} = Refused -> {Refused, none}
     end.
 
 %% Report §4.2: a module with its parse, Source, resolved from the module's
@@ -2262,17 +2303,6 @@ compiled_line(#build_module{namespace = Namespace, file = File}, Written) ->
     ["compiled ", ern_namespace:text(Namespace), " from ", ern_job:shown(File), " to ",
      ern_job:shown(Written)].
 
-%% Report §11.1: one hash over every installed standard library interface,
-%% so that any change to one recompiles the modules built against it; an
-%% operator can reach a standard library module no path names, so the whole
-%% set is hashed. It is the installed library's, whatever the working
-%% directory: a run and the shell check a module against it.
--spec stdlib_hash() -> binary().
-stdlib_hash() ->
-    Hashes = lists:sort([{Interface#interface.namespace, ern_interface:hash(Interface)}
-                         || Interface <- ern_prelude:stdlib_interfaces()]),
-    crypto:hash(sha256, term_to_binary(Hashes)).
-
 %% Report §11.1: the interfaces a module is checked against, which its
 %% `.erc` records: those of the modules its source names, Dependencies, and of
 %% each module that declares a type an interface among them names, closed
@@ -3084,22 +3114,37 @@ compile_source(File, SourceRoot, LoadPath, Interfaces, Units) ->
 
 %% The same, the module's spawn sites naming its declarations under
 %% SiteNamespace, a reload's version's, `Counter$2` (§11.2), or under the
-%% module's own namespace where it is `own`.
--spec compile_source(file:filename(), file:filename(), load_path(),
-                     #{[atom()] => #interface{}}, #{[atom()] => atom()}, own | [atom()]) ->
+%% module's own namespace where it is `own`; and the source given as its
+%% file, read here, or as `{File, Bytes}`, the bytes the shell's load read
+%% it as (source_module/4), which are compiled and the file not read again.
+-spec compile_source(file:filename() | {file:filename(), binary()}, file:filename(),
+                     load_path(), #{[atom()] => #interface{}}, #{[atom()] => atom()},
+                     own | [atom()]) ->
           {ok, [atom()], binary(), binary()} | {refused, string()}
           | {error, file:filename(), [ern_diagnostic:diagnostic()]}.
+compile_source({File, Held}, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
+    source_compiled(File, Held, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace);
 compile_source(File, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
+    source_compiled(File, none, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace).
+
+source_compiled(File, Held, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
     try
-        [#build_module{namespace = Namespace, relative = Relative, dependencies = Dependencies,
-                       resolved = Resolved} = Module] =
-            compile_order([module_of(ern_job:absolute(File), SourceRoot)], SourceRoot, LoadPath),
+        %% report §11.2: the source is read once, and the hash its compiled
+        %% form records is of the bytes its code was compiled from
+        Named = module_of(ern_job:absolute(File), SourceRoot),
+        {Source, Bytes} = case Held of
+                              none -> source_parsed(Named);
+                              _ -> {ern_parser:parse_string(Held), Held}
+                          end,
+        #build_module{namespace = Namespace, relative = Relative, dependencies = Dependencies,
+                      resolved = Resolved} = Module =
+            parsed_module(Named, Source, SourceRoot, LoadPath),
         DependencyInterfaces = dependency_interfaces(Namespace, Dependencies, Interfaces,
                                                      LoadPath, SourceRoot, shell),
         DependencyHashes =
             lists:sort([{Dependency, ern_interface:hash(DependencyInterface)}
                         || {Dependency, DependencyInterface} <- DependencyInterfaces]),
-        Hash = crypto:hash(sha256, ern_job:source_bytes(File)),
+        Hash = crypto:hash(sha256, Bytes),
         Given = [DependencyInterface || {_, DependencyInterface} <- DependencyInterfaces],
         case checked(Module, Given, SourceRoot, LoadPath) of
             {ok, Typed, Interface, Env} ->

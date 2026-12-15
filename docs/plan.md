@@ -104,13 +104,8 @@ of Ernest's own that the plan had counted as the host's.
 - **310. The host's costs, written down**, built (the log's *The Host's Costs, Written
   Down*).
 
-- **313. The shell's `:load` reads each module once**: the shell's `:load` of a module that
-  reaches 1,562 others takes 20.5 s, about 13 ms a module, where a build of 2,002 modules
-  that compiles none takes 4.25 s. Over 422 modules it decoded 2,137 interface chunks and 844
-  canonical chunks, each walked byte by byte for its atoms (`ern_chunk:term/1`), prepared code
-  for loading 956 times, lexed 883 sources from 422 reads, and hashed the standard library's
-  27 interfaces once a module (`ern_build:stdlib_hash/0`). Read each once a module and the
-  hash once a job (the log's *The Shell's `:load` Reads Each Module Once, Planned*).
+- **313. The shell's `:load` reads each module once**, built (the log's *The Shell's `:load`
+  Reads Each Module Once, Built*).
 
 - **315. A text shown in memory linear in it**: `Io.show` of a `String`, the shell's print
   of one, a fault's cause and a case's line under `ern test` make a list of every code point

@@ -129,7 +129,7 @@ A `#unit{}` holds the module's `#definition{}`s with their sourced forms, what t
 Three makers give the emitter a `#unit{}`:
 
 - the build, `ern_compile:compile/5`;
-- the shell's load and `Code.load`, from what a `.erc` records, `ern_compile:from_compiled/5`;
+- the shell's load and `Code.load`, from what a `.erc` records, `ern_compile:from_compiled/7`;
 - a node's arrival, `ern_arrival`, linked through the code table.
 
 All three compile through `ern_compile:compiled/2`.
@@ -313,7 +313,7 @@ Its keys are `{hash, Hash}` for a function or a type, `{lambda, Hash, Position}`
 - `is_free/1`, `is_held/2`, `fresh_unit/1`, `made_beside/3` and `placement/4` name and place a unit for the shell's load and `Code.load`. `binding_keys/1` gives the values a refused load erases.
 - The host's limits (§11.2) are `counts/0`, the sums `ern_code_sums` keeps (`summed/1`), and `nearing/0`. `ern_carrier:say_limits/0` says the lines at a run's start, at each arrival and `Code.load`, and at each load of the shell's.
 
-`Code.load` (E.28, §11.2) is `ern_code_load:load/1`, run in the calling process; its header comment gives its steps. It finds each module on the run's load path, `ern_build:load_path/0`, places it through `ern_code:placement/4`, and makes a unit from forms through `ern_compile:from_compiled/5`. Its units load in one `code:atomic_load/1`, and their bindings are evaluated in an evaluator while the caller waits (`ern_rt:evaluate_load/2`), a refused load undone by `ern_rt:withdraw_load/2`.
+`Code.load` (E.28, §11.2) is `ern_code_load:load/1`, run in the calling process; its header comment gives its steps. It finds each module on the run's load path, `ern_build:load_path/0`, places it through `ern_code:placement/4`, and makes a unit from forms through `ern_compile:from_compiled/7`. Its units load in one `code:atomic_load/1`, and their bindings are evaluated in an evaluator while the caller waits (`ern_rt:evaluate_load/2`), a refused load undone by `ern_rt:withdraw_load/2`.
 
 ### The exchange and arrivals
 
