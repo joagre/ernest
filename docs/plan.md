@@ -107,13 +107,8 @@ of Ernest's own that the plan had counted as the host's.
 - **313. The shell's `:load` reads each module once**, built (the log's *The Shell's `:load`
   Reads Each Module Once, Built*).
 
-- **315. A text shown in memory linear in it**: `Io.show` of a `String`, the shell's print
-  of one, a fault's cause and a case's line under `ern test` make a list of every code point
-  of the text (`ern_literal:string_text/1`, `ern_show:controls/2`), and `Io.show` of `Bytes`
-  lists every byte (`ern_show:bytes/2`). 10 MB of text peaks at 2.1 GB, and 10 MB of bytes at
-  4.1 GB. The host's `io_lib:bwrite_string/3` writes the same text with its escapes in
-  18 MB over the resting node. Each walks the binary and appends to its answer, the text it
-  writes unchanged (the log's *A Text Shown Is Ernest's Own Cost*).
+- **315. A text shown in memory linear in it**, built (the log's *A Text Shown Is Ernest's Own
+  Cost, Built*).
 
 - **312. The projects' pages on the site**: no page of ernest-lang.org holds the manual
   pages of ernest-epx, ernest-http, ernest-httpd or ernest-matrix, which their doc comments

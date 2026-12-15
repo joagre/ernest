@@ -27,9 +27,9 @@ show(Descriptor, Value, Depth, Length) ->
     Limits = #limits{depth = Depth, length = Length},
     text(by_type(Descriptor, Value, #{}, Limits)).
 
-%% What by_type/4 wrote, as one binary. An `Int` alone is the host's binary
-%% already, so that writing one is one conversion; anything else is
-%% characters, converted once.
+%% What by_type/4 wrote, as one binary. An `Int`, a `String` or `Bytes`
+%% alone is a binary already, written by one conversion or by one walk
+%% that appends to it; anything else is characters, converted once.
 text(Text) when is_binary(Text) -> Text;
 text(Characters) -> unicode:characters_to_binary(Characters).
 
@@ -220,17 +220,30 @@ proper([]) -> true;
 proper([_ | Tail]) -> proper(Tail);
 proper(_) -> false.
 
+%% Report Appendix E.1: bytes as their numbers, `<<1, 22>>`, each appended
+%% to the answer as the walk reaches its byte, so that no list of the bytes
+%% is made; report §11.2: `...` last where the length cut some.
 bytes(Bytes, Limits) ->
-    Shown = parts([Byte || <<Byte>> <= shortened(Bytes, Limits)], Limits, fun integer_to_list/1),
-    ["<<", join(Shown), ">>"].
+    {Shown, Cut} = shortened(Bytes, Limits),
+    numbers(Shown, Cut, <<"<<">>, <<>>).
 
 %% Report §11.2: where there is a length, a binary that holds more is
-%% listed to the length and a byte past it, which parts/3 cuts and marks,
-%% so that printing one costs what is printed of it, not its size.
+%% shown to the length, and cut, so that printing one costs what is
+%% printed of it, not its size.
 shortened(Bytes, #limits{length = Length}) when is_integer(Length), byte_size(Bytes) > Length ->
-    binary:part(Bytes, 0, Length + 1);
+    {binary:part(Bytes, 0, Length), true};
 shortened(Bytes, _) ->
-    Bytes.
+    {Bytes, false}.
+
+%% The numbers appended to Acc, each after Separator, which is none before
+%% the first.
+numbers(<<Byte, Rest/binary>>, Cut, Acc, Separator) ->
+    numbers(Rest, Cut, <<Acc/binary, Separator/binary, (integer_to_binary(Byte))/binary>>,
+            <<", ">>);
+numbers(<<>>, true, Acc, Separator) ->
+    <<Acc/binary, Separator/binary, "...>>">>;
+numbers(<<>>, false, Acc, _) ->
+    <<Acc/binary, ">>">>.
 
 %% Report §11.2, §11: a text the toolchain writes on a line of its own, a
 %% fault's cause, in Ernest's escape: each control character, bidirectional
@@ -238,13 +251,15 @@ shortened(Bytes, _) ->
 %% writes for it, `\u{202E}`, so that none of a program's reaches the
 %% terminal as itself, and every other character, a backslash among them,
 %% as itself. With `lines`, a line feed stays, for the host's stack; with
-%% `line`, it is `\n`, so that a fault is one line.
+%% `line`, it is `\n`, so that a fault is one line. The text is walked as
+%% a literal's is (ern_literal:escaped/3), and a large cause costs its
+%% bytes and no list of its characters.
 -spec controls(unicode:unicode_binary(), line | lines) -> unicode:unicode_binary().
 controls(Text, Keep) ->
-    unicode:characters_to_binary([control(Char, Keep) || Char <- unicode:characters_to_list(Text)]).
+    ern_literal:escaped(Text, fun(Char) -> control(Char, Keep) end, <<>>).
 
-control($\n, lines) -> $\n;
-control($\\, _) -> $\\;
+control($\n, lines) -> "\n";
+control($\\, _) -> "\\";
 control(Char, _) -> ern_literal:escape(Char, none).
 
 join(Parts) -> lists:join(", ", Parts).

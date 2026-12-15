@@ -13,6 +13,33 @@ controls_shown_test() ->
     ?assertEqual(<<"a\\u{9B}\\nb">>, ern_show:controls(<<"a", 16#9B/utf8, "\nb">>, line)),
     ?assertEqual(<<"a\\u{9B}\nb">>, ern_show:controls(<<"a", 16#9B/utf8, "\nb">>, lines)).
 
+%% report Appendix E.1, §2.5, §2.1, §11.2: a string shows the quote, `\`,
+%% a line feed, a tab and a carriage return as their escapes, a C0 or a C1
+%% control character, DEL, a separator and a bidirectional control as
+%% `\u{...}`, and every other character as itself, U+00A0 and characters
+%% of two, three and four bytes among them; a fault's cause writes the
+%% same but the quote and `\` as themselves, and with `lines` a line feed
+%% as itself. An escape first, last and beside another, and no escape at
+%% all, are written so too
+text_classes_shown_test() ->
+    Text = <<"\"q\" \\ \n\t\r", 0, 16#1F, 16#7F, 16#80/utf8, 16#9F/utf8, 16#A0/utf8,
+             "é日😀"/utf8, 16#2028/utf8, 16#202E/utf8, "z">>,
+    Others = <<"\\u{0}\\u{1F}\\u{7F}\\u{80}\\u{9F}", 16#A0/utf8, "é日😀"/utf8,
+               "\\u{2028}\\u{202E}z">>,
+    Shown = <<"\"\\\"q\\\" \\\\ \\n\\t\\r", Others/binary, "\"">>,
+    ?assertEqual(Shown, ern_show:show(string, Text)),
+    ?assertEqual(Shown, ern_show:show(any, Text)),
+    ?assertEqual(<<"[", Shown/binary, ", \"\"]">>, ern_show:show({list, string}, [Text, <<>>])),
+    ?assertEqual(<<"\"q\" \\ \\n\\t\\r", Others/binary>>, ern_show:controls(Text, line)),
+    ?assertEqual(<<"\"q\" \\ \n\\t\\r", Others/binary>>, ern_show:controls(Text, lines)),
+    ?assertEqual(<<"\"\"">>, ern_show:show(string, <<>>)),
+    ?assertEqual(<<>>, ern_show:controls(<<>>, line)),
+    ?assertEqual(<<"\"\\n\"">>, ern_show:show(string, <<"\n">>)),
+    ?assertEqual(<<"\"\\\"\\\"\"">>, ern_show:show(string, <<"\"\"">>)),
+    ?assertEqual(<<"\\n\\n">>, ern_show:controls(<<"\n\n">>, line)),
+    ?assertEqual(<<"\"plain\"">>, ern_show:show(string, <<"plain">>)),
+    ?assertEqual(<<"plain">>, ern_show:controls(<<"plain">>, lines)).
+
 %% report §11, §11.2: a fault's cause is written in Ernest's escape, a
 %% bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and
 %% U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029,
@@ -126,11 +153,18 @@ foreign_cut_test() ->
 
 %% report §11.2, Appendix E.1: with a length, bytes are shown to it and
 %% `...` last where they hold more: none, fewer than the length, as many,
-%% and one more, by their type and, not being UTF-8, by the representation;
-%% with no length, as `:set length 0` gives, every byte of more than the
-%% shell's hundred
+%% and one more, by their type and, not being UTF-8, by the representation,
+%% a length of 0 among them, which shows `...` alone; with no length, as
+%% `:set length 0` gives and Io.show writes, every byte, of none and of
+%% more than the shell's hundred
 bytes_cut_test() ->
     ?assertEqual(<<"<<>>">>, ern_show:show(bytes, <<>>, 10, 3)),
+    ?assertEqual(<<"<<>>">>, ern_show:show(bytes, <<>>, 10, 0)),
+    ?assertEqual(<<"<<...>>">>, ern_show:show(bytes, <<1>>, 10, 0)),
+    ?assertEqual(<<"<<...>>">>, ern_show:show(any, <<255>>, 10, 0)),
+    ?assertEqual(<<"<<0, ...>>">>, ern_show:show(bytes, <<0, 255>>, 10, 1)),
+    ?assertEqual(<<"<<>>">>, ern_show:show(bytes, <<>>)),
+    ?assertEqual(<<"<<0, 22, 255>>">>, ern_show:show(bytes, <<0, 22, 255>>)),
     ?assertEqual(<<"<<1, 2>>">>, ern_show:show(bytes, <<1, 2>>, 10, 3)),
     ?assertEqual(<<"<<1, 2, 3>>">>, ern_show:show(bytes, <<1, 2, 3>>, 10, 3)),
     ?assertEqual(<<"<<1, 2, 3, ...>>">>, ern_show:show(bytes, <<1, 2, 3, 4>>, 10, 3)),
@@ -152,6 +186,31 @@ large_bytes_cut_test() ->
                   {Descriptor, bounded(byte_size(Bytes),
                                        fun() -> ern_show:show(Descriptor, Bytes, 10, 100) end)})
      || Descriptor <- [bytes, any]].
+
+%% report Appendix E.1, §2.5, §11.2: a text of 1 MB is shown whole, by its
+%% type and by the representation, and written as a fault's cause, on one
+%% line and on its lines, a text of words and one with escapes in every 8
+%% bytes, and bytes of 1 MB are shown whole, each within a heap of the
+%% input's size. A regression test: each made a list of every character
+%% or byte, two of the host's words each, and 10 MB of text peaked at
+%% 2.1 GB and 10 MB of bytes at 4.1 GB
+large_text_shown_test() ->
+    Count = 1000000 div 8,
+    Words = binary:copy(<<"Word é "/utf8>>, Count),
+    Dense = binary:copy(<<"a\"b\\", 16#202E/utf8, "\n">>, Count),
+    Written = [{Words, <<"\"", Words/binary, "\"">>, Words, Words},
+               {Dense, <<"\"", (binary:copy(<<"a\\\"b\\\\\\u{202E}\\n">>, Count))/binary, "\"">>,
+                binary:copy(<<"a\"b\\\\u{202E}\\n">>, Count),
+                binary:copy(<<"a\"b\\\\u{202E}\n">>, Count)}],
+    [?assertEqual({Shown, Shown, Line, Lines},
+                  {bounded(byte_size(Text), fun() -> ern_show:show(string, Text) end),
+                   bounded(byte_size(Text), fun() -> ern_show:show(any, Text) end),
+                   bounded(byte_size(Text), fun() -> ern_show:controls(Text, line) end),
+                   bounded(byte_size(Text), fun() -> ern_show:controls(Text, lines) end)})
+     || {Text, Shown, Line, Lines} <- Written],
+    Bytes = binary:copy(<<255>>, 1000000),
+    ?assertEqual(<<"<<", (binary:copy(<<"255, ">>, 999999))/binary, "255>>">>,
+                 bounded(byte_size(Bytes), fun() -> ern_show:show(bytes, Bytes) end)).
 
 %% What Show answers, run in a process of its own that the host ends where
 %% its heap passes Size bytes, or why the process ended otherwise, `killed`
