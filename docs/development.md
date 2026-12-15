@@ -125,7 +125,8 @@ release/           the release archive's own files, Makefile and README.md, whic
                    private reporting, as SECURITY.md does
 tools/             the programs of the build: manual.ern writes ern(1) from the
                    report's §11, for make; site.ern, with its modules in site/ beside
-                   it, the website's generator, for make site;
+                   it, the website's generator, and downloads.ern, which lists the
+                   projects' archives it downloads, for make site;
                    repository.ern, the tools' shared module, holds the time a file's
                    request is given, the report's files, git's output, a file's text,
                    the borrowed files and a tool's end; ern_lexemes.erl, the tools' one
@@ -186,7 +187,7 @@ A list that lives in two places is held equal by a test where one is cheap, whos
 
 Beyond what the README's *Installing* needs, the tests need python3 and Linux: `make test` reads `/proc` and watches a pidfd, and `make test-full` watches files through inotify besides.
 
-`make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped, and so are the Emacs mode's under an Emacs older than 29, which the mode needs.
+`make site` needs curl and the network, which it downloads the projects' archives over. `make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped, and so are the Emacs mode's under an Emacs older than 29, which the mode needs.
 
 ```
 make            # build the helper, with the C library's checks of its buffers and
@@ -363,10 +364,13 @@ make release    # write the release archive, build/release/ern-VERSION.tar.gz, w
 make site TAG=v0.x.y
                 # write the website into build/site/ from the release TAG names: the tag
                 # exported into build/site-source/, the toolchain and its pages built
-                # there by make doc, then the tag's generator run over it, every link of
-                # the site checked; it refuses a tag that holds
-                # no site/; TAG=HEAD, or any commit, builds a site whose links to GitHub name
-                # the commit; about 10 seconds, nearly all of them the export's build
+                # there by make doc, the projects' archives site/package.conf names
+                # downloaded by curl, which reads the network, and unpacked, built and
+                # documented there, then the tag's generator run over it, every link of
+                # the site checked; it refuses a tag that holds no site/, and builds one
+                # that holds no site/package.conf without the projects; TAG=HEAD, or any
+                # commit, builds a site whose links to GitHub name the commit; about 30 seconds, nearly all of them
+                # the export's build
 make version V=x.y.z
                 # set VERSION, the release the checkout works toward, and every line the
                 # tests hold to it, which tools/version.sh's header lists; the next make doc writes the pages again with

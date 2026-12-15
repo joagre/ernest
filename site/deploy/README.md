@@ -108,7 +108,7 @@ httpd$ find site-TAG -type f -size +419430c
 httpd$ rsync -a --delete site-TAG/ ernest-httpd/site/
 ```
 
-`make site` without a tag says `make site TAG=v0.x.y: TAG names the release`, and a tag before the site's generator, `v0.9.0 holds no site/`. `find` prints nothing; a file it prints is larger than the bound step 6 states, and the step stops there, before the copy. What gives then, fewer connections a listener or a bound above 256 MiB, is the user's to decide.
+`make site` runs on the development machine, which needs `curl` and the network: it downloads the archive of each project's release that `site/package.conf` names. Without a tag it says `make site TAG=v0.x.y: TAG names the release`, and a tag before the site's generator, `v0.9.0 holds no site/`. A download that fails stops it with curl's own line, `curl: (22) The requested URL returned error: 404`. `find` prints nothing; a file it prints is larger than the bound step 6 states, and the step stops there, before the copy. What gives then, fewer connections a listener or a bound above 256 MiB, is the user's to decide.
 
 A later site is unpacked from its own archive and copied the same way, and the server serves it at the next request. `rsync` writes each file under a temporary name beside the one it replaces and renames it over that one, so no file of the site is written in place, and `--delete` removes each file the new site no longer holds.
 

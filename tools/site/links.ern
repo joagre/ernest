@@ -71,12 +71,17 @@ fn shown(path : String) : Option(Shown) =
       | _ -> pageShown(path)
     }
 
-// A file of the report at its page, and a module's page `ern doc` wrote
-// at its own.
+// A file of the report at its page, and a page `ern doc` wrote at its own,
+// the library's and a project's.
 fn pageShown(path : String) : Option(Shown) =
     match reportPage(path) {
-        Some(page) -> Some(Numbered(page))
-      | None -> Option.map(manualPage(path), Whole)
+        Some(page) ->
+            Some(Numbered(page))
+      | None ->
+            match manualPage(path) {
+                Some(page) -> Some(Whole(page))
+              | None -> Option.map(projectPage(path), Whole)
+            }
     }
 
 // A file of the report at its page, `/report/shell.html` for
@@ -98,6 +103,28 @@ fn manualPage(path : String) : Option(String) = {
     else
         None
 }
+
+// A page `ern doc` wrote of a project under build/projects/<project>/:
+// its `_index.md` at the project's contents page, `/projects/ernest-epx/`,
+// and a module's page at its path there,
+// `/projects/ernest-epx/epx/gc.html` for
+// build/projects/ernest-epx/epx/gc.md (site.md *The root*).
+fn projectPage(path : String) : Option(String) = {
+    let rest <- String.stripPrefix(path, "build/projects/");
+    let page <- String.stripSuffix(rest, ".md");
+    match String.splitOnce(page, "/") {
+        Some(#(project, "_index")) when project != "" ->
+            Some("/projects/\{project}/")
+      | Some(#(project, module)) when project != "" && module != "" ->
+            Some("/projects/\{page}.html")
+      | _ ->
+            None
+    }
+}
+
+// Whether a source is a page `ern doc` wrote of a project.
+fn isProjects(source : String) : Bool =
+    String.startsWith(source, "build/projects/")
 
 /// The address of the site's page of a document of the repository, by its
 /// path, `/guide/` for guide/language.md and `/man/stdlib/list.html` for
@@ -585,10 +612,17 @@ fn inlineUrls(inlines : List(Markdown.Inline)) : List(String) =
 // directory as one to the README.md GitHub shows it by; a link to a file the
 // site does not show to the file on GitHub at the tag, and one to such a
 // directory, which it names by its own form, `examples/`, to the directory
-// there; and any link with a scheme as it is.
+// there; and any link with a scheme as it is. On a project's page a link
+// with no scheme is refused, but one to an anchor of the page, since the
+// project's own link is relative to its repository, which the site does not
+// show (site.md *Links*).
 fn mapped(url : String, page : Page) : Either(String, String) =
     if isElsewhere(url) then
         Right(url)
+    else if isProjects(page.source) && !String.startsWith(url, "#") then
+        Left("\{page.address} links to \{url}: a link on a project's page has a scheme or leads to "
+                 <> "an anchor of the page, since the site cannot tell what the project's link is "
+                 <> "relative to")
     else {
         let #(path, fragment) = match String.splitOnce(url, "#") {
             Some(#(before, anchor)) -> #(before, Some(anchor))
@@ -806,10 +840,13 @@ fn logLink(page : Page, title : Markdown.Inline, place : String) : Markdown.Inli
 //
 
 // The text, each citation in it a link to the section it names, as
-// `Citations` reads them: a bare `§` is the guide's own in the guide and
-// the report's in every other document (docs/design/site.md *Links*).
-fn cited(text : String, page : Page) : Either(String, List(Markdown.Inline)) =
-    List.tryMap(Citations.pieces(text, Citations.bareOf(page.source)), fn(piece) = match piece {
+// `Citations` reads them: a bare `§` is the guide's own in the guide, the
+// report's in every other document of this repository, and on a project's
+// page no section of Ernest's, but the project's own document's or
+// another's, an RFC's, and text (docs/design/site.md *Links*).
+fn cited(text : String, page : Page) : Either(String, List(Markdown.Inline)) = {
+    let bare = if isProjects(page.source) then None else Some(Citations.bareOf(page.source));
+    List.tryMap(Citations.pieces(text, bare), fn(piece) = match piece {
         Citations.Text(written) ->
             Right(Markdown.Text(written))
       | Citations.Citation(=label, =document, =section) ->
@@ -817,6 +854,7 @@ fn cited(text : String, page : Page) : Either(String, List(Markdown.Inline)) =
                        fn(found) =
                            Markdown.Link(text = [Markdown.Text(label)], url = local(page, found)))
     })
+}
 
 // Where a citation leads, a section of the report, the guide or the
 // deployment guide.

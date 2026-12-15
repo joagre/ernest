@@ -155,7 +155,7 @@ fn fileWritten(run : Run.Run,
                                =description,
                                room = Some("Report"),
                                =main,
-                               source = Some(file.source)))
+                               source = Some(Run.Own(file.source))))
 }
 
 fn neighbor(file : File) : Run.Neighbor =

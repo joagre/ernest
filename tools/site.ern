@@ -5,19 +5,23 @@
 // docs/design/site.md's *The generation* says. It writes the root's assets,
 // the icons gathered into one file, and the three logos the site shows; each
 // kind of page through the module that knows it, the guide and the tour
-// (Site.Book), the report (Site.Report), the library (Site.Library) and the
+// (Site.Book), the report (Site.Report), the library (Site.Library), the
+// projects whose releases site/package.conf names (Site.Projects) and the
 // documents of a page each (Site.Document); the site's own pages, the
 // homepage, the shell's and the 404 page; and the robots' file.
 //
-// Every page's qualified names link to the library's declarations, its
-// citations of the report to the pages of the report's files, and its
-// citations of the log to the log's entries, so the three are read first;
+// Every page's qualified names link to the library's declarations, a
+// project's page's to every project's too, its citations of the report to
+// the pages of the report's files, and its citations of the log to the
+// log's entries, so the three are read first;
 // the site's links are checked once every page is written (Site.Check), so
 // that a site with one that leads nowhere is refused; and the sitemap is
 // written last, from the addresses of the pages the check read.
 //
 // `ern run site.erc root out version tag`: `root` holds the repository's
-// files, a checkout or a tag's export; `out`, which must not be there yet,
+// files, a checkout or a tag's export, with the library's pages `make doc`
+// writes and the projects' `make site` writes under build/; `out`, which
+// must not be there yet,
 // is where the site is written, so that a page whose source is gone goes;
 // `version` is the release the site shows, and `tag` the revision its links
 // to GitHub name and its pages' dates are read at. A page's date is its
@@ -74,6 +78,7 @@ fn generated(root : Path, out : Path, version : String, tag : String) : Either(S
     let logText <- Run.textOf(root <> Path("docs/log/README.md"));
     let log <- Links.logEntries(logText);
     let unrunnable <- Run.unrunnableRead(root);
+    let releases <- Manifest.read(root);
     let assets <- rootCopied(root <> Path("site/root"), out);
     let _ <- logosCopied(root, out);
     let run =
@@ -87,13 +92,17 @@ fn generated(root : Path, out : Path, version : String, tag : String) : Either(S
                 declarations = Library.declarations(library),
                 =log,
                 =unrunnable);
-    // The library's pages first (site.md *The generation*).
+    // The library's pages first, and then the projects', each read as it is
+    // written (site.md *The generation*).
     let _ <- Library.written(run, library);
+    let linked <- Document.repositories(root);
+    let projects <- Projects.read(root, releases, linked);
+    let _ <- Projects.written(run, projects);
     let taught <- Book.guideWritten(run);
     let _ <- Book.tourWritten(run);
     let _ <- Report.written(run, taught, report);
     let _ <- Document.written(run);
-    let _ <- Document.projectsWritten(run);
+    let _ <- Document.projectsWritten(run, releases);
     let _ <- homeWritten(run);
     let _ <- shellWritten(run);
     let _ <- notFoundWritten(run);
@@ -161,7 +170,7 @@ fn homeWritten(run : Run.Run) : Either(String, Unit) = {
                                description = homeDescription,
                                room = None,
                                =main,
-                               source = Some("site/templates/home.html")))
+                               source = Some(Run.Own("site/templates/home.html"))))
 }
 
 // Why's claims, the list after its line "What Ernest adds is where the
@@ -210,7 +219,7 @@ fn shellWritten(run : Run.Run) : Either(String, Unit) = {
                                description = shellDescription,
                                room = Some("Shell"),
                                =main,
-                               source = Some("site/templates/shell.html")))
+                               source = Some(Run.Own("site/templates/shell.html"))))
 }
 
 //

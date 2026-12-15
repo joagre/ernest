@@ -12,6 +12,10 @@
 // module's, gives a signature no tools and an example Paste, and names the
 // module's source in its footer, since its page is itself generated.
 //
+// A project's module's page is written as a library's is, on the shelf of
+// its project (`Shelf`), and its project's contents page lists its modules
+// as a library's does (`Site.Projects`).
+//
 
 /// The library as the build holds it: /man/'s opening, its groups with
 /// their modules, each module's page read, and its other items, the
@@ -21,12 +25,13 @@ export abstract type Library =
             groups : List(Group),
             toolchain : List(List(Markdown.Block)))
 
-// A module of the library: its name, `List`, its page's path under build/,
-// its page's address, the library it is of, `libs/markdown`, where it is a
-// library's, its page's `since` line, its page's blocks after its title and
-// that line, each with its buttons, and the source its footer names, where
-// its page names one.
-type Module =
+/// A module whose page `ern doc` wrote: its name, `List`, its page's path
+/// under build/, its page's address, the library it is of,
+/// `libs/markdown`, where it is a library's, its page's `since` line, its
+/// page's blocks after its title and that line, each with its buttons, and
+/// the path of its source, which its footer names, where its page names
+/// one.
+export abstract type Module =
     Module(name : String,
            path : String,
            address : String,
@@ -40,9 +45,29 @@ type Module =
 type Group =
     Group(name : List(Markdown.Inline), id : String, address : String, modules : List(Module))
 
-// A module's line in a contents page: the module, and the purpose its page
-// opens with.
-type Row = Row(module : Module, purpose : List(Markdown.Inline))
+/// A module's line in a contents page: the module, and the purpose its page
+/// opens with.
+export abstract type Row = Row(module : Module, purpose : List(Markdown.Inline))
+
+/// Where a module's page stands: the book its link above the heading names,
+/// the address of that book's contents page, the name the page's title
+/// gives after the module's, the header's room it stands in, where it
+/// stands in one, and the release its source is of, where it is a
+/// project's (`Site.Manifest.Release`), and not this repository's.
+export type Shelf =
+    Shelf(book : String,
+          contents : String,
+          titled : String,
+          room : Option(String),
+          release : Option(Manifest.Release))
+
+// The shelf of the library's own modules.
+let libraryShelf : Shelf =
+    Shelf(book = "Library",
+          contents = "/man/",
+          titled = "Ernest library",
+          room = Some("Library"),
+          release = None)
 
 /// The library read from the build under the root, as `make doc` writes
 /// it: build/man/README.md, each group's index it links, and each module's
@@ -73,8 +98,9 @@ export fn declarations(library : Library) : Map(String, Links.Declaration) = {
     Map.fromList(List.flatMap(modules, moduleDeclarations))
 }
 
-// A module's declarations, each by its qualified name.
-fn moduleDeclarations(module : Module) : List(#(String, Links.Declaration)) = {
+/// A module's declarations, each by its qualified name, as `declarations`
+/// gives the library's.
+export fn moduleDeclarations(module : Module) : List(#(String, Links.Declaration)) = {
     let names =
         List.filterMap(Run.neighbored(module.placed),
                        fn(#(_, each, following)) = declarationOf(each, following));
@@ -96,7 +122,8 @@ export fn written(run : Run.Run, library : Library) : Either(String, Unit) = {
     let rows <-
         List.tryMap(library.groups,
                     fn(group) =
-                        List.tryMap(group.modules, fn(module) = moduleWritten(run, module)));
+                        List.tryMap(group.modules,
+                                    fn(module) = moduleWritten(run, libraryShelf, module)));
     let grouped = List.zip(library.groups, rows);
     let _ <- List.tryForEach(grouped, fn(#(group, own)) = groupWritten(run, group, own));
     let _ <- librariesWritten(run, List.flatMap(rows, fn(each) = each));
@@ -130,18 +157,25 @@ fn isIndex(path : String) : Bool =
 // A group read from its index: each module its list names, a module's
 // library after its link where it is a library's.
 fn groupRead(root : Path, name : List(Markdown.Inline), path : String) : Either(String, Group) = {
-    let document <- Run.documentOf(root, path);
-    let items = List.flatMap(document, fn(block) = match block {
-        Markdown.Items(=items) -> items
-      | _ -> []
-    });
-    let modules <- List.tryMap(items, fn(item) = moduleOf(root, path, item));
+    let modules <- modulesRead(root, path);
     let address <- Either.fromOption(Links.address(path), "\{path} has no page of the site");
     let id = match List.last(List.dropLast(String.split(path, "/"), 1)) {
         Some(directory) -> directory
       | None -> fault("a group's index is a path that ends in /_index.md or /README.md")
     };
     Right(Group(=name, =id, =address, =modules))
+}
+
+/// The modules an index of the build lists, each read from its page: the
+/// standard library's `_index.md`, build/man/libs/README.md, and a
+/// project's `_index.md`, which `ern doc` writes.
+export fn modulesRead(root : Path, index : String) : Either(String, List(Module)) = {
+    let document <- Run.documentOf(root, index);
+    let items = List.flatMap(document, fn(block) = match block {
+        Markdown.Items(=items) -> items
+      | _ -> []
+    });
+    List.tryMap(items, fn(item) = moduleOf(root, index, item))
 }
 
 fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(String, Module) =
@@ -160,9 +194,13 @@ fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(S
             let #(_, blocks) <- Run.titleOf(path, document);
             let #(since, rest) = sinceOf(blocks);
             let #(own, source) = generated(rest);
-            // site.md *The live shell*: a library's examples need `:load` in a
-            // bare shell, which the panel's is
-            let offered = if library == None then CodeBlock.Paste else CodeBlock.CopyAlone;
+            // site.md *The live shell*: the examples of a module outside the
+            // standard library, a library's or a project's, need `:load` in
+            // a bare shell, which the panel's is
+            let offered = if String.startsWith(path, "build/stdlib/") then
+                CodeBlock.Paste
+            else
+                CodeBlock.CopyAlone;
             Right(Module(name = Markdown.text(text),
                          =path,
                          =address,
@@ -194,8 +232,9 @@ fn sinceOf(blocks : List(Markdown.Block)) : #(List(Markdown.Inline), List(Markdo
 fn isSince(inlines : List(Markdown.Inline)) : Bool =
     String.startsWith(Markdown.text(inlines), "Since ")
 
-// A module's page, and the purpose it opens with, which describes it.
-fn moduleWritten(run : Run.Run, module : Module) : Either(String, Row) = {
+/// A module's page on its shelf, and the purpose it opens with, which
+/// describes it.
+export fn moduleWritten(run : Run.Run, shelf : Shelf, module : Module) : Either(String, Row) = {
     let page <- Run.linkPage(run, module.path, module.address, module.placed);
     let linked <- Run.linkedAll(run, module.placed, page);
     let placed = ownUnlinked(linked);
@@ -209,7 +248,8 @@ fn moduleWritten(run : Run.Run, module : Module) : Either(String, Row) = {
     let book <-
         Run.filled(run,
                    "fragments/book.html",
-                   [#("href", Template.Plain("/man/")), #("book", Template.Plain("Library"))]);
+                   [#("href", Template.Plain(shelf.contents)),
+                    #("book", Template.Plain(shelf.book))]);
     let sinceLine <- if module.since == [] then
         Right([])
     else
@@ -224,14 +264,21 @@ fn moduleWritten(run : Run.Run, module : Module) : Either(String, Row) = {
                     #("heading_html", Run.headingHtml([Markdown.Text(module.name)], None)),
                     #("body_html", Template.Markup(body)),
                     #("page_nav_html", Template.Markup([]))]);
+    let source = match shelf.release {
+        None ->
+            Option.map(module.source, Run.Own)
+      | Some(release) ->
+            Option.map(module.source,
+                       fn(path) = Run.Released(project = release.project, tag = release.tag, =path))
+    };
     let _ <-
         Run.pageWritten(run,
                         Run.Output(address = module.address,
-                                   title = "\{module.name} · Ernest library",
+                                   title = "\{module.name} · \{shelf.titled}",
                                    description = String.trim(Markdown.text(purpose)),
-                                   room = Some("Library"),
+                                   room = shelf.room,
                                    =main,
-                                   source = module.source));
+                                   =source));
     Right(Row(=module, =purpose))
 }
 
@@ -351,6 +398,7 @@ fn indexWritten(run : Run.Run,
         });
     let description <- Run.described("build/man/README.md", opening);
     contentsWritten(run,
+                    libraryShelf.room,
                     "/man/",
                     [Markdown.Text("Library")],
                     description,
@@ -361,7 +409,13 @@ fn indexWritten(run : Run.Run,
 // A group's contents page, its modules a line each.
 fn groupWritten(run : Run.Run, group : Group, rows : List(Row)) : Either(String, Unit) = {
     let list <- moduleList(run, rows);
-    contentsWritten(run, group.address, group.name, Markdown.text(group.name), [], list)
+    contentsWritten(run,
+                    libraryShelf.room,
+                    group.address,
+                    group.name,
+                    Markdown.text(group.name),
+                    [],
+                    list)
 }
 
 // Each library's contents page, its modules a line each, at its directory
@@ -377,7 +431,13 @@ fn librariesWritten(run : Run.Run, rows : List(Row)) : Either(String, Unit) = {
     List.tryForEach(libraries, fn(#(library, address)) = {
         let own = List.filter(rows, fn(row) = row.module.library == Some(library));
         let list <- moduleList(run, own);
-        contentsWritten(run, address, [Markdown.CodeSpan(library)], library, [], list)
+        contentsWritten(run,
+                        libraryShelf.room,
+                        address,
+                        [Markdown.CodeSpan(library)],
+                        library,
+                        [],
+                        list)
     })
 }
 
@@ -389,7 +449,9 @@ fn directoryOf(address : String) : String =
       | None -> fault("a page's address begins with /")
     }
 
-fn moduleList(run : Run.Run, rows : List(Row)) : Either(String, List(Template.Line)) = {
+/// The modules' lines of a contents page, each its name, linked to its
+/// page, and its purpose.
+export fn moduleList(run : Run.Run, rows : List(Row)) : Either(String, List(Template.Line)) = {
     let lines <-
         List.tryMap(rows,
                     fn(row) =
@@ -401,14 +463,16 @@ fn moduleList(run : Run.Run, rows : List(Row)) : Either(String, List(Template.Li
     Run.filled(run, "fragments/module-list.html", [#("rows_html", Run.markup(lines))])
 }
 
-// A contents page of the library: its heading, its description, its
-// opening and its lists. One with no opening is described by its heading.
-fn contentsWritten(run : Run.Run,
-                   address : String,
-                   heading : List(Markdown.Inline),
-                   description : String,
-                   opening : List(Template.Line),
-                   entries : List(Template.Line)) : Either(String, Unit) = {
+/// A contents page of the library's or a project's, in the header's room
+/// given: its heading, its description, its opening and its lists. One with
+/// no opening is described by its heading.
+export fn contentsWritten(run : Run.Run,
+                          room : Option(String),
+                          address : String,
+                          heading : List(Markdown.Inline),
+                          description : String,
+                          opening : List(Template.Line),
+                          entries : List(Template.Line)) : Either(String, Unit) = {
     let toc <-
         Run.filled(run,
                    "toc.html",
@@ -419,7 +483,7 @@ fn contentsWritten(run : Run.Run,
                     Run.Output(=address,
                                title = Run.titled(Markdown.text(heading)),
                                =description,
-                               room = Some("Library"),
+                               =room,
                                main = toc,
                                source = None))
 }

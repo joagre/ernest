@@ -2,8 +2,9 @@
 %% documents under fixtures/site/tree/, each standing at the path of the
 %% document it plays, the guide, the tour, the report, the library's pages,
 %% Why, the questions, the deployment guide, the README, the release notes,
-%% the log and the projects' list, beside the site's files, ../site/, and
-%% the logos.
+%% the log, the projects' list and the manifest of the projects' releases,
+%% with a project's pages as `make site` writes them, beside the site's
+%% files, ../site/, and the logos.
 %%
 %% The pages it writes are held to the expected ones under fixtures/site/expected/,
 %% their assets' digests aside, so that the look and the generation never
@@ -57,11 +58,16 @@
 generated_test_() ->
     {setup, fun generated/0, fun(_) -> ok end,
      [{"pages", fun pages/0}, {"assets", fun assets/0}, {"icons", fun icons/0},
-      {"qualified", fun qualified/0}, {"logged", fun logged/0}, {"parts", fun parts/0},
+      {"qualified", fun qualified/0}, {"projected", fun projected/0},
+      {"logged", fun logged/0}, {"parts", fun parts/0},
       {"described", fun described/0}, {"robots", fun robots/0}, {"sitemap", fun sitemap/0},
       {"encoded", {timeout, 30, fun encoded/0}},
       {"refused", {timeout, 30, fun refused/0}},
       {"collided", {timeout, 30, fun collided/0}},
+      {"declared twice", {timeout, 30, fun declared_twice/0}},
+      {"project link", {timeout, 30, fun project_link/0}},
+      {"unlisted", {timeout, 30, fun unlisted/0}},
+      {"unprojected", {timeout, 30, fun unprojected/0}},
       {"unlogged", {timeout, 30, fun unlogged/0}},
       {"absolute", {timeout, 30, fun absolute/0}},
       {"additions", {timeout, 30, fun additions/0}},
@@ -83,9 +89,16 @@ generated_test_() ->
 %% the deployment guide, a heading anchored by its GitHub anchor or its
 %% number, a GitHub anchor of a heading holding `§` or sharing its digits
 %% with another's led to its number; Projects, a project a line with its
-%% icon, its name linked and its purpose; the homepage, its claims and its
+%% icon, its name linked and its purpose, and a link to its manual pages
+%% where the manifest names its release; the homepage, its claims and its
 %% example; the shell's page, each of its numbers a span holding the words
 %% it reads without the script; and the 404 page.
+%%
+%% A project's contents page, its release linked under its heading, and its
+%% modules' pages, one at a nested path, each written as a library's is,
+%% its book its project, its footer naming its source in the project's
+%% repository at the release's tag with no date, and a bare `§` of its text
+%% left as text.
 %%
 %% Each with its citations made links, its links written for GitHub
 %% led to the site's pages, its code colored by the toolchain's lexer, each
@@ -101,7 +114,9 @@ pages() ->
                   "install/index.html", "man/index.html", "man/libs/index.html",
                   "man/libs/markdown/index.html", "man/libs/markdown/markdown.html",
                   "man/stdlib/index.html", "man/stdlib/list.html", "man/stdlib/prelude.html",
-                  "projects/index.html", "releases/index.html", "report/index.html",
+                  "projects/ernest-epx/epx.html", "projects/ernest-epx/epx/gc.html",
+                  "projects/ernest-epx/index.html", "projects/index.html", "releases/index.html",
+                  "report/index.html",
                   "report/language.html", "report/library.html", "report/runtime.html",
                   "report/shell.html", "report/toolchain.html",
                   "shell/index.html", "tour/1.html", "tour/2.html", "tour/index.html",
@@ -183,6 +198,88 @@ qualified() ->
                                       <<" <code>Markdown.parse</code>">>)),
     ?assertMatch({_, _}, binary:match(read(?OUT, "man/stdlib/list.html"),
                                       <<"<a href=\"#List.size\"><code>List.size</code></a>">>)).
+
+%% docs/design/site.md *Links*: on a project's page a qualified name links
+%% to the project's declarations and the library's, a signature's among
+%% them, and a citation of the report to its section, while a bare `§`
+%% names the project's own document's section and stays text.
+projected() ->
+    Gc = read(?OUT, "projects/ernest-epx/epx/gc.html"),
+    Epx = read(?OUT, "projects/ernest-epx/epx.html"),
+    [?assertMatch({_, _}, binary:match(Page, Linked))
+     || {Page, Linked}
+            <- [{Gc, <<"<a href=\"/man/stdlib/list.html#List.size\">">>},
+                {Gc, <<"<a href=\"/projects/ernest-epx/epx.html#Epx.create\">">>},
+                {Gc, <<"<a href=\"/projects/ernest-epx/epx.html#Epx.Pixmap\">">>},
+                {Epx, <<"<a href=\"/projects/ernest-epx/epx/gc.html#Epx.Gc.create\">"
+                        "<code>Epx.Gc.create</code></a>">>},
+                {Epx, <<"(<a href=\"/report/language.html#5.4\">report §5.4</a>)"/utf8>>},
+                {Epx, <<"Its design §2 names"/utf8>>}]].
+
+%% docs/design/site.md *Links*: a qualified name a project declares is
+%% text on Ernest's own pages, which link to the library's declarations
+%% alone, since the report names a project's module only as an example.
+unprojected() ->
+    {Status, Output} =
+        varied("build/site/unprojected",
+               [{"guide/faq.md", appending("\nA project's function, `Epx.create`.\n")}]),
+    ?assertEqual({0, <<>>}, {Status, Output}),
+    ?assertMatch({_, _}, binary:match(read("build/site/unprojected-out", "faq/index.html"),
+                                      <<"function, <code>Epx.create</code>.">>)).
+
+%% docs/design/site.md *Links*: a qualified name two projects declare is
+%% refused, naming it and the two projects, since a link leads to one
+%% declaration.
+declared_twice() ->
+    Entry = <<"        },\n        {\n            \"name\": \"ernest_httpd\",\n"
+              "            \"version\": \"0.5.0\",\n            \"url\": \"https://github.com/"
+              "joagre/ernest-httpd/releases/download/v0.5.0/ernest_httpd-0.5.0.tar.gz\"\n"
+              "        }\n    ]">>,
+    Named = fun(Bytes) -> binary:replace(Bytes, <<"        }\n    ]">>, Entry) end,
+    Page = <<"# Ernest module ErnestHttpd\n\nThe fixture's second project.\n\n"
+             "## Epx.create\n\n```ernest\nEpx.create(width : Int) : Int\n```\n\nTwice.\n">>,
+    {Status, Output} =
+        varied("build/site/twice", [{"site/package.conf", Named}],
+               [{"build/projects/ernest-httpd/_index.md",
+                 <<"# Modules\n\n- [ErnestHttpd](ernest_httpd.md)\n">>},
+                {"build/projects/ernest-httpd/ernest_httpd.md", Page}]),
+    ?assertEqual(1, Status),
+    ?assertMatch({_, _}, binary:match(Output, <<"Epx.create is declared by ernest-epx and by "
+                                                "ernest-httpd">>)).
+
+%% docs/design/site.md *Links*: a link with no scheme on a project's page,
+%% which the site cannot tell what it is relative to, is refused, naming
+%% the page and the link.
+project_link() ->
+    Linked = fun(Bytes) ->
+                     binary:replace(Bytes, <<"A pixmap of the size.">>,
+                                    <<"A pixmap of the size, as [the guide](../docs/guide.md) "
+                                      "says.">>)
+             end,
+    {Status, Output} =
+        varied("build/site/project-link", [{"build/projects/ernest-epx/epx.md", Linked}]),
+    ?assertEqual(1, Status),
+    ?assertMatch({_, _}, binary:match(Output, <<"/projects/ernest-epx/epx.html links to "
+                                                "../docs/guide.md: a link on a project's page">>)).
+
+%% docs/design/site.md *The generation* and *The other pages*: an entry of
+%% site/package.conf whose url is no release's archive on GitHub, or whose
+%% repository site/projects.md does not link, is refused, naming the entry.
+unlisted() ->
+    Url = <<"https://github.com/joagre/ernest-epx/releases/download/v0.5.0/epx-0.5.0.tar.gz">>,
+    [begin
+         Named = fun(Bytes) -> binary:replace(Bytes, Url, Other) end,
+         {Status, Output} = varied("build/site/unlisted", [{"site/package.conf", Named}]),
+         ?assertEqual(1, Status),
+         ?assertMatch({_, _}, binary:match(Output, Said))
+     end || {Other, Said}
+                <- [{<<"https://example.org/epx-0.5.0.tar.gz">>,
+                     <<"site/package.conf: the entry for epx names "
+                       "https://example.org/epx-0.5.0.tar.gz, and the site reads">>},
+                    {<<"https://github.com/joagre/ernest-epx2/releases/download/v0.5.0/"
+                       "epx-0.5.0.tar.gz">>,
+                     <<"the entry for epx names the repository ernest-epx2, which "
+                       "site/projects.md does not link">>}]].
 
 %% docs/design/site.md *Links*: a citation of the log, the
 %% log's *Title*, links to its entry in the log on GitHub at the tag, by the
@@ -466,7 +563,8 @@ dangling() ->
 %% export holds none of; every page written and every link of the site
 %% resolved. It does not cover `make site`'s build of the toolchain in the
 %% export, nor its `make doc`, nor a document of the working tree that HEAD
-%% does not hold yet.
+%% does not hold yet, nor the projects' pages, which `make site` writes from
+%% archives it downloads: the manifest names no release (unreleased/1).
 head() ->
     Source = "build/site/head",
     _ = file:del_dir_r("build/site/head-out"),
@@ -477,9 +575,17 @@ head() ->
     Tracked = string:lexemes(ern_integration_tests:succeed("git -C .. ls-files site"), "\n"),
     [copied(filename:join("..", File), filename:join(Source, File))
      || File <- Tracked ++ built_pages()],
+    unreleased(Source),
     ern_integration_tests:succeed(generate(Source, "build/site/head-out", head_commit())),
     ?assert(length([File || File <- files("build/site/head-out"),
                             filename:extension(File) =:= ".html"]) > 80).
+
+%% The site's manifest under Source written again to name no release, since
+%% the projects' pages a release gives are written by `make site` alone,
+%% from the archives it downloads (docs/design/site.md *The generation*).
+unreleased(Source) ->
+    ok = file:write_file(filename:join(Source, "site/package.conf"),
+                         <<"{\"ernest\": \"0.14.0\", \"packages\": []}\n">>).
 
 %% The library's pages as the checkout's `make doc` wrote them, by their
 %% paths in the repository, which an export holds none of.
@@ -538,6 +644,36 @@ is_icon(Name) ->
         _ ->
             false
     end.
+
+%% docs/design/site.md *The generation*: site/package.conf names each
+%% project's release by its archive, a release's asset on GitHub under a
+%% repository site/projects.md links, its file the entry's name and version,
+%% `<name>-<version>.tar.gz`, and its digest 64 lowercase hexadecimal
+%% digits; no project has two entries.
+manifest_test() ->
+    #{<<"packages">> := Entries} = json:decode(read("../site", "package.conf")),
+    Listed = read("../site", "projects.md"),
+    Linked = [Repository
+              || [Repository] <- matches(Listed, "\\]\\(https://github\\.com/joagre/([^/)]+)\\)")],
+    Form = "^https://github\\.com/joagre/([^/]+)/releases/download/([^/]+)/([^/]+)$",
+    Read = [{Name, Version, re:run(Url, Form, [{capture, all_but_first, binary}]), Sha256}
+            || #{<<"name">> := Name, <<"version">> := Version, <<"url">> := Url,
+                 <<"sha256">> := Sha256} <- Entries],
+    ?assertEqual(length(Entries), length(Read)),
+    ?assert(length(Read) >= 1),
+    Projects = [Project || {_, _, {match, [Project, _, _]}, _} <- Read],
+    ?assertEqual([], [Name || {Name, Version, Found, Sha256} <- Read,
+                              not is_release(Name, Version, Found, Linked)
+                                  orelse re:run(Sha256, "^[0-9a-f]{64}$") =:= nomatch]),
+    ?assertEqual(lists:usort(Projects), lists:sort(Projects)).
+
+%% Whether an entry's url, as read, is a release's asset under a repository
+%% the projects' list links, its file the entry's archive.
+is_release(Name, Version, {match, [Project, _, File]}, Linked) ->
+    lists:member(Project, Linked)
+        andalso File =:= <<Name/binary, "-", Version/binary, ".tar.gz">>;
+is_release(_, _, nomatch, _) ->
+    false.
 
 %% docs/design/site.md *The deployment*: what two files of this repository
 %% must agree on, which no step of a deploy would catch before a visitor
@@ -697,7 +833,7 @@ fixture_site(Base) ->
     Out = filename:join(Base, "out"),
     [copied(filename:join(?TREE, File), filename:join(Source, File)) || File <- files(?TREE)],
     Tracked = string:lexemes(ern_integration_tests:succeed("git -C .. ls-files site"), "\n"),
-    Own = [<<"site/unrunnable.md">>, <<"site/projects.md">>],
+    Own = [<<"site/unrunnable.md">>, <<"site/projects.md">>, <<"site/package.conf">>],
     [copied(filename:join("..", File), filename:join(Source, File))
      || File <- Tracked, not lists:member(File, Own)],
     [copied("../assets/" ++ Logo, Source ++ "/assets/" ++ Logo) || Logo <- ?LOGOS],
@@ -708,7 +844,8 @@ fixture_site(Base) ->
 %% the working tree holds them and the library's pages as the checkout's
 %% `make doc` wrote them, its pages' dates read at HEAD, so that the browser's
 %% test measures the pages as they ship (ern_browser_tests): the pages'
-%% directory. A tracked file the working tree has deleted is left out.
+%% directory. A tracked file the working tree has deleted is left out, and
+%% the manifest names no release (unreleased/1).
 -spec repository_site(file:filename()) -> file:filename().
 repository_site(Base) ->
     Source = filename:join(Base, "source"),
@@ -716,6 +853,7 @@ repository_site(Base) ->
     Tracked = string:lexemes(ern_integration_tests:succeed("git -C .. ls-files"), "\n"),
     [copied(filename:join("..", File), filename:join(Source, File))
      || File <- Tracked ++ built_pages(), filelib:is_regular(filename:join("..", File))],
+    unreleased(Source),
     ern_integration_tests:succeed(generate(Source, Out, head_commit())),
     Out.
 

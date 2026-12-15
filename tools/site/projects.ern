@@ -1,0 +1,106 @@
+//
+// The projects' pages: for each release site/package.conf names
+// (`Site.Manifest`), each module's page `ern doc` wrote under
+// build/projects/<project>/, which `make site` writes from the release's
+// archive, at its path under /projects/<project>/, and the project's
+// contents page, as docs/design/site.md's *The root* says. A module's page
+// is written as a library's is (`Site.Library`), on its project's shelf:
+// its book is its project, and its footer names its source in the
+// project's repository at the release's tag. A qualified name on a
+// project's page links to the library's declarations and every project's,
+// and one two projects declare is refused (site.md *Links*).
+//
+
+/// The projects as the build holds them: each release with its modules,
+/// read from their pages, and every project's declarations by their
+/// qualified names.
+export abstract type Projects =
+    Projects(shown : List(Shown), declarations : Map(String, Links.Declaration))
+
+// A project's release and its modules.
+type Shown = Shown(release : Manifest.Release, modules : List(Library.Module))
+
+/// The projects of the releases read from the build under the root, each
+/// from the index `ern doc` wrote of its modules,
+/// build/projects/<project>/_index.md, and the pages it lists; or why they
+/// cannot be: a release of a project whose repository none of `linked`
+/// is, the repositories site/projects.md links, and a qualified name two
+/// projects declare, among the reasons.
+export fn read(root : Path,
+               releases : List(Manifest.Release),
+               linked : List(String)) : Either(String, Projects) = {
+    let shown <- List.tryMap(releases, fn(release) = {
+        let manifest = Manifest.manifestPath;
+        let _ <- if List.contains(linked, Manifest.repository(release)) then
+            Right(Unit)
+        else
+            Left("\{manifest}: the entry for \{release.name} names the repository "
+                     <> "\{release.project}, which site/projects.md does not link");
+        let index = "build/projects/\{release.project}/_index.md";
+        Either.map(Library.modulesRead(root, index), fn(modules) = Shown(=release, =modules))
+    });
+    let declarations <- declaredOnce(shown);
+    Right(Projects(=shown, =declarations))
+}
+
+// Every project's declarations by their qualified names, or the first name
+// two projects declare, which no link could lead to both of.
+fn declaredOnce(shown : List(Shown)) : Either(String, Map(String, Links.Declaration)) = {
+    let named = List.flatMap(shown, fn(each) = {
+        let project = each.release.project;
+        List.map(List.flatMap(each.modules, Library.moduleDeclarations),
+                 fn(#(name, found)) = #(name, project, found))
+    });
+    let byName <-
+        List.tryFold(named, Map.empty, fn(acc, #(name, project, found)) = match Map.get(acc, name) {
+            Some(#(other, _)) when other != project ->
+                Left("\{name} is declared by \{other} and by \{project}, and a qualified name "
+                         <> "links to one declaration")
+          | _ ->
+                Right(Map.put(acc, name, #(project, found)))
+        });
+    Right(Map.map(byName, fn(_, #(_, found)) = found))
+}
+
+/// Every project's pages, each module's page and the project's contents
+/// page, a qualified name on them linked to the library's declarations and
+/// every project's.
+export fn written(run : Run.Run, projects : Projects) : Either(String, Unit) = {
+    let linking = Run.Run(..run, declarations = Map.merge(run.declarations, projects.declarations));
+    List.tryForEach(projects.shown, fn(each) = projectWritten(linking, each))
+}
+
+// A project's pages: each module's page, and its contents page, its heading
+// the project's name, a line under it naming the release the pages are
+// written from, linked to the release on GitHub, and its modules a line
+// each, as a library's contents page lists them. Like a library's, it is
+// described by its heading and names no source.
+fn projectWritten(run : Run.Run, shown : Shown) : Either(String, Unit) = {
+    let release = shown.release;
+    let contents = "/projects/\{release.project}/";
+    let shelf =
+        Library.Shelf(book = release.project,
+                      =contents,
+                      titled = release.project,
+                      room = None,
+                      release = Some(release));
+    let rows <- List.tryMap(shown.modules, fn(module) = Library.moduleWritten(run, shelf, module));
+    let list <- Library.moduleList(run, rows);
+    let repository = Manifest.repository(release);
+    let tagged = "\{repository}/releases/tag/\{release.tag}";
+    let named = [Markdown.Text("\{release.project} \{release.version}")];
+    let line <-
+        Run.filled(run,
+                   "fragments/version.html",
+                   [#("version_html",
+                      Run.inlined([Markdown.Text("For "),
+                                   Markdown.Link(text = named, url = tagged),
+                                   Markdown.Text(".")]))]);
+    Library.contentsWritten(run,
+                            shelf.room,
+                            contents,
+                            [Markdown.Text(release.project)],
+                            release.project,
+                            line,
+                            list)
+}

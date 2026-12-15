@@ -36,6 +36,7 @@ What changed:
 ### The guides
 
 - The socket server's line reader searching only the piece just read, where it searched every byte it held at each piece: a line of 1 MB sent in pieces of 1 KB takes 36 ms, where it took 12.6 s; `examples/shout.ern` reads its lines the same way: the guide's §8.8.
+- The manual pages of ernest-epx, ernest-http, ernest-httpd and ernest-matrix on the site, each project's under `/projects/<project>/`, written from the release `site/package.conf` names, and linked as Manual pages from its line of Projects: §11.4, `site/`.
 
 ## 0.14.1, 2026-12-14
 

@@ -333,7 +333,7 @@ fn citingPlaces(path : String, text : String) : List(#(String, String)) =
 // outside the language guide; an appendix, `Appendix E`, or one of its
 // sections, `Appendix E.17`; and `E.17`.
 fn citedOn(path : String, prose : String) : List(String) =
-    List.unique(List.filterMap(Citations.pieces(prose, Citations.bareOf(path)),
+    List.unique(List.filterMap(Citations.pieces(prose, Some(Citations.bareOf(path))),
                                fn(piece) = match piece {
                                    Citations.Citation(document = Citations.Report, =section) ->
                                        Some(reportKey(section))

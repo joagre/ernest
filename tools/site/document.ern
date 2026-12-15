@@ -11,8 +11,9 @@
 //
 // Projects, site/projects.md, at /projects/, is such a document whose list
 // is the projects', each line through a fragment of its own: the project's
-// icon, its name linked to its repository, and its purpose (site.md *The
-// other pages*).
+// icon, its name linked to its repository, and its purpose, followed by a
+// link to the project's manual pages where site/package.conf names its
+// release (site.md *The other pages*).
 //
 
 // A document of one page: its source, the header's room it stands in,
@@ -94,7 +95,7 @@ fn documentWritten(run : Run.Run, document : Document) : Either(String, Unit) = 
                                =description,
                                room = document.room,
                                =main,
-                               source = Some(source)))
+                               source = Some(Run.Own(source))))
 }
 
 // The heading the page shows, its level, and the blocks under it: the
@@ -148,12 +149,24 @@ fn entries(level : Int, own : List(CodeBlock.Placed)) : List(Run.Entry) =
 // purpose, one sentence.
 type Project = Project(name : String, repository : String, purpose : List(Markdown.Inline))
 
-/// The page of the projects, site/projects.md: its title, its opening, and
-/// its list, a project a line.
-export fn projectsWritten(run : Run.Run) : Either(String, Unit) = {
-    let source = "site/projects.md";
-    let address <- Either.fromOption(Links.address(source), "\{source} has no page of the site");
-    let document <- Run.documentOf(run.root, source);
+// site/projects.md as the page reads it: its title, the blocks after it,
+// its opening before its list, and the projects its list names.
+type Listed =
+    Listed(heading : List(Markdown.Inline),
+           rest : List(Markdown.Block),
+           opening : List(Markdown.Block),
+           projects : List(Project))
+
+// The projects' list's path from the repository's root.
+let projectsSource : String = "site/projects.md"
+
+/// The repositories site/projects.md links, a project's line each.
+export fn repositories(root : Path) : Either(String, List(String)) =
+    Either.map(listedOf(root), fn(read) = List.map(read.projects, fn(project) = project.repository))
+
+fn listedOf(root : Path) : Either(String, Listed) = {
+    let source = projectsSource;
+    let document <- Run.documentOf(root, source);
     let #(heading, rest) <- Run.titleOf(source, document);
     let #(opening, listed) = List.splitWhile(rest, fn(block) = match block {
         Markdown.Items() -> false
@@ -163,17 +176,39 @@ export fn projectsWritten(run : Run.Run) : Either(String, Unit) = {
         [Markdown.Items(=items)] -> Right(items)
       | _ -> Left("\{source} ends with its list of projects, and holds no other")
     };
-    let found <- List.tryMap(items, fn(item) = projectOf(source, item));
-    let page <- Run.linkPage(run, source, address, CodeBlock.copied(rest));
-    let linked <- Run.linkedAll(run, CodeBlock.copied(opening), page);
-    let lines <- List.tryMap(found, fn(project) = {
+    let projects <- List.tryMap(items, fn(item) = projectOf(source, item));
+    Right(Listed(=heading, =rest, =opening, =projects))
+}
+
+/// The page of the projects, site/projects.md: its title, its opening, and
+/// its list, a project a line, each project of a release site/package.conf
+/// names with a link to its manual pages.
+export fn projectsWritten(run : Run.Run,
+                          releases : List(Manifest.Release)) : Either(String, Unit) = {
+    let source = projectsSource;
+    let address <- Either.fromOption(Links.address(source), "\{source} has no page of the site");
+    let read <- listedOf(run.root);
+    let page <- Run.linkPage(run, source, address, CodeBlock.copied(read.rest));
+    let linked <- Run.linkedAll(run, CodeBlock.copied(read.opening), page);
+    let lines <- List.tryMap(read.projects, fn(project) = {
         let purpose <- Links.inlinesLinked(project.purpose, page);
+        let pages <-
+            match List.find(releases,
+                            fn(release) = Manifest.repository(release) == project.repository) {
+                Some(release) ->
+                    Run.filled(run,
+                               "fragments/project-pages.html",
+                               [#("href", Template.Plain("/projects/\{release.project}/"))])
+              | None ->
+                    Right([])
+            };
         Run.filled(run,
                    "fragments/project.html",
                    [#("icon", Template.Plain("/assets/img/projects/\{project.name}.png")),
                     #("href", Template.Plain(project.repository)),
                     #("name", Template.Plain(project.name)),
-                    #("purpose_html", Run.inlined(purpose))])
+                    #("purpose_html", Run.inlined(purpose)),
+                    #("pages_html", Template.Markup(pages))])
     });
     let list <- Run.filled(run, "fragments/project-list.html", [#("rows_html", Run.markup(lines))]);
     let main <-
@@ -182,17 +217,17 @@ export fn projectsWritten(run : Run.Run) : Either(String, Unit) = {
                    [#("layout", Run.layout([])),
                     #("contents_html", Template.Markup([])),
                     #("book_html", Template.Markup([])),
-                    #("heading_html", Run.headingHtml(heading, None)),
+                    #("heading_html", Run.headingHtml(read.heading, None)),
                     #("body_html", Template.Markup(Html.body(linked, 0) <> list)),
                     #("page_nav_html", Template.Markup([]))]);
-    let description <- Run.described(source, opening);
+    let description <- Run.described(source, read.opening);
     Run.pageWritten(run,
                     Run.Output(=address,
-                               title = Run.titled(Markdown.text(heading)),
+                               title = Run.titled(Markdown.text(read.heading)),
                                =description,
                                room = None,
                                =main,
-                               source = Some(source)))
+                               source = Some(Run.Own(source))))
 }
 
 // A project's line, its name linked to its repository, `: `, and its

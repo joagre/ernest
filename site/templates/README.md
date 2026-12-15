@@ -7,8 +7,8 @@ The token files the generator, [`tools/site.ern`](../../tools/site.ern), fills. 
 | File | What it is | Its tokens |
 |---|---|---|
 | `base.html` | every page's head, header and footer, the page's own part in `main` | `title`, `description`, `stylesheet`, `script`, `icons`, `navigation_html`, `main_html`, `source_html`, `version`, `tag`, `origin` |
-| `page.html` | a chapter of the tour or the guide, a file of the report, a module's page, Why, the questions, the deployment guide, Install, Releases, Projects and the 404 page | `layout`, `contents_html`, `book_html`, `heading_html`, `body_html`, `page_nav_html` |
-| `toc.html` | a contents page: the tour's, the guide's, the report's and the library's | `heading_html`, `opening_html`, `entries_html` |
+| `page.html` | a chapter of the tour or the guide, a file of the report, a module's page, the library's or a project's, Why, the questions, the deployment guide, Install, Releases, Projects and the 404 page | `layout`, `contents_html`, `book_html`, `heading_html`, `body_html`, `page_nav_html` |
+| `toc.html` | a contents page: the tour's, the guide's, the report's, the library's and a project's | `heading_html`, `opening_html`, `entries_html` |
 | `home.html` | the homepage, its text the site's own | `claims_html`, `counter_html`, `session_html`, `icons` |
 | `shell.html` | the shell's page, its numbers the running server's, which the script writes | none |
 
@@ -20,6 +20,7 @@ A list's item takes its look from a fragment under `fragments/`, one file an ite
 |---|---|---|
 | `navigation.html`, `navigation-current.html` | a header's link, and the link to the room the page is in, marked current | `href`, `name` |
 | `source.html` | the footer's part that names the page's source; a contents page and the 404 page take none | `tag`, `path`, `date` |
+| `project-source.html` | the footer's part that names the source of a project's module's page, in the project's repository at its release's tag, with no date | `project`, `tag`, `path` |
 | `claim.html` | a homepage's claim, from Why | `anchor`, `name`, `sentence_html` |
 | `book.html` | the book's title above a chapter's heading, linking to its contents | `href`, `book` |
 | `contents.html` | a page's sidebar, its headings two levels deep | `summary`, `entries_html` |
@@ -37,10 +38,11 @@ A list's item takes its look from a fragment under `fragments/`, one file an ite
 | `module-list.html` | a list of modules, a group's or a library's | `rows_html` |
 | `module.html` | a module of a list, with the purpose its page opens with | `href`, `name`, `purpose_html` |
 | `toolchain.html` | the library's line naming the toolchain's section | `line_html` |
-| `version.html` | a report file's version line, or a module's `since` line, above its text | `version_html` |
+| `version.html` | a report file's version line, a module's `since` line, or the line under a project's heading naming its release, above its text | `version_html` |
 | `margin-line.html` | the guide's sections that cite a report section, under its heading | `links_html` |
 | `project-list.html` | Projects' list of projects | `rows_html` |
-| `project.html` | a project of the list: its icon, its name, in the text's face since it names a repository and no module, linked to its repository, and its purpose | `icon`, `href`, `name`, `purpose_html` |
+| `project.html` | a project of the list: its icon, its name, in the text's face since it names a repository and no module, linked to its repository, and its purpose, followed by the link to its manual pages where it has them | `icon`, `href`, `name`, `purpose_html`, `pages_html` |
+| `project-pages.html` | the link "Manual pages" to a project's contents page, after its purpose, on the line of a project whose release `site/package.conf` names | `href` |
 
 A test, `test/ern_site_tests.erl`, holds each file here to the tokens its row lists, and the generator refuses to fill a template given a token it does not hold or not given one it does.
 

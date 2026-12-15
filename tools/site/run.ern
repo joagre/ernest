@@ -34,15 +34,20 @@ export type Assets = Assets(stylesheet : String, script : String, icons : String
 
 /// A page as it is written: its address, `/guide/1.html` or `/why/`, its
 /// title and its description, the header's room it stands in, where it
-/// stands in one, its own part, and the path of the source its footer
-/// names, where it names one.
+/// stands in one, its own part, and the source its footer names, where it
+/// names one.
 export type Output =
     Output(address : String,
            title : String,
            description : String,
            room : Option(String),
            main : List(Template.Line),
-           source : Option(String))
+           source : Option(Source))
+
+/// The source a page's footer names: a file of this repository, by its
+/// path, or a file of a project's release, by its project's repository on
+/// GitHub, the release's tag and the file's path in the project.
+export type Source = Own(String) | Released(project : String, tag : String, path : String)
 
 /// A heading of a page's sidebar: its anchor, its level, and its text.
 export type Entry = Entry(anchor : String, level : Int, text : List(Markdown.Inline))
@@ -63,12 +68,14 @@ export let siteOrigin : String = "https://ernest-lang.org"
 
 /// The page written at its address under the site's directory, a
 /// directory's at its `index.html`: its head, the header with its room
-/// marked, its own part, and the footer naming its source with the source's
-/// last commit date at the tag, where it has a source.
+/// marked, its own part, and the footer naming its source, where it has
+/// one: a file of this repository with its last commit date at the tag,
+/// and a project's file at its release's tag with none, since the export
+/// holds no history of the project.
 export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
     let navigation <- navigationHtml(run, output.room);
     let source <- match output.source {
-        Some(path) -> {
+        Some(Own(path)) -> {
             let date <- committed(run.tag, path);
             filled(run,
                    "fragments/source.html",
@@ -76,6 +83,12 @@ export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
                     #("path", Template.Plain(path)),
                     #("date", Template.Plain(date))])
         }
+      | Some(Released(=project, =tag, =path)) ->
+            filled(run,
+                   "fragments/project-source.html",
+                   [#("project", Template.Plain(project)),
+                    #("tag", Template.Plain(tag)),
+                    #("path", Template.Plain(path))])
       | None ->
             Right([])
     };

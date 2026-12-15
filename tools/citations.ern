@@ -5,9 +5,9 @@
 // (test/ern_docs_tests.erl) alike: `§x.y`, alone or after the report, the
 // guide or the deployment guide; an appendix, `Appendix E`, or one of its
 // sections, `Appendix E.17`; and `E.n`. A bare `§` names a section of the
-// document its reader gives, but in a list after a document's name, each
-// `§` joined to the one before by `, ` or ` and `, where it is that
-// document's to the list's end. It keys a report section by the number
+// document its reader gives, or of none, where it is text, but in a list
+// after a document's name, each `§` joined to the one before by `, ` or
+// ` and `, where it is that document's to the list's end. It keys a report section by the number
 // its heading's title begins with, and shows the key as the documents'
 // listings and the comments' cite it (tools/words.ern).
 //
@@ -24,7 +24,8 @@ export type Document = Report | Guide | Deployment
 export fn main() : Unit =
     List.forEach(Os.arguments,
                  fn(path) =
-                     List.forEach(pieces(Repository.contents("citations", path), bareOf(path)),
+                     List.forEach(pieces(Repository.contents("citations", path),
+                                         Some(bareOf(path))),
                                   fn(piece) = match piece {
                                       Citation(=document, =section) ->
                                           Io.println(String.join([path,
@@ -57,8 +58,8 @@ export fn bareOf(path : String) : Document =
     if path == "guide/language.md" then Guide else Report
 
 /// The text's pieces, a bare `§` the section of the document `bare` where
-/// no list after a document's name holds it.
-export fn pieces(text : String, bare : Document) : List(Piece) =
+/// no list after a document's name holds it, and text where `bare` is none.
+export fn pieces(text : String, bare : Option(Document)) : List(Piece) =
     // Report Appendix G.13: the parts and `findAll`'s matches stand in
     // turn only where no match is empty, and `citation` matches no empty
     // text, so they stand in turn here, a part first and a part last.
@@ -88,7 +89,7 @@ let citation : Regex.Pattern =
 fn read(before : String,
         matches : List(#(Regex.Match, String)),
         listed : Option(Document),
-        bare : Document) : List(Piece) = {
+        bare : Option(Document)) : List(Piece) = {
     let text = if before == "" then [] else [Text(before)];
     match matches {
         [] ->
@@ -103,19 +104,22 @@ fn read(before : String,
 // The citation a match is, its label the text matched, and the document a
 // list after it continues: a `§`'s is the one its words name, the one of
 // the list it continues, the `§` before it joined to it by `, ` or ` and `,
-// or else `bare`.
+// or else `bare`, and a bare `§` is text where `bare` is none.
 fn cited(found : Regex.Match,
          before : String,
          listed : Option(Document),
-         bare : Document) : #(Piece, Option(Document)) =
+         bare : Option(Document)) : #(Piece, Option(Document)) =
     match found.groups {
         [named, Some(section), _] -> {
             let document = match named {
-                Some(word) -> documentNamed(word)
-              | None when List.contains([", ", " and "], before) -> Option.withDefault(listed, bare)
+                Some(word) -> Some(documentNamed(word))
+              | None when List.contains([", ", " and "], before) && listed != None -> listed
               | None -> bare
             };
-            #(Citation(label = found.text, =document, =section), Some(document))
+            match document {
+                Some(named) -> #(Citation(label = found.text, document = named, =section), document)
+              | None -> #(Text(found.text), None)
+            }
         }
       | [_, _, Some(section)] ->
             #(Citation(label = found.text, document = Report, =section), None)
@@ -165,7 +169,7 @@ export fn shownKey(key : String) : String =
 let readsLists =
     Test.Case(name = "reads a list after a document's name",
               run = fn() =
-                  Test.equal(pieces("report §4.6, §8.5 and §9, then §2", Guide),
+                  Test.equal(pieces("report §4.6, §8.5 and §9, then §2", Some(Guide)),
                              [Citation(label = "report §4.6", document = Report, section = "4.6"),
                               Text(", "),
                               Citation(label = "§8.5", document = Report, section = "8.5"),
@@ -182,7 +186,7 @@ let readsDocumentNames =
               run = fn() =
                   Test.equal(pieces("the deployment guide's §6, the Guide, §2, report§1 and the "
                                         <> "report's Appendix C",
-                                    Guide),
+                                    Some(Guide)),
                              [Text("the "),
                               Citation(label = "deployment guide's §6",
                                        document = Deployment,
@@ -203,7 +207,7 @@ let readsBoundaries =
     Test.Case(name = "reads E.n and an appendix between word boundaries",
               run = fn() =
                   Test.equal(pieces("xE.5, E.6x, éE.7, Appendix Ex, Appendix E. and Appendix E.17x",
-                                    Report),
+                                    Some(Report)),
                              [Text("xE.5, E.6x, é"),
                               Citation(label = "E.7", document = Report, section = "E.7"),
                               Text(", Appendix Ex, "),
@@ -213,6 +217,19 @@ let readsBoundaries =
                                        document = Report,
                                        section = "E.17"),
                               Text("x")]))
+
+/// A bare `§` is text where the reader gives no document, and one in a list
+/// after a document's name is that document's still.
+let readsBareAsText =
+    Test.Case(name = "reads a bare section as text where no document is given",
+              run = fn() =
+                  Test.equal(pieces("design §10, report §4.6 and §8.5", None),
+                             [Text("design "),
+                              Text("§10"),
+                              Text(", "),
+                              Citation(label = "report §4.6", document = Report, section = "4.6"),
+                              Text(" and "),
+                              Citation(label = "§8.5", document = Report, section = "8.5")]))
 
 /// A report section's heading gives its key, and a heading that numbers
 /// nothing gives none.

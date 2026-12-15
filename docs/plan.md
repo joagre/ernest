@@ -110,13 +110,8 @@ of Ernest's own that the plan had counted as the host's.
 - **315. A text shown in memory linear in it**, built (the log's *A Text Shown Is Ernest's Own
   Cost, Built*).
 
-- **312. The projects' pages on the site**: no page of ernest-lang.org holds the manual
-  pages of ernest-epx, ernest-http, ernest-httpd or ernest-matrix, which their doc comments
-  write. `site/` names each one's release archive by its digest, `make site` unpacks them
-  with `ern unpack` and writes their pages with `ern doc` under `/projects/<name>/`, and the
-  generator writes a link, Manual pages, on the line of Projects of each project whose
-  archive `site/` names. `/man/` holds only what Ernest's archive installs (the log's *The
-  Packages' Pages on the Site* and *The Projects' Pages Under Projects*).
+- **312. The projects' pages on the site**, built (the log's *The Projects' Pages Under
+  Projects, Built*).
 
 ---
 
@@ -130,7 +125,9 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
 - **276. `Json.errorText`**, built and held: a `Json.Error` in words, as `Io.errorText` gives
   an `Io.Error`, ernest-http's issue carried as Ernest's 77. It adds to `Json`'s listing, which
   a patch may not, so its diff, kept in `~/claude/item276.patch`, is committed once 0.14.2 is
-  tagged (the log's *A Patch Release, 0.14.1, Planned*).
+  tagged (the log's *A Patch Release, 0.14.1, Planned*). Its commit also has
+  `Site.Manifest` word a `site/package.conf` that is not JSON with it, where it shows the
+  `Json.Error` by `Io.show`.
 
 - **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Epx · ernest-epx</title>
+    <meta name="description" content="Pixmaps, the fixture's module of a project, whose page the site shows under its project (report §5.4).">
+    <meta property="og:title" content="Epx · ernest-epx">
+    <meta property="og:description" content="Pixmaps, the fixture's module of a project, whose page the site shows under its project (report §5.4).">
+    <meta property="og:image" content="https://ernest-lang.org/assets/ernest-social-light.png">
+    <link rel="icon" href="/assets/ernest-avatar-64.png">
+    <link rel="stylesheet" href="/assets/css/site.abe03ea7.css">
+    <script src="/assets/js/site.9bed5f18.js" data-icons="/assets/img/icons.bcccdde0.svg" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+        <div class="wrap header-inner">
+            <a class="brand" href="/"><img src="/assets/ernest-mark.svg" alt="" width="24" height="30">Ernest</a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a href="/why/">Why</a>
+                <a href="/tour/">Tour</a>
+                <a href="/guide/">Guide</a>
+                <a href="/report/">Report</a>
+                <a href="/man/">Library</a>
+                <a href="/shell/">Shell</a>
+                <a href="/install/">Install</a>
+                <a href="https://github.com/joagre/ernest">Source <svg class="icon" aria-hidden="true"><use href="/assets/img/icons.bcccdde0.svg#external-link"></use></svg></a>
+            </nav>
+            <details class="site-menu">
+                <summary>Menu <svg class="icon" aria-hidden="true"><use href="/assets/img/icons.bcccdde0.svg#chevron-down"></use></svg></summary>
+                <nav aria-label="Main navigation">
+                    <a href="/why/">Why</a>
+                    <a href="/tour/">Tour</a>
+                    <a href="/guide/">Guide</a>
+                    <a href="/report/">Report</a>
+                    <a href="/man/">Library</a>
+                    <a href="/shell/">Shell</a>
+                    <a href="/install/">Install</a>
+                    <a href="https://github.com/joagre/ernest">Source</a>
+                </nav>
+            </details>
+        </div>
+    </header>
+
+    <main id="main" class="wrap">
+        <div class="doc-layout">
+            <nav class="contents" aria-label="On this page">
+                <details open>
+                    <summary>Epx</summary>
+                    <ol class="declarations">
+                        <li><a href="#Epx.Pixmap"><code>Pixmap</code></a></li>
+                        <li><a href="#Epx.create"><code>create</code></a></li>
+                    </ol>
+                </details>
+            </nav>
+            <article class="article">
+                <p class="eyebrow"><a href="/projects/ernest-epx/">ernest-epx</a></p>
+                <h1>Epx</h1>
+                <p class="meta">Since epx 0.1.0.</p>
+                <p>Pixmaps, the fixture's module of a project, whose page the site shows under its project (<a href="/report/language.html#5.4">report §5.4</a>). Its design §2 names a section of the project's own and stays text.</p>
+                <h2 id="Epx.Pixmap" class="declaration"><code>Epx.Pixmap</code><a class="anchor" href="#Epx.Pixmap" aria-label="Link to Epx.Pixmap">#</a></h2>
+                <pre class="code signature" data-tools="none"><code><span class="tok-keyword">abstract</span> <span class="tok-keyword">type</span> <span class="tok-type">Pixmap</span></code></pre>
+                <p>A rectangle of pixels, which <a href="/projects/ernest-epx/epx/gc.html#Epx.Gc.create"><code>Epx.Gc.create</code></a> draws with and whose rows <a href="/man/stdlib/list.html#List.size"><code>List.size</code></a> counts.</p>
+                <h2 id="Epx.create" class="declaration"><code>Epx.create</code><a class="anchor" href="#Epx.create" aria-label="Link to Epx.create">#</a></h2>
+                <pre class="code signature" data-tools="none"><code><span class="tok-type">Epx</span>.create(width : <span class="tok-type">Int</span>, height : <span class="tok-type">Int</span>) : <span class="tok-type">Pixmap</span></code></pre>
+                <p>A pixmap of the size.</p>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <p class="footer-rooms"><a href="/faq/">Questions</a> · <a href="/deployment/">Deployment</a> · <a href="/releases/">Releases</a> · <a href="/projects/">Projects</a></p>
+            <p class="footer-page">This page: <a href="https://github.com/joagre/ernest-epx/blob/v0.5.0/src/epx.ern">src/epx.ern</a> of ernest-epx v0.5.0 · Ernest 9.9.9 · <a href="https://github.com/joagre/ernest/blob/a09c566328efb4496d470782ce95ae96fea97a72/LICENSE">0BSD license</a> · <a href="https://github.com/joagre/ernest/issues">Report a defect</a> · Served by <a href="https://github.com/joagre/ernest-httpd">ernest-httpd</a>, written in Ernest</p>
+        </div>
+    </footer>
+</body>
+</html>

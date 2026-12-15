@@ -255,7 +255,7 @@ fn chapterWritten(run : Run.Run,
                                =description,
                                room = Some(book.room),
                                =main,
-                               source = Some(book.source)))
+                               source = Some(Run.Own(book.source))))
 }
 
 fn neighbor(book : Book, chapter : Chapter) : Run.Neighbor =

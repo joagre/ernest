@@ -1,0 +1,125 @@
+//
+// The projects' releases the site shows the manual pages of: site/package.conf,
+// a package manifest (report §11.9), names each release's archive by its
+// url and its digest, as docs/design/site.md's *The generation* says. Each
+// url is a release's asset on GitHub, whose path names the project's
+// repository, its release's tag and the archive's file, so that the
+// generator links a page to its source at the tag. `make site` downloads
+// each archive through `tools/downloads.ern`, which reads the manifest here
+// too, and the generator writes each project's pages (`Site.Projects`).
+//
+
+/// A release site/package.conf names: its entry's name and version, the
+/// url of its archive, the project, the name of its repository on GitHub,
+/// `ernest-epx`, and the release's tag there, `v0.5.0`.
+export type Release =
+    Release(name : String, version : String, url : String, project : String, tag : String)
+
+/// The manifest's path from the repository's root.
+export let manifestPath : String = "site/package.conf"
+
+// The part of a release's url before its repository's name.
+let releasesOrigin : String = "https://github.com/joagre/"
+
+/// The releases the manifest under the root names, in its order; or why it
+/// names none: a manifest that is not JSON, an entry without its name, its
+/// version or its url, a url not of a release's asset, and two entries of
+/// one project.
+export fn read(root : Path) : Either(String, List(Release)) = {
+    let bytes <-
+        Either.mapLeft(Fs.read(root <> Path(manifestPath), Repository.fileMs), fn(error) = {
+            let errorText = Io.errorText(error);
+            "cannot read \{manifestPath}: \{errorText}"
+        });
+    let text <- Either.fromOption(String.fromUtf8(bytes), "\{manifestPath} is not UTF-8");
+    let value <- Either.mapLeft(Json.parse(text), fn(error) = {
+        let shown = Io.show(error);
+        "\{manifestPath} is not JSON: \{shown}"
+    });
+    let entries <- match value {
+        Json.Object(fields) ->
+            match Map.get(fields, "packages") {
+                Some(Json.Array(entries)) -> Right(entries)
+              | _ -> Left("\{manifestPath} holds no list of packages")
+            }
+      | _ ->
+            Left("\{manifestPath} is no JSON object")
+    };
+    let releases <- List.tryMap(entries, releaseOf);
+    let projects = List.map(releases, fn(release) = release.project);
+    match List.find(List.unique(projects),
+                    fn(project) =
+                        List.size(List.filter(projects, fn(each) = each == project)) > 1) {
+        Some(project) -> Left("\{manifestPath}: two entries name the project \{project}")
+      | None -> Right(releases)
+    }
+}
+
+/// The file the release's archive is downloaded to under the manifest's
+/// `lib`, `epx-0.5.0.tar.gz`, where `ern unpack` reads it (report §11.9).
+export fn archive(release : Release) : String =
+    "\{release.name}-\{release.version}.tar.gz"
+
+/// The release's repository on GitHub, as a line of site/projects.md links
+/// it, `https://github.com/joagre/ernest-epx`.
+export fn repository(release : Release) : String =
+    releasesOrigin <> release.project
+
+// An entry of the manifest as a release.
+fn releaseOf(entry : Json.Value) : Either(String, Release) = {
+    let fields <- match entry {
+        Json.Object(fields) -> Right(fields)
+      | _ -> Left("\{manifestPath}: an entry is a JSON object")
+    };
+    let name <- textField(fields, "name", "an entry");
+    let version <- textField(fields, "version", "the entry for \{name}");
+    let url <- textField(fields, "url", "the entry for \{name}");
+    parsed(name, version, url)
+}
+
+fn textField(fields : Map(String, Json.Value),
+             field : String,
+             entry : String) : Either(String, String) =
+    match Map.get(fields, field) {
+        Some(Json.Text(text)) -> Right(text)
+      | _ -> Left("\{manifestPath}: \{entry} has no \{field}")
+    }
+
+/// The release an entry's url names, the url of a release's asset on
+/// GitHub, `https://github.com/joagre/<repository>/releases/download/<tag>/`
+/// and the entry's archive, `<name>-<version>.tar.gz`; or why it is none.
+export fn parsed(name : String, version : String, url : String) : Either(String, Release) = {
+    let file = archive(Release(=name, =version, =url, project = "", tag = ""));
+    let found =
+        match Option.map(String.stripPrefix(url, releasesOrigin),
+                         fn(rest) = String.split(rest, "/")) {
+            Some([project, "releases", "download", tag, named]) when project != ""
+                && tag != ""
+                && named == file -> Some(Release(=name, =version, =url, =project, =tag))
+          | _ -> None
+        };
+    Either.fromOption(found,
+                      "\{manifestPath}: the entry for \{name} names \{url}, and the site reads a "
+                          <> "release's archive at "
+                          <> "\{releasesOrigin}<repository>/releases/download/<tag>/\{file}")
+}
+
+//
+// Tests
+//
+
+/// A url names its release's repository and tag where it is a release's
+/// asset on GitHub whose file is the entry's archive, and no release
+/// otherwise.
+let readsUrls = Test.Case(name = "reads a release's repository and tag from its url", run = fn() = {
+    let asset = "https://github.com/joagre/ernest-epx/releases/download/v0.5.0/";
+    Test.equal(List.map(["\{asset}epx-0.5.0.tar.gz",
+                         "\{asset}epx-0.4.0.tar.gz",
+                         "https://example.org/epx-0.5.0.tar.gz",
+                         "https://github.com/joagre//releases/download/v1/epx-0.5.0.tar.gz"],
+                        fn(url) =
+                            Either.toOption(Either.map(parsed("epx", "0.5.0", url),
+                                                       fn(release) =
+                                                           #(release.project, release.tag)))),
+               [Some(#("ernest-epx", "v0.5.0")), None, None, None])
+})

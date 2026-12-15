@@ -1,0 +1,31 @@
+//
+// The archives `make site` downloads before `ern unpack`, which reads no
+// network (report §11.9): a line for each release site/package.conf names,
+// in its order, its archive's url, the file it is downloaded to under the
+// manifest's `lib`, its entry's name, which names its package there, and
+// its project, which names the directory of its pages under the build, as
+// docs/design/site.md's *The generation* says. A part holds no space, the
+// url being of the form `Site.Manifest` reads.
+//
+// `ern run downloads.erc root`: `root` holds the repository's files, the
+// tag's export that `make site` builds the site from.
+//
+
+export fn main() : Unit =
+    match Os.arguments {
+        [root] ->
+            match Site.Manifest.read(Path(root)) {
+                Right(releases) ->
+                    List.forEach(releases,
+                                 fn(release) =
+                                     Io.println(String.join([release.url,
+                                                             Site.Manifest.archive(release),
+                                                             release.name,
+                                                             release.project],
+                                                            " ")))
+              | Left(message) ->
+                    Repository.quit("downloads", message)
+            }
+      | _ ->
+            Repository.quit("downloads", "usage: downloads root")
+    }

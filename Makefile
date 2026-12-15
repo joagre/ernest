@@ -269,6 +269,18 @@ version:
 # tag's VERSION; a page's date is its source's last commit at the tag,
 # which the checkout's history gives. TAG may name any commit, HEAD among
 # them, whose links to GitHub then name the commit itself.
+#
+# Where the export holds site/package.conf, each project's release it
+# names is downloaded by curl before the generator runs, since ern unpack
+# reads no network (report §11.9), into the export's site/lib, where the
+# export's ern unpack unpacks it; in each package ern build compiles its
+# build anew, which ern doc reads as it stands, and ern doc writes its
+# pages into build/projects/<project>/. tools/downloads.ern writes a line
+# for each release: its url, its archive's file, its package's name and
+# its project. A tag whose site/ holds no package.conf is built without
+# the projects, whose pages its generator does not read.
+SITE_ERN = $(CURDIR)/build/site-source/bin/ern
+SITE_DOWNLOADS = build/site-source/build/downloads.txt
 site:
 	@test -n "$(TAG)" || { \
 	  echo "make site TAG=v0.x.y: TAG names the release the site is built from"; exit 2; }
@@ -280,6 +292,20 @@ site:
 	@rm -rf build/site-source && mkdir -p build/site-source
 	@git archive "$(TAG)" | tar -x -C build/site-source
 	@$(MAKE) -s -C build/site-source doc
+	@if [ -f build/site-source/site/package.conf ]; then \
+	  $(SITE_ERN) run build/site-source/build/tools/downloads.erc build/site-source \
+	    > $(SITE_DOWNLOADS) || exit 1; \
+	  mkdir -p build/site-source/site/lib || exit 1; \
+	  while read -r url file name project; do \
+	    curl -fsSL -o "build/site-source/site/lib/$$file" "$$url" || exit 1; \
+	  done < $(SITE_DOWNLOADS); \
+	  (cd build/site-source/site && $(SITE_ERN) unpack) || exit 1; \
+	  while read -r url file name project; do \
+	    (cd "build/site-source/site/lib/$$name" && $(SITE_ERN) build src && \
+	     $(SITE_ERN) doc src --doc-root "$(CURDIR)/build/site-source/build/projects/$$project") \
+	    || exit 1; \
+	  done < $(SITE_DOWNLOADS); \
+	fi
 	@rm -rf build/site
 	@named=$$(git rev-parse -q --verify "refs/tags/$(TAG)" >/dev/null && echo "$(TAG)" \
 	  || git rev-parse "$(TAG)^{commit}") && \
@@ -295,7 +321,7 @@ site:
 # reach the toolchain's lexer and the host's scanner through the tools' one
 # helper, tools/ern_lexemes.erl, compiled to the root of the build, where
 # `ern run` finds it on the load path (report §11.2).
-tools: lib-ansi lib-markdown lib-crypto lib-uri lib-regex build/tools/ern_lexemes.beam
+tools: lib-ansi lib-markdown lib-crypto lib-uri lib-regex lib-json build/tools/ern_lexemes.beam
 	@bin/ern build --verbose --build-root build/tools tools
 
 build/tools/ern_lexemes.beam: tools/ern_lexemes.erl

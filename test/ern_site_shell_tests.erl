@@ -31,7 +31,8 @@
 -export([write_unrunnable/0]).
 
 -define(LISTED, "../site/unrunnable.md").
--define(OUT, "build/site/bare-out").
+-define(BASE, "build/site/bare").
+-define(OUT, "build/site/bare/out").
 
 %% What the file says before its list.
 -define(HEADER,
@@ -97,13 +98,14 @@ span(Text) ->
 
 %% The blocks a bare shell cannot run, by page and line, in order, each
 %% with what the shell answered it: the site written, each page's blocks
-%% offered and those the file lists, and each judged.
+%% offered and those the file lists, and each judged. The site is written
+%% from the working tree's tracked files and the library's pages `make doc`
+%% wrote (ern_site_tests:repository_site/1), and holds no project's pages,
+%% which `make site` writes from the archives it downloads; a project's
+%% page offers no Paste, so the test loses nothing by them.
 found() ->
-    _ = file:del_dir_r(?OUT),
-    ok = filelib:ensure_dir(?OUT),
-    Commit = string:trim(ern_integration_tests:succeed("git rev-parse HEAD")),
-    ern_integration_tests:succeed("../bin/ern run ../build/tools/site.erc .. " ++ ?OUT
-                                  ++ " 9.9.9 " ++ binary_to_list(Commit)),
+    _ = file:del_dir_r(?BASE),
+    ?OUT = ern_site_tests:repository_site(?BASE),
     Listed = listed(),
     Pages = [{address(File), read(File)} || File <- pages(), address(File) =/= "/"],
     {Offered, Named} =
