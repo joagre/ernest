@@ -221,10 +221,11 @@ itself_fails() ->
     ?assertEqual(Pages, [{Page, read(Page), modified(Page)} || Page <- pages(Tree)]).
 
 %% report §11.9: an installed package that does not build and does not use
-%% the package entered: its line names it and the way out; then `ern
-%% install` with no argument says it does not build, and `ern uninstall`
-%% of another package, which it does not need, puts that one back with the
-%% same kind of line
+%% the package entered or taken out leaves the change standing, with status
+%% 1: its line is the one `ern install` with no argument says, and the last
+%% line says the change was made; `ern install` of a package over it
+%% installs the package, `ern install` with no argument says it does not
+%% build, and `ern uninstall` of the package takes it out
 other_fails_test_() ->
     {timeout, 120, fun other_fails/0}.
 
@@ -235,19 +236,174 @@ other_fails() ->
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
     write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
     package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Unbuilt = "bar 0.2.0 does not build; ern uninstall bar, or ern install a version that does",
     {1, "", Installed} = ern(Tree, Work, "install leaf"),
-    ?assertEqual("ern install: bar 0.2.0 does not build, and no leaf is installed; ern uninstall"
-                 " bar first", last_line(Installed)),
+    ?assertEqual(lines([Unbuilt, "leaf 1.0.0 is installed"]), last_lines(Installed, 2)),
+    ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))),
     {1, "", Rebuilt} = ern(Tree, Work, "install"),
-    ?assertEqual("ern install: bar 0.2.0 does not build; ern uninstall bar, or ern install a"
-                 " version that does", last_line(Rebuilt)),
-    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    3\n"),
+    ?assertEqual("ern install: " ++ Unbuilt, last_line(Rebuilt)),
+    {1, "", Uninstalled} = ern(Tree, Work, "uninstall leaf"),
+    ?assertEqual(lines_of("uninstall", [Unbuilt, "leaf 1.0.0 is uninstalled"]),
+                 last_lines(Uninstalled, 2)),
+    ?assertEqual([".unpack", "bar"], names(lib(Tree))),
+    ?assertEqual(nomatch, binary:match(read(manifest(Tree)), <<"leaf">>)).
+
+%% report §11.9: two installed packages that do not use each other, one of
+%% which, written for an earlier release, no longer builds: `ern uninstall`
+%% of the other takes it out and removes its pages, saying after the
+%% build's errors that the broken one is written for an earlier release and
+%% does not build, then that the package is uninstalled, with status 1;
+%% `ern install` of it again installs it and writes its pages, under
+%% `--verbose` each page and the package's line before the broken
+%% package's line and the last. The broken package and its page stay. A
+%% regression test, written before the code, which put the package back
+earlier_other_test_() ->
+    {timeout, 120, fun earlier_other/0}.
+
+earlier_other() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    package(Work, "bar", "0.1.0", [], "export fn three() : Int =\n    3\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
+    write(lib(Tree), "bar/package.conf", earlier_manifest_text()),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    Man3 = man3(Tree),
+    Unbuilt = "bar 0.1.0 does not build; ern uninstall bar, or ern install a version that does",
+    {1, "", Uninstalled} = ern(Tree, Work, "uninstall leaf"),
+    %% the diagnostic ends in a blank line, and what follows it is compared
+    %% whole
+    [Diagnostic, After] = string:split(Uninstalled, "\n\n"),
+    ?assert(lists:prefix(lib(Tree) ++ "/bar/src/bar.ern:2:5: ", Diagnostic)),
+    ?assertEqual(lines_of("uninstall", ["bar 0.1.0 is written for ern " ++ earlier()
+                                        ++ ", and this is ern " ++ ern_release:version_text(),
+                                        Unbuilt, "leaf 1.0.0 is uninstalled"]),
+                 After),
+    ?assertEqual([".unpack", "bar"], names(lib(Tree))),
+    ?assertEqual([Man3 ++ "/Ernest.Bar.3ern"], pages(Tree)),
+    {1, "", Installed} = ern(Tree, Work, "install --verbose leaf"),
+    ?assert(lists:suffix(said_lines(["wrote " ++ Man3 ++ "/Ernest.Leaf.3ern",
+                                     "wrote " ++ Man3 ++ "/Ernest.Leaf.Inner.3ern",
+                                     "installed leaf 1.0.0 as " ++ lib(Tree) ++ "/leaf"])
+                         ++ lines([Unbuilt, "leaf 1.0.0 is installed"]),
+                         Installed)),
+    ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))),
+    ?assertEqual([Man3 ++ "/Ernest.Bar.3ern", Man3 ++ "/Ernest.Leaf.3ern",
+                  Man3 ++ "/Ernest.Leaf.Inner.3ern"],
+                 pages(Tree)).
+
+%% report §11.9, §11.1: a package entered over an installed one it uses
+%% that does not build: its modules are left uncompiled for that one's,
+%% and the change is put back as where its module fails, the other's line
+%% the one `ern install` with no argument says and then the entered
+%% package's, what stays; the installed version, the manifest and the pages
+%% stand as they stood. Written before the code, which let the change stand
+uncompiled_entered_test_() ->
+    {timeout, 120, fun uncompiled_entered/0}.
+
+uncompiled_entered() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    package(Work, "leaf", "1.0.0", [{"bar", "0.2.0"}],
+            "export fn one() : Int =\n    Bar.three() + 1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
     write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
-    {1, "", Uninstalled} = ern(Tree, Work, "uninstall leaf"),
-    ?assertEqual("ern uninstall: bar 0.2.0 does not build, and the installed leaf 1.0.0 stays;"
-                 " ern uninstall bar first", last_line(Uninstalled)),
+    Manifest = read(manifest(Tree)),
+    Pages = [{Page, read(Page)} || Page <- pages(Tree)],
+    package(Work, "leaf", "1.1.0", [{"bar", "0.2.0"}],
+            "export fn one() : Int =\n    Bar.three() + 10\n"),
+    {1, "", Said} = ern(Tree, Work, "install leaf"),
+    ?assertEqual(lines(["bar 0.2.0 does not build; ern uninstall bar, or ern install a version"
+                        " that does",
+                        "leaf 1.1.0 does not build, and the installed leaf 1.0.0 stays"]),
+                 last_lines(Said, 2)),
+    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")),
+    ?assertEqual(Manifest, read(manifest(Tree))),
+    ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))),
+    ?assertEqual(Pages, [{Page, read(Page)} || Page <- pages(Tree)]).
+
+%% report §11.9, §11.1: a version that newly uses an installed package
+%% that does not build, entered over one that built and used none: its
+%% modules are left uncompiled, the change is put back, and the installed
+%% version still builds and a program over it runs. Written before the
+%% code, which let the change stand, so that the package that built before
+%% the job was left uncompiled after it
+newly_uses_broken_test_() ->
+    {timeout, 120, fun newly_uses_broken/0}.
+
+newly_uses_broken() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    write(Work, "main.ern",
+          "export fn main() : Unit =\n    Io.println(Int.toString(Leaf.one()))\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    package(Work, "leaf", "1.1.0", [{"bar", "0.2.0"}],
+            "export fn one() : Int =\n    Bar.three() + 10\n"),
+    {1, "", Said} = ern(Tree, Work, "install leaf"),
+    ?assertEqual("ern install: leaf 1.1.0 does not build, and the installed leaf 1.0.0 stays",
+                 last_line(Said)),
+    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")),
+    ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
+    ?assertEqual({0, "1\n", ""}, ern(Tree, Work, "run main.erc")).
+
+%% report §11.9: the package entered does not build, and an installed
+%% package that does not use it does not build either: the change is put
+%% back, the entered package's line says what stays and the other's is the
+%% line `ern install` with no argument says
+entered_and_other_fail_test_() ->
+    {timeout, 120, fun entered_and_other_fail/0}.
+
+entered_and_other_fail() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    Manifest = read(manifest(Tree)),
+    package(Work, "leaf", "1.1.0", [], "export fn one() : Int =\n    \"one\"\n"),
+    {1, "", Said} = ern(Tree, Work, "install leaf"),
+    ?assertEqual(lines(["bar 0.2.0 does not build; ern uninstall bar, or ern install a version"
+                        " that does",
+                        "leaf 1.1.0 does not build, and the installed leaf 1.0.0 stays"]),
+                 last_lines(Said, 2)),
+    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")),
+    ?assertEqual(Manifest, read(manifest(Tree))),
     ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))).
+
+%% report §11.9: a version a package that uses it does not build over,
+%% where an installed package that does not use it does not build either:
+%% the change is put back, the user's line says what stays and its way out,
+%% and the other's is the line `ern install` with no argument says
+user_and_other_fail_test_() ->
+    {timeout, 120, fun user_and_other_fail/0}.
+
+user_and_other_fail() ->
+    {Tree, Work} = leaf_and_mid(),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    Manifest = read(manifest(Tree)),
+    package(Work, "leaf2", "leaf", "2.0.0", [], "export fn one() : String =\n    \"one\"\n"),
+    {1, "", Said} = ern(Tree, Work, "install leaf2"),
+    ?assertEqual(lines(["mid 0.1.0 does not build over leaf 2.0.0, and the installed leaf 1.0.0"
+                        " stays; ern uninstall mid first",
+                        "bar 0.2.0 does not build; ern uninstall bar, or ern install a version"
+                        " that does"]),
+                 last_lines(Said, 2)),
+    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")),
+    ?assertEqual(Manifest, read(manifest(Tree))),
+    ?assertEqual({0, "2\n", ""}, ern(Tree, Work, "run main.erc")).
 
 %% report §11.9: the build's rules in the two jobs' words, which name no
 %% manifest and speak of what is installed: a package that needs one not
@@ -1195,6 +1351,11 @@ last_said({Status, Out, Err}) ->
 
 last_line(Text) ->
     lists:last(string:split(string:trim(Text, trailing, "\n"), "\n", all)).
+
+%% The last Count lines of Text, each with its line feed.
+last_lines(Text, Count) ->
+    Lines = string:split(string:trim(Text, trailing, "\n"), "\n", all),
+    lists:flatten([[Line, "\n"] || Line <- lists:nthtail(length(Lines) - Count, Lines)]).
 
 %% Refusals as `ern install` writes them, each after its name; and as the
 %% job Job writes them.

@@ -97,6 +97,9 @@ kind that item 308's build found; and 314, a defect a first user met on 0.14.1.
 - **309. A chain of one operator in linear time**, built (the log's *A Chain of One Operator in
   Linear Time*).
 
+- **314. An install refused only over what it changes**, built (the log's *An Install Refused
+  Only Over What It Changes, Built*).
+
 - **310. The host's costs, written down**: a line of `known_issues.md` and a report in
   `otp_bugs.md`'s queue for each cost W showed with OTP alone. `string:lowercase/1`,
   `uppercase/1` and `casefold/1` hold a frame for each character of a binary, about 220 times
@@ -114,14 +117,6 @@ kind that item 308's build found; and 314, a defect a first user met on 0.14.1.
   for loading 956 times, lexed 883 sources from 422 reads, and hashed the standard library's
   27 interfaces once a module (`ern_build:stdlib_hash/0`). Read each once a module and the
   hash once a job (the log's *The Shell's `:load` Reads Each Module Once, Planned*).
-
-- **314. An install refused only over what it changes**: `ern install` and `ern uninstall`
-  put back their change where any installed package fails to build, so one package written
-  for an earlier release, which no longer builds, blocks every install and uninstall of the
-  others. Each now puts back only where a module of the package entered fails, or of a
-  package that uses it, or where the build refuses; any other package that fails stands with
-  the line of `ern install` with no argument, and the last line says the change was made
-  (§11.9; the log's *An Install Refused Only Over What It Changes*).
 
 - **312. The projects' pages on the site**: no page of ernest-lang.org holds the manual
   pages of ernest-epx, ernest-http, ernest-httpd or ernest-matrix, which their doc comments
