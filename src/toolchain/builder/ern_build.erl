@@ -15,7 +15,7 @@
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
          compiled_in_order/3, module_of/2, module_of/3,
-         shape/2, compile_order/3, source_module/4, order/1,
+         shape/2, parse_all/3, source_module/4, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
          checked/5, refused_once/1, unknown_hinted/5, compare_hinted/2, equality_hinted/2,
@@ -24,8 +24,7 @@
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
-         compiler_build/0, another_build/2, is_version/1, sweep_documents/5, compile_source/5,
-         compile_source/6]).
+         compiler_build/0, another_build/2, is_version/1, sweep_documents/5, compile_source/6]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -38,6 +37,11 @@
 %% The job that reads a dependency's .erc: a build, by whether it was given
 %% its source root, or the shell (dependency_interface/6).
 -type reader() :: {build, boolean()} | shell.
+%% What a shell's load has read of its sources, the names a qualified name
+%% reaches in each by its file, and a source read for those names before
+%% its turn, with its bytes (source_module/4).
+-type declared() :: #{file:filename() => {[atom()], [{atom(), atom()}]},
+                      {read, file:filename()} => binary()}.
 -export_type([load_path/0]).
 
 %% Report §11.1: the modules a path names compiled, each failure reported
@@ -130,11 +134,14 @@ started_said(Options, SourceRoot, BuildRoot, Say) ->
 %% standard library, the builds of the packages its own manifest names, as
 %% built here, and the builds of the toolchain's libraries; no option's
 %% directory and no other named package. A package with no `src` builds
-%% nothing. The status, 1 where a package's module failed; each package as
-%% built, by its name, with the namespaces of its modules that failed or
-%% were left uncompiled, which a module that uses one is not compiled for;
-%% and, in build order, the packages one of whose modules failed itself,
-%% which `ern install` and `ern uninstall` name in their last lines.
+%% nothing.
+%%
+%% The status, 1 where a package's module failed; each package as built,
+%% by its name, with the namespaces of its modules that failed or were
+%% left uncompiled, which a module that uses one is not compiled for, and
+%% apart those left uncompiled, which its line names so (§11.1); and, in
+%% build order, the packages one of whose modules failed itself, which
+%% `ern install` and `ern uninstall` name in their last lines.
 -spec packages_built(string(), [term()], io:device(), fun((iodata()) -> ok)) ->
           {0 | 1, #{string() => #named_package{}}, [string()]}.
 packages_built(Job, Options, ErrorDevice, Say) ->
@@ -151,11 +158,15 @@ packages_built(Job, Options, ErrorDevice, Say) ->
                                     LoadPath = load_path([{named_package, maps:get(Used, BuiltAcc)}
                                                           || Used <- Uses]),
                                     said_roots(Src, Build, Say),
-                                    {PackageStatus, _, Failed, IsBroken} =
+                                    {PackageStatus, _, Failures, IsBroken} =
                                         built_tree(Job, Src, {Src, Build, true}, LoadPath, erc,
                                                    Earlier, ErrorDevice, Say),
+                                    Failed = [Namespace || {Namespace, _} <- Failures],
+                                    Left = [Namespace || {Namespace, uncompiled} <- Failures],
                                     {max(StatusAcc, PackageStatus),
-                                     BuiltAcc#{Name => Package#named_package{failed = Failed}},
+                                     BuiltAcc#{Name => Package#named_package{
+                                                         failed = Failed,
+                                                         left_uncompiled = Left}},
                                      [Name || IsBroken] ++ BrokenAcc}
                             end
                     end, {0, #{}, []}, [Name || {package_order, Names} <- Options, Name <- Names]),
@@ -176,8 +187,9 @@ with_built(Options, Built) ->
 %% source root was given, over the load path LoadPath, each failure
 %% reported as the job named Job reports it, and a directory's cleanup made
 %% where every module compiled. The status, the modules compiled in memory,
-%% the namespaces of the modules that failed or were left uncompiled, and
-%% whether a module failed that was not only left uncompiled.
+%% the namespaces of the modules that failed or were left uncompiled, each
+%% with which (failure_kind/1), and whether a module failed that was not
+%% only left uncompiled.
 %%
 %% Report §11.9: where one did, and the package's manifest names an earlier
 %% release than the running `ern`'s, the line Earlier says so after the
@@ -246,22 +258,25 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Earl
         {Failed, Compiled} = built(order(Parsed, Outside), Unparsed,
                                    {SourceRoot, DependencyRoots, Emit, StdlibHash,
                                     {build, IsRootGiven}}, Say),
-        Namespaces = [Namespace || {Namespace, _, _} <- Failed, is_list(Namespace)],
+        Failures = [{Namespace, failure_kind(Failure)}
+                    || {Namespace, Failure, _} <- Failed, is_list(Namespace)],
         case [{Failure, Diagnostics} || {_, Failure, Diagnostics} <- Failed] of
             [] ->
                 IsDirectory andalso IsErc
                     andalso sweep(ern_job:absolute(Path), SourceRoot, BuildRoot,
                                   saying(ErrorDevice)),
-                {0, Compiled, Namespaces, false};
+                {0, Compiled, Failures, false};
             Reported ->
-                {Own, Skipped} = lists:partition(fun is_failed_itself/1, Reported),
+                {Own, Skipped} = lists:partition(fun({Failure, _}) ->
+                                                         failure_kind(Failure) =:= failed
+                                                 end, Reported),
                 [report_failure(Job, Failure, Diagnostics, ErrorDevice)
                  || {Failure, Diagnostics} <- Own],
                 [io:format(ErrorDevice, "~s: ~ts~n", [Job, Earlier])
                  || Own =/= [], Earlier =/= none],
                 [report_failure(Job, Failure, Diagnostics, ErrorDevice)
                  || {Failure, Diagnostics} <- Skipped],
-                {1, Compiled, Namespaces, Own =/= []}
+                {1, Compiled, Failures, Own =/= []}
         end
     after
         put_back(SetAside)
@@ -302,10 +317,11 @@ stale_removed(Namespace, LoadPath, SourceRoot, Removed) ->
                   end, Stale),
     Stale =/= [].
 
-%% Whether a module's failure is its own, and not that it was left
-%% uncompiled since a module it uses failed (built/4).
-is_failed_itself({{skipped, _, _}, _}) -> false;
-is_failed_itself(_) -> true.
+%% Report §11.1: whether a module's failure, as built/4 answers it, is its
+%% own, `failed`, or that it was left `uncompiled` since a module it uses
+%% did not compile.
+failure_kind({skipped, _, _, _}) -> uncompiled;
+failure_kind(_) -> failed.
 
 %% Report §11.1: a .erc that holds another namespace than the build names
 %% is not written over, as a build of a file under another source root
@@ -815,10 +831,14 @@ library_name(Library) ->
 report_failure(Job, {refused, Refusal}, [], ErrorDevice) ->
     io:format(ErrorDevice, "~s: ~ts~n", [Job, Refusal]);
 %% report §11.1: a module left uncompiled is named, with the module it uses
-%% that failed
-report_failure(Job, {skipped, Namespace, Dependency}, [], ErrorDevice) ->
-    io:format(ErrorDevice, "~s: ~ts is not compiled, since it uses ~ts, which failed~n",
-              [Job, ern_namespace:text(Namespace), ern_namespace:text(Dependency)]);
+%% that failed, or that was itself left uncompiled
+report_failure(Job, {skipped, Namespace, Dependency, Kind}, [], ErrorDevice) ->
+    Which = case Kind of
+                failed -> "which failed";
+                uncompiled -> "which is not compiled"
+            end,
+    io:format(ErrorDevice, "~s: ~ts is not compiled, since it uses ~ts, ~s~n",
+              [Job, ern_namespace:text(Namespace), ern_namespace:text(Dependency), Which]);
 report_failure(_Job, File, Diagnostics, ErrorDevice) ->
     report_errors(File, Diagnostics, ErrorDevice).
 
@@ -851,13 +871,15 @@ compiled_in_order(Order, SourceRoot, BuildRoot) ->
 %% forms reference is checked, by the positions their interfaces give: a
 %% module of the standard library's own build that names another by a
 %% prelude name or an operator alone, `<>` on paths naming `Path.<>`, does
-%% not depend on it (§11.1), and its code calls it all the same. The
-%% modules that failed, each with its file and its errors, with
+%% not depend on it (§11.1), and its code calls it all the same.
+%%
+%% The modules that failed, each with its file and its errors, with
 %% `{refused, Refusal}` where something it needs was refused, or with
-%% `{skipped, Namespace, Dependency}` where a module it uses failed, or a
-%% module its forms reference; Unparsed begins them. Beside them, the
-%% modules compiled in memory, by namespace. Say says each module written
-%% (report §11.1, --verbose).
+%% `{skipped, Namespace, Dependency, Kind}` where a module it uses, or a
+%% module its forms reference, did not compile, Kind saying whether that
+%% one failed or was itself left uncompiled (failure_kind/1); Unparsed
+%% begins them. Beside them, the modules compiled in memory, by namespace.
+%% Say says each module written (report §11.1, --verbose).
 built(Order, Unparsed, {SourceRoot, DependencyRoots, Emit, StdlibHash, Reader}, Say) ->
     Namespaces = [Namespace || #build_module{namespace = Namespace} <- Order],
     %% report §11.1: what every module of the build is compiled against
@@ -870,13 +892,17 @@ built(Order, Unparsed, {SourceRoot, DependencyRoots, Emit, StdlibHash, Reader}, 
                   end,
     %% report §11.9: a module of a named package that the job's build of
     %% the package failed, or left uncompiled, fails a module that uses it
-    Elsewhere = [{Namespace, failed}
-                 || #named_package{failed = Failed} <- DependencyRoots#load_path.named,
+    Elsewhere = [{Namespace, case lists:member(Namespace, Left) of
+                                 true -> uncompiled;
+                                 false -> failed
+                             end}
+                 || #named_package{failed = Failed, left_uncompiled = Left}
+                        <- DependencyRoots#load_path.named,
                     Namespace <- Failed],
     {_, Failed, Compiled, Waiting} =
         lists:foldl(fun(Module, Acc) -> build_step(Module, Acc, BuildModule, Elsewhere) end,
                     {#{}, Unparsed, #{}, []}, Order),
-    Skipped = [{Namespace, {skipped, Namespace, Waited}, []}
+    Skipped = [{Namespace, {skipped, Namespace, Waited, dependency_kind(Waited, Failed, [])}, []}
                || {Namespace, Waits, _} <- Waiting,
                   Waited <- [hd([Wait || Wait <- Waits, lists:keymember(Wait, 1, Failed)]
                                 ++ Waits)]],
@@ -900,8 +926,20 @@ build_step(#build_module{namespace = Namespace, dependencies = Dependencies} = M
                     {Interfaces, Failed ++ [failure(Namespace, Thrown)], Compiled, Waiting}
             end;
         [Dependency | _] ->
-            {Interfaces, Failed ++ [{Namespace, {skipped, Namespace, Dependency}, []}], Compiled,
-             Waiting}
+            Skipped = {skipped, Namespace, Dependency,
+                       dependency_kind(Dependency, Failed, Elsewhere)},
+            {Interfaces, Failed ++ [{Namespace, Skipped, []}], Compiled, Waiting}
+    end.
+
+%% Report §11.1: whether a module that a module left uncompiled uses failed
+%% or was itself left uncompiled, in this build, Failed, or in a named
+%% package's, Elsewhere; one met in neither waits to be emitted, as the
+%% module that names it does, and is left uncompiled with it (built/4).
+dependency_kind(Dependency, Failed, Elsewhere) ->
+    case {lists:keyfind(Dependency, 1, Failed), lists:keyfind(Dependency, 1, Elsewhere)} of
+        {{_, Failure, _}, _} -> failure_kind(Failure);
+        {false, {_, Kind}} -> Kind;
+        {false, false} -> uncompiled
     end.
 
 %% Each module checked that waits to be emitted, emitted where every module
@@ -1055,14 +1093,6 @@ shape(File, Component, Advice) ->
             end
     end.
 
-%% Parse every module, find its dependencies, and order them; a cycle among
-%% them is an error naming the modules in it (§11.1). What a module of the
-%% load path records that it uses is not read here: `ern doc` of one file
-%% makes a page and no build.
--spec compile_order([#build_module{}], file:filename(), load_path()) -> [#build_module{}].
-compile_order(Modules, SourceRoot, DependencyRoots) ->
-    order([parse_module(Module, SourceRoot, DependencyRoots) || Module <- Modules]).
-
 %% Every module parsed, and each that does not parse with its errors, as a
 %% build reports them (report §11.5). Every source is parsed before any
 %% module's dependencies are found, so that a qualified name `M.T.f` reads
@@ -1070,7 +1100,8 @@ compile_order(Modules, SourceRoot, DependencyRoots) ->
 %% and parses a source no more for each module that names it (names_in/4,
 %% report §4.2). The shell's load parses each source as it finds it, and
 %% reads the names a module reaches in a source it has not parsed yet from
-%% the file (source_module/4, report §11.2).
+%% the file, which it keeps for that source's turn (source_module/4, report
+%% §11.2).
 %%
 %% Report §11.1: a module keeps none of its declarations, so that the
 %% build holds one module's parse at a time and not the tree's: of its
@@ -1090,8 +1121,8 @@ parse_all(Modules, SourceRoot, DependencyRoots) ->
         lists:foldl(fun({_, _, Outcome}, {ParsedAcc, FailedAcc}) ->
                             case found_dependencies(Outcome, SourceRoot,
                                                     {DependencyRoots, Declared}) of
-                                {ok, Found} -> {[Found | ParsedAcc], FailedAcc};
-                                {failed, Failure} -> {ParsedAcc, [Failure | FailedAcc]}
+                                {{ok, Found}, _} -> {[Found | ParsedAcc], FailedAcc};
+                                {{failed, Failure}, _} -> {ParsedAcc, [Failure | FailedAcc]}
                             end
                     end, {[], []}, Read),
     {lists:reverse(Parsed), lists:reverse(Failed)}.
@@ -1104,33 +1135,41 @@ parse_all(Modules, SourceRoot, DependencyRoots) ->
 %% gives it. Beside it Declared with the names reached in it. The module
 %% carries the bytes it was read as, whose digest the load compares with a
 %% compiled form's and which it compiles (compile_source/6).
--spec source_module(#build_module{}, file:filename(), load_path(),
-                    #{file:filename() => {[atom()], [{atom(), atom()}]}}) ->
+%%
+%% A source read for the names a qualified name reaches in it before the
+%% load took it, `M.T.compare` read in M.T before M.T, is kept in Declared
+%% with its bytes, under `{read, File}`, until its turn, which takes them
+%% and reads it no more, so that a load reads each source once.
+-spec source_module(#build_module{}, file:filename(), load_path(), declared()) ->
           {{ok, #build_module{}}
            | {failed, {[atom()], file:filename() | {refused, string()},
                        [ern_diagnostic:diagnostic()]}},
-           #{file:filename() => {[atom()], [{atom(), atom()}]}}}.
+           declared()}.
 source_module(#build_module{file = File} = Module, SourceRoot, LoadPath, Declared) ->
-    {Source, Bytes} = source_parsed(Module),
-    {_, Names, Outcome} = module_read(Module#build_module{source = Bytes}, Source, SourceRoot,
-                                      LoadPath, skipped(SourceRoot)),
+    {{Source, Bytes}, Unread} = case maps:take({read, File}, Declared) of
+                                    {Read, Rest} -> {{ern_parser:parse_string(Read), Read}, Rest};
+                                    error -> {source_parsed(Module), Declared}
+                                end,
+    {_, Names, Outcome} = parse_resolved(Module#build_module{source = Bytes}, Source, SourceRoot,
+                                         LoadPath, skipped(SourceRoot)),
     Declared1 = case Names of
-                    none -> Declared;
-                    _ -> Declared#{File => Names}
+                    none -> Unread;
+                    _ -> Unread#{File => Names}
                 end,
-    {found_dependencies(Outcome, SourceRoot, {LoadPath, Declared1}), Declared1}.
+    found_dependencies(Outcome, SourceRoot, {LoadPath, Declared1}).
 
 %% A module read, Outcome, with its dependencies found (with_dependencies/4),
-%% or its failure: its read's, or report §11.1, a namespace that clashes.
-found_dependencies({failed, Failure}, _SourceRoot, _Roots) ->
-    {failed, Failure};
+%% or its failure: its read's, or report §11.1, a namespace that clashes;
+%% beside it the Declared of Roots with the sources read to find them.
+found_dependencies({failed, Failure}, _SourceRoot, {_, Declared}) ->
+    {{failed, Failure}, Declared};
 found_dependencies({ok, #build_module{namespace = Namespace} = Resolved, Naming}, SourceRoot,
-                   Roots) ->
+                   {_, Declared} = Roots) ->
     try with_dependencies(Resolved, Naming, SourceRoot, Roots) of
-        Found -> {ok, Found}
+        {Found, Declared1} -> {{ok, Found}, Declared1}
     catch
-        throw:{errors, _, _} = Thrown -> {failed, failure(Namespace, Thrown)};
-        throw:{cli_error, _} = Thrown -> {failed, failure(Namespace, Thrown)}
+        throw:{errors, _, _} = Thrown -> {{failed, failure(Namespace, Thrown)}, Declared};
+        throw:{cli_error, _} = Thrown -> {{failed, failure(Namespace, Thrown)}, Declared}
     end.
 
 %% A module's source parsed and resolved, and its parse let go: the names a
@@ -1141,10 +1180,11 @@ found_dependencies({ok, #build_module{namespace = Namespace} = Resolved, Naming}
 %% fails this module alone.
 read_module(Module, SourceRoot, DependencyRoots, Skip) ->
     {Source, _} = source_parsed(Module),
-    module_read(Module, Source, SourceRoot, DependencyRoots, Skip).
+    parse_resolved(Module, Source, SourceRoot, DependencyRoots, Skip).
 
-module_read(#build_module{namespace = Namespace} = Module, Source, SourceRoot, DependencyRoots,
-            Skip) ->
+%% The same, of the parse Source.
+parse_resolved(#build_module{namespace = Namespace} = Module, Source, SourceRoot,
+               DependencyRoots, Skip) ->
     Names = case Source of
                 {ok, Parsed} -> reached_names(Parsed);
                 _ -> none
@@ -1257,14 +1297,11 @@ module_cycle(Cycle) ->
 %% (names_in/4).
 parse_module(Module, SourceRoot, DependencyRoots) ->
     {Source, _} = source_parsed(Module),
-    parsed_module(Module, Source, SourceRoot, DependencyRoots).
-
-%% The same, of the parse Source.
-parsed_module(Module, Source, SourceRoot, DependencyRoots) ->
     #build_module{declarations = Declarations} = Resolved =
         resolved_source(Module, Source, SourceRoot, DependencyRoots),
-    with_dependencies(Resolved, naming(Declarations, skipped(SourceRoot)), SourceRoot,
-                      {DependencyRoots, #{}}).
+    {Found, _} = with_dependencies(Resolved, naming(Declarations, skipped(SourceRoot)),
+                                   SourceRoot, {DependencyRoots, #{}}),
+    Found.
 
 %% A module's source parsed, as ern_parser answers, with the bytes it was
 %% parsed from; or the refusal of a source that cannot be read, which fails
@@ -1294,12 +1331,13 @@ resolved_source(#build_module{namespace = Namespace, file = File} = Module, Sour
 %% declarations name (naming/2), the names a qualified name reaches in a
 %% module its qualified names name read from Declared, which holds them by
 %% file for the build's parsed modules, where the build parses it
-%% (names_in/4).
+%% (names_in/4); and Declared with each source read for them.
 with_dependencies(#build_module{namespace = Namespace} = Module, Naming, SourceRoot,
                   {DependencyRoots, Declared}) ->
-    Reached = fun(Named) -> names_in(Named, SourceRoot, DependencyRoots, Declared) end,
+    Reached = fun(Named, Read) -> names_in(Named, SourceRoot, DependencyRoots, Read) end,
     IsModule = fun(Relative) -> is_module(Relative, SourceRoot, DependencyRoots) end,
-    Module#build_module{dependencies = named_modules(Namespace, Naming, IsModule, Reached)}.
+    {Dependencies, Declared1} = named_modules(Namespace, Naming, IsModule, {Reached, Declared}),
+    {Module#build_module{dependencies = Dependencies}, Declared1}.
 
 %% Report §4.2, §11.1: Module with Parsed, its declarations, each qualified
 %% name resolved from its namespace where IsNamespace says which namespaces
@@ -1365,34 +1403,39 @@ extension(compiled) -> ".erc".
 %% LoadPath, found as a dependency is; none where no root holds it. Report
 %% §11.9: a named package's module has no source here, and is read from its
 %% build.
+%%
+%% Beside them Declared with the source read for them, under `{read, File}`,
+%% and the names it gives, so that neither a later ask nor the source's
+%% turn in a shell's load reads it again (source_module/4). A source that is
+%% absent, reaches no regular file, which is not opened (report §11), or
+%% does not parse gives its compiled form's names.
 names_in(Namespace, SourceRoot, LoadPath, Declared) ->
     Path = ern_namespace:module_path(Namespace),
     case looked_in(Path, SourceRoot, LoadPath) of
         {none, _} ->
-            interface_names_in(Namespace, LoadPath, SourceRoot);
+            {interface_names_in(Namespace, LoadPath, SourceRoot), Declared};
         _ ->
             File = ern_job:absolute(filename:join(SourceRoot, Path ++ ".ern")),
             case Declared of
-                #{File := Names} -> Names;
+                #{File := Names} ->
+                    {Names, Declared};
+                #{{read, File} := _} ->
+                    {interface_names_in(Namespace, LoadPath, SourceRoot), Declared};
                 _ ->
-                    case source_declarations(File) of
-                        {ok, Declarations} -> reached_names(Declarations);
-                        none -> interface_names_in(Namespace, LoadPath, SourceRoot)
+                    case ern_job:source_read(File) of
+                        {ok, Bytes} ->
+                            Read = Declared#{{read, File} => Bytes},
+                            case ern_parser:parse_string(Bytes) of
+                                {ok, Declarations} ->
+                                    Names = reached_names(Declarations),
+                                    {Names, Read#{File => Names}};
+                                {error, _} ->
+                                    {interface_names_in(Namespace, LoadPath, SourceRoot), Read}
+                            end;
+                        {error, _} ->
+                            {interface_names_in(Namespace, LoadPath, SourceRoot), Declared}
                     end
             end
-    end.
-
-%% The declarations a source holds; none when it is absent, reaches no
-%% regular file, which is not opened (report §11), or does not parse.
-source_declarations(File) ->
-    case ern_job:source_read(File) of
-        {ok, Bytes} ->
-            case ern_parser:parse_string(Bytes) of
-                {ok, Declarations} -> {ok, Declarations};
-                {error, _} -> none
-            end;
-        {error, _} ->
-            none
     end.
 
 %% Report §3.5, §4.2: what a module's declarations export: each value, a
@@ -1546,9 +1589,11 @@ is_failed(Relative, #load_path{named = Named}) ->
 compiled_dependencies(LoadPath) ->
     Skip = ['Ernest' | given_namespaces()],
     IsModule = fun(Relative) -> is_module(Relative, none, LoadPath) end,
-    Reached = fun(Named) -> interface_names_in(Named, LoadPath, none) end,
+    Reached = fun(Named, Read) -> {interface_names_in(Named, LoadPath, none), Read} end,
     fun(Namespace, Declarations) ->
-        named_modules(Namespace, naming(Declarations, Skip), IsModule, Reached)
+        {Dependencies, _} = named_modules(Namespace, naming(Declarations, Skip), IsModule,
+                                          {Reached, none}),
+        Dependencies
     end.
 
 %% What finding a module's dependencies reads of its declarations: every
@@ -1574,20 +1619,29 @@ naming(Declarations, Skip) ->
 %% a type T with that member, it is that member's name and names M. A
 %% member's name stands in no expression, and the checker refuses it as the
 %% member's.
-named_modules(Namespace, {Members, References}, IsModule, Reached) ->
+%%
+%% Reached answers a module's names with Read, what it has read, which it
+%% is given and gives again (names_in/4); beside the modules, Read as the
+%% last ask gave it.
+named_modules(Namespace, {Members, References}, IsModule, {Reached, Read}) ->
     OwnMembers = [{Path, Name} || {Type, Name} <- Members, Path <- [[Type], Namespace ++ [Type]]],
     Found = maps:from_list([{Path, Module}
                             || Path <- lists:usort([Path || {Path, _} <- References]),
                                {true, Module} <- [module_prefix(Path, IsModule)]]),
     Shared = [{Path, Name} || {Path, Name} <- References, Name =:= compare orelse Name =:= negate,
                               maps:get(Path, Found, none) =:= Path],
-    Read = lists:usort([Module || {Path, _} <- Shared, Module <- [Path | parent(Path)]]),
-    Names = maps:from_list([{Module, Reached(Module)} || Module <- Read]),
-    lists:usort([case lists:member({Path, Name}, Shared) of
-                     true -> named_module(Path, Name, Names, OwnMembers);
-                     false -> Module
-                 end || {Path, Name} <- References, #{Path := Module} <- [Found]])
-        -- [none, Namespace].
+    Asked = lists:usort([Module || {Path, _} <- Shared, Module <- [Path | parent(Path)]]),
+    {Reaching, Read1} = lists:mapfoldl(fun(Module, Acc) ->
+                                           {Names, Acc1} = Reached(Module, Acc),
+                                           {{Module, Names}, Acc1}
+                                       end, Read, Asked),
+    Names = maps:from_list(Reaching),
+    {lists:usort([case lists:member({Path, Name}, Shared) of
+                      true -> named_module(Path, Name, Names, OwnMembers);
+                      false -> Module
+                  end || {Path, Name} <- References, #{Path := Module} <- [Found]])
+     -- [none, Namespace],
+     Read1}.
 
 %% The module `M.T.f` names where the module M.T stands (named_modules/4),
 %% none where it is a member of the module's own type.
@@ -1890,18 +1944,18 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
 checked(Module, Given, SourceRoot, LoadPath) ->
-    checked(Module, ern_typecheck:held_prelude_env(), Given, SourceRoot, LoadPath).
+    checked(Module, Given, ern_typecheck:held_prelude_env(), SourceRoot, LoadPath).
 
-%% Report §11.2: a parsed module checked as checked/4 checks it, in Env,
-%% the prelude's environment or one seeded from it, with the interfaces
-%% Given added (ern_typecheck:check_resolved/7), as `ern test` checks a
+%% Report §11.2: a parsed module checked as checked/4 checks it against
+%% the interfaces Given, added to Env, the prelude's environment or one
+%% seeded from it (ern_typecheck:check_resolved/7), as `ern test` checks a
 %% module's doc examples.
--spec checked(#build_module{}, ern_typecheck:env(), [#interface{}], file:filename() | none,
+-spec checked(#build_module{}, [#interface{}], ern_typecheck:env(), file:filename() | none,
               load_path()) ->
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
 checked(#build_module{namespace = Namespace, declarations = Declarations, shortest = Shortest,
-                      too_long = TooLong, resolved = Resolved}, Env, Given, SourceRoot,
+                      too_long = TooLong, resolved = Resolved}, Given, Env, SourceRoot,
         LoadPath) ->
     IsNamespace = fun(Candidate) ->
                       (namespace_test(hd(Namespace), SourceRoot, LoadPath))(Candidate)
@@ -2043,6 +2097,19 @@ lowercase_hinted(#diagnostic{lowercase_module = {Capital, Field}, help = undefin
     end;
 lowercase_hinted(Diagnostic, _Namespace, _Took, _Beginnings) ->
     Diagnostic.
+
+%% The declarations a source holds; none when it is absent, reaches no
+%% regular file, which is not opened (report §11), or does not parse.
+source_declarations(File) ->
+    case ern_job:source_read(File) of
+        {ok, Bytes} ->
+            case ern_parser:parse_string(Bytes) of
+                {ok, Declarations} -> {ok, Declarations};
+                {error, _} -> none
+            end;
+        {error, _} ->
+            none
+    end.
 
 %% Whether the module Module, whose file is File, exports a value Field, as
 %% a source's declarations export one (exported_names/1) or a compiled
@@ -3095,50 +3162,36 @@ remove_emptied(Dir, Mirror, Root) ->
         _ -> ok
     end.
 
-%% Report §11.2: a module compiled from its source for the shell, as
-%% `ern build` would compile it but in memory, since `:load` and `:reload`
-%% write nothing. SourceRoot is the source root and LoadPath the load
-%% path, the roots a dependency outside the source root is found under by
-%% its namespace, in order (§11.1). A dependency the session has loaded is
-%% compiled against as Interfaces holds it, since it has no `.erc` or one
-%% older than it. Units names the unit of each namespace whose unit is
-%% not its module's Erlang name, the module's own among them, where a
-%% reload brought a version as a unit of its own (§11.2). A refusal is a
-%% sentence, and diagnostics come with the file they are in.
--spec compile_source(file:filename(), file:filename(), load_path(),
-                     #{[atom()] => #interface{}}, #{[atom()] => atom()}) ->
+%% Report §11.2: a source of the shell's load compiled in memory, as `ern
+%% build` would compile it but writing nothing, since `:load` and
+%% `:reload` write nothing: Module as the load found it
+%% (source_module/4), with the modules it uses and the bytes it was read
+%% as, which are parsed again and compiled, and whose digest its compiled
+%% form records, the file not read again.
+%%
+%% SourceRoot is the source root and LoadPath the load path, the roots a
+%% dependency outside the source root is found under by its namespace, in
+%% order (§11.1). A dependency the
+%% session has loaded is compiled against as Interfaces holds it, since it
+%% has no `.erc` or one older than it. Units names the unit of each
+%% namespace whose unit is not its module's Erlang name, the module's own
+%% among them, where a reload brought a version as a unit of its own
+%% (§11.2). Its spawn sites name its declarations under SiteNamespace, a
+%% reload's version's, `Counter$2` (§11.2), or under the module's own
+%% namespace where it is `own`. A refusal is a sentence, and diagnostics
+%% come with the file they are in.
+-spec compile_source(#build_module{}, file:filename(), load_path(),
+                     #{[atom()] => #interface{}}, #{[atom()] => atom()}, own | [atom()]) ->
           {ok, [atom()], binary(), binary()} | {refused, string()}
           | {error, file:filename(), [ern_diagnostic:diagnostic()]}.
-compile_source(File, SourceRoot, LoadPath, Interfaces, Units) ->
-    compile_source(File, SourceRoot, LoadPath, Interfaces, Units, own).
-
-%% The same, the module's spawn sites naming its declarations under
-%% SiteNamespace, a reload's version's, `Counter$2` (§11.2), or under the
-%% module's own namespace where it is `own`; and the source given as its
-%% file, read here, or as `{File, Bytes}`, the bytes the shell's load read
-%% it as (source_module/4), which are compiled and the file not read again.
--spec compile_source(file:filename() | {file:filename(), binary()}, file:filename(),
-                     load_path(), #{[atom()] => #interface{}}, #{[atom()] => atom()},
-                     own | [atom()]) ->
-          {ok, [atom()], binary(), binary()} | {refused, string()}
-          | {error, file:filename(), [ern_diagnostic:diagnostic()]}.
-compile_source({File, Held}, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
-    source_compiled(File, Held, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace);
-compile_source(File, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
-    source_compiled(File, none, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace).
-
-source_compiled(File, Held, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
+compile_source(#build_module{namespace = Namespace, file = File, relative = Relative,
+                             dependencies = Dependencies, source = Bytes} = Module,
+               SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
     try
-        %% report §11.2: the source is read once, and the hash its compiled
-        %% form records is of the bytes its code was compiled from
-        Named = module_of(ern_job:absolute(File), SourceRoot),
-        {Source, Bytes} = case Held of
-                              none -> source_parsed(Named);
-                              _ -> {ern_parser:parse_string(Held), Held}
-                          end,
-        #build_module{namespace = Namespace, relative = Relative, dependencies = Dependencies,
-                      resolved = Resolved} = Module =
-            parsed_module(Named, Source, SourceRoot, LoadPath),
+        %% report §11.1: the module parsed again, from the bytes its hash
+        %% is of, and resolved anew, as a build's turn parses it
+        #build_module{resolved = Resolved} = Parsed =
+            resolved_source(Module, ern_parser:parse_string(Bytes), SourceRoot, LoadPath),
         DependencyInterfaces = dependency_interfaces(Namespace, Dependencies, Interfaces,
                                                      LoadPath, SourceRoot, shell),
         DependencyHashes =
@@ -3146,7 +3199,7 @@ source_compiled(File, Held, SourceRoot, LoadPath, Interfaces, Units, SiteNamespa
                         || {Dependency, DependencyInterface} <- DependencyInterfaces]),
         Hash = crypto:hash(sha256, Bytes),
         Given = [DependencyInterface || {_, DependencyInterface} <- DependencyInterfaces],
-        case checked(Module, Given, SourceRoot, LoadPath) of
+        case checked(Parsed, Given, SourceRoot, LoadPath) of
             {ok, Typed, Interface, Env} ->
                 %% the dependencies are recorded as `ern build` records them, so
                 %% the shell loads them before the module, and the namespace

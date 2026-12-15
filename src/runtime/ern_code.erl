@@ -250,13 +250,15 @@ is_regular(File) ->
 %% the file File holds, and put in the table as it loads (loaded/2): a
 %% program's module, and every module of the standard library at a run's
 %% start (ern_rt). A unit the host holds already, with this very code from
-%% this file, is taken as it is: `ern test` over a directory loads a module
-%% again for each file whose program uses it, in one node.
+%% this file, is taken as it is: `ern test` over a directory holds the
+%% units it loaded across its modules' runs on one load path, and loads
+%% such a unit again where a module on another load path uses its file, in
+%% one node.
 %%
 %% A unit of a name the host holds other code of is an earlier program's,
 %% which ran in this host and ended: an earlier run's of `ern test` over a
-%% directory, where a unit is held for its run and not the node's life, or
-%% an earlier one's of the toolchain's own tests, which run program after
+%% directory, which loaded the name from another load path's file, or an
+%% earlier one's of the toolchain's own tests, which run program after
 %% program in one host. The host's old code of the name is purged first,
 %% which the host requires before it loads the name again, and which kills
 %% no process, since every process of an ended program has ended with it
@@ -322,21 +324,21 @@ documented(Unit) ->
 chunk_kept(Unit, Chunk) ->
     row_kept(Unit, {{chunk, Unit}, Unit, Chunk}).
 
-%% A row of a unit's own beside the rows its load wrote, its key among the
-%% unit's keys, so that it goes with them; none for a module that is no
-%% unit, which holds nothing here (loaded/2). It replaces the unit's row of
-%% that key: the same code loaded from another file, a second build of one
-%% source in another root of a directory `ern test` is given (report
-%% §11.2), keeps the unit's rows (loaded/2), and is kept with that file's
-%% chunk alone, whose source path differs.
+%% A row of a unit's own beside the rows its load wrote, its chunk's, its
+%% documentation's or its forms', which goes with them, since forget/2
+%% takes the three keys too; none for a module that is no unit, which
+%% holds nothing here (loaded/2). It replaces the unit's row of that key:
+%% the same code loaded from another file, a second build of one source in
+%% another root of a directory `ern test` is given (report §11.2), keeps
+%% the unit's rows (loaded/2), and is kept with that file's chunk and
+%% documentation, whose source path differs. The unit's own row is only
+%% read, so that a row kept as the runner loads a unit and one kept as a
+%% peer asks for its forms (recorded/2) cannot both write it.
 row_kept(Unit, {Key, Unit, _} = Row) ->
     case lookup({unit, Unit}) of
-        [{_, _, {Md5, Keys, Calls}} = UnitRow] ->
+        [_] ->
             true = ets:match_delete(?TABLE, {Key, Unit, '_'}),
             true = ets:insert(?TABLE, Row),
-            true = ets:delete_object(?TABLE, UnitRow),
-            true = ets:insert(?TABLE, {{unit, Unit}, Unit,
-                                       {Md5, lists:usort([Key | Keys]), Calls}}),
             ok;
         [] ->
             ok
@@ -460,11 +462,14 @@ unloaded(Unit) ->
     forget(Unit, lookup({unit, Unit})).
 
 %% The rows of a unit as the table holds them, each found by its key and
-%% taken whole, since a key may name another unit's row beside it.
+%% taken whole, since a key may name another unit's row beside it, and the
+%% rows of its own that its load or a request kept beside them
+%% (row_kept/2), whose keys name the unit alone.
 forget(Unit, UnitRows) ->
     [true = ets:delete_object(?TABLE, Row)
      || {_, _, {_, Keys, _}} <- UnitRows, Key <- Keys,
         {_, Holder, _} = Row <- ets:lookup(?TABLE, Key), Holder =:= Unit],
+    [true = ets:delete(?TABLE, {Kind, Unit}) || Kind <- [chunk, documented, forms]],
     [true = ets:delete_object(?TABLE, UnitRow) || UnitRow <- UnitRows],
     ok.
 
@@ -697,22 +702,13 @@ holds_code(Unit, Bytes) ->
 
 %% Report §11.2: a build's unit's forms, read from its `.erc` at the first
 %% request that needs them, kept as a term in a row of the unit's own from
-%% then on, as a unit no file holds keeps its record encoded, the row among
-%% the keys its other rows go with (forget/2), so that a request never
-%% reads the file again; the forms of all the units a build's requests
-%% reach are held so for the node's life, as their units are, and the
-%% build bounds them (docs/memory_checks.md). A module the table holds no
-%% unit of keeps nothing.
+%% then on (row_kept/2), as a unit no file holds keeps its record encoded,
+%% so that a request never reads the file again; the forms of all the
+%% units a build's requests reach are held so for the node's life, as
+%% their units are, and the build bounds them (docs/memory_checks.md). A
+%% module the table holds no unit of keeps nothing.
 kept(Unit, Recorded) ->
-    case lookup({unit, Unit}) of
-        [{_, _, {Md5, Keys, Calls}} = UnitRow] ->
-            true = ets:insert(?TABLE, {{forms, Unit}, Unit, Recorded}),
-            true = ets:delete_object(?TABLE, UnitRow),
-            true = ets:insert(?TABLE, {{unit, Unit}, Unit,
-                                       {Md5, lists:usort([{forms, Unit} | Keys]), Calls}});
-        _ ->
-            ok
-    end,
+    row_kept(Unit, {{forms, Unit}, Unit, Recorded}),
     Recorded.
 
 %% Report §8.7, §11.2: the units the code of Unit calls, Unit among them:

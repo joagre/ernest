@@ -22,6 +22,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-11-28 | 43, `re:run/3` checks a whole subject at each call from an offset |
 | 2027-12-28 | 44, `string:lowercase/1` of a binary keeps a frame for each character |
 | 2028-01-28 | 45, the compiler on a long chain of bindings or calls |
+| 2028-02-28 | 46, the assembler's search of its string pool |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -2146,7 +2147,7 @@ OTP 29.1.3, erts 17.1.2, kernel 11.0.4, on Linux x86_64.
 
 ## 35. A process suspended just before its `receive ... after` timeout is due never wakes
 
-Filed 2026-11-28 as [erlang/otp#12300](https://github.com/erlang/otp/issues/12300). Found on 2026-11-28 by a probe for MVP 4.18's item 1, a closer that looks at its socket a millisecond after the look before, under which four tests that hold the closer by `erlang:suspend_process/1` never ended; the log's *The Closer Looks Sooner*. A search of OTP's tracker on 2026-11-28 found no earlier issue. Nothing of Ernest's meets it but a test: the runtime suspends only a process it is killing, and the exit ends that process.
+Filed 2026-11-28 as [erlang/otp#12300](https://github.com/erlang/otp/issues/12300). Found on 2026-11-28 by a probe for MVP 4.18's item 1, a closer that looks at its socket a millisecond after the look before, under which four tests that hold the closer by `erlang:suspend_process/1` never ended; the log's *The Closer Looks Sooner*. A search of OTP's tracker on 2026-11-28 found no earlier issue. Nothing of Ernest's meets it but a test: the runtime suspends only a process it is killing, and the exit ends that process, or, for one that traps exits, reaches it as a message once it is let go, and none of the runtime's waits in an `after`.
 
 **Title:** A process suspended in the last half millisecond before its receive timeout is due stays waiting forever after erlang:resume_process/1
 
@@ -2671,3 +2672,43 @@ Each pass takes time about linear in the length of the chain, as the compiler's 
 **Affected versions**
 
 OTP 29.1.3, compiler 10.0.8, stdlib 8.1.2, on Linux x86_64.
+
+## 46. The assembler searches its whole string pool for each new string literal
+
+Not filed. Found on 2026-12-15 by W, the release review's reader of costs before Ernest 0.14.2, in `ern build` of a module of tens of thousands of distinct string literals joined to a value, `"start" <> name <> "part 0" <> name <> ...`, which the emitter writes as one binary construction, and reproduced with OTP alone the same day. Only a generated module meets it.
+
+**Title:** beam_asm time quadratic in the number of distinct string literals: beam_dict:old_string/2 searches the whole pool for each
+
+**Describe the bug**
+
+`beam_dict:string/2` calls `old_string/2`, which runs `binary:match(Pool, Str)` over the whole string pool before it appends a new string. A module with n distinct string literals, as the segments of a binary construction, so scans the pool n times, and the assembler's time grows with n². At n = 32,000 the searches scan 4.8 GB for a pool of 309 KB.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && for n in 1000 4000 16000 64000; do
+  awk -v n=$n 'BEGIN { print "-module(strs_" n ").\n-export([t/1]).\nt(X) ->"
+                       printf "    <<\"start\""; for (i = 0; i < n; i++) printf ", X/binary, \"part %d\"", i
+                       print ">>." }' > strs_$n.erl
+done
+for f in strs_1000 strs_4000 strs_16000 strs_64000; do
+  echo "$f"; erlc +time "$f.erl" 2>&1 | grep -E '^ beam_asm '
+done
+```
+
+Each fourfold n takes nine to fourteen times as long in `beam_asm`:
+
+| n | `beam_asm` |
+|---|---|
+| 1,000 | 0.006 s |
+| 4,000 | 0.054 s |
+| 16,000 | 0.617 s |
+| 64,000 | 8.569 s |
+
+**Expected behavior**
+
+The assembler's time about linear in the number of string literals, as its other tables are: a map from each string to its offset, looked up before the substring search, would find an equal string at once and leave the search to a string that is part of another.
+
+**Affected versions**
+
+OTP 29.2, compiler 10.0.8, on Linux x86_64.

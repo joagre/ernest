@@ -325,6 +325,64 @@ uncompiled_entered() ->
     ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))),
     ?assertEqual(Pages, [{Page, read(Page)} || Page <- pages(Tree)]).
 
+%% report §11.9, §11.1: a package entered that uses an installed package
+%% that does not build, beside another installed package that does not
+%% build and does not use it, built after the one used and before the
+%% package entered: the change is put back, and the last lines are in the
+%% order the build took the packages, the package entered's, left
+%% uncompiled, last. Written before the code, which said the package
+%% entered's line directly after the line of the package it uses
+uncompiled_entered_order_test_() ->
+    {timeout, 120, fun uncompiled_entered_order/0}.
+
+uncompiled_entered_order() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    package(Work, "zed", "0.1.0", [], "export fn five() : Int =\n    5\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install zed")),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    write(lib(Tree), "zed/src/zed.ern", "export fn five() : Int =\n    \"five\"\n"),
+    package(Work, "leaf", "1.0.0", [{"bar", "0.2.0"}],
+            "export fn one() : Int =\n    Bar.three() + 1\n"),
+    {1, "", Said} = ern(Tree, Work, "install leaf"),
+    ?assertEqual(lines(["bar 0.2.0 does not build; ern uninstall bar, or ern install a version"
+                        " that does",
+                        "zed 0.1.0 does not build; ern uninstall zed, or ern install a version"
+                        " that does",
+                        "leaf 1.0.0 does not build, and no leaf is installed"]),
+                 last_lines(Said, 3)),
+    ?assertEqual([".unpack", "bar", "zed"], names(lib(Tree))).
+
+%% report §11.9, §11.1: a version entered over a package the manifest
+%% names first, which newly uses two installed packages that do not build:
+%% the build takes the two before it, in the manifest's order, and the
+%% last lines follow, the package entered's last
+first_entered_order_test_() ->
+    {timeout, 120, fun first_entered_order/0}.
+
+first_entered_order() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "top", "1.0.0", [], "export fn zero() : Int =\n    0\n"),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    [?assertEqual({0, "", ""}, ern(Tree, Work, "install " ++ Name))
+     || Name <- ["top", "leaf", "bar"]],
+    write(lib(Tree), "leaf/src/leaf.ern", "export fn one() : Int =\n    \"one\"\n"),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    package(Work, "top", "2.0.0", [{"bar", "0.2.0"}, {"leaf", "1.0.0"}],
+            "export fn zero() : Int =\n    Bar.three() - Leaf.one()\n"),
+    {1, "", Said} = ern(Tree, Work, "install top"),
+    ?assertEqual(lines(["leaf 1.0.0 does not build; ern uninstall leaf, or ern install a version"
+                        " that does",
+                        "bar 0.2.0 does not build; ern uninstall bar, or ern install a version"
+                        " that does",
+                        "top 2.0.0 does not build, and the installed top 1.0.0 stays"]),
+                 last_lines(Said, 3)),
+    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/top/VERSION")).
+
 %% report §11.9, §11.1: a version that newly uses an installed package
 %% that does not build, entered over one that built and used none: its
 %% modules are left uncompiled, the change is put back, and the installed
@@ -471,6 +529,30 @@ later_package() ->
                                 " is ern " ++ ern_release:version_text()])},
                  ern(Tree, Work, "install leaf")),
     ?assertEqual([".unpack"], names(lib(Tree))).
+
+%% report §11.9: `ern install` over an installation whose build refuses
+%% two of its packages puts its change back, since the package it entered
+%% was never compiled: the build's refusals are its last lines, with status
+%% 1, and a new package is not installed, and a version of an installed
+%% package leaves the installed one standing, the manifest, `lib` and the
+%% pages as they stood
+install_refused_test_() ->
+    {timeout, 120, fun install_refused/0}.
+
+install_refused() ->
+    {Tree, Work} = later_leaf_and_bar(),
+    Manifest = read(manifest(Tree)),
+    Pages = [{Page, read(Page)} || Page <- pages(Tree)],
+    package(Work, "tip", "1.0.0", [], "export fn four() : Int =\n    4\n"),
+    ?assertEqual({1, "", lines([written_later("leaf 1.0.0"), written_later("bar 0.2.0")])},
+                 ern(Tree, Work, "install tip")),
+    package(Work, "bar", "0.3.0", [], "export fn three() : Int =\n    3\n"),
+    ?assertEqual({1, "", lines([written_later("leaf 1.0.0")])}, ern(Tree, Work, "install bar")),
+    ?assertEqual(<<"0.2.0\n">>, read(lib(Tree) ++ "/bar/VERSION")),
+    ?assertEqual(later_manifest_text(), read(lib(Tree) ++ "/bar/package.conf")),
+    ?assertEqual(Manifest, read(manifest(Tree))),
+    ?assertEqual([".unpack", "bar", "leaf", "mid"], names(lib(Tree))),
+    ?assertEqual(Pages, [{Page, read(Page)} || Page <- pages(Tree)]).
 
 %%
 %% An archive
@@ -725,6 +807,38 @@ uninstall() ->
                  last_said(ern(Tree, Work, "uninstall --verbose top"))),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall leaf")),
     ?assertEqual([".unpack"], names(lib(Tree))),
+    ?assertEqual(iolist_to_binary(["{\n  \"ernest\": \"", release(),
+                                   "\",\n  \"packages\": []\n}\n"]),
+                 read(manifest(Tree))).
+
+%% report §11.9: `ern uninstall` over an installation whose build refuses
+%% two of its packages keeps the package out, as where a module fails:
+%% each of the three uninstalled in turn, the job removes its pages and,
+%% under `--verbose`, says each and the package's line, then the build's
+%% refusals and last that the package is uninstalled, with status 1; once
+%% no package is refused, it says nothing. The installation then holds
+%% none of them and no page of theirs. Written before the code, which put
+%% the package back, so that no package could be uninstalled
+uninstall_refused_test_() ->
+    {timeout, 120, fun uninstall_refused/0}.
+
+uninstall_refused() ->
+    {Tree, Work} = later_leaf_and_bar(),
+    Man3 = man3(Tree),
+    ?assertEqual({1, "", said_lines(["removed " ++ Man3 ++ "/Ernest.Mid.3ern",
+                                     "uninstalled mid 0.1.0"])
+                         ++ lines_of("uninstall", [written_later("leaf 1.0.0"),
+                                                   written_later("bar 0.2.0"),
+                                                   "mid 0.1.0 is uninstalled"])},
+                 ern(Tree, Work, "uninstall --verbose mid")),
+    ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))),
+    ?assertEqual([Man3 ++ "/Ernest.Bar.3ern", Man3 ++ "/Ernest.Leaf.3ern"], pages(Tree)),
+    ?assertEqual({1, "", lines_of("uninstall", [written_later("leaf 1.0.0"),
+                                                "bar 0.2.0 is uninstalled"])},
+                 ern(Tree, Work, "uninstall bar")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall leaf")),
+    ?assertEqual([".unpack"], names(lib(Tree))),
+    ?assertEqual([], pages(Tree)),
     ?assertEqual(iolist_to_binary(["{\n  \"ernest\": \"", release(),
                                    "\",\n  \"packages\": []\n}\n"]),
                  read(manifest(Tree))).
@@ -1195,6 +1309,29 @@ leaf_and_mid() ->
     write(Work, "main.ern", "export fn main() : Unit =\n    Io.println(Int.toString(Mid.two()))\n"),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
     {Tree, Work}.
+
+%% An installation whose packages are `leaf` 1.0.0, `bar` 0.2.0 and `mid`
+%% 0.1.0, which needs `leaf`, each with its page, whose `leaf`'s and
+%% `bar`'s manifests are then written for a later release than the running
+%% `ern`'s, as where an earlier Ernest is installed over the installation,
+%% so that the build refuses them; and a working directory beside it.
+later_leaf_and_bar() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    package(Work, "mid", "0.1.0", [{"leaf", "1.0.0"}],
+            "export fn two() : Int =\n    Leaf.one() + 1\n"),
+    [?assertEqual({0, "", ""}, ern(Tree, Work, "install " ++ Name))
+     || Name <- ["leaf", "bar", "mid"]],
+    [write(lib(Tree), Name ++ "/package.conf", later_manifest_text()) || Name <- ["leaf", "bar"]],
+    {Tree, Work}.
+
+%% The build's refusal of an installed package, Package, `leaf 1.0.0`,
+%% whose manifest is written for the release after the running one.
+written_later(Package) ->
+    Package ++ " is written for ern from " ++ later() ++ ", and this is ern "
+        ++ ern_release:version_text().
 
 %% The package `leaf` 1.0.0 under Dir, which needs none, its modules
 %% `Leaf`, whose `one()` gives 1, and `Leaf.Inner`.

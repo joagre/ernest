@@ -412,10 +412,7 @@ fn fenceStart(line : String, rest : List(String), number : Int) : Option(Opened)
                fn(#(mark, size, info)) = fenced(mark, size, info, indent(line), rest, number, []))
 
 fn quoteStart(line : String, rest : List(String), number : Int) : Option(Opened) =
-    if String.startsWith(unindented(line), ">") then
-        Some(quoted(line :: rest, number, []))
-    else
-        None
+    if begins(unindented(line), ">") then Some(quoted(line :: rest, number, [])) else None
 
 fn listStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     Option.map(markerOf(unindented(line)),
@@ -483,10 +480,22 @@ fn indent(line : String) : Int = {
     List.size(spaces)
 }
 
-fn unindented(line : String) : String = {
-    let expanded = spacedPrefix(line);
-    String.drop(expanded, indent(line))
-}
+fn unindented(line : String) : String =
+    afterChars(spacedPrefix(line), indent(line))
+
+// A line's structure is read by code point, as CommonMark 0.31 reads it,
+// and not by grapheme, of which a space and a combining mark after it are
+// one (report Appendix E.5): the text after its first `count` `Char`s,
+// whether it begins with the code points of `prefix`, and whether it holds
+// those of `part`. A UTF-8 text's code points stand where its octets do.
+fn afterChars(text : String, count : Int) : String =
+    String.fromList(List.drop(String.toList(text), count))
+
+fn begins(text : String, prefix : String) : Bool =
+    Bytes.startsWith(String.toUtf8(text), String.toUtf8(prefix))
+
+fn holds(text : String, part : String) : Bool =
+    Bytes.contains(String.toUtf8(text), String.toUtf8(part))
 
 // A line without the first `count` columns of its indentation, or all of
 // them where it has fewer; a tab that reaches past them leaves the
@@ -524,7 +533,7 @@ fn atx(line : String) : Option(Block) = {
         None
     else if String.isEmpty(text) then
         Some(Heading(=level, text = []))
-    else if !String.startsWith(text, " ") && !String.startsWith(text, "\t") then
+    else if !begins(text, " ") && !begins(text, "\t") then
         None
     else
         Some(Heading(=level, text = inlines(closed(strippedText(text)))))
@@ -565,7 +574,7 @@ fn fenceOf(line : String) : Option(#(Char, Int, String)) =
         mark :: _ when mark == '`' || mark == '~' -> {
             let #(marks, rest) = List.splitWhile(String.toList(line), fn(char) = char == mark);
             let info = strippedText(String.fromList(rest));
-            if List.size(marks) < 3 || (mark == '`' && String.contains(info, "`")) then
+            if List.size(marks) < 3 || (mark == '`' && holds(info, "`")) then
                 None
             else
                 Some(#(mark, List.size(marks), info))
@@ -647,11 +656,11 @@ fn indented(lines : List(String), number : Int, acc : List(String)) : Opened =
 // after it, and the lines of a paragraph that continue it lazily.
 fn quoted(lines : List(String), number : Int, acc : List(String)) : Opened =
     match lines {
-        line :: rest when indent(line) < 4 && String.startsWith(unindented(line), ">") -> {
-            let inside = String.drop(unindented(line), 1);
+        line :: rest when indent(line) < 4 && begins(unindented(line), ">") -> {
+            let inside = afterChars(unindented(line), 1);
             quoted(rest,
                    number,
-                   (if String.startsWith(inside, " ") then dedented(inside, 1) else inside) :: acc)
+                   (if begins(inside, " ") then dedented(inside, 1) else inside) :: acc)
         }
       | line :: rest when continues(line, acc) ->
             quoted(rest, number, lazily(line) :: acc)
@@ -690,7 +699,7 @@ fn interrupts(line : String) : Bool =
             atx(text) != None
                 || isRule(text)
                 || fenceOf(text) != None
-                || String.startsWith(text, ">")
+                || begins(text, ">")
                 || htmlOpens(text)
                 || markerInterrupts(text)
         }
@@ -700,7 +709,7 @@ fn interrupts(line : String) : Bool =
 fn markerInterrupts(line : String) : Bool =
     match markerOf(line) {
         Some(Marker(=start, =width)) ->
-            !isBlank(String.drop(line, width)) && (start == None || start == Some(1))
+            !isBlank(afterChars(line, width)) && (start == None || start == Some(1))
       | None ->
             false
     }
@@ -758,7 +767,7 @@ fn listed(lines : List(String),
                 Some(Marker(=width) as marker) when indent(line) < 4 && sameKind(marker, first) -> {
                     let column = indent(line) + width;
                     let expanded = spacedPrefix(line);
-                    let text = String.drop(expanded, column);
+                    let text = afterChars(expanded, column);
                     let #(body, later) = itemLines(rest, column, [text]);
                     let #(item, itemLeaves) = blocks(body, number);
                     let more = item :: items;
@@ -873,11 +882,11 @@ fn raw(lines : List(String), number : Int, acc : List(String)) : Opened =
 // The mark that closes a comment, a processing instruction, a CDATA
 // section or a declaration, by what opens it; none for a tag.
 fn closingMark(line : String) : Option(String) =
-    if String.startsWith(line, "<!--") then
+    if begins(line, "<!--") then
         Some("-->")
-    else if String.startsWith(line, "<?") then
+    else if begins(line, "<?") then
         Some("?>")
-    else if String.startsWith(line, "<![CDATA[") then
+    else if begins(line, "<![CDATA[") then
         Some("]]>")
     else match String.toList(line) {
         '<' :: '!' :: letter :: _ when Char.isAsciiLetter(letter) -> Some(">")
@@ -892,7 +901,7 @@ fn closedRaw(mark : String, lines : List(String), number : Int, acc : List(Strin
         [] ->
             leaf(Raw(List.reverse(acc)), number, number + List.size(acc), [])
       | line :: rest ->
-            if String.contains(line, mark) then
+            if holds(line, mark) then
                 leaf(Raw(List.reverse(line :: acc)), number, number + List.size(acc) + 1, rest)
             else
                 closedRaw(mark, rest, number, line :: acc)
@@ -938,9 +947,7 @@ fn underlineLevel(line : String) : Int = {
 // whose lines are read before an opener sees them (report Appendix G.2).
 fn tableStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     match rest {
-        next :: later when indent(next) < 4
-            && String.contains(line, "|")
-            && String.contains(next, "|") -> {
+        next :: later when indent(next) < 4 && holds(line, "|") && holds(next, "|") -> {
             let headings = cellTexts(line);
             match alignmentsOf(next) {
                 Some(alignments) when List.size(alignments) == List.size(headings) -> {
@@ -2874,6 +2881,58 @@ let otherSpaces =
                               [Paragraph([Text("a \u{2003} b")])],
                               [Paragraph([Text("a")]), Paragraph([Text("b")])],
                               [Paragraph([Text("\u{a0}a\u{a0}")])]]))
+
+// report Appendix G.2: a line's indentation, a list's marker and the
+// spaces after it are read by code point, as CommonMark 0.31 reads them, so
+// that a combining mark or a joiner after a space is the line's text. A
+// regression test: such a line faulted, the space and the mark dropped as
+// one grapheme, and an item lost the mark
+let markAfterSpace =
+    Test.Case(name = "a combining mark after a space is the text after it",
+              run = fn() =
+                  Test.equal(List.map([" \u{301}",
+                                       " \u{200d}",
+                                       "a\n \u{301}",
+                                       "> \u{301}",
+                                       "- \u{301}",
+                                       "a\n- \u{301}x"],
+                                      parse),
+                             [[Paragraph([Text("\u{301}")])],
+                              [Paragraph([Text("\u{200d}")])],
+                              [Paragraph([Text("a \u{301}")])],
+                              [Quote([Paragraph([Text("\u{301}")])])],
+                              [Items(start = None, items = [[Paragraph([Text("\u{301}")])]])],
+                              [Paragraph([Text("a")]),
+                               Items(start = None, items = [[Paragraph([Text("\u{301}x")])]])]]))
+
+// report Appendix G.2: a heading's marks and the space after them, a
+// quote's mark, a fence's info string, an HTML block's opening and closing
+// marks and a table's `|` are read by code point, as CommonMark 0.31 reads
+// them, a combining mark after one the text after it. A regression test:
+// each was read by grapheme, so that a mark after it hid it
+let markAfterStructure =
+    Test.Case(name = "a combining mark after a block's mark leaves the mark read",
+              run = fn() =
+                  Test.equal(List.map(["# \u{301}a",
+                                       ">\u{301}",
+                                       "a\n>\u{301}",
+                                       "``` a`\u{301}",
+                                       "<!--\u{301} x -->",
+                                       "<?\u{301} x ?>",
+                                       "<!-- a\nb -->\u{301}\nc",
+                                       "a |\u{301}\n--- | ---"],
+                                      parse),
+                             [[Heading(level = 1, text = [Text("\u{301}a")])],
+                              [Quote([Paragraph([Text("\u{301}")])])],
+                              [Paragraph([Text("a")]), Quote([Paragraph([Text("\u{301}")])])],
+                              [Paragraph([Text("``` a`\u{301}")])],
+                              [Raw(["<!--\u{301} x -->"])],
+                              [Raw(["<?\u{301} x ?>"])],
+                              [Raw(["<!-- a", "b -->\u{301}"]), Paragraph([Text("c")])],
+                              [Table(columns = [Column(text = [Text("a")], alignment = LeftAligned),
+                                                Column(text = [Text("\u{301}")],
+                                                       alignment = LeftAligned)],
+                                     rows = [])]]))
 
 // report Appendix G.2: a heading's text, an info string, an underline, a
 // table's line and cells, and a tag alone on its line lose the spaces and

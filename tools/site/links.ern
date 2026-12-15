@@ -463,8 +463,10 @@ let unslugged : Regex.Pattern = match Regex.compile(`[^\p{L}\p{M}\p{N}_-]`) {
 /// The block with each citation in its text made a link to the section it
 /// names, and each link its source writes led to the site's page of its
 /// target, or why one cannot be: a citation of a report section no report
-/// page holds, a link that leaves the repository, or one to a heading the
-/// site anchors none of.
+/// page holds, a link that leaves the repository, one to a heading the
+/// site anchors none of, one with a scheme the site does not lead off to,
+/// and an HTML block on a project's page, which the site would write into
+/// the page as it is (site.md *Links*).
 export fn linked(block : Markdown.Block, page : Page) : Either(String, Markdown.Block) =
     match block {
         Markdown.Heading(=level, =text) ->
@@ -482,6 +484,9 @@ export fn linked(block : Markdown.Block, page : Page) : Either(String, Markdown.
                        fn(linkedItems) = Markdown.Items(=start, items = linkedItems))
       | Markdown.Rule ->
             Right(block)
+      | Markdown.Raw(first :: _) when isProjects(page.source) ->
+            Left("\{page.address} holds an HTML block, \{first}: a project's page holds none, "
+                     <> "since the site writes an HTML block into its page as it is")
       | Markdown.Raw(_) ->
             Right(block)
       | Markdown.Table(=columns, =rows) -> {
@@ -612,14 +617,19 @@ fn inlineUrls(inlines : List(Markdown.Inline)) : List(String) =
 // directory as one to the README.md GitHub shows it by; a link to a file the
 // site does not show to the file on GitHub at the tag, and one to such a
 // directory, which it names by its own form, `examples/`, to the directory
-// there; and any link with a scheme as it is. On a project's page a link
-// with no scheme is refused, but one to an anchor of the page, since the
-// project's own link is relative to its repository, which the site does not
-// show (site.md *Links*).
+// there; and a link that leaves the site as it is, while one with another
+// scheme is refused. On a project's page a link with no scheme is refused,
+// but one to an anchor of the page, since the project's own link is
+// relative to its repository, which the site does not show (site.md
+// *Links*).
 fn mapped(url : String, page : Page) : Either(String, String) =
     if isElsewhere(url) then
         Right(url)
-    else if isProjects(page.source) && !String.startsWith(url, "#") then
+    else if Regex.contains(url, schemed) then {
+        let named = if isProjects(page.source) then page.address else page.source;
+        Left("\{named} links to \{url}: a link with a scheme leaves the site only by https://, "
+                 <> "http:// or mailto:")
+    } else if isProjects(page.source) && !String.startsWith(url, "#") then
         Left("\{page.address} links to \{url}: a link on a project's page has a scheme or leads to "
                  <> "an anchor of the page, since the site cannot tell what the project's link is "
                  <> "relative to")
@@ -652,6 +662,13 @@ fn mapped(url : String, page : Page) : Either(String, String) =
                 }
         }
     }
+
+// A link that begins with a scheme, a letter and the letters, digits, `+`,
+// `-` and `.` after it before a `:`, as RFC 3986's section 3.1 has one.
+let schemed : Regex.Pattern = match Regex.compile(`^[A-Za-z][A-Za-z0-9+.-]*:`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
 
 // The file a link to Path names: a directory's README.md where the site
 // shows that and not the directory, as GitHub shows a directory by it.
@@ -698,10 +715,10 @@ fn addressOn(showing : Shown, anchor : Option(String)) : String =
             whole
     }
 
-/// Whether a link leads off the site, by its scheme, `https://` or
+/// Whether a link leads off the site: it begins `https://`, `http://` or
 /// `mailto:`.
 export fn isElsewhere(link : String) : Bool =
-    String.contains(link, "://") || String.startsWith(link, "mailto:")
+    List.any(["https://", "http://", "mailto:"], fn(scheme) = String.startsWith(link, scheme))
 
 // A file of the repository on GitHub at the tag, and a directory.
 fn github(tag : String, path : String) : String =

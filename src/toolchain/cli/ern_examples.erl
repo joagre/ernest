@@ -5,7 +5,7 @@
 %% directory of its own.
 -module(ern_examples).
 
--export([cases/4, in_directory/3, unload/1, module_text/3]).
+-export([cases/5, in_directory/3, unload/1, module_text/3]).
 
 -export_type([example/0, load/0]).
 
@@ -44,11 +44,14 @@
 -type example() :: #example{}.
 
 %% Report §11.2: the run's load of a module an example names, with those
-%% it uses, given the modules its load waits on and the units loaded, the
-%% top first, which it answers with the units it loaded before them; it
-%% throws the run's refusal, `{cli_error, Refusal}`, where the run would
-%% refuse the module (ern_cli).
--type load() :: fun(([atom()], [[atom()]], [module()]) -> [module()]).
+%% it uses, given the modules its load waits on, the units loaded, the top
+%% first, and what the run holds, which it answers with the units it loaded
+%% before them and what the run holds then; it throws the run's refusal,
+%% `{cli_error, Refusal}`, where the run would refuse the module (ern_cli).
+-type load() :: fun(([atom()], [[atom()]], [module()], held()) -> {[module()], held()}).
+
+%% What the run holds, which only its load reads (ern_cli).
+-type held() :: term().
 
 %% The doc examples of the module Namespace, which the run has loaded with
 %% the modules it uses, Loaded, its own first: each a case as a test is,
@@ -58,7 +61,8 @@
 %% uses, the documented module's among them or, inside it, the example's
 %% unit in its place, so that each is initialized once; none for an
 %% example that does not run. Beside them the units their compiling loaded,
-%% which unload/1 takes out once they have run.
+%% which unload/1 takes out once they have run, and what the run holds once
+%% their loads have loaded what they name, from Held.
 %%
 %% Report §11.2: an example is named by the declaration it documents and
 %% its number among that declaration's, `List.take example 2`, a member's
@@ -69,33 +73,41 @@
 %%
 %% A module an example names is found on LoadPath, the documented module's
 %% root first, and loaded by Load, as the run loads a module the documented
-%% one uses (report §11.1). The source of the module is read once: a
-%% private declaration's example is compiled inside it, and every example's
-%% frames name the line of the source that holds it (frames/2). Report
-%% §11.2: a module whose source has changed since its `.erc`, or is gone,
-%% is refused before anything runs, the refusal thrown as the run's,
-%% `{cli_error, Refusal}`. Each file is read as every file a job reads is
-%% (report §11).
--spec cases([atom()], [module()], ern_build:load_path(), load()) ->
-          {[example()], [module()]}.
-cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load) ->
+%% one uses (report §11.1). The module's documentation, and the hash of the
+%% source it was compiled from, are read from its unit as the run loaded it
+%% (ern_code:documented/1), as its examples are checked against its
+%% interface as loaded and run on its code as loaded, and never from its
+%% `.erc`, which a build may have written again since.
+%%
+%% The source of the module is read once: a private declaration's example
+%% is compiled inside it, and every example's frames name the line of the
+%% source that holds it (frames/2). Report §11.2: a module whose source has
+%% changed since it was compiled, or is gone, is refused before anything
+%% runs, the refusal thrown as the run's, `{cli_error, Refusal}`. Each file
+%% is read as every file a job reads is (report §11).
+-spec cases([atom()], [module()], ern_build:load_path(), load(), held()) ->
+          {[example()], [module()], held()}.
+cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load, Held) ->
     Erc = code:which(ErlangModule),
-    Beam = ern_job:read(Erc),
-    Documented = documented(Namespace, Beam),
-    Source = module_source(Namespace, Erc, Beam),
+    {ok, Documented} = ern_code:documented(ErlangModule),
+    Declarations = documented(Namespace, Documented),
+    Source = module_source(Namespace, Erc, Documented),
     Examples = [#found_example{name = iolist_to_binary([Declaration, " example ",
                                                         integer_to_list(Number)]),
                                where = Where, block = Block, start = Start}
-                || {Declaration, Docs} <- lined(Documented, Source),
+                || {Declaration, Docs} <- lined(Declarations, Source),
                    {Number, {Where, Block, Start}}
                        <- lists:enumerate([{Where, Block, example_line(DocLine, Offset)}
                                            || {Where, Doc, DocLine} <- Docs,
                                               {Offset, Block} <- fences(Doc)])],
-    Compiled = compiled(Examples, Namespace, Source, Loaded, LoadPath, Load),
-    {[Example || {Example, _} <- Compiled], [Unit || {_, Unit} <- Compiled, Unit =/= none]}.
+    {Compiled, Held1} = compiled(Examples, Namespace, Source, Loaded, LoadPath, {Load, Held}),
+    {[Example || {Example, _} <- Compiled], [Unit || {_, Unit} <- Compiled, Unit =/= none],
+     Held1}.
 
-%% Each example compiled, with the unit its compiling loaded, or none; the
-%% interfaces of the loaded units are taken only where there is one.
+%% Each example compiled, with the unit its compiling loaded, or none, and
+%% beside them what the run holds once Load has loaded what they name, from
+%% Held; the interfaces of the loaded units are taken only where there is
+%% one.
 %%
 %% Report §11.2: the checker's environment is seeded once for the module's
 %% examples, as the shell keeps one between its inputs: with the interfaces
@@ -103,20 +115,23 @@ cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load) ->
 %% and with the module's own added last, which one outside it is checked
 %% against, beside that interface, which its help reads (qualifying/2).
 %% Each example's check adds to it only the interfaces of the modules it
-%% names beyond them (checked/3), so that each sees what it would see
+%% names beyond them (checked/4), so that each sees what it would see
 %% seeded alone, and its check is its own.
-compiled([], _Namespace, _Source, _Loaded, _LoadPath, _Load) ->
-    [];
-compiled(Examples, Namespace, Source, [Documented | Used] = Loaded, LoadPath, Load) ->
+compiled([], _Namespace, _Source, _Loaded, _LoadPath, {_Load, Held}) ->
+    {[], Held};
+compiled(Examples, Namespace, Source, [Unit | Used] = Loaded, LoadPath, {Load, Held}) ->
     UsedEnv = ern_typecheck:seeded(interfaces(Used), ern_typecheck:held_prelude_env()),
-    Own = interfaces([Documented]),
+    Own = interfaces([Unit]),
     Seeds = {UsedEnv, ern_typecheck:seeded(Own, UsedEnv),
              lists:keyfind(Namespace, #interface.namespace, Own)},
     Naming = {ern_build:compiled_dependencies(LoadPath), Load, LoadPath},
-    [example(Name, Block, Start, example_module(Where, Index, Namespace, Seeds, Source, Loaded),
-             Naming)
-     || {Index, #found_example{name = Name, where = Where, block = Block, start = Start}}
-            <- lists:enumerate(Examples)].
+    lists:mapfoldl(fun({Index, #found_example{name = Name, where = Where, block = Block,
+                                              start = Start}}, HeldAcc) ->
+                           example(Name, Block, Start,
+                                   example_module(Where, Index, Namespace, Seeds, Source,
+                                                  Loaded),
+                                   Naming, HeldAcc)
+                   end, Held, lists:enumerate(Examples)).
 
 %% The interfaces of loaded units, those they use before them, each as its
 %% load read it from the `.erc` the unit was loaded from (report §11.1,
@@ -234,16 +249,16 @@ entry_name(Module, Name, _Meta) -> [Module, ".", atom_to_binary(Name)].
 where(#{private := true}) -> inside;
 where(_) -> outside.
 
-%% The documented declarations with each doc block's first line in the
-%% module's source, Source, as the source's doc blocks give it, in the
-%% order both write them.
-lined(Documented, {source, Source, _}) ->
+%% The documented declarations, Declarations, with each doc block's first
+%% line in the module's source, Source, as the source's doc blocks give it,
+%% in the order both write them.
+lined(Declarations, {source, Source, _}) ->
     {ok, Tokens} = ern_lexer:tokenize(Source, [comments]),
     Lines = [{Line, Text} || {doc, {Line, _, _, _}, Text} <- Tokens],
     {Lined, _} = lists:mapfoldl(fun({Declaration, Docs}, Left) ->
                                      {Own, Rest} = lists:mapfoldl(fun doc_line/2, Left, Docs),
                                      {{Declaration, Own}, Rest}
-                                 end, Lines, Documented),
+                                 end, Lines, Declarations),
     Lined.
 
 %% A doc block with the line it begins on, the first of the source's doc
@@ -258,14 +273,15 @@ example_line(none, _Offset) -> none;
 example_line(DocLine, Offset) -> DocLine + Offset.
 
 %% Report §11.2: the source of the module, Namespace, that its `.erc`, Erc,
-%% was compiled from, as Beam records it, and whether it is the standard
-%% library's own; refused where no source holds the module as it was
-%% compiled: gone, or changed since, which the `.erc`'s hash of it tells,
-%% in the texts every job gives them (ern_build:changed_since/3). A source
-%% that reaches what is no regular file is not opened (§11.1), and is gone
-%% as a build finds it gone (ern_build:gone/3).
-module_source(Namespace, Erc, Beam) ->
-    {ok, #{source_path := SourcePath, source_hash := Hash}} = ern_interface:read(Beam),
+%% was compiled from, as its unit as loaded, Documented, records it, and
+%% whether it is the standard library's own; refused where no source holds
+%% the module as it was compiled: gone, or changed since, which the unit's
+%% hash of it tells, in the texts every job gives them
+%% (ern_build:changed_since/3). A source that reaches what is no regular
+%% file is not opened (§11.1), and is gone as a build finds it gone
+%% (ern_build:gone/3).
+module_source(Namespace, Erc, Documented) ->
+    {ok, #{source_path := SourcePath, source_hash := Hash}} = ern_interface:read(Documented),
     BuildRoot = ern_job:root_of(Erc, Namespace),
     File = filename:join(BuildRoot, unicode:characters_to_list(SourcePath)),
     case ern_job:regular_bytes(File) of
@@ -293,10 +309,10 @@ module_source(Namespace, Erc, Beam) ->
 %% Each program initializes the modules its example names too. Seeds are
 %% what compiled/6 seeded: the environment inside the module, the one
 %% outside it, and the module's interface, false where its unit has none.
-example_module(outside, Index, _Namespace, {_UsedEnv, OwnEnv, Documented}, _Source, Loaded) ->
+example_module(outside, Index, _Namespace, {_UsedEnv, OwnEnv, Interface}, _Source, Loaded) ->
     #example_module{namespace = [list_to_atom("$Example" ++ integer_to_list(Index))],
                     env = OwnEnv, build = #{source_hash => <<>>, deps => []}, uses = Loaded,
-                    documented = Documented};
+                    documented = Interface};
 example_module(inside, _Index, Namespace, {UsedEnv, _OwnEnv, _Interface},
                {source, Source, Standard}, [_Documented | Used]) ->
     #example_module{namespace = Namespace, before = <<Source/binary, "\n">>, env = UsedEnv,
@@ -342,9 +358,9 @@ taken(_Line) ->
 %% One example, its case and the units its program initializes, and the
 %% unit its compiling loaded, or none, compiled in its module, the modules
 %% it names found and loaded by Naming, the finding on the load path, the
-%% run's load and the load path its names resolve on (named/3, checked/3);
-%% Start is the line of the module's source its first line stands on, or
-%% none.
+%% run's load and the load path its names resolve on (named/4, checked/4),
+%% beside what the run holds then, from Held; Start is the line of the
+%% module's source its first line stands on, or none.
 %%
 %% Report §11.2, Appendix E.0 shape rule 6: an example that does not
 %% compile fails with the first of its errors, where it stands in the
@@ -355,33 +371,35 @@ taken(_Line) ->
 %% is not `v`; any other is `compiled` where it compiles, and runs nothing
 %% (module_text/3).
 example(Name, Block, Start, #example_module{namespace = Namespace, before = Before,
-                                            build = Build, unit = Unit} = Module, Naming) ->
+                                            build = Build, unit = Unit} = Module, Naming, Held) ->
     {Text, Value, Lead} = laid_out(Namespace, Before, Block),
-    case {checked(iolist_to_binary(Text), Module, Naming), Value} of
-        {{error, [#diagnostic{message = Message} = Diagnostic | _]}, _} ->
-            {failed(Name, [placed(Diagnostic, Lead, lines(Before), Start), Message
-                           | qualifying(Diagnostic, Module)]),
-             none};
-        {{refused, Refusal}, _} ->
-            {failed(Name, Refusal), none};
-        {{ok, _, _, _, _}, none} ->
-            {#example{test_case = {'Case', Name, fun() -> 'Compiled' end},
-                      frames = fun(Trace) -> Trace end},
-             none};
-        {{ok, Typed, Interface, Env, Uses}, Expected} ->
-            case unit_built(Namespace, Unit, Build) of
-                {ok, Built} ->
-                    {Case, Loaded} = loaded(Name, Namespace, Typed, Interface, Env, Built,
-                                            Expected),
-                    Named = #framing{name = Name, namespace = Namespace,
-                                     before_lines = lines(Before), start = Start},
-                    {#example{test_case = Case, initialized = [Loaded | Uses],
-                              frames = fun(Trace) -> frames(Trace, Named) end},
-                     Loaded};
-                {error, Refusal} ->
-                    {failed(Name, Refusal), none}
-            end
-    end.
+    {Checked, Held1} = checked(iolist_to_binary(Text), Module, Naming, Held),
+    {case {Checked, Value} of
+         {{error, [#diagnostic{message = Message} = Diagnostic | _]}, _} ->
+             {failed(Name, [placed(Diagnostic, Lead, lines(Before), Start), Message
+                            | qualifying(Diagnostic, Module)]),
+              none};
+         {{refused, Refusal}, _} ->
+             {failed(Name, Refusal), none};
+         {{ok, _, _, _, _}, none} ->
+             {#example{test_case = {'Case', Name, fun() -> 'Compiled' end},
+                       frames = fun(Trace) -> Trace end},
+              none};
+         {{ok, Typed, Interface, Env, Uses}, Expected} ->
+             case unit_built(Namespace, Unit, Build) of
+                 {ok, Built} ->
+                     {Case, Loaded} = loaded(Name, Namespace, Typed, Interface, Env, Built,
+                                             Expected),
+                     Named = #framing{name = Name, namespace = Namespace,
+                                      before_lines = lines(Before), start = Start},
+                     {#example{test_case = Case, initialized = [Loaded | Uses],
+                               frames = fun(Trace) -> frames(Trace, Named) end},
+                      Loaded};
+                 {error, Refusal} ->
+                     {failed(Name, Refusal), none}
+             end
+     end,
+     Held1}.
 
 %% Report §11.2: where a diagnostic stands in its example, `2:14: `, the
 %% line of the module's source that holds it, counted as a frame's line is
@@ -562,9 +580,10 @@ parts_at(Expected, Got, At) ->
 
 %% The example's module, Text, checked in the environment seeded with the
 %% module's interfaces, those of the modules it names added, with the units
-%% its program initializes, the top first (named/3).
+%% its program initializes, the top first (named/4); beside it what the run
+%% holds then, from Held.
 checked(Text, #example_module{namespace = Namespace, env = Seeded} = Module,
-        {_, _, LoadPath} = Naming) ->
+        {_, _, LoadPath} = Naming, Held) ->
     case ern_parser:parse_string(Text) of
         {ok, Parsed} ->
             %% report §4.2: each qualified name resolved from the module's
@@ -572,17 +591,17 @@ checked(Text, #example_module{namespace = Namespace, env = Seeded} = Module,
             #build_module{declarations = Declarations} = Resolved =
                 ern_build:resolved_module(#build_module{namespace = Namespace}, Parsed,
                                           ern_build:namespace_test(hd(Namespace), none, LoadPath)),
-            case named(Declarations, Module, Naming) of
-                {ok, Uses, Named} ->
-                    case ern_build:checked(Resolved, Seeded, Named, none, LoadPath) of
-                        {ok, Typed, Interface, Env} -> {ok, Typed, Interface, Env, Uses};
-                        {error, _} = Error -> Error
+            case named(Declarations, Module, Naming, Held) of
+                {{ok, Uses, Named}, Held1} ->
+                    case ern_build:checked(Resolved, Named, Seeded, none, LoadPath) of
+                        {ok, Typed, Interface, Env} -> {{ok, Typed, Interface, Env, Uses}, Held1};
+                        {error, _} = Error -> {Error, Held1}
                     end;
-                {error, Refusal} ->
-                    {refused, Refusal}
+                {{error, Refusal}, Held1} ->
+                    {{refused, Refusal}, Held1}
             end;
         {error, Diagnostic} ->
-            {error, [Diagnostic]}
+            {{error, [Diagnostic]}, Held}
     end.
 
 %% Report §11.2, §11.1: the modules an example's module, Declarations,
@@ -592,14 +611,16 @@ checked(Text, #example_module{namespace = Namespace, env = Seeded} = Module,
 %% units the example's program initializes, Uses: the units then, the top
 %% first, and the interfaces of those the loads added; or the refusal of a
 %% module the run would refuse, a cycle through the documented module
-%% among them.
+%% among them. Beside it what the run holds once the loads are done, from
+%% Held, and Held where one was refused.
 named(Declarations, #example_module{namespace = Namespace, uses = Uses, waiting = Waiting},
-      {Find, Load, _LoadPath}) ->
+      {Find, Load, _LoadPath}, Held) ->
     Named = Find(Namespace, Declarations),
-    try lists:foldl(fun(Module, Acc) -> Load(Module, Waiting, Acc) end, Uses, Named) of
-        Loaded -> {ok, Loaded, interfaces(Loaded -- Uses)}
+    try lists:foldl(fun(Module, {Acc, HeldAcc}) -> Load(Module, Waiting, Acc, HeldAcc) end,
+                    {Uses, Held}, Named) of
+        {Loaded, Held1} -> {{ok, Loaded, interfaces(Loaded -- Uses)}, Held1}
     catch
-        throw:{cli_error, Refusal} -> {error, Refusal}
+        throw:{cli_error, Refusal} -> {{error, Refusal}, Held}
     end.
 
 %% An example's body and the value its last line `// => v` promises, the

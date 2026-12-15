@@ -188,15 +188,16 @@ export fn edit(editing : Editing, event : Terminal.Event) : Edit = {
 /// the keys that came together as one run.
 export fn typedChar(editing : Editing, event : Terminal.Event) : Option(Char) =
     match #(editing, event) {
-        #(Editing(search = None, pending = Plain), Terminal.Key(char)) when isPrintable(char) ->
+        #(Editing(search = None, pending = Plain), Terminal.Key(char)) when isInserted(char) ->
             Some(char)
       | _ ->
             None
     }
 
 // A character `character` puts in at the cursor, a closing bracket among
-// them: none of the control characters, and not `Backspace`'s.
-fn isPrintable(char : Char) : Bool =
+// them: none below a space, which it binds or passes over, and not
+// `Backspace`'s, DEL; every other, U+0080 to U+009F among them.
+fn isInserted(char : Char) : Bool =
     char >= ' ' && char != '\u{7f}'
 
 /// Report §11.2: what a run of characters that came together does, each

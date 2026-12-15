@@ -742,8 +742,9 @@ current_ansi(Root) ->
     Source = filename:join(Root, "ansi.ern"),
     ok = file:write_file(Source, "export fn mine() : String = \"mine\"\n"),
     SourceRoot = ern_job:absolute(Root),
-    Order = ern_build:compile_order([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
-                                    SourceRoot, ern_build:load_path_of([SourceRoot])),
+    {Order, []} =
+        ern_build:parse_all([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
+                            SourceRoot, ern_build:load_path_of([SourceRoot])),
     {[], #{['Ansi'] := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
     Erc = filename:join(Root, "ansi.erc"),
     ok = file:write_file(Erc, Beam),

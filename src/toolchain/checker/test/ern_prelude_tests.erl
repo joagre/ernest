@@ -495,6 +495,40 @@ stdlib_read_in_the_directory_set_test() ->
     {Namespaces, HasList} = Read(),
     ?assertEqual({length(ern_prelude:stdlib_files()), true}, {length(Namespaces), HasList}).
 
+%% report §11.1: what the host holds of the standard library, its
+%% interfaces and the prelude's environment built from them, is read
+%% again where its directory was set since it was read, however late it
+%% was put. A check that read the directory, then built the environment
+%% while a test set the library aside and back, puts what it built, without
+%% the library, after the second set; the next ask builds it again. The put
+%% is made here as that check makes it, with what it read before the sets,
+%% since no test can stop a check between its read and its put. A
+%% regression test: the environment put so was held until the next set, and
+%% every name of the library was unknown to each check meanwhile
+stdlib_hold_put_late_test() ->
+    Read = fun() ->
+                   Env = ern_typecheck:held_prelude_env(),
+                   {length(ern_prelude:stdlib_interfaces()) > 0,
+                    ern_typecheck:global_scheme(['List', size], Env) =/= undefined}
+           end,
+    Keys = [{ern_prelude, stdlib_interfaces}, {ern_typecheck, prelude_env}],
+    ?assertEqual({true, true}, Read()),
+    %% what the check read before the sets, its tag among it
+    Before = [persistent_term:get(Key) || Key <- Keys],
+    Installed = ern_prelude:set_stdlib_directory(none),
+    try
+        ?assertEqual({false, false}, Read()),
+        Aside = [persistent_term:get(Key) || Key <- Keys],
+        none = ern_prelude:set_stdlib_directory(Installed),
+        %% the check's late puts: built without the library, tagged as read
+        %% before the sets
+        [persistent_term:put(Key, setelement(1, Built, element(1, Read0)))
+         || {Key, Built, Read0} <- lists:zip3(Keys, Aside, Before)],
+        ?assertEqual({true, true}, Read())
+    after
+        ern_prelude:set_stdlib_directory(Installed)
+    end.
+
 %% The report's list and the code's equal, in order; where they are not, the
 %% failure shows first what each has that the other lacks.
 same(Report, Code) ->

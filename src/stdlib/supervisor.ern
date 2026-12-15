@@ -329,7 +329,7 @@ foreign fn isOnThisNode(process : Process) : Bool =
     "ern_rt:on_this_node/1"
 
 // Where a process stands in the order the runtime spawned its processes,
-// which `RestForOne` reads and the watcher places its children by.
+// which `RestForOne` reads and the watcher orders its children by.
 foreign fn spawnOrder(process : Process) : Int =
     "ern_rt:spawn_order/1"
 
@@ -341,43 +341,39 @@ fn watch() : Unit receiving WatcherMsg =
         Run(=supervisor, =reply) -> {
             monitor(Process.fromAddress(supervisor), fn(_) = SupervisorDied);
             answer(reply, Some(Begun(waiting = [], last = 0)));
-            watching(supervisor, [], Set.empty, [], 0)
+            watching(supervisor, Map.empty, [], 0)
         }
     }
 
-// The watcher's loop: the members, the last spawned first, and their
-// processes, by which a child that joins twice across the supervisor's
-// restart is kept once; each waiting child's latest question, numbered as
-// it came, with the reply that lets the child go, kept until the
-// supervisor does or the child ends; and the last question's number. A
-// join costs the same however many members the group holds, as a child
-// placed in the host's supervisor does.
+// The watcher's loop: the members by their processes, by which a child
+// that joins twice across the supervisor's restart is kept once; each
+// waiting child's latest question, numbered as it came, with the reply
+// that lets the child go, kept until the supervisor does or the child
+// ends; and the last question's number. A join and a leave cost the same
+// however many members the group holds, as a child of the host's
+// `simple_one_for_one` supervisor does, and the members are put in the
+// order of their spawns only where it is read (`inOrder`).
 fn watching(supervisor : Address(GroupMsg),
-            members : List(Member),
-            known : Set(Process),
+            members : Map(Process, Member),
             questions : List(#(Waiter, Reply(Unit))),
             last : Int) : Unit receiving WatcherMsg =
     receive {
         Add(member) ->
-            if Set.contains(known, member.process) then
-                watching(supervisor, members, known, questions, last)
+            if Map.contains(members, member.process) then
+                watching(supervisor, members, questions, last)
             else {
                 monitor(member.process, fn(_) = Gone(member.process));
-                watching(supervisor,
-                         placed(members, member),
-                         Set.put(known, member.process),
-                         questions,
-                         last)
+                watching(supervisor, Map.put(members, member.process, member), questions, last)
             }
       | Children(reply) -> {
-            answer(reply, List.reverse(List.map(members, fn(member) = member.process)));
-            watching(supervisor, members, known, questions, last)
+            answer(reply, List.map(inOrder(members), fn(member) = member.process));
+            watching(supervisor, members, questions, last)
         }
       | Run(supervisor = other, =reply) -> {
             let runsGroup = Process.fromAddress(other) == Process.fromAddress(supervisor);
             let waiting = List.map(questions, fn(#(waiter, _)) = waiter);
             answer(reply, if runsGroup then Some(Begun(=waiting, =last)) else None);
-            watching(supervisor, members, known, questions, last)
+            watching(supervisor, members, questions, last)
         }
       // a question takes the place of the child's earlier one, which a
       // restart taken at its wait has ended
@@ -386,26 +382,21 @@ fn watching(supervisor : Address(GroupMsg),
             send(supervisor, Paused(=process, =cause, question = number));
             let waiter = Waiter(=process, question = number, asked = []);
             let asking = #(waiter, reply) :: unasked(questions, process);
-            watching(supervisor, members, known, asking, number)
+            watching(supervisor, members, asking, number)
         }
       // a question a later one has taken the place of lets nothing go
       | Go(number) -> {
             let #(answered, held) =
                 List.partition(questions, fn(#(waiter, _)) = waiter.question == number);
             List.forEach(answered, fn(#(_, reply)) = answer(reply, Unit));
-            watching(supervisor, members, known, held, last)
+            watching(supervisor, members, held, last)
         }
       | Gone(process) -> {
             send(supervisor, Settled(process));
-            let left = List.filter(members, fn(member) = member.process != process);
-            watching(supervisor,
-                     left,
-                     Set.remove(known, process),
-                     unasked(questions, process),
-                     last)
+            watching(supervisor, Map.remove(members, process), unasked(questions, process), last)
         }
       | SupervisorDied ->
-            stopAll(members)
+            stopAll(List.reverse(inOrder(members)))
     }
 
 // The questions but `child`'s.
@@ -413,19 +404,10 @@ fn unasked(questions : List(#(Waiter, Reply(Unit))),
            child : Process) : List(#(Waiter, Reply(Unit))) =
     List.filter(questions, fn(#(waiter, _)) = waiter.process != child)
 
-// The members, the last spawned first, with a new one among them. A child
-// joins about when it was spawned, so the walk from the last spawned ends
-// within a few members.
-fn placed(members : List(Member), member : Member) : List(Member) =
-    match members {
-        [] ->
-            [member]
-      | head :: rest ->
-            if member.spawned > head.spawned then
-                member :: members
-            else
-                head :: placed(rest, member)
-    }
+// The members in the order the runtime spawned them, the first spawned
+// first.
+fn inOrder(members : Map(Process, Member)) : List(Member) =
+    List.sortBy(Map.values(members), fn(member) = member.spawned)
 
 fn stopAll(members : List(Member)) : Unit receiving WatcherMsg =
     match members {

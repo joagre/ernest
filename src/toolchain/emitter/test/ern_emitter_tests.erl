@@ -769,22 +769,29 @@ units_from_forms_alone() ->
     [?assertEqual(length(Files), units_from_forms(SourceRoot, Files, LoadPath))
      || {SourceRoot, Files, LoadPath} <- Roots].
 
-%% Each module of Files under Root in the order a build compiles it, checked
-%% against its dependencies as the build checks it, its unit made from its
-%% forms with and without the source and compared; how many were made.
+%% Each module of Files under Root in the order a build compiles it, parsed
+%% again at its turn and checked against its dependencies as the build
+%% checks it, its unit made from its forms with and without the source and
+%% compared; how many were made.
 units_from_forms(Root, Files, LoadPath) ->
     SourceRoot = ern_job:absolute(Root),
     Roots = ern_build:load_path_of([filename:join(ern_program:scratch(), "build") | LoadPath]),
     Standard = ern_build:is_stdlib_root(SourceRoot),
     Modules = [ern_build:module_of(ern_job:absolute(File), SourceRoot) || File <- Files],
+    {Parsed, []} = ern_build:parse_all(Modules, SourceRoot, Roots),
     {_, Made} =
         lists:foldl(
-          fun(#build_module{namespace = Namespace, dependencies = Dependencies} = Module,
+          fun(#build_module{namespace = Namespace, file = File,
+                            dependencies = Dependencies} = Module,
               {Interfaces, Acc}) ->
                   Given = ern_build:dependency_interfaces(Namespace, Dependencies, Interfaces,
                                                           Roots, SourceRoot, {build, true}),
+                  {ok, Declarations} = ern_parser:parse_string(ern_job:source_bytes(File)),
+                  Resolved = ern_build:resolved_module(
+                               Module, Declarations,
+                               ern_build:namespace_test(hd(Namespace), SourceRoot, Roots)),
                   {ok, Typed, Interface, Env} =
-                      ern_build:checked(Module, [Used || {_, Used} <- Given], SourceRoot,
+                      ern_build:checked(Resolved, [Used || {_, Used} <- Given], SourceRoot,
                                         Roots),
                   Canonical = ern_canonical:module(Namespace, Typed, Env, Standard),
                   Build = #{standard => Standard, code => true,
@@ -795,7 +802,7 @@ units_from_forms(Root, Files, LoadPath) ->
                   same_but_the_source(Sourced, Sourced#unit{definitions = Alone}),
                   {Interfaces#{Namespace => ern_canonical:interface(Interface, Canonical)},
                    [Namespace | Acc]}
-          end, {#{}, []}, ern_build:compile_order(Modules, SourceRoot, Roots)),
+          end, {#{}, []}, ern_build:order(Parsed)),
     length(Made).
 
 %% The unit made with the source and from its forms alone, the same code but

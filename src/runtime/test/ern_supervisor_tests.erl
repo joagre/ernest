@@ -1048,7 +1048,7 @@ group_joins_without_a_scan_test_() ->
 joined_reductions(Count) ->
     {ok, Output} = ern_program:run(
         ["type Msg = Joined\n"
-         "foreign fn atRest(process : Process) : Int ="
+         "foreign fn reductionsAtRest(process : Process) : Int ="
          " \"ern_supervisor_tests:reductions_at_rest/1\"\n"
          "fn joining(sup : Address(Supervisor.GroupMsg), parent : Address(Msg),\n"
          "           count : Int) : Unit =\n"
@@ -1074,10 +1074,73 @@ joined_reductions(Count) ->
          "    let sup = spawn(group);\n"
          "    joining(sup, self(), 1);\n"
          "    joined(1);\n"
-         "    let first = atRest(watcher);\n"
+         "    let first = reductionsAtRest(watcher);\n"
          "    joining(sup, self(), ", integer_to_list(Count), ");\n"
          "    joined(", integer_to_list(Count), ");\n"
-         "    Io.println(Int.toString(atRest(watcher) - first))\n"
+         "    Io.println(Int.toString(reductionsAtRest(watcher) - first))\n"
+         "}\n"]),
+    binary_to_integer(string:trim(Output)).
+
+%% Appendix E.22, and CLAUDE.md's *What the user wants of Ernest*: a child
+%% leaves its group at a cost that does not grow with the children still
+%% in it, as a child leaves the host's simple_one_for_one supervisor. The
+%% work is the reductions of the process that keeps the group's children,
+%% as a number of children that joined end on their own and as four times
+%% as many do, held to the bound a join's is
+%% (group_joins_without_a_scan_test_). A regression test: each leave walked
+%% every child still in the group
+group_leaves_without_a_scan_test_() ->
+    {timeout, 60, fun() ->
+                      One = left_reductions(2000),
+                      ?assert(left_reductions(8000) < 8 * One)
+                  end}.
+
+%% The reductions of a group's watcher as Count children that joined it
+%% end on their own, from the moment it rests with them all to the moment
+%% it rests with every end taken: each child's end is waited for, which
+%% the reaper tells the watcher in the same step it tells main, and then
+%% every delivery to the watcher.
+left_reductions(Count) ->
+    {ok, Output} = ern_program:run(
+        ["type Msg = Joined(Address(Unit)) | Left\n"
+         "foreign fn reductionsAtRest(process : Process) : Int ="
+         " \"ern_supervisor_tests:reductions_at_rest/1\"\n"
+         "foreign fn delivered(process : Process) : Foreign.Term = \"ern_waits:delivered/1\"\n"
+         "fn joining(sup : Address(Supervisor.GroupMsg), parent : Address(Msg),\n"
+         "           count : Int) : Unit =\n"
+         "    if count == 0 then\n"
+         "        Unit\n"
+         "    else {\n"
+         "        let _ = spawn(Supervisor.child(sup, fn() : Unit receiving Unit = {\n"
+         "            send(parent, Joined(self()));\n"
+         "            receive { _ -> Unit }\n"
+         "        }));\n"
+         "        joining(sup, parent, count - 1)\n"
+         "    }\n"
+         "fn joined(count : Int, children : List(Address(Unit))) : List(Address(Unit))\n"
+         "    receiving Msg =\n"
+         "    if count == 0 then children\n"
+         "    else receive { Joined(child) -> joined(count - 1, child :: children) }\n"
+         "fn left(count : Int) : Unit receiving Msg =\n"
+         "    if count == 0 then Unit else receive { Left -> left(count - 1) }\n"
+         "export fn main() : Unit receiving Msg = {\n"
+         "    let before = Process.live();\n"
+         "    let group = Supervisor.group(Supervisor.OneForOne, Unlimited);\n"
+         "    let watcher = match List.filter(Process.live(), fn(process) =\n"
+         "                                        !List.contains(before, process)) {\n"
+         "        [kept] -> kept\n"
+         "      | _ -> fault(\"not one watcher\")\n"
+         "    };\n"
+         "    let sup = spawn(group);\n"
+         "    joining(sup, self(), ", integer_to_list(Count), ");\n"
+         "    let children = joined(", integer_to_list(Count), ", []);\n"
+         "    List.forEach(children, fn(child) =\n"
+         "                     monitor(Process.fromAddress(child), fn(_) = Left));\n"
+         "    let first = reductionsAtRest(watcher);\n"
+         "    List.forEach(children, fn(child) = send(child, Unit));\n"
+         "    left(", integer_to_list(Count), ");\n"
+         "    let _ = delivered(watcher);\n"
+         "    Io.println(Int.toString(reductionsAtRest(watcher) - first))\n"
          "}\n"]),
     binary_to_integer(string:trim(Output)).
 

@@ -42,9 +42,18 @@ documented(Words) ->
 %% none of its declarations, and parses a module again at its turn. Each
 %% module is a private table of 500 numbers behind one small export, so
 %% that its parse is many times its interface, and the fresh build of
-%% sixteen holds at its most under a third more than the build of one. A
-%% regression test, seen to fail without the mend: the build held every
-%% module's parse until it ended, two and a half times the build of one.
+%% sixteen holds at its most under four parses of such a module more than
+%% the build of one, where holding every parse would hold fifteen more.
+%%
+%% The measure is in parses, and not a share of the build of one, which
+%% holds the module's check and emit beside its parse: each is sampled at
+%% the collections the builder's heap happens to need, which fall elsewhere
+%% on a module's turn from one run to the next, as the host's file
+%% server's replies land, so that the most held swings by over a parse
+%% between runs of the same build. A regression test, seen to fail without
+%% the mend: the build held every module's parse until it ended, about
+%% twenty parses more; and, measured as a share, it failed two runs in
+%% eight with the mend, on a swing.
 build_holds_one_parse_test_() ->
     {timeout, 60, fun() ->
                       Held = fun(Dir) ->
@@ -55,21 +64,27 @@ build_holds_one_parse_test_() ->
                                       held(filename:join(Dir, "sixteen"), 16)}
                              end,
                       {One, Sixteen} = ern_helpers:tmp("ern_build_", Held),
-                      ?assertEqual([], [{One, Sixteen} || Sixteen >= One * 4 div 3])
+                      {ok, Parse} = ern_parser:parse_string(iolist_to_binary(table_module())),
+                      Words = erts_debug:flat_size(Parse),
+                      ?assertEqual([], [{One, Sixteen, Words} || Sixteen - One >= 4 * Words])
                   end}.
+
+%% The source of a module of the build above: a private table of 500
+%% numbers and the one function it exports.
+table_module() ->
+    Table = lists:join(",\n    ", [lists:join(", ", [integer_to_list(Row * 20 + Column)
+                                                     || Column <- lists:seq(1, 20)])
+                                   || Row <- lists:seq(0, 24)]),
+    ["fn table() : List(Int) =\n    [", Table, "]\n\n",
+     "export fn total() : Int =\n"
+     "    List.foldLeft(table(), 0, fn(sum, n) = sum + n)\n"].
 
 %% The most words a fresh build of Count such modules under Tree holds at
 %% a collection, its stack among them, built in a process whose every
 %% collection is a full one (`fullsweep_after` 0), so that each counts all
 %% it holds, which the host's trace of its collections reads.
 held(Tree, Count) ->
-    Table = lists:join(",\n    ", [lists:join(", ", [integer_to_list(Row * 20 + Column)
-                                                     || Column <- lists:seq(1, 20)])
-                                   || Row <- lists:seq(0, 24)]),
-    [ern_helpers:write(Tree, "src/m" ++ integer_to_list(Index) ++ ".ern",
-                       ["fn table() : List(Int) =\n    [", Table, "]\n\n",
-                        "export fn total() : Int =\n"
-                        "    List.foldLeft(table(), 0, fn(sum, n) = sum + n)\n"])
+    [ern_helpers:write(Tree, "src/m" ++ integer_to_list(Index) ++ ".ern", table_module())
      || Index <- lists:seq(1, Count)],
     Self = self(),
     Builder = spawn_opt(fun() ->

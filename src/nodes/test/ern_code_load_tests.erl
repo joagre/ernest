@@ -814,9 +814,9 @@ library_hidden_test() ->
 compiled_form(Root, Relative, Text) ->
     Source = write(Root, Relative, Text),
     SourceRoot = ern_job:absolute(Root),
-    [#build_module{namespace = Namespace}] = Order =
-        ern_build:compile_order([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
-                                SourceRoot, ern_build:load_path_of([SourceRoot])),
+    {[#build_module{namespace = Namespace}] = Order, []} =
+        ern_build:parse_all([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
+                            SourceRoot, ern_build:load_path_of([SourceRoot])),
     {[], #{Namespace := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
     Erc = filename:rootname(Source) ++ ".erc",
     ok = file:write_file(Erc, Beam),

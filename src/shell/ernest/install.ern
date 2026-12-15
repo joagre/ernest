@@ -5,9 +5,9 @@
 /// builds them alone, and says so where none is installed. Each says
 /// nothing else but its refusals, each on standard error after the job's
 /// name, the build's errors, which the host writes, each stale `.erc` the
-/// build removed, and that its change stands where a package that does not
-/// build leaves it standing, and its status is 1 where it refused anything
-/// or its build failed; under `--verbose` it says what `ern build` says of
+/// build removed, and that its change stands though its build did not
+/// pass, and its status is 1 where it refused anything or its build did
+/// not pass; under `--verbose` it says what `ern build` says of
 /// the build, each manual page it wrote or removed, and the package it
 /// installed or uninstalled.
 ///
@@ -19,12 +19,13 @@
 /// Each holds the installation's `lib/.unpack` locked for the whole of its
 /// work, and keeps what stood at the package's name, its archive and the
 /// manifest aside under names that begin with `.<name>-` until the build
-/// has passed or the change stands. Where the build refuses, or a module of
-/// the package entered fails or is left uncompiled, or one of a package
-/// that uses it fails, what the job wrote is removed, what it kept aside
-/// put back, and the packages built again, saying nothing; where only a
-/// package that does not use it fails, the change stands. A package is
-/// judged and written by `ern unpack`'s rules (`Ernest.Unpack.Rules`).
+/// has passed or the change stands. Where `ern install`'s build refuses, or
+/// a module of the package entered fails or is left uncompiled, or one of a
+/// package that uses it fails, what the job wrote is removed, what it kept
+/// aside put back, and the packages built again, saying nothing; where only
+/// a package that does not use it fails, the change stands, and so does
+/// `ern uninstall`'s where its build refuses or a module fails. A package
+/// is judged and written by `ern unpack`'s rules (`Ernest.Unpack.Rules`).
 ///
 /// The host answers the command, the installation's place, whether a
 /// directory may be written, the manifest's reading and writing, a
@@ -36,7 +37,8 @@
 // package's name.
 type Command = Install(Option(String)) | Uninstall(String)
 
-// Each package with the packages its manifest names.
+// Each package with the packages its manifest names, in the order the
+// build took them.
 type alias Uses = List(#(String, List(String)))
 
 // The build of the installation's packages: passed; refused, every refusal
@@ -87,6 +89,11 @@ type Kept =
          name : String,
          stood : Option(Unpack.Rules.Entry),
          renames : List(#(Path, Path)))
+
+// Report §11.9: what a job does with its change where the build refuses:
+// `ern install` puts it back, since the package it entered was never
+// compiled, and `ern uninstall` lets it stand, as where a module fails.
+type WhenRefused = PutBack | LetStand
 
 /// Report §11.9, §11.8: the job, its refusals and its last lines said in
 /// the order they are made, and its status 1 where it refused anything or
@@ -519,6 +526,7 @@ fn written(place : Place, entering : Entering) : Either(List(String), Unit) = {
     let installedAt = Path.toString(package);
     finished(Kept(=place, =name, =stood, =renames),
              changed,
+             PutBack,
              blocking,
              "installed \{name} \{version} as \{installedAt}",
              "\{name} \{version} is installed",
@@ -609,17 +617,20 @@ fn renamed(from : Path, to : Path) : Either(String, Unit) =
     Unpack.Rules.refusedAt(from, Fs.rename(from, to, Unpack.Rules.fileMs))
 
 // Report §11.9, §11.8: what follows the job's change, `changed`, once
-// made: the packages built. Where the change or the build is refused, or a
-// package fails for which `blocking` gives a line, by what each package's
-// manifest names, the package changed among them where its modules were
-// left uncompiled (`withChanged`), the change is undone (`putBack`), with
-// the change's refusal, the build's refusals, or a line for each package
-// that did not build, `blocking`'s or else `unbuilt`'s. Otherwise the
-// change stands (`standing`), each package that did not build with
-// `unbuilt`'s line. The last lines are said after the build's errors,
-// which the host writes as they come.
+// made: the packages built. Where the change is refused, where the build
+// is refused and `whenRefused` puts it back, or where a package fails for
+// which `blocking` gives a line, by what each package's manifest names,
+// the package changed among them where its modules were left uncompiled
+// (`withChanged`), the change is undone (`putBack`), with the change's
+// refusal, the build's refusals, or a line for each package that did not
+// build, `blocking`'s or else `unbuilt`'s. Otherwise the change stands
+// (`standing`), with the build's refusals, where no module compiled and so
+// no page is written, or with `unbuilt`'s line for each package that did
+// not build. The last lines are said after the build's errors, which the
+// host writes as they come.
 fn finished(kept : Kept,
             changed : Either(String, Unit),
+            whenRefused : WhenRefused,
             blocking : (String, Uses) -> Option(String),
             said : String,
             done : String,
@@ -630,9 +641,12 @@ fn finished(kept : Kept,
       | Right(_) ->
             match built(false) {
                 Passed ->
-                    standing(kept, [], [], [], said, done, stands)
+                    standing(kept, manualPages([], []), [], said, done, stands)
               | Refused(refusals) ->
-                    Left(refusals <> putBack(kept))
+                    match whenRefused {
+                        PutBack -> Left(refusals <> putBack(kept))
+                      | LetStand -> standing(kept, [], refusals, said, done, stands)
+                    }
               | Failed(=broken, =uses, =uncompiled) -> {
                     let failing = withChanged(kept.name, broken, uses, uncompiled);
                     let blocked = List.map(failing, fn(other) = #(other, blocking(other, uses)));
@@ -643,16 +657,16 @@ fn finished(kept : Kept,
                     if List.any(blocked, fn(#(_, line)) = Option.isSome(line)) then
                         Left(putBack(kept) <> lines)
                     else
-                        standing(kept, broken, uncompiled, lines, said, done, stands)
+                        standing(kept, manualPages(broken, uncompiled), lines, said, done, stands)
                 }
             }
     }
 
-// Report §11.9, §11.1: the packages that did not build, in the order they
-// were built, and the package `name` among them where a module at its
-// namespace, or under it, was left uncompiled though none of its own
-// failed, after the last of them it uses, where the build's order puts it.
-// A package taken out has no module, and is never among them so.
+// Report §11.9, §11.1: the packages that did not build, and the package
+// `name` among them where a module at its namespace, or under it, was left
+// uncompiled though none of its own failed, in the order the build took
+// them, which is `uses`'s, as the host gives it. A package taken out has no
+// module, and is never among them so.
 fn withChanged(name : String,
                broken : List(String),
                uses : Uses,
@@ -661,42 +675,37 @@ fn withChanged(name : String,
     let isLeft =
         List.any(uncompiled,
                  fn(module) = module == namespace || String.startsWith(module, "\{namespace}."));
-    if List.contains(broken, name) || !isLeft then
-        broken
-    else {
-        let used = reached(uses, name);
-        let #(later, upTo) =
-            List.splitWhile(List.reverse(broken), fn(one) = !List.contains(used, one));
-        List.reverse(upTo) <> [name] <> List.reverse(later)
-    }
+    List.filterMap(uses,
+                   fn(#(one, _)) =
+                       if List.contains(broken, one) || one == name && isLeft then
+                           Some(one)
+                       else
+                           None)
 }
 
 // Report §11.9, §11.8: the job's change standing once its packages are
-// built: what was kept aside removed; the manual pages written of each
-// module that compiled, none of the packages `broken` or of the modules
-// `uncompiled`, and each page at the package's namespace, or under it,
-// whose module the installation does not hold removed; and, under
-// `--verbose`, the line `said`. Then the lines `unbuilt` of the packages
-// that did not build, and last `done`, which says the change was made, or
-// where a page is refused, the refusals and then `stands`, which says what
-// stands. Nothing is said where every package built and every page was
-// written.
+// built: what was kept aside removed; `pages`, the manual pages of each
+// module that compiled, written, and each page at the package's
+// namespace, or under it, that is none of them removed; and, under
+// `--verbose`, the line `said`. Then `lines`, the build's refusals or the
+// lines of the packages that did not build, and last `done`, which says
+// the change was made, or where a page is refused, the refusals and then
+// `stands`, which says what stands. Nothing is said where every package
+// built and every page was written.
 fn standing(kept : Kept,
-            broken : List(String),
-            uncompiled : List(String),
-            unbuilt : List(String),
+            pages : List(Page),
+            lines : List(String),
             said : String,
             done : String,
             stands : String) : Either(List(String), Unit) = {
     let _ <- asList(Unpack.Rules.leftoversRemoved(kept.place.lib, kept.name));
-    let pages = manualPages(broken, uncompiled);
     let unwritten = refusalsOf(manualsWritten(pages));
     let unremoved = refusalsOf(manualsRemoved(namespaceOf(kept.name), pages));
     sayVerbose(said);
-    match #(unbuilt, unwritten <> unremoved) {
+    match #(lines, unwritten <> unremoved) {
         #([], []) -> Right(Unit)
-      | #(_, []) -> Left(unbuilt <> [done])
-      | #(_, refusals) -> Left(unbuilt <> refusals <> [stands])
+      | #(_, []) -> Left(lines <> [done])
+      | #(_, refusals) -> Left(lines <> refusals <> [stands])
     }
 }
 
@@ -769,11 +778,10 @@ fn removedAt(path : Path) : Either(String, Unit) =
 // package does not name refused, before anything is held where it holds no
 // manifest, and, before anything is removed, a package another installed
 // package needs, a line for each that needs it. The packages are then
-// built as `ern install` builds them, with nothing in the package's place,
-// and the package is put back where the build refuses; where a module
-// fails, no package that remains uses it, and the change stands. Under
-// `--verbose` the package is said once the build has passed or the change
-// stands.
+// built as `ern install` builds them, with nothing in the package's place;
+// where the build refuses or a module fails, no package that remains uses
+// it, and the change stands. Under `--verbose` the package is said once
+// the build has passed or the change stands.
 fn uninstalled(name : String) : Either(List(String), Unit) = {
     let absent = "no \{name} is installed";
     let package <- match package() {
@@ -800,6 +808,7 @@ fn uninstalled(name : String) : Either(List(String), Unit) = {
     };
     finished(Kept(=place, =name, =stood, renames = []),
              changed,
+             LetStand,
              fn(_, _) = None,
              "uninstalled \{name} \{entry.version}",
              "\{name} \{entry.version} is uninstalled",

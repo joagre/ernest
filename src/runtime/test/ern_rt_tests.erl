@@ -1882,20 +1882,31 @@ reaches_asks_again_of_a_process_let_go_test() ->
 %% report Appendix E.24: where `ms` milliseconds pass from the call with no
 %% ask of `check` passing, Test.reaches answers then and returns, though a
 %% process it waits on takes messages faster than its tracer takes the
-%% trace and the host is slow to answer the tracer's reads of it: a sender
-%% floods it with ten million messages, and the wait's 100 milliseconds
-%% pass and its end returns with the sender still sending. A regression
-%% test, written after the code: the tracer kept the time and read with no
-%% limit, and answered once the flood had ended, seconds after its
-%% milliseconds; and then the end waited for the tracer, still reading.
+%% trace and the host is slow to answer the tracer's reads of it: once the
+%% first ask has been answered at the call, a sender floods the process
+%% with ten million messages, and the wait's 100 milliseconds pass and its
+%% end returns with the sender still sending. A regression test, written
+%% after the code: the tracer kept the time and read with no limit, and
+%% answered once the flood had ended, seconds after its milliseconds; and
+%% then the end waited for the tracer, still reading.
+%%
+%% The flood begins after the first ask, which E.24 makes whatever its
+%% time. The host answers a read of a process the trace follows only once
+%% the process has handed the trace each message sent it before the read,
+%% a few hundred at a time, so a first read behind the flood took up to
+%% minutes under load. The test then passed its time limit, and the
+%% flooded process it left in the host held a later test, whose
+%% erlang:is_process_alive/1 the host answers through that process's queue.
 reaches_answers_in_its_time_under_a_flood_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
                Taker = ern_rt:spawn(fun Take() -> receive tick -> Take() end end, <<"M.main:2">>),
-               Sender = ern_rt:spawn(fun() -> ticks(Taker, 10000000) end, <<"M.main:3">>),
+               ok = ern_waits:waiting(Taker),
                Since = erlang:monotonic_time(millisecond),
                Tracing = ern_rt:tracing_begun([Taker], 100),
+               {'Statuses', [{'Status', _, 0, 'Receiving', _}]} = ern_rt:next_answer(Tracing),
+               Sender = ern_rt:spawn(fun() -> ticks(Taker, 10000000) end, <<"M.main:3">>),
                Answer = last_answer(Tracing),
                ern_rt:tracing_ended(Tracing),
                Took = erlang:monotonic_time(millisecond) - Since,
@@ -5151,6 +5162,54 @@ started_by_test() ->
     ?assertEqual([{Grandchild, <<"M.grandchild:3">>}, {Opened, <<"Tcp.listen">>}], ByRoot),
     ?assert(lists:member({Other, <<"M.other:1">>}, ByEntry)),
     ?assertNot(lists:keymember(Grandchild, 1, ByEntry)).
+
+%% report §6.9, §11.2, §10: the launch's killer, once it has carried out a
+%% kill of thousands of processes, as a case's end kills what the case
+%% started (kill_started/1), holds about the memory it held before, at
+%% rest after a kill of one. A regression test: the killer kept the heap
+%% of its largest kill for the rest of the launch, 1.8 MB after a kill of
+%% 20,000
+killer_holds_no_heap_of_its_kill_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = ern_rt:self(),
+               RootBody = fun() ->
+                              [ern_rt:spawn(fun waiting/0, <<"M.crowd:2">>)
+                               || _ <- lists:seq(1, 5000)],
+                              ern_rt:send(EntryProcess, crowded),
+                              waiting()
+                          end,
+               Root = ern_rt:spawn_root(RootBody, <<"M.root:1">>),
+               receive crowded -> ok end,
+               Victim = ern_rt:spawn(fun waiting/0, <<"M.victim:3">>),
+               MonitorRef = erlang:monitor(process, Victim),
+               ern_rt:kill(Victim),
+               receive {'DOWN', MonitorRef, process, Victim, _} -> ok end,
+               {links, Links} = erlang:process_info(ern_rt:launch_reaper(), links),
+               [Killer] = [Pid || Pid <- Links, is_pid(Pid), is_killer(Pid)],
+               Before = memory_at_rest(Killer),
+               _ = ern_rt:kill_started([Root]),
+               Self ! {killer, {Before, memory_at_rest(Killer)}}
+           end, <<"main">>, ern_helpers:quiet()),
+    {Before, After} = ern_waits:wait(killer),
+    ?assert(After < 2 * Before).
+
+is_killer(Pid) ->
+    case erlang:process_info(Pid, current_function) of
+        {current_function, {ern_rt, killer_loop, _}} -> true;
+        _ -> false
+    end.
+
+%% The memory of Pid once it waits with nothing in its mailbox.
+memory_at_rest(Pid) ->
+    ok = ern_waits:until(Pid, fun(Status) ->
+                                  Status =:= waiting
+                                      andalso erlang:process_info(Pid, message_queue_len)
+                                              =:= {message_queue_len, 0}
+                              end),
+    {memory, Memory} = erlang:process_info(Pid, memory),
+    Memory.
 
 %% report §6.9: a monitor is the reaper's whoever started the process, so
 %% watching one the runtime did not start costs no process either

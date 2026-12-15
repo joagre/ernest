@@ -930,7 +930,8 @@ stdlib_order() ->
     BuildRoot = ern_job:absolute("build/stdlib"),
     Modules = [ern_build:module_of(ern_job:absolute(File), SourceRoot)
                || File <- ern_job:sources(SourceRoot)],
-    Taken = ern_build:compile_order(Modules, SourceRoot, ern_build:load_path_of([])),
+    {Parsed, []} = ern_build:parse_all(Modules, SourceRoot, ern_build:load_path_of([])),
+    Taken = ern_build:order(Parsed),
     Latest = latest(Taken, []),
     ?assertNotEqual(Taken, Latest),
     Units = fun(Order) ->
@@ -966,7 +967,7 @@ stdlib_hole_alone_test() ->
     SourceRoot = ern_job:absolute("src/stdlib"),
     BuildRoot = ern_job:absolute("build/stdlib"),
     Module = #build_module{namespace = ['Holes'], file = File, relative = "holes.ern"},
-    Order = ern_build:compile_order([Module], SourceRoot, ern_build:load_path_of([BuildRoot])),
+    {Order, []} = ern_build:parse_all([Module], SourceRoot, ern_build:load_path_of([BuildRoot])),
     {[], #{['Holes'] := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, BuildRoot),
     Page = unicode:characters_to_binary(ern_page:page(Beam, File)),
     ?assertMatch({_, _}, binary:match(Page, <<"Holes.said(count : Int) : String">>)),
@@ -1244,16 +1245,21 @@ missing_directory_refused_test() ->
     ?assert(filelib:is_dir(Missing)).
 
 %% report §11.1: a module left uncompiled because a module it uses failed
-%% is said in a line of its own. A regression test: it was passed over in
-%% silence, and only the dependency's error was shown
+%% is said in a line of its own, and one left uncompiled because a module
+%% it uses was itself left uncompiled says so. A regression test: it was
+%% passed over in silence, and only the dependency's error was shown; and
+%% the second said `which failed` of a module that had not
 uncompiled_dependent_is_said_test() ->
     Dir = tmp(),
     write(Dir, "src/util.ern", "export fn f() : Int = \"x\"\n"),
     write(Dir, "src/main.ern",
           "export fn main() : Unit = Io.println(Int.toString(Util.f()))\n"),
+    write(Dir, "src/top.ern", "export fn top() : Unit = Main.main()\n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    ?assertMatch({_, _}, said_text(<<"Main is not compiled, since it uses Util, which"
-                                     " failed">>)).
+    ?assertMatch({_, _}, said_text(<<"ern build: Main is not compiled, since it uses Util, which"
+                                     " failed\n">>)),
+    ?assertMatch({_, _}, said_text(<<"ern build: Top is not compiled, since it uses Main, which is"
+                                     " not compiled\n">>)).
 
 %% report §11: a link where `ern build` writes a `.erc` is replaced by the
 %% module, and what the link named is left as it was. A regression test:
@@ -1644,9 +1650,9 @@ hides_ansi(File) ->
 current_form(Under, Relative, Text) ->
     Source = write(Under, Relative, Text),
     SourceRoot = ern_job:absolute(Under),
-    [#build_module{namespace = Namespace}] = Order =
-        ern_build:compile_order([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
-                                SourceRoot, ern_build:load_path_of([SourceRoot])),
+    {[#build_module{namespace = Namespace}] = Order, []} =
+        ern_build:parse_all([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
+                            SourceRoot, ern_build:load_path_of([SourceRoot])),
     {[], #{Namespace := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
     Erc = filename:rootname(Source) ++ ".erc",
     ok = file:write_file(Erc, Beam),
@@ -7472,12 +7478,19 @@ shell_load_hashed_test() ->
     Dir = tmp(),
     write(Dir, "geo.ern", "export fn area(w : Int, h : Int) : Int = w * h\n"),
     write(Dir, "room.ern", "export fn floor() : Int = Geo.area(3, 4)\n"),
-    {ok, ['Geo'], Geo, _} = ern_build:compile_source(Dir ++ "/geo.ern", Dir,
-                                                        ern_build:load_path_of([Dir]), #{}, #{}),
+    LoadPath = ern_build:load_path_of([Dir]),
+    %% each source as the shell's load finds it (ern_build:source_module/4)
+    Found = fun(Name) ->
+                    {{ok, Module}, _} =
+                        ern_build:source_module(ern_build:module_of(Dir ++ "/" ++ Name, Dir), Dir,
+                                                LoadPath, #{}),
+                    Module
+            end,
+    {ok, ['Geo'], Geo, _} = ern_build:compile_source(Found("geo.ern"), Dir, LoadPath, #{}, #{},
+                                                     own),
     {ok, #{interface := GeoInterface}} = ern_interface:read(Geo),
-    {ok, ['Room'], Room, _} = ern_build:compile_source(Dir ++ "/room.ern", Dir,
-                                                         ern_build:load_path_of([Dir]),
-                                                         #{['Geo'] => GeoInterface}, #{}),
+    {ok, ['Room'], Room, _} = ern_build:compile_source(Found("room.ern"), Dir, LoadPath,
+                                                       #{['Geo'] => GeoInterface}, #{}, own),
     {ok, #recorded{definitions = [#definition{hash = Area}]}} = ern_canonical:read(Geo),
     ?assertEqual(Area, maps:get(['Geo', area], ern_interface:identities(GeoInterface))),
     {ok, #{references := [{['Geo', area], Area}]}} = ern_interface:read(Room),
@@ -9934,6 +9947,61 @@ verbose_run_test() ->
     ?assertMatch(<<"/33\ncounted: passed\n1 case, 0 failed\nChecked\ncounted: passed\n"
                    "1 case, 0 failed\nmodule Bool example 1: passed\n", _/binary>>,
                  captured()).
+
+%% report §11.2: `ern test` over a directory reads a module a doc example
+%% names once in the job, as it does one a run uses: a later module's run
+%% that uses it takes it as held, and --verbose says it once. A regression
+%% test: a module first loaded for an example was read again, and said
+%% again, by the next run that used it
+example_load_held_test() ->
+    Dir = tmp(),
+    write(Dir, "src/ex_doc.ern",
+          "/// One, as ExShared has it.\n///\n/// ```ernest\n/// ExShared.shared()\n"
+          "/// // => 1\n/// ```\nexport fn one() : Int = 1\n"),
+    write(Dir, "src/ex_shared.ern", "export fn shared() : Int = 1\n"),
+    write(Dir, "src/ex_user.ern",
+          "export fn used() : Int = ExShared.shared()\n\n"
+          "let usesShared =\n"
+          "    Test.Case(name = \"uses shared\", run = fn() = Test.equal(used(), 1))\n"),
+    in_directory(Dir, fun() ->
+        ?assertEqual(0, ern(["build", "--build-root", "build", "src"])),
+        ?assertEqual({lines(["read ExDoc from build/ex_doc.erc",
+                             "read ExShared from build/ex_shared.erc",
+                             "read ExUser from build/ex_user.erc"]), 0},
+                     standard_error_of(["test", "--verbose", "build"]))
+    end).
+
+%% report §11.2: `ern test` over a directory runs a module held from an
+%% earlier module's run as that run loaded it, and reads its doc examples,
+%% and the digest of the source they stand in, from it as loaded, and not
+%% from its `.erc`, which a test may have written again since. A regression
+%% test: the examples and the digest were read from the file, so that the
+%% run was refused for a source that had not changed since the code it ran
+%% was compiled
+held_module_examples_test() ->
+    Dir = tmp(),
+    One = "/// One.\n///\n/// ```ernest\n/// HeldB.one()\n/// // => 1\n/// ```\n"
+          "export fn one() : Int = 1\n",
+    write(Dir, "src/held_b.ern", One),
+    write(Dir, "v2/src/held_b.ern",
+          [One, "\n/// Two.\n///\n/// ```ernest\n/// HeldB.two()\n/// // => 2\n/// ```\n"
+           "export fn two() : Int = 2\n"]),
+    write(Dir, "src/held_a.ern",
+          "export fn uses() : Int = HeldB.one()\n\n"
+          "let swap =\n"
+          "    Test.Case(name = \"swap\", run = fn() = {\n"
+          "        let _ = Fs.copy(Path(\"v2/build/held_b.erc\"),\n"
+          "                        Path(\"build/held_b.erc\"), 5000);\n"
+          "        Test.equal(uses(), 1)\n"
+          "    })\n"),
+    in_directory(Dir, fun() ->
+        ?assertEqual(0, ern(["build", "--source-root", "v2/src", "--build-root", "v2/build",
+                             "v2/src"])),
+        ?assertEqual(0, ern(["build", "--build-root", "build", "src"])),
+        ?assertEqual({0, <<"HeldA\nswap: passed\nHeldB\nHeldB.one example 1: passed\n"
+                           "2 cases, 0 failed\n">>},
+                     said(["test", "build"]))
+    end).
 
 %% report §11.2, §8.6: under --verbose alone, `ern run` says how many
 %% processes the program's end ended once it has ended them, a process
@@ -13606,7 +13674,7 @@ package_build_failure_passes_on() ->
                  ?assertEqual(<<"ern build: FpMid.User is not compiled, since it uses FpLeaf.Util,"
                                 " which failed\n"
                                 "ern build: FpMain is not compiled, since it uses FpMid.User,"
-                                " which failed\n">>,
+                                " which is not compiled\n">>,
                               After),
                  [?assert(filelib:is_regular(Erc))
                   || Erc <- ["lib/fp_leaf/build/fp_leaf.erc", "lib/fp_mid/build/fp_mid.erc",

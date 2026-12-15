@@ -11,7 +11,7 @@
          signature/1, parameters/1, member_types/0, is_type_module/1,
          is_runtime_ordered/1, docs/0,
          stdlib_interfaces/0, stdlib_hash/0, stdlib_files/0, stdlib_directory/0,
-         set_stdlib_directory/1]).
+         stdlib_setting/0, set_stdlib_directory/1]).
 
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("parser/include/ern_ast.hrl").
@@ -743,7 +743,7 @@ docs() ->
              || {Name, Arity, Doc} <- builtin_types()]
         ++ [entry({type, Name, length(Params)}, maps:get(Name, Texts), Doc)
             || #type_declaration{name = Name, params = Params, doc = Doc} <- Declarations],
-    Env = ern_typecheck:prelude_env(),
+    Env = ern_typecheck:held_prelude_env(),
     Values = [entry({function, dotted(QualifiedName), arity(Signature)},
                     [declaration(QualifiedName, Params, Env)], Doc, #{params => Params})
               || {QualifiedName, Signature, Params, Doc} <- values(), Doc =/= module],
@@ -828,14 +828,17 @@ prelude_doc() ->
 %% for each of its files (stdlib_files/0), each of which carries an
 %% interface chunk (report §11.1).
 %%
-%% Every check asks for them, and a build several times for each module,
-%% so the files are read at the first ask and their interfaces held with
-%% the directory they were read from and their hash (stdlib_hash/0), a
-%% persistent term, which an ask does not copy. What is answered is the
-%% files as the host first read them, since the toolchain's tree does not
-%% change under a running host, as the prelude's environment built from
-%% them takes too (ern_typecheck:held_prelude_env/0); a directory set is
-%% read again (set_stdlib_directory/1).
+%% The prelude's environment is built from them, once for a host
+%% (ern_typecheck:held_prelude_env/0), and a build, the shell and a load of
+%% a unit made from its forms ask for them again and again, so the files
+%% are read at the first ask and their interfaces held with the setting of
+%% the directory they were read from (stdlib_setting/0) and their hash
+%% (stdlib_hash/0), a persistent term, which an ask does not copy. What is
+%% answered is the files as the host first read them, since the
+%% toolchain's tree does not change under a running host, as the prelude's
+%% environment built from them takes too; a directory set is read again at
+%% the next ask, which finds them held under another setting
+%% (set_stdlib_directory/1).
 -spec stdlib_interfaces() -> [#interface{}].
 stdlib_interfaces() ->
     {Interfaces, _} = stdlib_held(),
@@ -854,14 +857,14 @@ stdlib_hash() ->
     Hash.
 
 stdlib_held() ->
-    Directory = stdlib_directory(),
+    {Directory, Setting} = stdlib_setting(),
     case persistent_term:get({?MODULE, stdlib_interfaces}, none) of
-        {Directory, Interfaces, Hash} ->
+        {Setting, Interfaces, Hash} ->
             {Interfaces, Hash};
         _ ->
             Interfaces = [stdlib_interface(File) || File <- files_of(Directory)],
             Hash = interfaces_hash(Interfaces),
-            persistent_term:put({?MODULE, stdlib_interfaces}, {Directory, Interfaces, Hash}),
+            persistent_term:put({?MODULE, stdlib_interfaces}, {Setting, Interfaces, Hash}),
             {Interfaces, Hash}
     end.
 
@@ -890,28 +893,39 @@ files_of(Directory) ->
 %% files alone (ern_build).
 -spec stdlib_directory() -> file:filename() | none.
 stdlib_directory() ->
+    {Directory, _} = stdlib_setting(),
+    Directory.
+
+%% The standard library's directory, as stdlib_directory/0 answers it, with
+%% the setting that put it there: `found` where it was found beside the
+%% toolchain, and else the reference set_stdlib_directory/1 made as it set
+%% it. What the host holds of the library, its interfaces with their hash
+%% and the prelude's environment built from them, is held with the setting
+%% it was read under, and read again where the setting is another, so that
+%% a hold put after a set, from what was read before it, is replaced at the
+%% next ask.
+-spec stdlib_setting() -> {file:filename() | none, found | reference()}.
+stdlib_setting() ->
     case persistent_term:get({?MODULE, stdlib_directory}, unfound) of
         unfound ->
-            Directory = ern_tree:build("stdlib"),
-            persistent_term:put({?MODULE, stdlib_directory}, Directory),
-            Directory;
-        Directory ->
-            Directory
+            Found = {ern_tree:build("stdlib"), found},
+            persistent_term:put({?MODULE, stdlib_directory}, Found),
+            Found;
+        Setting ->
+            Setting
     end.
 
 %% The standard library's directory replaced by Directory, or set aside by
 %% none, and the one it replaces, which the caller puts back: the library's
 %% own build sets it aside while it builds, and a test names a library of
-%% its own. What the host held of the library, its interfaces with their
-%% hash and the prelude's environment built from them, is let go, so that
-%% the next ask reads the directory set, the same one too: the library's
-%% own build puts back the directory whose files it wrote.
+%% its own. Each set is a setting of its own (stdlib_setting/0), so that
+%% what the host held of the library is read again at the next ask, from
+%% the directory set, the same one too: the library's own build puts back
+%% the directory whose files it wrote.
 -spec set_stdlib_directory(file:filename() | none) -> file:filename() | none.
 set_stdlib_directory(Directory) ->
     Replaced = stdlib_directory(),
-    persistent_term:put({?MODULE, stdlib_directory}, Directory),
-    _ = persistent_term:erase({?MODULE, stdlib_interfaces}),
-    ern_typecheck:let_go_prelude_env(),
+    persistent_term:put({?MODULE, stdlib_directory}, {Directory, make_ref()}),
     Replaced.
 
 %% A file's interface. A standard library module whose interface cannot be

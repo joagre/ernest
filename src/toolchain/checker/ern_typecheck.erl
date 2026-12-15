@@ -23,7 +23,7 @@
 -export([check/3, check_resolved/6, check_resolved/7, check/5, hidden_prelude_types/2,
          check_string/2, type_state/1, scope_state/2, set_type_state/2, prelude_names/1,
          prelude_values/1, prelude_constructor/2, prelude_constructors/1, held_prelude_env/0,
-         let_go_prelude_env/0, prelude_env/0, seeded/2,
+         prelude_env/0, seeded/2,
          without_interface/2, with_interfaces/2, lookup_type/2, identity/2, position/2, reach/2,
          ground_term/2, shim/2,
          global_scheme/2,
@@ -392,8 +392,9 @@ check_resolved(Namespace, Declarations, Interfaces, Env, Shortest, TooLong, IsNa
 %% Report §11.2: the shell's session is a scope of its own, looked in after
 %% the input's own declarations and before the prelude. Its three maps take
 %% an unqualified name, as a module's own do, to the qualified name of the
-%% input that declared it. The prelude's environment is given, prelude_env/0's
-%% as the shell builds it once for its host, and not built for each input.
+%% input that declared it. The prelude's environment is given, the one the
+%% host holds (held_prelude_env/0) seeded as the session seeds it, and not
+%% built for each input.
 %% An input stands directly under the root and its names resolve there
 %% (§11.2), as written.
 -spec check([atom()], [tuple()], [#interface{}], session_scope(), env()) ->
@@ -912,33 +913,28 @@ prelude_constructors(#env{constructors = Constructors}) ->
     Constructors.
 
 %% Report §11.1, §11.2, §12.7: the prelude's environment as prelude_env/0
-%% builds it, built at a host's first need and held with the standard
-%% library's directory it was built from, a persistent term, which a read, a
-%% spawn and a message do not copy: each module a build checks, the shell's
+%% builds it, built at a host's first need and held with the setting of the
+%% standard library's directory it was built under
+%% (ern_prelude:stdlib_setting/0), a persistent term, which a read, a spawn
+%% and a message do not copy: each module a build checks, the shell's
 %% sessions, a node's exchange and a load of a unit made from its forms read
 %% this one term. The toolchain's tree does not change under a running
-%% host, so it is built again only where the directory is set, which lets it
-%% go (ern_prelude:set_stdlib_directory/1). Two that need it at once may each
-%% build it, and the second put of an equal term changes nothing.
+%% host, so it is built again only where the directory is set, which makes
+%% another setting (ern_prelude:set_stdlib_directory/1); one put under a
+%% setting a set has replaced since is built again at the next need. Two
+%% that need it at once may each build it, and the second put of an equal
+%% term changes nothing.
 -spec held_prelude_env() -> env().
 held_prelude_env() ->
-    Directory = ern_prelude:stdlib_directory(),
+    {_, Setting} = ern_prelude:stdlib_setting(),
     case persistent_term:get({?MODULE, prelude_env}, none) of
-        {Directory, Env} ->
+        {Setting, Env} ->
             Env;
         _ ->
             Env = prelude_env(),
-            persistent_term:put({?MODULE, prelude_env}, {Directory, Env}),
+            persistent_term:put({?MODULE, prelude_env}, {Setting, Env}),
             Env
     end.
-
-%% The held prelude's environment let go, as the standard library's
-%% directory is set (ern_prelude:set_stdlib_directory/1), so that the next
-%% need builds it from the library as then read.
--spec let_go_prelude_env() -> ok.
-let_go_prelude_env() ->
-    _ = persistent_term:erase({?MODULE, prelude_env}),
-    ok.
 
 -spec prelude_env() -> env().
 prelude_env() ->

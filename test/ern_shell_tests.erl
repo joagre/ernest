@@ -3760,6 +3760,48 @@ load_reads_each_module_once() ->
                ++ [[<<"read">>, File, <<"1">>] || File <- Files],
     ?assertEqual(lists:sort(Expected), lists:sort(Counted)).
 
+%% report §11.2: a load reads each module's source once, one it reads
+%% before the module's turn among them: `Bank.Money.compare` in Top, where
+%% the module Bank.Money stands, has the load read Bank.Money's source for
+%% whether it declares a `compare` (§4.2) as it finds what Top uses, and
+%% Bank.Money's turn takes what that read; Top is compiled against what
+%% the load found it uses, and reads no other source again. A regression
+%% test: Bank.Money's source was read three times, for Top's names, at
+%% its own turn and as Top was compiled
+load_reads_a_named_source_once_test_() ->
+    ern_harness:counted_test({waits, 1}, fun load_reads_a_named_source_once/0).
+
+load_reads_a_named_source_once() ->
+    Dir = ern_helpers:tmp("ern_load_named_once_"),
+    Ebin = filename:join([Dir, "lib", "counts-1.0", "ebin"]),
+    ok = filelib:ensure_path(Ebin),
+    {ok, _} = compile:file("fixtures/counts/ern_load_counts.erl",
+                           [{outdir, Ebin}, {i, "../src/toolchain"}]),
+    Source = filename:join(Dir, "src"),
+    ok = filelib:ensure_path(filename:join(Source, "bank")),
+    ok = file:write_file(filename:join(Source, "bank/money.ern"),
+                         "export fn compare(a : Int, b : Int) : Ordering = Less\n"),
+    ok = file:write_file(filename:join(Source, "top.ern"),
+                         "export fn top() : Int = match Bank.Money.compare(1, 2) {\n"
+                         "    Less -> 1\n"
+                         "  | _ -> 2\n"
+                         "}\n"),
+    {0, Output} =
+        line_session_in(Source, " --libs-dir " ++ filename:join(Dir, "lib"),
+                        ["foreign fn counting(root : String) : Unit ="
+                         " \"ern_load_counts:counting/1\"\n"
+                         "foreign fn counted() : String = \"ern_load_counts:counted/0\"\n"
+                         "counting(\"", Source, "\")\n"
+                         ":load Top\n"
+                         "Io.print(counted())\n"
+                         "Top.top()\n"]),
+    has(Output, <<"Bank.Money, compiled from bank/money.ern\nTop, compiled from top.ern\n">>),
+    has(Output, <<"> 1 : Int\n">>),
+    ?assertEqual([[<<"read">>, <<"money.ern">>, <<"1">>], [<<"read">>, <<"top.ern">>, <<"1">>]],
+                 lists:sort([Line || [<<"read">>, Name, _] = Line
+                                         <- re_lines("^(?:> )?count (\\S+) (\\S+) (\\d+)$", Output),
+                                     lists:member(Name, [<<"money.ern">>, <<"top.ern">>])])).
+
 %% How many times the load lexes a source of load_reads_each_module_once's
 %% tree, and prepares a unit of it for loading.
 lexes(<<"top.ern">>) -> <<"2">>;
@@ -5923,8 +5965,10 @@ ansi_form(Dir) ->
 forms(Dir, Files) ->
     SourceRoot = ern_job:absolute(Dir),
     Sources = [ern_job:absolute(filename:join(Dir, File)) || File <- Files],
-    Order = ern_build:compile_order([ern_build:module_of(Source, SourceRoot) || Source <- Sources],
-                                    SourceRoot, ern_build:load_path_of([SourceRoot])),
+    {Parsed, []} = ern_build:parse_all([ern_build:module_of(Source, SourceRoot)
+                                        || Source <- Sources],
+                                       SourceRoot, ern_build:load_path_of([SourceRoot])),
+    Order = ern_build:order(Parsed),
     {[], Beams} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
     [ok = file:write_file(filename:rootname(File) ++ ".erc", maps:get(Namespace, Beams))
      || #build_module{namespace = Namespace, file = File} <- Order],
@@ -6310,8 +6354,11 @@ reload_hiding_through_a_form() ->
 %% in a line of its own, as `ern build` names one, with the module it uses
 %% directly: A uses B, D and E, B and D use C, C fails its check and E its
 %% parse. Every failure is reported once, the parse's first, and nothing is
-%% loaded. Written before the code and run against the code before it,
-%% where it failed: the parse's failure was the load's only answer
+%% loaded; A's line says that B, which it names, is not loaded, since B was
+%% itself left. Written before the code and run against the code before it,
+%% where it failed: the parse's failure was the load's only answer; and
+%% since the release review of 0.14.2, where it failed too: A's line said
+%% that B failed
 load_names_each_user_of_a_failed_module_test_() ->
     ern_harness:counted_test({waits, 1}, fun load_names_each_user_of_a_failed_module/0).
 
@@ -6333,15 +6380,18 @@ load_names_each_user_of_a_failed_module() ->
     has(Answer, <<"\nB is not loaded, since it uses C, which failed"
                   "\nD is not loaded, since it uses C, which failed"
                   "\nA is not loaded, since it uses B, which"
-                  " failed">>),
+                  " is not loaded">>),
     lacks(Answer, <<"compiled from">>),
     has(Unknown, <<"unknown name A.a">>).
 
 %% report §11.2: a compiled form that uses a source that failed is not
 %% loaded, and a source that uses that form is not either, each named in a
 %% line of its own: Top uses Main, whose form uses Util, whose source fails
-%% its check. Written before the code and run against the code before it,
-%% where it failed: neither was named
+%% its check. Top's line says that Main is not loaded, since Main was itself
+%% left, as `ern build` says that one is not compiled (§11.1). Written
+%% before the code and run against the code before it, where it failed:
+%% neither was named; and since the release review of 0.14.2, where it
+%% failed too: Top's line said that Main failed
 load_names_users_through_a_form_test_() ->
     ern_harness:counted_test({waits, 1}, fun load_names_users_through_a_form/0).
 
@@ -6358,7 +6408,7 @@ load_names_users_through_a_form() ->
     ?assertMatch({0, _}, binary:match(Answer, <<(shown(Dir, "util.ern"))/binary, ":1:">>)),
     has(Answer, <<"\nMain is not loaded, since it uses Util, which"
                   " failed\nTop is not loaded, since it uses Main,"
-                  " which failed">>),
+                  " which is not loaded">>),
     has(Unknown, <<"unknown name Top.top">>).
 
 %% report §11.2: where a module that a source uses is found and cannot be
@@ -6526,10 +6576,12 @@ load_names_users_of_a_cycle() ->
                   " Top.top\n">>).
 
 %% report §11.2: a reload reports a module that fails, and one that uses a
-%% module that failed, as `:load` reports it: A's changed source uses B, a
-%% module new to the session, which uses C, whose source fails its check.
-%% Nothing is reloaded. Written before the code and run against the code
-%% before it, where it failed: the lines said that C and B do not compile
+%% module not loaded, as `:load` reports it: A's changed source uses B, a
+%% module new to the session, which uses C, whose source fails its check,
+%% and A's line says that B is not loaded. Nothing is reloaded. Written
+%% before the code and run against the code before it, where it failed:
+%% the lines said that C and B do not compile; and since the release review
+%% of 0.14.2, where it failed too: A's line said that B failed
 reload_names_users_of_a_failed_module_test_() ->
     ern_harness:counted_test({waits, 1}, fun reload_names_users_of_a_failed_module/0).
 
@@ -6543,7 +6595,7 @@ reload_names_users_of_a_failed_module() ->
                                                          "export fn a() : Int = B.b()\n"),
                                             ":reload\nA.a()\n"]),
     has(Output, <<"\nB is not loaded, since it uses C, which failed\n"
-                  "A is not loaded, since it uses B, which failed\n"
+                  "A is not loaded, since it uses B, which is not loaded\n"
                   "nothing was reloaded\n> 1 : Int\n">>),
     ?assertEqual(1, length(binary:matches(Output, <<(shown(Dir, "c.ern"))/binary, ":1:">>))).
 

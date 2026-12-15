@@ -20,16 +20,17 @@
 -receives({ernest_wait, [waits/0, run_test/3, returned/2]}).
 -receives({own_process, [host_end/0, in_runtime/2, read_input/2, cases_launch/6]}).
 
-%% Report §11.2: the units a job has loaded on one load path, LoadPath,
-%% each by its Erlang name with the namespaces of the modules it uses, as
-%% its interface chunk records them, so that a directory's run, whose
-%% modules load one after another on that path, finds, reads, checks and
-%% loads each unit once (program/5, reached/5); none on another load path.
--record(held, {load_path = none, units = #{}}).
+%% Report §11.2: what a job holds on one load path, `load_path`: the units
+%% it has loaded there, `held`, each by its Erlang name with the namespaces
+%% of the modules it uses, as its interface chunk records them, so that a
+%% directory's run, whose modules and doc examples load one after another
+%% on that path, finds, reads, checks and loads each unit once (program/5,
+%% examples/5, reach/5); none on another load path.
+-record(holding, {load_path = none, held = #{}}).
 
 %% A load under way: the units reached, the top first, the same as a set,
-%% and the units held, those of this load among them (reached/5).
--record(loading, {units = [], members = #{}, held = #{}}).
+%% `seen`, and the units held, those of this load among them (reach/5).
+-record(loading, {units = [], seen = #{}, held = #{}}).
 
 %%
 %% Entry
@@ -1360,23 +1361,23 @@ module_root(File) ->
 %% as held (program/5), so a unit is read once in the job, said once
 %% (--verbose), and its program still initializes the whole reach.
 tree_tests(Files, Options, Say, ErrorDevice, Node) ->
-    tree_tests(Files, Options, Say, ErrorDevice, Node, #held{}).
+    tree_tests(Files, Options, Say, ErrorDevice, Node, #holding{}).
 
-tree_tests([], _Options, _Say, _ErrorDevice, _Node, _Held) ->
+tree_tests([], _Options, _Say, _ErrorDevice, _Node, _Holding) ->
     [];
-tree_tests([File | Files], Options, Say, ErrorDevice, Node, Held) ->
-    {Namespace, LoadPath, Loaded, Held1} = program(File, Options, Say, "test", Held),
+tree_tests([File | Files], Options, Say, ErrorDevice, Node, Holding) ->
+    {{Namespace, LoadPath, Loaded}, Holding1} = program(File, Options, Say, "test", Holding),
     %% report §11.2: a module's doc examples are cases as its tests are
-    {Examples, _} = Cases = examples(Namespace, LoadPath, Loaded, Say, Held1),
+    {{Examples, _} = Cases, Holding2} = examples(Namespace, LoadPath, Loaded, Say, Holding1),
     case erlang:function_exported(ern_namespace:erlang_module(Namespace), '$tests', 0)
          orelse Examples =/= [] of
         false ->
-            tree_tests(Files, Options, Say, ErrorDevice, Node, Held1);
+            tree_tests(Files, Options, Say, ErrorDevice, Node, Holding2);
         true ->
             Name = unicode:characters_to_binary(ern_namespace:text(Namespace)),
             case run_tests(Namespace, Loaded, Cases, Name, ErrorDevice, Node) of
                 {ran, _, _} = Ran ->
-                    [Ran | tree_tests(Files, Options, Say, ErrorDevice, Node, Held1)];
+                    [Ran | tree_tests(Files, Options, Say, ErrorDevice, Node, Holding2)];
                 Ended ->
                     [Ended]
             end
@@ -1385,15 +1386,21 @@ tree_tests([File | Files], Options, Say, ErrorDevice, Node, Held) ->
 %% Report §11.2: the doc examples of the module Namespace, which the run
 %% loaded from LoadPath with those it uses, Loaded, as ern_examples makes
 %% them: a module an example names is found on LoadPath and loaded as the
-%% run loads a module the documented one uses, said by Say as it is read,
-%% one the run holds (Held) taken as held.
+%% run loads a module the documented one uses, said by Say as it is read.
 examples(Namespace, LoadPath, Loaded, Say) ->
-    examples(Namespace, LoadPath, Loaded, Say, #held{}).
+    {Cases, _} = examples(Namespace, LoadPath, Loaded, Say, #holding{}),
+    Cases.
 
-examples(Namespace, LoadPath, Loaded, Say, #held{units = Units}) ->
+%% The same, where Holding holds the units the job loaded before on
+%% LoadPath, taken as held, and beside the cases what the job holds after
+%% the examples' loads, which a later module's run takes as held.
+examples(Namespace, LoadPath, Loaded, Say, #holding{held = Held} = Holding) ->
     Reading = reading(program, Say),
-    Load = fun(Named, Waiting, Acc) -> load(Named, Waiting, LoadPath, Acc, Units, Reading) end,
-    ern_examples:cases(Namespace, Loaded, LoadPath, Load).
+    Load = fun(Named, Waiting, Acc, HeldAcc) ->
+               load(Named, Waiting, LoadPath, Acc, HeldAcc, Reading)
+           end,
+    {Examples, Units, Held1} = ern_examples:cases(Namespace, Loaded, LoadPath, Load, Held),
+    {{Examples, Units}, Holding#holding{held = Held1}}.
 
 %% Report §11.2, §11.8: a directory without a test says so; status 1 where
 %% a case failed or a fault counted, and the status of the run that ended
@@ -1907,13 +1914,13 @@ given_file(File) ->
 %% runs the file, which a refusal of a module found nowhere names
 %% (packageless_job/3).
 program(File, Options, Say, Job) ->
-    {Namespace, LoadPath, Loaded, _} = program(File, Options, Say, Job, #held{}),
-    {Namespace, LoadPath, Loaded}.
+    {Program, _} = program(File, Options, Say, Job, #holding{}),
+    Program.
 
-%% The same, where Held holds the units the job loaded before, taken as
+%% The same, where Holding holds the units the job loaded before, taken as
 %% held where the module's load path is theirs, and beside the result what
 %% the job holds after it on that load path.
-program(File, Options, Say, Job, Held) ->
+program(File, Options, Say, Job, Holding) ->
     filename:extension(File) =:= ".erc" orelse ern_job:fail(not_compiled(File)),
     Absolute = ern_job:absolute(File),
     Beam = compiled(File),
@@ -1942,14 +1949,14 @@ program(File, Options, Say, Job, Held) ->
     end,
     LoadPath = ern_build:with_root(ModuleRoot, Given),
     host_path(LoadPath),
-    Units = case Held of
-                #held{load_path = LoadPath, units = HeldUnits} -> HeldUnits;
-                #held{} -> #{}
-            end,
-    #loading{units = Loaded, held = Units1} =
-        reached(Namespace, [], LoadPath, #loading{held = Units},
-                reading(program, Say, packageless_job(Job, File, Options))),
-    {Namespace, LoadPath, Loaded, #held{load_path = LoadPath, units = Units1}}.
+    Held = case Holding of
+               #holding{load_path = LoadPath, held = Taken} -> Taken;
+               #holding{} -> #{}
+           end,
+    #loading{units = Loaded, held = Held1} =
+        reach(Namespace, [], LoadPath, #loading{held = Held},
+              reading(program, Say, packageless_job(Job, File, Options))),
+    {{Namespace, LoadPath, Loaded}, #holding{load_path = LoadPath, held = Held1}}.
 
 %% Report §11.1, §11.2: each component of a `.erc`'s path from its root,
 %% Relative, of the path shape, the refusal naming the file from the
@@ -2479,7 +2486,7 @@ run_test({'Case', Name, Run}, Running, Frames) ->
     %% report §8.6: no deadlock is the ended case's; the kill is a source
     %% until the launch's killer has carried it out, and a killed process's
     %% end follows at once, so none is found while this process waits for
-    %% the ends (ern_rt:killed/2)
+    %% the ends (the kill of what the case started, ern_rt:kill_started/1)
     ok = ern_rt:deadlock_victim(none),
     _ = ern_rt:kill_started([Pid]),
     Unasked = case ets:take(Running, {unasked, Pid}) of
@@ -2669,38 +2676,37 @@ reading(Reader, Say, Unread) ->
 %% come last. Waiting are the modules whose loads wait on Namespace's, the
 %% one that uses it first, and none for one loaded for itself. Held holds
 %% the units the job loaded before on LoadPath, each with the modules it
-%% uses (#held{}).
+%% uses (#holding{}); beside the result, Held with the units this load
+%% loaded.
 load(Namespace, Waiting, LoadPath, Loaded, Held, Reading) ->
-    #loading{units = Units} =
-        reached(Namespace, Waiting, LoadPath,
-                #loading{units = Loaded, members = maps:from_keys(Loaded, []), held = Held},
-                Reading),
-    Units.
+    #loading{units = Units, held = Held1} =
+        reach(Namespace, Waiting, LoadPath,
+              #loading{units = Loaded, seen = maps:from_keys(Loaded, []), held = Held}, Reading),
+    {Units, Held1}.
 
 %% Report §11.2: a unit held, which the job loaded before on this load
 %% path, is taken as it was loaded, with the modules it uses, which were
 %% loaded before it and are held too: it is not found, read, checked or
 %% loaded again, and so not said again (--verbose). A held unit's reach
 %% holds no cycle, which its own load would have refused.
-reached(Namespace, Waiting, LoadPath, #loading{members = Members, held = Held} = Loading,
-        Reading) ->
+reach(Namespace, Waiting, LoadPath, #loading{seen = Seen, held = Held} = Loading, Reading) ->
     ErlangModule = ern_namespace:erlang_module(Namespace),
-    case {Members, Held} of
+    case {Seen, Held} of
         {#{ErlangModule := _}, _} ->
             Loading;
         {_, #{ErlangModule := Dependencies}} ->
             reached_unit(ErlangModule,
                          lists:foldl(fun(Dependency, Acc) ->
-                                         reached(Dependency, [Namespace | Waiting], LoadPath,
-                                                 Acc, Reading)
+                                         reach(Dependency, [Namespace | Waiting], LoadPath, Acc,
+                                               Reading)
                                      end, Loading, Dependencies));
         _ ->
-            read_and_loaded(Namespace, Waiting, LoadPath, Loading, Reading)
+            read_and_load(Namespace, Waiting, LoadPath, Loading, Reading)
     end.
 
 %% A unit not held: found, read, checked against the modules it uses,
 %% which are reached first, and loaded, and held from then on.
-read_and_loaded(Namespace, Waiting, LoadPath, Loading, Reading) ->
+read_and_load(Namespace, Waiting, LoadPath, Loading, Reading) ->
     {Reader, StdlibHash, Say, Unread} = Reading,
     ErlangModule = ern_namespace:erlang_module(Namespace),
     no_cycle(Namespace, Waiting),
@@ -2710,7 +2716,7 @@ read_and_loaded(Namespace, Waiting, LoadPath, Loading, Reading) ->
     same_build(File, Chunk),
     say_read(Say, Namespace, File),
     Loading1 = lists:foldl(fun({Dependency, _}, Acc) ->
-                               reached(Dependency, [Namespace | Waiting], LoadPath, Acc, Reading)
+                               reach(Dependency, [Namespace | Waiting], LoadPath, Acc, Reading)
                            end, Loading, DependencyHashes),
     %% report §11.2: a module compiled against another interface of a
     %% module it uses, or of the standard library, is refused, not run to
@@ -2724,8 +2730,8 @@ read_and_loaded(Namespace, Waiting, LoadPath, Loading, Reading) ->
     Loading2#loading{held = Held#{ErlangModule => [Dependency
                                                    || {Dependency, _} <- DependencyHashes]}}.
 
-reached_unit(Unit, #loading{units = Units, members = Members} = Loading) ->
-    Loading#loading{units = [Unit | Units], members = Members#{Unit => []}}.
+reached_unit(Unit, #loading{units = Units, seen = Seen} = Loading) ->
+    Loading#loading{units = [Unit | Units], seen = Seen#{Unit => []}}.
 
 %% Report §11.2: a module loaded from its file, or taken as the host holds
 %% it, and in the code table as it loads (§8.7), with the interface chunk
@@ -2780,8 +2786,8 @@ whole_build(LoadPath, Say) ->
                          <- [ern_interface:read(Beam)]],
     Loaded = [ErlangModule || {ErlangModule, _} <- code:all_loaded()],
     Reading = reading(config_dir, Say),
-    lists:foldl(fun(Namespace, Acc) -> reached(Namespace, [], LoadPath, Acc, Reading) end,
-                #loading{units = Loaded, members = maps:from_keys(Loaded, [])}, Namespaces),
+    lists:foldl(fun(Namespace, Acc) -> reach(Namespace, [], LoadPath, Acc, Reading) end,
+                #loading{units = Loaded, seen = maps:from_keys(Loaded, [])}, Namespaces),
     ok.
 
 %% Report §8.7, §11.2: the shell of this build of `ern`, held by a node from

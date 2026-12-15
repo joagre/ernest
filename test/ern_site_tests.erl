@@ -66,6 +66,8 @@ generated_test_() ->
       {"collided", {timeout, 30, fun collided/0}},
       {"declared twice", {timeout, 30, fun declared_twice/0}},
       {"project link", {timeout, 30, fun project_link/0}},
+      {"project html", {timeout, 30, fun project_html/0}},
+      {"schemes", {timeout, 30, fun schemes/0}},
       {"unlisted", {timeout, 30, fun unlisted/0}},
       {"unprojected", {timeout, 30, fun unprojected/0}},
       {"unlogged", {timeout, 30, fun unlogged/0}},
@@ -261,6 +263,59 @@ project_link() ->
     ?assertEqual(1, Status),
     ?assertMatch({_, _}, binary:match(Output, <<"/projects/ernest-epx/epx.html links to "
                                                 "../docs/guide.md: a link on a project's page">>)).
+
+%% docs/design/site.md *Links*: an HTML block on a project's page, at the
+%% top or in a list, is refused, naming the page and the block's first
+%% line, since the site writes an HTML block into its page as it is and a
+%% project's release is no text of the repository's. A regression test: a
+%% module's doc comment put a redirect and a form into its page.
+project_html() ->
+    [begin
+         Held = fun(Bytes) ->
+                        binary:replace(Bytes, <<"A pixmap of the size.">>,
+                                       <<"A pixmap of the size.\n\n", Block/binary>>)
+                end,
+         {Status, Output} =
+             varied("build/site/project-html", [{"build/projects/ernest-epx/epx.md", Held}]),
+         ?assertEqual(1, Status),
+         ?assertMatch({_, _}, binary:match(Output, <<"/projects/ernest-epx/epx.html holds an HTML "
+                                                     "block, ", First/binary, ": a project's page "
+                                                     "holds none">>))
+     end || {Block, First}
+                <- [{<<"<!-- note --><meta http-equiv=\"refresh\" content=\"0;url=https://"
+                       "example.org/\">\n">>,
+                     <<"<!-- note --><meta http-equiv=\"refresh\" content=\"0;url=https://"
+                       "example.org/\">">>},
+                    {<<"- An item.\n\n  <form action=\"//example.org/login\" method=\"post\">\n"
+                       "  <input name=\"password\" type=\"password\">\n  </form>\n">>,
+                     <<"<form action=\"//example.org/login\" method=\"post\">">>}]].
+
+%% docs/design/site.md *Links*: a link leaves the site only where it
+%% begins `https://`, `http://` or `mailto:`, and one with another scheme
+%% is refused on every page, naming the page and the link. A regression
+%% test: a scheme was read from `://` anywhere in the link, so that
+%% `javascript:` reached a project's page as a link.
+schemes() ->
+    [begin
+         {Status, Output} = varied("build/site/schemes", [{File, Linked}]),
+         ?assertEqual(1, Status),
+         ?assertMatch({_, _}, binary:match(Output, Said))
+     end || {File, Linked, Said}
+                <- [{"build/projects/ernest-epx/epx.md",
+                     fun(Bytes) ->
+                             binary:replace(Bytes, <<"A pixmap of the size.">>,
+                                            <<"A pixmap, [the docs](javascript:alert(1)//://).">>)
+                     end,
+                     <<"/projects/ernest-epx/epx.html links to javascript:alert(1)//://: a link "
+                       "with a scheme leaves the site only by https://, http:// or mailto:">>},
+                    {"build/projects/ernest-epx/epx.md",
+                     fun(Bytes) ->
+                             binary:replace(Bytes, <<"A pixmap of the size.">>,
+                                            <<"A pixmap, <javascript:alert(1)//://>.">>)
+                     end,
+                     <<"/projects/ernest-epx/epx.html links to javascript:alert(1)//://: a link">>},
+                    {"guide/faq.md", appending("\nSee [the mirror](ftp://example.org/ernest/).\n"),
+                     <<"guide/faq.md links to ftp://example.org/ernest/: a link with a scheme">>}]].
 
 %% docs/design/site.md *The generation* and *The other pages*: an entry of
 %% site/package.conf whose url is no release's archive on GitHub, or whose

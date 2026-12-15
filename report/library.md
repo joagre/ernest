@@ -348,7 +348,7 @@ List.tryForEach : (List(a), (a) -> Either(e, Unit) receiving x) -> Either(e, Uni
 
 ### Appendix E.3. `map.ern` (namespace `Map`)
 
-Requires equality on `k` (§3.10). The order of `keys`, `values`, `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, `all`, and `mergeWith` meet the entries. The primitives are `empty`, `size`, `get`, `put`, `remove`, `map`, `filter`, `forEach`, `merge`, `mergeWith`, `fromList`, `toList`, `keys`, `values`, and those private to the module beneath `fold`, `any`, `all` and `find` (E.0 rule 1); the rest is Ernest over them.
+Requires equality on `k` (§3.10). The order of `keys`, `values`, `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, `all`, and `mergeWith` meet the entries. `any`, `all` and `find` call their function on each entry once at most, and on none after the one that decides. The primitives are `empty`, `size`, `get`, `put`, `remove`, `map`, `filter`, `forEach`, `merge`, `mergeWith`, `fromList`, `toList`, `keys`, `values`, and those private to the module beneath `fold`, `any`, `all` and `find` (E.0 rule 1); the rest is Ernest over them.
 
 ```
 Map.empty : Map(k=, v)
@@ -377,7 +377,7 @@ Map.values : (Map(k=, v)) -> List(v)
 
 ### Appendix E.4. `set.ern` (namespace `Set`)
 
-Requires equality on `a` (§3.10). A set has no `get`; membership is `contains`. The order of `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, and `all` meet the elements. The primitives are `empty`, `size`, `contains`, `put`, `remove`, `map`, `filter`, `fromList`, `toList`, `union`, `intersection`, `difference`, `isSubset`, and those private to the module beneath `fold`, `any`, `all` and `find` (E.0 rule 1); the rest is Ernest over them.
+Requires equality on `a` (§3.10). A set has no `get`; membership is `contains`. The order of `toList`, `fold`, `forEach`, and `find` is unspecified, and so is the order in which `map`, `filter`, `filterMap`, `any`, and `all` meet the elements. `any`, `all` and `find` call their function on each element once at most, and on none after the one that decides. The primitives are `empty`, `size`, `contains`, `put`, `remove`, `map`, `filter`, `fromList`, `toList`, `union`, `intersection`, `difference`, `isSubset`, and those private to the module beneath `fold`, `any`, `all` and `find` (E.0 rule 1); the rest is Ernest over them.
 
 ```
 Set.empty : Set(a=)
@@ -1085,7 +1085,7 @@ A top-level `let` of type `Test.Case(m)` is a test, which `ern test` runs in a p
 
 Where the two texts begin alike and then differ, the failure says where, `expected [1, 2, 4], got [1, 2, 3], differing at character 8`, counting the graphemes of the texts as `Io.show` writes them, a string's quotes among them, from 1 to the first that differs or to the one past the shorter text's end. Where the two texts are the same, as those of two values of an abstract type outside its module are (E.1), the failure is `expected e, got another value written the same`: `expected <abstract>, got another value written the same`, and `expected [<abstract>], got another value written the same` for two lists of one each.
 
-The module's primitives are private to it (E.0 rule 1), and the rest is Ernest over them. Beneath `equal` is one, which counts the bytes two texts begin with alike. Beneath `faults` is a mark, and beneath `capture` are two functions, which begin a capture and end it. Beneath `reaches` are three, which begin a trace of processes, wait for its next answer and end it, and beneath `ends` is a request to a process of the runtime's own.
+The module's primitives are private to it (E.0 rule 1), and the rest is Ernest over them. Beneath `equal` is one, which finds how many bytes two texts begin with alike. Beneath `faults` is a mark, and beneath `capture` are two functions, which begin a capture and end it. Beneath `reaches` are three, which begin a trace of processes, wait for its next answer and end it, and beneath `ends` is a request to a process of the runtime's own.
 
 `faults(run, cause)` answers `Passed` where `run()` faults with `cause`: it runs `run` as `Process.run` runs one, but marked, in a process of its own whose end it waits for without a limit and which is killed where the caller ends or restarts first (E.21), and reads the answer. `run` is the call `faults` tests, its subject, and comes first (E.0 shape rule 1). Otherwise it answers `Failed` naming what came instead of the fault: another cause, `expected the fault division by zero, got the fault float arithmetic error`; a return, `got a return`; or the reason, `got Killed`. Where another fault came, the case's line carries the trace of the first such fault beneath it, as a case's own fault does (§11.2).
 
@@ -1333,7 +1333,7 @@ A line ends in a line feed, a carriage return, or both. A line's end inside a pa
 
 What `parse` does not read is kept as written: an HTML block is a `Raw` block, and inline HTML, an entity, and a link by reference stay in the text. HTML blocks follow a simpler rule than the specification's: one begins with a comment, a declaration, a processing instruction or a CDATA section, whatever follows on the line, or with a tag alone on its line, which does not end a paragraph. A comment runs to the line that holds `-->`, a processing instruction to one that holds `?>`, a CDATA section to one that holds `]]>`, and a declaration to one that holds `>`, its first line among them, and to the end of the input where no line does; a tag runs to a blank line. `parse` answers no empty `Paragraph`, `Items` or `Raw`, and a table has one column at least.
 
-Emphasis follows a simpler rule than the specification's: a mark opens before a character other than a space or a tab and closes after one, a closing run closes the nearest run of as many marks still open before it, and a run of three or more is text.
+Emphasis follows a simpler rule than the specification's: a mark opens before a character that is not a space or a tab, and closes after such a character. A closing run closes the nearest run of as many of the same mark still open before it, and a run of three or more is text.
 
 Tables follow a simpler rule than GitHub's specification: a table begins after a blank line or another block, never inside a paragraph, at a line that begins no other block, followed by a delimiter row of as many cells, and both lines hold a `|`. A delimiter cell is one or more `-`s, with a `:` at either end or both. A cell is the text between two `|`s that no backslash escapes, a `|` at the line's start or end bounding none, trimmed and read as inlines, each `\|` in it read as `|`, in a code span too.
 

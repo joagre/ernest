@@ -197,19 +197,21 @@ manifest_written(Entries) ->
         throw:{cli_error, Refusal} -> {'Left', text(Refusal)}
     end.
 
-%% Report §11.9, §11.1: the installation's packages built, the
-%% installation's package as the root package, as `ern build` builds a
-%% project's named packages: its manifest read and held to the build's
-%% rules, in the two jobs' words, then each package compiled after those it
-%% needs, a package no longer current compiled again. The build's errors and
-%% `--verbose`'s lines, the root package's and each package's, go where `ern
-%% build` writes them, and nowhere where the build is silent. What it
-%% writes every user may read, whatever the host's mask (opened/1). The
-%% outcome: passed; refused, every refusal a line, before anything
+%% Report §11.9, §11.1: the installation's packages built, its package as
+%% the root package, as `ern build` builds a project's named packages: its
+%% manifest read and held to the build's rules, in the two jobs' words,
+%% then each package compiled after those it needs, a package no longer
+%% current compiled again. The build's errors and `--verbose`'s lines, the
+%% root package's and each package's, go where `ern build` writes them, and
+%% nowhere where the build is silent. What it writes every user may read,
+%% whatever the host's mask (opened/1).
+%%
+%% The outcome: passed; refused, every refusal a line, before anything
 %% compiles; or failed, with the packages a module of whose did not
-%% compile, in the order they were built, the packages each package's
-%% manifest names, and the namespaces of the modules that did not compile
-%% or were left uncompiled, whose pages are not written (§11.4).
+%% compile, in the order they were built, every package in the build's
+%% order (ern_package:built_order/1) with the packages its manifest names,
+%% and the namespaces of the modules that did not compile or were left
+%% uncompiled, whose pages are not written (§11.4).
 -spec built(boolean()) ->
           'Passed' | {'Refused', [binary()]}
           | {'Failed', [binary()], [{binary(), [binary()]}], [binary()]}.
@@ -243,7 +245,9 @@ built(Job, IsVerbose, ErrorDevice) ->
             {1, Built, Broken} ->
                 {'Failed', [text(Name) || Name <- Broken],
                  [{text(Name), [text(Used) || Used <- Uses]}
-                  || #named_package{name = Name, uses = Uses} <- Named],
+                  || Name <- ern_package:built_order(Package),
+                     #named_package{uses = Uses} <- [lists:keyfind(Name, #named_package.name,
+                                                                   Named)]],
                  [text(ern_namespace:text(Namespace))
                   || #named_package{failed = Failed} <- maps:values(Built),
                      Namespace <- Failed]}

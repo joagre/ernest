@@ -1452,13 +1452,13 @@ type Showing = Showing(destination : Option(Path), local : Address(LocalMsg), cu
 // it answers; the region itself is pure and draws nothing.
 fn screenLoop(region : Region.Region, showing : Showing) : Unit receiving ScreenMsg =
     receive {
-        message -> screened(region, showing, message)
+        message -> showMessage(region, showing, message)
     }
 
 // What a message does to the screen.
-fn screened(region : Region.Region,
-            showing : Showing,
-            message : ScreenMsg) : Unit receiving ScreenMsg =
+fn showMessage(region : Region.Region,
+               showing : Showing,
+               message : ScreenMsg) : Unit receiving ScreenMsg =
     match message {
         Said(text) ->
             paint(Region.said(region, text), showing)
@@ -1533,9 +1533,9 @@ fn newestInput(region : Region.Region,
         ShowInput(=text, =cursor, =offered) ->
             newestInput(region, showing, text, cursor, offered)
       | message ->
-            screened(painted(Region.edited(region, text, cursor, offered), showing),
-                     showing,
-                     message)
+            showMessage(writeDrawn(Region.edited(region, text, cursor, offered), showing),
+                        showing,
+                        message)
       | after 0 ->
             paint(Region.edited(region, text, cursor, offered), showing)
     }
@@ -1543,11 +1543,11 @@ fn newestInput(region : Region.Region,
 // What the region answered written, and the screen goes on with the region
 // it became.
 fn paint(drawn : #(Region.Region, String), showing : Showing) : Unit receiving ScreenMsg =
-    screenLoop(painted(drawn, showing), showing)
+    screenLoop(writeDrawn(drawn, showing), showing)
 
 // What the region answered written, by the local half, with what ends the
 // region where it stands, and the region it became.
-fn painted(drawn : #(Region.Region, String), showing : Showing) : Region.Region = {
+fn writeDrawn(drawn : #(Region.Region, String), showing : Showing) : Region.Region = {
     let #(region, bytes) = drawn;
     send(showing.local, Write(text = bytes, ending = Region.ending(region)));
     region

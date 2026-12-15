@@ -385,6 +385,44 @@ unit_loaded_again_replaces_its_rows_test() ->
         ern_helpers:unloaded('ern@tablereload')
     end.
 
+%% report §11.2, §8.7, §12.7: the rows a unit keeps of its own, its chunk
+%% and its documentation as the runner loads it (load/4) and its forms as a
+%% peer first asks for them (recorded/2), are kept without writing the
+%% unit's own row, interleaved by hand as the two writers can run: the row
+%% a peer's request reads first stands as it read it once the runner's
+%% load has kept its rows, and once the request has kept its forms; the
+%% three rows go with the unit's unload. A regression test: each writer
+%% read the unit's row, deleted it and wrote it again, so a request that
+%% read it before the runner's load wrote it left a second row, and the
+%% load's next write of its own crashed on the two
+rows_kept_leave_the_units_row_test() ->
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Tablekept'],
+                                                             "export fn one() : Int = 1\n"),
+    {ok, Unit, Beam} = ern_compile:compile(['Tablekept'], Typed, Interface, Env,
+                                           #{source_hash => <<>>, deps => []}),
+    File = filename:join(ern_helpers:tmp("ern_code_"), "tablekept.erc"),
+    ok = file:write_file(File, Beam),
+    {module, Unit} = code:load_binary(Unit, File, Beam),
+    ok = ern_code:loaded(Unit, Beam),
+    UnitRow = fun() -> ets:lookup(ern_code, {unit, Unit}) end,
+    try
+        [Read] = UnitRow(),
+        ok = ern_code:load(Unit, File, Beam, #{kept => chunk}),
+        AfterLoad = UnitRow(),
+        {ok, Recorded} = ern_code:forms(Unit),
+        AfterForms = UnitRow(),
+        Kept = [ern_code:chunk(Unit), ern_code:documented(Unit)],
+        ern_code:unloaded(Unit),
+        Left = [ets:lookup(ern_code, {Kind, Unit}) || Kind <- [chunk, documented, forms, unit]],
+        ?assertEqual([Read], AfterLoad),
+        ?assertEqual([Read], AfterForms),
+        ?assertEqual({ok, Recorded}, ern_canonical:read(Beam)),
+        ?assertMatch([{ok, #{kept := chunk}}, {ok, _}], Kept),
+        ?assertEqual([[], [], [], []], Left)
+    after
+        ern_helpers:unloaded(Unit)
+    end.
+
 %% report §8.7, Appendix H: one definition held by two units, a module's
 %% and a version of it a reload made of the same code, is one hash; one
 %% unit's unload leaves the other's row
