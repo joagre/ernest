@@ -22,109 +22,16 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.14.1 is the last release**, of 2026-12-14, a patch of 0.14.0, and the checkout
-works toward 0.15.0. The tag is `v0.14.1` at `b48d71ef`, published on GitHub with its archive
-(the log's *Ernest 0.14.1*). It went out with no post of its own, and each application moves
-to it at its own next release. W's run over what the release review of 0.14.1 left unread
-found seventeen costs of Ernest's own, and Milestone 0.14.2 built them before Milestone
-0.15.0 (the log's *A Patch Release, 0.14.2, Planned*).
-
-Ernest 0.14.2 is tagged, `v0.14.2` at `a3b6cb1a`, its archive written and tried (the log's
-*Ernest 0.14.2 Tagged*). Once it is published, the milestone's items leave the plan,
-`history.md` gains its rows, and `docs/findings.md` is removed. Ernest stays at 0.x, with no promise
-of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
+**Ernest 0.14.2 is the last release**, of 2026-12-15, a patch of 0.14.0 after 0.14.1, and the
+checkout works toward 0.15.0. The tag is `v0.14.2` at `a3b6cb1a`, published on GitHub with
+its archive (the log's *Ernest 0.14.2*). It went out with no post of its own. Next
+ernest-httpd releases on it, and then ernest-lang.org is deployed with both, each on the
+user's word. Milestone 0.15.0 follows. Ernest stays at 0.x, with no promise of stability,
+and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
-`docs/findings.md` as it stood at `530da03b`, and before 0.14.1 as it stood at `40e1dfad`.
-
----
-
-## Milestone 0.14.2 (the costs W found after 0.14.1, and the projects' pages)
-
-A patch changes no library's listing, the form's version or the protocol's (the log's *A Patch
-Release, 0.14.1, Planned*). Each item is a cost of Ernest's own that W's run after 0.14.1
-measured, judged against the host's best way of doing the same work, and each fix has a
-regression test that fails without it, as `memory_checks.md`'s *A job's peak against its
-input* asks (the log's *A Patch Release, 0.14.2, Planned* and *Never Better Than the Host*).
-W's lists and the probes that measured them are kept by the session.
-
-Six items join them, since none changes a listing: 312, the projects' pages on the site; 313, a cost of the same
-kind that item 308's build found; 314, a defect a first user met on 0.14.1; 315, a cost of
-Ernest's own that the plan had counted as the host's; 316, a defect a first user meets
-that a test's flake showed; and 317, a defect of a refused install that the release review
-found.
-
-- **293. The standard library read once a job**, built (the log's *The Standard Library Read
-  Once a Job*).
-
-- **294. The shell's view of large bytes**, built (the log's *The Shell's View of Large
-  Bytes*).
-
-- **295. The guide's line reader**, built (the log's *The Guide's Line Reader in Linear
-  Time*).
-
-- **296. A supervisor's group in time linear in its children**, built (the log's *A
-  Supervisor's Group in Linear Time*).
-
-- **297. A paste the terminal does not bracket**, built (the log's *A Paste the Terminal Does
-  Not Bracket, Edited Once*).
-
-- **298. `Markdown`'s inline text in linear time**, built (the log's *`Markdown`'s Inline Text
-  in Linear Time*).
-
-- **299. `ern test` of a directory loads each unit once**, built (the log's *A Directory's
-  Units Loaded Once*).
-
-- **300. A directory build holds what its order needs**, built (the log's *A Directory Build
-  Holds What Its Order Needs*).
-
-- **301. `String.words`, `toAsciiLower` and `toAsciiUpper` walk their text**, built (the log's
-  *`String.words` and the ASCII Cases Walk Their Text*).
-
-- **302. A failing `Test.equal` of large texts**, built (the log's *A Failing `Test.equal`
-  Counts Only the Bytes Alike*).
-
-- **303. `List`'s builders loop as the host's do**, built (the log's *`List`'s Builders Loop
-  as the Host's Do*).
-
-- **304. `Map`'s and `Set`'s searches stop at their answer**, built (the log's *`Map`'s and
-  `Set`'s Searches Stop at Their Answer*).
-
-- **305. A long literal of constants as one literal**, built (the log's *A Long Literal of
-  Constants as One Literal*).
-
-- **306. `ern format` in time linear in a line**, built (the log's *`ern format` in Time
-  Linear in a Line*).
-
-- **307. The redundancy check in time linear in a `match`**, built (the log's *The Redundancy
-  Check in Time Linear in a `match`*).
-
-- **308. A module's examples checked against one environment**, built (the log's *Every
-  Example Checked Against One Environment, Built*).
-
-- **309. A chain of one operator in linear time**, built (the log's *A Chain of One Operator in
-  Linear Time*).
-
-- **314. An install refused only over what it changes**, built (the log's *An Install Refused
-  Only Over What It Changes, Built*).
-
-- **310. The host's costs, written down**, built (the log's *The Host's Costs, Written
-  Down*).
-
-- **313. The shell's `:load` reads each module once**, built (the log's *The Shell's `:load`
-  Reads Each Module Once, Built*).
-
-- **315. A text shown in memory linear in it**, built (the log's *A Text Shown Is Ernest's Own
-  Cost, Built*).
-
-- **312. The projects' pages on the site**, built (the log's *The Projects' Pages Under
-  Projects, Built*).
-
-- **316. A fault the case's end causes**, built (the log's *A Fault the Case's End Causes,
-  Built*).
-
-- **317. A refused install that says what stays**, built (the log's *A Refused Install Says
-  What Stays*).
+`docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`, and
+before 0.14.2 as it stood at `06517cf9`.
 
 ---
 
@@ -137,8 +44,8 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
 
 - **276. `Json.errorText`**, built and held: a `Json.Error` in words, as `Io.errorText` gives
   an `Io.Error`, ernest-http's issue carried as Ernest's 77. It adds to `Json`'s listing, which
-  a patch may not, so its diff, kept in `~/claude/item276.patch`, is committed once 0.14.2 is
-  tagged (the log's *A Patch Release, 0.14.1, Planned*). Its commit also has
+  a patch may not, so its diff, kept in `~/claude/item276.patch`, waited for 0.14.2 and is
+  committed now that it is out (the log's *A Patch Release, 0.14.1, Planned*). Its commit also has
   `Site.Manifest` word a `site/package.conf` that is not JSON with it, where it shows the
   `Json.Error` by `Io.show`.
 
