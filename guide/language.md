@@ -3234,6 +3234,16 @@ found 42
 
 A helper converts whatever its Erlang function returns to the declared type; Ernest does not. A `foreign fn` that takes a `Foreign.Term` is given one by `Foreign.term(value)`. `Foreign.term` gives the value in the form it takes when it crosses as an argument of its type. So the type must be known where `Foreign.term` is written. `Foreign.atom(name)` makes an Erlang atom, the host's symbol: a name that is its own value. An atom is never freed while its node lives, so `Foreign.atom` is given the names a shim needs, never text a program receives (report Appendix E.12).
 
+**Calling C.** Ernest calls C through Erlang: the `foreign fn` names a function of an Erlang module, and behind that function stands a port program or a NIF. A *port program* is a program of its own, which the Erlang module starts and exchanges bytes with. A *NIF* is a C function that the node loads and runs inside itself. Erlang's [Interoperability Tutorial](https://www.erlang.org/doc/system/tutorial.html) shows how to write both.
+
+Begin with a port program, since a crash in it ends that program alone. A crash in a NIF ends the node. A port program costs some microseconds a call and a copy of the data, where a small NIF costs a fraction of a microsecond. A NIF is for a function whose calls were measured and found too slow through a port. One that may run longer than a millisecond is marked as a long call, a *dirty* NIF in Erlang's words, or other processes may wait for it (report §12).
+
+The Erlang module behind a port program has three things to get right:
+
+- **A process of its own opens the port.** A port sends its answers as messages to the process that opened it. Opened in the calling process, it delivers into an Ernest mailbox, where an answer is taken for a value of the mailbox's type (§8.5).
+- **It opens the port with `exit_status`.** The port then reports that the program has ended, and the module raises an exception, which faults the caller. Without the option a crash sends nothing, and the caller waits for an answer that never comes.
+- **The program ends with its caller.** The process that opened the port monitors the caller and ends when the caller does, which closes the program's input. A C function that never returns does not notice, and runs on unless a thread of the program watches the input.
+
 [`src/libs/ets`](../src/libs/ets) is a library built on the shim pattern (report Appendix G.1), shown with shorter documentation in Appendix D. A program names it with no flag, since the toolchain's libraries are on the load path already (§9.1).
 
 ### 8.7 Bitstrings
