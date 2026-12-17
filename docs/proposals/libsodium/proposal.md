@@ -28,6 +28,7 @@ Each is one `foreign fn` away from Ernest.
 
 ## Why `Crypto` stays on the host
 
+- **libsodium has half of it.** It has SHA-256 and random bytes. It has no SHA-1, which WebSocket's opening handshake names (RFC 6455), and no exclusive or of two byte strings. Those two would stay on the host's `crypto`.
 - **The toolchain calls it.** `ern unpack` checks each archive by `Crypto.sha256` (Appendix G). Over libsodium, `ern` itself would need libsodium on every machine, and Ernest asks a machine for a new OTP and nothing else new.
 - **Principle 5.** A feature costs a program that does not use it nothing. A program that only takes a digest would pay for the install of libsodium.
 - **Appendix G.** A library is listed there where a job of the toolchain calls it, where it stands on the runtime's own, or where it gives a module of the host its types. A library over libsodium is none of them, so it is a package (§11.9).
