@@ -42,12 +42,8 @@ item 1 is built is decided after it, since a node that lets go of a version chan
 "every version the node holds" means. Item 167 waits for OTP's answer to report 28, to be
 filed on or after 2026-12-28 (`docs/otp_bugs.md`).
 
-- **276. `Json.errorText`**, built and held: a `Json.Error` in words, as `Io.errorText` gives
-  an `Io.Error`, ernest-http's issue carried as Ernest's 77. It adds to `Json`'s listing, which
-  a patch may not, so its diff, kept in `~/claude/item276.patch`, waited for 0.14.2 and is
-  committed now that it is out (the log's *A Patch Release, 0.14.1, Planned*). Its commit also has
-  `Site.Manifest` word a `site/package.conf` that is not JSON with it, where it shows the
-  `Json.Error` by `Io.show`.
+- **276. `Json.errorText`**, built (the log's *`Json.errorText`*); issue 77 closes with
+  0.15.0.
 
 - **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,

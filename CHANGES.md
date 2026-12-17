@@ -2,6 +2,14 @@
 
 Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
+## 0.15.0, unreleased
+
+What changed:
+
+### The library
+
+- `Json.errorText(error)`, a `Json.Error` in words, ``unexpected `<` at line 1, column 1``, which stand after a program's own as `Io.errorText`'s do: Appendix G.6.
+
 ## 0.14.2, 2026-12-15
 
 Ernest 0.14.2 is a patch of 0.14.1, for jobs and functions whose cost grew faster than their input. A build reads the standard library once, and a directory's build, `ern doc` and the shell's `:load` hold one module's parse at a time, so a build of 2,002 modules peaks at 235 MB, where it peaked at 1,044 MB. `ern test` over a directory loads each module once, so a tree of 497 modules tests in 30 s, where it took 48 s.

@@ -1442,6 +1442,8 @@ A position is the line and the column the byte or the sequence begins at, counte
 
 `RepeatedMember` is an object that names a member twice, with the member's name and no position, which the host's reader gives none of. A repeat is found where its object ends: an error the text holds before that end is answered in its place, and of two repeats the one whose object ends first, by the first name that object names a second time.
 
+`errorText(error)` is the error in words, which stand after a program's own: `unexpected end of the text`; ``unexpected `<` at line 1, column 1``, the byte written as its character where it is printable ASCII, `!` to `~`, and as `byte 0xC3` otherwise, a space among them; ``unexpected `1.0e400` at line 1, column 2``; and ``the member `port` named twice``.
+
 `format` lays a value out over lines as the host's `json:format` does, two spaces to a level, and ends it with a line feed; it writes an object's members in the order of their names' code points, an order of the library's own, which the host's leaves to its caller. `encode` writes a value on one line as the host's `json:encode` does, with no white space between its parts and no line feed after it, an object's members in `format`'s order. `parse` reads what `format` and `encode` write as the value it was written from.
 
 In a text `format` and `encode` write `"` and `\` as `\"` and `\\`; a line feed, a carriage return, a tab, a backspace and a form feed as `\n`, `\r`, `\t`, `\b` and `\f`; every other character below U+0020 as `\u` and four uppercase hexadecimal digits; and every other character as itself, U+007F to U+009F, a bidirectional control, a line or a paragraph separator (§2.1) and `/` among them.
@@ -1455,6 +1457,7 @@ type Error = UnexpectedEnd | UnexpectedByte(byte : Int, at : Position)
 Json.parse : (String) -> Either(Error, Value)
 Json.format : (Value) -> String
 Json.encode : (Value) -> String
+Json.errorText : (Error) -> String
 ```
 
 ### Appendix G.7. `libs/proxy` (namespace `Proxy`)

@@ -498,6 +498,64 @@ fn hexDigits(bytes : Bytes, count : Int) : Int =
 fn isHexDigit(byte : Int) : Bool =
     isDigit(byte) || byte >= 0x61 && byte <= 0x66 || byte >= 0x41 && byte <= 0x46
 
+/// The error in words, to stand after a program's own words: `unexpected end
+/// of the text` for `UnexpectedEnd`, and ``the member `port` named twice``
+/// for `RepeatedMember(name = "port")`.
+///
+/// A byte and a sequence are followed by their position, ``unexpected `<` at
+/// line 1, column 1``. A byte of printable ASCII, `!` to `~`, is written as
+/// its character between backticks. Any other byte, a space among them, is
+/// written as `byte` and two uppercase hexadecimal digits, `byte 0xC3`. A
+/// sequence is written between backticks as the error holds it.
+///
+/// ### Examples
+///
+/// ```ernest
+/// Json.errorText(Json.UnexpectedByte(byte = 0x3C, at = Json.Position(line = 1, column = 1)))
+/// // => "unexpected `<` at line 1, column 1"
+/// ```
+///
+/// A byte outside printable ASCII:
+///
+/// ```ernest
+/// Json.errorText(Json.UnexpectedByte(byte = 0xC3, at = Json.Position(line = 1, column = 2)))
+/// // => "unexpected byte 0xC3 at line 1, column 2"
+/// ```
+///
+/// since 0.15.0
+export fn errorText(error : Error) : String =
+    // Report Appendix G.6: a clause for each constructor and no other, so
+    // that a constructor added has words before the module compiles.
+    match error {
+        UnexpectedEnd ->
+            "unexpected end of the text"
+      | UnexpectedByte(=byte, =at) -> {
+            let written = byteWritten(byte);
+            let where = positionWritten(at);
+            "unexpected \{written} at \{where}"
+        }
+      | UnexpectedSequence(=text, =at) -> {
+            let where = positionWritten(at);
+            "unexpected `\{text}` at \{where}"
+        }
+      | RepeatedMember(=name) ->
+            "the member `\{name}` named twice"
+    }
+
+// A byte as `errorText` writes it: printable ASCII as its character between
+// backticks, and any other byte, a space among them, in hexadecimal.
+fn byteWritten(byte : Int) : String =
+    if byte >= 0x21 && byte <= 0x7E then {
+        let char = String.fromUtf8Lossy(<<byte>>);
+        "`\{char}`"
+    } else {
+        let digits = String.padStart(Int.toStringBase(byte, 16), 2, "0");
+        "byte 0x\{digits}"
+    }
+
+fn positionWritten(at : Position) : String =
+    "line \{at.line}, column \{at.column}"
+
 /// `value` as JSON text, laid out over lines as the host's `json:format`
 /// lays it out, two spaces to a level, and ending in a line feed. The
 /// members of an object come in the order of the code points of their names.
@@ -784,3 +842,36 @@ let readBack =
                   Test.equal(#(parse(format(value)), parse(encode(value))),
                              #(Right(value), Right(value)))
               })
+
+// report Appendix G.6: printable ASCII is `!` to `~`, a space outside it.
+let errorWords =
+    Test.Case(name = "an error in words, a byte as its character only where it is printable ASCII",
+              run = fn() = {
+                  let at = Position(line = 2, column = 7);
+                  Test.equal(List.map([UnexpectedEnd,
+                                       UnexpectedByte(byte = 0x21, =at),
+                                       UnexpectedByte(byte = 0x7E, =at),
+                                       UnexpectedByte(byte = 0x20, =at),
+                                       UnexpectedByte(byte = 0x0A, =at),
+                                       UnexpectedByte(byte = 0x7F, =at),
+                                       UnexpectedByte(byte = 0xC3, =at),
+                                       UnexpectedSequence(text = "1.0e400", =at),
+                                       RepeatedMember(name = "port")],
+                                      errorText),
+                             ["unexpected end of the text",
+                              "unexpected `!` at line 2, column 7",
+                              "unexpected `~` at line 2, column 7",
+                              "unexpected byte 0x20 at line 2, column 7",
+                              "unexpected byte 0x0A at line 2, column 7",
+                              "unexpected byte 0x7F at line 2, column 7",
+                              "unexpected byte 0xC3 at line 2, column 7",
+                              "unexpected `1.0e400` at line 2, column 7",
+                              "the member `port` named twice"])
+              })
+
+// report Appendix G.6
+let refusedInWords =
+    Test.Case(name = "a text parse refuses, in words",
+              run = fn() =
+                  Test.equal(Either.mapLeft(parse("<html>"), errorText),
+                             Left("unexpected `<` at line 1, column 1")))

@@ -33,8 +33,8 @@ export fn read(root : Path) : Either(String, List(Release)) = {
         });
     let text <- Either.fromOption(String.fromUtf8(bytes), "\{manifestPath} is not UTF-8");
     let value <- Either.mapLeft(Json.parse(text), fn(error) = {
-        let shown = Io.show(error);
-        "\{manifestPath} is not JSON: \{shown}"
+        let errorText = Json.errorText(error);
+        "\{manifestPath} is not JSON: \{errorText}"
     });
     let entries <- match value {
         Json.Object(fields) ->

@@ -1363,10 +1363,11 @@ named(Items) ->
 selections([{'.', _}, {ident, _, _} | Rest]) -> selections(Rest);
 selections(Rest) -> Rest =:= [].
 
-%% guide/style.md's glossary, *errorText*: an `Io.Error` in words,
-%% `Io.errorText(error)`, is bound as `errorText`, not as `reason`, which
-%% names a `Reason`, in every text the pun rule reads. A regression test,
-%% written after the sweep that renamed every `reason` bound to one
+%% guide/style.md's glossary, *errorText*: an `Io.Error` or a `Json.Error`
+%% in words, `Io.errorText(error)` or `Json.errorText(error)`, is bound as
+%% `errorText`, not as `reason`, which names a `Reason`, in every text the
+%% pun rule reads. A regression test, written after the sweep that renamed
+%% every `reason` bound to one
 error_text_test_() ->
     {timeout, 60,
      fun() ->
@@ -1374,11 +1375,11 @@ error_text_test_() ->
                                                  Name <- misnamed_error_texts(Tokens)])
      end}.
 
-%% The name token of each `let` that binds `Io.errorText(...)` to a name
-%% other than `errorText`.
-misnamed_error_texts([{'let', _}, {ident, _, Name} = Token, {'=', _}, {typename, _, 'Io'},
+%% The name token of each `let` that binds `Io.errorText(...)` or
+%% `Json.errorText(...)` to a name other than `errorText`.
+misnamed_error_texts([{'let', _}, {ident, _, Name} = Token, {'=', _}, {typename, _, Module},
                       {'.', _}, {ident, _, errorText}, {'(', _} | Rest])
-  when Name =/= errorText ->
+  when Name =/= errorText, Module =:= 'Io' orelse Module =:= 'Json' ->
     [Token | misnamed_error_texts(Rest)];
 misnamed_error_texts([_ | Rest]) ->
     misnamed_error_texts(Rest);
