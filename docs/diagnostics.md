@@ -4398,9 +4398,9 @@ example.ern:1:14: list elements must have one type: expected Int, found String
 
 ```ernest-rejected
 fn main() : Int = {
-    let x = h() + 1;
-    fn h() = "a";
-    x
+    fn g() = h() + 1;
+    fn h() = { let _ = g(); "a" };
+    g()
 }
 ```
 
@@ -4408,10 +4408,10 @@ fn main() : Int = {
 $ ern build example.ern
 example.ern:3:14: the body does not have the result type h's uses give it: expected Int, found String
 1 | fn main() : Int = {
-2 |     let x = h() + 1;
-  |             --- this use gives h's result as Int
-3 |     fn h() = "a";
-  |              ^^^
+2 |     fn g() = h() + 1;
+  |              --- this use gives h's result as Int
+3 |     fn h() = { let _ = g(); "a" };
+  |              ^^^^^^^^^^^^^^^^^^^^
 ```
 
 ### A recursive call at another type than the definition's (§4.5)

@@ -6,6 +6,10 @@ Each release's note, newest first, from 0.7.0 on, the next release's first while
 
 What changed:
 
+### The language and the report
+
+- A block's local `fn`s inferred a group at a time, as a module's definitions are, each group before the first `let` or expression that names one of its `fn`s, at any depth, where each was inferred where it stood with the `fn`s it names below it of one type: `fn both() = #(same(1), same("x")); fn same(x) = x` builds, and so does a starter written above the loop it spawns, where each was refused; a local `fn` whose uses alone gave its parameter a type, `let a = twice(1); fn twice(x) = x + x`, is refused as at the top level, `` annotate the parameter, `x : ...` ``; and a block of 2,000 local `fn`s each naming the next is checked in 63 ms, where one of 400 took 4.4 s: §5.4, §3.9.
+
 ### The toolchain and the shell
 
 - `ern build` and `ern doc` of a directory under which no `.ern` stands saying so, `ern build: src holds no .ern; nothing is compiled`, with status 0, and `ern doc` making no `_index.md` and no doc root there, where both said nothing and `ern doc` wrote an empty `_index.md`; a build's cleanup still removes the `.erc` of a source that is gone, after the line: §11.1, §11.4.

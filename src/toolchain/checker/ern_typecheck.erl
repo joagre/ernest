@@ -13,11 +13,10 @@
 %% (report §4.8, §3.5, §5.5, §6.3); a call of `self` or `monitor` whose
 %% variable a `fn`'s `: T` left free (§4.5); a spawned function's mailbox
 %% type that nothing fixed, which is Never (§6.2); what each requirement is
-%% supplied with (§4.9); rigidity of annotation variables (§3.9); the order
-%% of a block's local fns and lets (§5.4, ern_scope); match exhaustiveness
-%% (ern_exhaust); the restrictions instances carry (§3.9, §3.10); and a
-%% `receiving m` that names no mailbox type (§4.5). Errors are collected
-%% per definition; checking continues with the next.
+%% supplied with (§4.9); rigidity of annotation variables (§3.9); match
+%% exhaustiveness (ern_exhaust); the restrictions instances carry (§3.9,
+%% §3.10); and a `receiving m` that names no mailbox type (§4.5). Errors
+%% are collected per definition; checking continues with the next.
 -module(ern_typecheck).
 
 -export([check/3, check_resolved/6, check_resolved/7, check/5, hidden_prelude_types/2,
@@ -278,12 +277,17 @@
 -record(post_check, {span, type, effect, effect_origin, rigid, pending, deferred, standing,
                      mailboxes, receives, requirement, signature, definition}).
 
-%% A block's local fns as its statements are checked (report §5.4, §3.9):
-%% the placeholder type of each, the local fns each names, those checked,
-%% and those checked that have not ended, which wait for the fns they
-%% depend on, each in the order declared with what its end reads: its
-%% #post_check{} and the scope it was checked in, {Name, Post, Scope}.
--record(local_fns, {placeholders, dependencies, checked = [], waiting = []}).
+%% A block's local fns as its statements are inferred (report §5.4, §3.9),
+%% each by its name: its declaration, its placeholder type and the local
+%% fns it names; the groups inferred before each statement, by the
+%% statement's position, each position's in dependency order; the
+%% environment at each one's declaration, once the statements reach it;
+%% each one's declaration as its group's end left it, with its scheme; the
+%% position of the statement at hand, counted from 1; and the refusal of a
+%% local fn used before a `let` it references, at the position of the
+%% statement that uses it, or none (ern_scope:local_fns/1).
+-record(local_fns, {declarations = #{}, placeholders = #{}, dependencies = #{}, placed = #{},
+                    scopes = #{}, ended = #{}, position = 1, refusal = none}).
 
 %% A fill, `Ops(..OrderedSet)`, as its construction's fields are checked
 %% (report §5.6): the construction as written, the namespace after `..` as
@@ -2322,36 +2326,48 @@ local_key(MemberOf, Name) -> {MemberOf, Name}.
 local_name(undefined, Name) -> atom_to_list(Name);
 local_name(MemberOf, Name) -> atom_to_list(MemberOf) ++ "." ++ atom_to_list(Name).
 
-%% Strongly connected components of the reference graph, in dependency order,
-%% each in declaration order, and those no dependency orders in declaration
-%% order too, so that the order the groups and their members are checked in,
-%% which a group's verdict may depend on (check_group/2), is the source's and
-%% not the graph's, whose order changes from one start of the host to the next.
+%% Strongly connected components of the reference graph, the module's groups
+%% (report §3.9), in the order in_dependency_order/2 gives.
 dependency_groups(Values, Env) ->
     Keys = [declaration_key(Declaration) || Declaration <- Values],
-    Place = maps:from_list([{Key, Number} || {Number, Key} <- lists:enumerate(Keys)]),
+    Known = maps:from_keys(Keys, true),
     References = maps:from_list([{declaration_key(Declaration),
                                   [Reference || Reference <- references(Declaration, Env),
-                                                is_map_key(Reference, Place)]}
+                                                is_map_key(Reference, Known)]}
                                  || Declaration <- Values]),
+    ByKey = maps:from_list([{declaration_key(Declaration), Declaration} || Declaration <- Values]),
+    [[maps:get(Key, ByKey) || Key <- Component]
+     || Component <- in_dependency_order(Keys, References)].
+
+%% The strongly connected components of the graph of Keys and the
+%% References between them, each a list of Keys, in dependency order, each
+%% in the order of Keys, and those no dependency orders in the order of
+%% Keys too, so that the order the groups and their members are checked in,
+%% which a group's verdict may depend on (check_group/2), is the source's
+%% and not the graph's, whose order changes from one start of the host to
+%% the next. A module's groups and a block's are ordered so (report §3.9,
+%% §5.4). A component is known by its first key, so that each step takes
+%% time that does not grow with the component.
+in_dependency_order(Keys, References) ->
+    Place = maps:from_list([{Key, Number} || {Number, Key} <- lists:enumerate(Keys)]),
     InOrder = fun(Members) ->
                   lists:sort(fun(First, Second) ->
                                  maps:get(First, Place) =< maps:get(Second, Place)
                              end, Members)
               end,
     Components = [InOrder(Component) || Component <- strong_components(Keys, References)],
-    ComponentOf = maps:from_list([{Key, Component}
-                                  || Component <- Components, Key <- Component]),
-    Uses = fun(Component) ->
-                   Referenced = InOrder([Reference || Key <- Component,
+    Members = maps:from_list([{First, Component} || [First | _] = Component <- Components]),
+    ComponentOf = maps:from_list([{Key, First}
+                                  || [First | _] = Component <- Components, Key <- Component]),
+    Uses = fun(First) ->
+                   Referenced = InOrder([Reference || Key <- maps:get(First, Members),
                                                       Reference <- maps:get(Key, References)]),
                    [Used || Reference <- Referenced, Used <- [maps:get(Reference, ComponentOf)],
-                            Used =/= Component]
+                            Used =/= First]
            end,
     {_, Ordered} = lists:foldl(fun(Key, Acc) -> after_uses(maps:get(Key, ComponentOf), Uses, Acc)
                                end, {#{}, []}, Keys),
-    ByKey = maps:from_list([{declaration_key(Declaration), Declaration} || Declaration <- Values]),
-    [[maps:get(Key, ByKey) || Key <- Component] || Component <- lists:reverse(Ordered)].
+    [maps:get(First, Members) || First <- lists:reverse(Ordered)].
 
 %% The strongly connected components of the graph of Keys and the
 %% references between them.
@@ -2570,12 +2586,7 @@ check_group(Group, Env) ->
                     check_value(Declaration, Placeholder(Declaration), Acc),
                 {{TypedDeclaration, Post}, Acc1}
             end,
-    %% report §4.5: the members written `: T` after the others, so that a
-    %% call in one of them reads its callee's effect variable as the
-    %% callee's body left it, marked where that body calls `self` or
-    %% `monitor` (use_effect/5), in whatever order the group is written
-    WrittenNone = [Declaration || Declaration <- Group, is_written_none(Declaration)],
-    {TypedAndPost, Env3} = lists:mapfoldl(Check, Env2, (Group -- WrittenNone) ++ WrittenNone),
+    {TypedAndPost, Env3} = lists:mapfoldl(Check, Env2, in_checking_order(Group)),
     {Typed, Env4} = lists:mapfoldl(fun({TypedDeclaration, Post}, Acc) ->
                                        post_checks(TypedDeclaration, Post, Acc)
                                    end, Env3, TypedAndPost),
@@ -2598,6 +2609,15 @@ posted(#post_check{rigid = Rigid}, #env{type_state = TypeState} = Env) ->
     Env#env{type_state = ern_types:with_in_scope(Rigid, TypeState)};
 posted(none, Env) ->
     Env.
+
+%% Report §4.5: a group's members in the order they are checked, a module's
+%% and a block's alike, those written `: T` after the others, so that a
+%% call in one of them reads its callee's effect variable as the callee's
+%% body left it, marked where that body calls `self` or `monitor`
+%% (use_effect/5), in whatever order the group is written.
+in_checking_order(Group) ->
+    {WrittenNone, Others} = lists:partition(fun is_written_none/1, Group),
+    Others ++ WrittenNone.
 
 is_written_none(#fn_declaration{result_type = ResultAnnotation, effect = Effect}) ->
     declares_none(ResultAnnotation, Effect);
@@ -3712,7 +3732,6 @@ post_checks(Declaration,
                                          definition_level = ern_types:level(Env1#env.type_state)}),
     TypedBody = body(Supplied),
     rigid_annotation_variables(Span, Rigid, Env2),
-    ern_scope:check_order(TypedBody),
     ern_exhaust:check(TypedBody, Env2),
     check_pending_restrictions(TypedBody, Env2),
     %% the lesser error last, so that a restriction the body breaks is what
@@ -8797,20 +8816,34 @@ check_guard(Kind, Guard, Env) ->
 %% Blocks (report §5.4, §5.5)
 %%
 
-%% Report §5.4: local fn names are visible throughout the block, so each
-%% gets a placeholder type up front; its body is checked where it stands,
-%% with the earlier `let`s in scope.
-%% A local fn ends, and is generalized, only once every later local fn it
-%% references, transitively, has been checked; until then it is
-%% monomorphic, as any recursive reference is. Ending earlier would read
-%% its types, and close its scheme, over variables the later fn still has
-%% to pin. Report §3.9, §6.2: the fns that end at one statement end
-%% together, as a top-level group does (release/3).
+%% Report §5.4, §3.9: a block's local fns are inferred a group at a time,
+%% as a module's definitions are, a group being the fns that name one
+%% another or a fn alone, in the order a module's groups take
+%% (in_dependency_order/2). Each group is inferred before the first `let`
+%% or expression that names one of its fns, directly or through other fns,
+%% at any depth, and a group that none names after the block's last
+%% expression; the `let`s and expressions are inferred in order. So a use
+%% outside a group reads the scheme of the fn it names.
 infer_block(Statements, Span, Expect, Env) ->
     Fns = [Statement || #fn_declaration{} = Statement <- Statements],
-    FnNames = [Name || #fn_declaration{name = Name} <- Fns],
     one_clause(Statements),
     one_local_fn(Fns, []),
+    lists:foreach(fun plain_local_fn/1, Fns),
+    {Local, Env1} = local_fns(Fns, Statements, Env),
+    infer_statements(Statements, Span, Expect, Env1, Local, []).
+
+%% Report §5.4: a block's local fns read before its statements are
+%% inferred, a local fn used before a `let` it references refused at the
+%% statement that uses it, before the groups placed there are inferred, so
+%% that a group inferred before the statements reach a fn's declaration
+%% reads no `let` between (declared_scope/3). The names are visible
+%% throughout the block, so each gets a placeholder type up front, which
+%% its annotations shape before any use, as at top level, at the block's
+%% level so that the fn still generalizes.
+local_fns([], _Statements, Env) ->
+    {#local_fns{}, Env};
+local_fns(Fns, Statements, Env) ->
+    {Dependencies, Reached, Refusal} = ern_scope:local_fns(Statements),
     TypeState1 = ern_types:enter(Env#env.type_state),
     Fresh = fun(#fn_declaration{name = Name}, Acc) ->
                 {Placeholder, Acc1} = ern_types:fresh(Acc),
@@ -8819,26 +8852,23 @@ infer_block(Statements, Span, Expect, Env) ->
     {Placeholders, TypeState2} = lists:mapfoldl(Fresh, TypeState1, Fns),
     Env1 = lists:foldl(fun declare_local_placeholder/2, Env#env{type_state = TypeState2},
                        Placeholders),
-    %% the annotations shape the placeholder before any use, as at top
-    %% level, at the block's level so that the fn still generalizes
     Env2 = lists:foldl(fun({Declaration, {_, Placeholder}}, Acc) ->
                            signature_shape(Declaration, Placeholder, Acc)
                        end, Env1, lists:zip(Fns, Placeholders)),
     Env3 = local_fn_params(Fns, Env2#env{type_state = ern_types:leave(Env2#env.type_state)}),
-    Dependencies = maps:from_list([{Name, ern_scope:free_references(Body, Params, FnNames)
-                                          -- [Name]}
-                                   || #fn_declaration{name = Name, params = Params, body = Body}
-                                          <- Fns]),
-    Local = #local_fns{placeholders = maps:from_list(Placeholders),
-                       dependencies = Dependencies},
-    {Typed, Type, Env4} = infer_statements(Statements, Span, Expect, Env3, Local, []),
-    %% every fn is generalized by now; put the schemes on the nodes
-    Schemed = [case Statement of
-                   #fn_declaration{name = Name} ->
-                       Statement#fn_declaration{scheme = maps:get(Name, Env4#env.locals)};
-                   _ -> Statement
-               end || Statement <- Typed],
-    {Schemed, Type, Env4}.
+    %% each group at the position of the statement that first reaches its
+    %% fns, which reaches them all, or past the last
+    End = length(Statements) + 1,
+    Place = fun([Name | _] = Group, Acc) ->
+                maps:update_with(maps:get(Name, Reached, End), fun(Groups) -> [Group | Groups] end,
+                                 [Group], Acc)
+            end,
+    Groups = in_dependency_order([Name || #fn_declaration{name = Name} <- Fns], Dependencies),
+    {#local_fns{declarations = #{Name => Declaration
+                                 || #fn_declaration{name = Name} = Declaration <- Fns},
+                placeholders = maps:from_list(Placeholders), dependencies = Dependencies,
+                placed = lists:foldr(Place, #{}, Groups), refusal = Refusal},
+     Env3}.
 
 %% Report §11.5: each local fn's declaration, whose parameters' names a
 %% help names as §11.4 names them (param_names/1) and whose annotations a
@@ -8853,10 +8883,10 @@ local_fn_params(Fns, #env{locals = Locals, annotation_variables = Variables,
                                            || #fn_declaration{name = Name} = Declaration
                                                   <- Fns})}.
 
-%% A local fn's placeholder in scope, its definition under inference.
+%% A local fn's placeholder in scope, which its group's inference reads
+%% and its end generalizes (infer_local_group/3).
 declare_local_placeholder({Name, Placeholder}, Env) ->
-    Env#env{locals = maps:put(Name, ern_types:monomorphic(Placeholder), Env#env.locals),
-            inferring = [{local, Name} | Env#env.inferring]}.
+    Env#env{locals = maps:put(Name, ern_types:monomorphic(Placeholder), Env#env.locals)}.
 
 %% Report §4.2, §5.4: a block declares each local fn name once, as a
 %% module declares each top-level name once.
@@ -8871,85 +8901,133 @@ one_local_fn([#fn_declaration{span = Span, name = Name} | Rest], Seen) ->
             one_local_fn(Rest, [{Name, Span} | Seen])
     end.
 
-%% The local fns Name depends on, transitively.
-transitive_dependencies(Name, #local_fns{dependencies = Dependencies}) ->
-    transitive_dependencies([Name], Dependencies, []) -- [Name].
+%% Report §4.5: a member is a top-level form, and a local fn has a plain
+%% name.
+plain_local_fn(#fn_declaration{member_of = undefined}) ->
+    ok;
+plain_local_fn(#fn_declaration{span = DeclarationSpan, member_of = MemberOf, name = Name}) ->
+    fail(DeclarationSpan, "a member, `fn " ++ local_name(MemberOf, Name)
+                          ++ "`, is a top-level form;"
+                          " a local function has a plain name").
 
-transitive_dependencies([], _Dependencies, Acc) ->
-    Acc;
-transitive_dependencies([Name | Names], Dependencies, Acc) ->
-    case lists:member(Name, Acc) of
-        true -> transitive_dependencies(Names, Dependencies, Acc);
-        false ->
-            transitive_dependencies(maps:get(Name, Dependencies, []) ++ Names, Dependencies,
-                                    [Name | Acc])
+%% Report §3.9, §6.2, §4.9: a group of a block's local fns inferred as a
+%% top-level group is (check_group/2): each member's body checked in the
+%% scope of its declaration (declared_scope/3), a call within the group at
+%% the called fn's own type, then each one's post checks in that scope,
+%% its spawns' mailbox types fixed, its operators resolved and its
+%% requirements supplied, and then each is generalized.
+infer_local_group(Group, Env, #local_fns{declarations = Declarations,
+                                         placeholders = Placeholders} = Local) ->
+    Entered = Env#env{type_state = ern_types:enter(Env#env.type_state),
+                      inferring = [{local, Name} || Name <- Group] ++ Env#env.inferring},
+    Check = fun(#fn_declaration{name = Name} = Declaration, Acc) ->
+                Scope = declared_scope(Name, Local, Acc),
+                {Checked, Post, CheckedEnv} =
+                    check_value(Declaration, maps:get(Name, Placeholders), Scope),
+                {{Checked, Post, Scope}, restored_scope(Acc, CheckedEnv)}
+            end,
+    {TypedAndPost, Env1} =
+        lists:mapfoldl(Check, Entered,
+                       in_checking_order([maps:get(Name, Declarations) || Name <- Group])),
+    End = fun({Checked, Post, Scope}, Acc) ->
+              {Ended, Posted} = post_checks(Checked, Post, restored_scope(Scope, Acc)),
+              {Ended, restored_scope(Acc, Posted)}
+          end,
+    {Typed, Env2} = lists:mapfoldl(End, Env1, TypedAndPost),
+    Left = Env2#env{type_state = ern_types:leave(Env2#env.type_state),
+                    inferring = Env#env.inferring},
+    lists:foldl(fun generalized_local_fn/2, {Left, Local}, Typed).
+
+%% Report §5.4: Env with the bindings a local fn's body reads: those in
+%% force at its declaration where the statements have reached it, beside
+%% the block's local fns it names as they stand now; and Env's own where
+%% they have not, since its group is then inferred before every `let`
+%% between, none of which it references (local_fns/3).
+declared_scope(Name, #local_fns{scopes = Scopes, dependencies = Dependencies}, Env) ->
+    case Scopes of
+        #{Name := Declared} ->
+            Named = maps:get(Name, Dependencies),
+            Env#env{locals = as_now(Named, Env#env.locals, Declared#env.locals),
+                    generalized = as_now(Named, Env#env.generalized, Declared#env.generalized),
+                    local_fn_params = as_now(Named, Env#env.local_fn_params,
+                                             Declared#env.local_fn_params)};
+        #{} ->
+            Env
     end.
 
-%% Report §3.9, §6.2, §4.9: every waiting fn whose dependencies are all
-%% checked ends, together, as a top-level group does: each one's post
-%% checks in the order declared, in the scope it was checked in, its spawns'
-%% mailbox types fixed, its operators resolved and its requirements
-%% supplied, its declaration in Statements, the block's so far, taking the
-%% place of the one checked; then each is generalized.
-release(Env, #local_fns{waiting = Waiting, placeholders = Placeholders,
-                        checked = Checked} = Local, Statements) ->
-    {Ready, Still} = lists:partition(fun({Name, _, _}) ->
-                                         (transitive_dependencies(Name, Local) -- Checked) =:= []
-                                     end, Waiting),
-    End = fun({Name, Post, Scope}, {StatementsAcc, EnvAcc}) ->
-              IsIt = fun(#fn_declaration{name = Declared}) -> Declared =:= Name;
-                        (_) -> false
-                     end,
-              {Before, [Declaration | After]} = lists:splitwith(fun(Statement) ->
-                                                                    not IsIt(Statement)
-                                                                end, StatementsAcc),
-              {Ended, Posted} = post_checks(Declaration, Post, restored_scope(Scope, EnvAcc)),
-              {Before ++ [Ended | After], restored_scope(EnvAcc, Posted)}
-          end,
-    Entered = Env#env{type_state = ern_types:enter(Env#env.type_state)},
-    {Statements1, EndedEnv} = lists:foldl(End, {Statements, Entered}, Ready),
-    Left = EndedEnv#env{type_state = ern_types:leave(EndedEnv#env.type_state)},
-    Generalize = fun({Name, _, _}, Acc) ->
-                     {Generalized, TypeState} =
-                         ern_types:generalize(maps:get(Name, Placeholders), Acc#env.type_state),
-                     Scheme = with_requirement(Generalized, maps:get(Name, Acc#env.locals),
-                                               TypeState),
-                     {Declaration, Around, _} = maps:get(Name, Acc#env.local_fn_params),
-                     Acc#env{type_state = TypeState,
-                             locals = maps:put(Name, Scheme, Acc#env.locals),
-                             local_fn_params = maps:put(Name, {Declaration, Around, Scheme},
-                                                        Acc#env.local_fn_params),
-                             generalized = maps:put(Name, Scheme, Acc#env.generalized),
-                             inferring = lists:delete({local, Name}, Acc#env.inferring)}
-                 end,
-    {lists:foldl(Generalize, Left, Ready), Local#local_fns{waiting = Still}, Statements1}.
+%% Then with each of Names as Now holds it, or without it where Now does
+%% not.
+as_now(Names, Now, Then) ->
+    lists:foldl(fun(Name, Acc) ->
+                    case Now of
+                        #{Name := Value} -> Acc#{Name => Value};
+                        #{} -> maps:remove(Name, Acc)
+                    end
+                end, Then, Names).
 
-%% A block ends with an expression, which the parser ensures (report §5.4).
-infer_statements([Last], _Span, Expect, Env, _Local, Acc) ->
+%% Report §3.9: a local fn of a group that has ended generalized at the
+%% block's level, its scheme in scope, on its declaration and in what a
+%% help reads of it (local_fn_params/2).
+generalized_local_fn(#fn_declaration{name = Name} = Declaration, {Env, Local}) ->
+    {Generalized, TypeState} =
+        ern_types:generalize(maps:get(Name, Local#local_fns.placeholders), Env#env.type_state),
+    Scheme = with_requirement(Generalized, maps:get(Name, Env#env.locals), TypeState),
+    {Written, Around, _} = maps:get(Name, Env#env.local_fn_params),
+    {Env#env{type_state = TypeState, locals = maps:put(Name, Scheme, Env#env.locals),
+             local_fn_params = maps:put(Name, {Written, Around, Scheme}, Env#env.local_fn_params),
+             generalized = maps:put(Name, Scheme, Env#env.generalized)},
+     Local#local_fns{ended = maps:put(Name, Declaration#fn_declaration{scheme = Scheme},
+                                      Local#local_fns.ended)}}.
+
+infer_local_groups(Groups, Env, Local) ->
+    lists:foldl(fun(Group, {Acc, LocalAcc}) -> infer_local_group(Group, Acc, LocalAcc) end,
+                {Env, Local}, Groups).
+
+%% The block's statements as typed, each local fn's declaration as its
+%% group's end left it.
+ended(Typed, #local_fns{ended = Ended}) ->
+    [case Statement of
+         #fn_declaration{name = Name} -> maps:get(Name, Ended);
+         _ -> Statement
+     end || Statement <- Typed].
+
+next(#local_fns{position = Position} = Local) ->
+    Local#local_fns{position = Position + 1}.
+
+%% Report §5.4, §11.5: a local fn used before a `let` it references is
+%% refused at the statement that uses it, after the errors of the
+%% statements before it.
+infer_statements(_Statements, _Span, _Expect, _Env,
+                 #local_fns{position = Position, refusal = {Position, Diagnostic}}, _Acc) ->
+    throw({type_error, Diagnostic});
+%% Report §5.4: the groups placed before the statement at hand are inferred
+%% first.
+infer_statements(Statements, Span, Expect, Env,
+                 #local_fns{position = Position, placed = Placed} = Local, Acc)
+  when is_map_key(Position, Placed) ->
+    {Groups, Placed1} = maps:take(Position, Placed),
+    {Env1, Local1} = infer_local_groups(Groups, Env, Local#local_fns{placed = Placed1}),
+    infer_statements(Statements, Span, Expect, Env1, Local1, Acc);
+%% A block ends with an expression, which the parser ensures (report §5.4);
+%% the groups nothing reaches are inferred after it.
+infer_statements([Last], _Span, Expect, Env,
+                 #local_fns{position = Position, placed = Placed} = Local, Acc) ->
     {Typed, Type, Env1} = case Expect of
                               undefined -> infer(Last, Env);
                               {ExpectedType, Rule, Origin} ->
                                   check_expr(Last, ExpectedType, Rule, Origin, Env)
                           end,
-    {lists:reverse([Typed | Acc]), Type, Env1};
-infer_statements([#fn_declaration{span = DeclarationSpan, member_of = MemberOf, name = Name} | _],
-                 _Span, _Expect, _Env, _Local, _Acc) when MemberOf =/= undefined ->
-    fail(DeclarationSpan, "a member, `fn " ++ local_name(MemberOf, Name)
-                          ++ "`, is a top-level form;"
-                          " a local function has a plain name");
+    {Env2, Local1} = infer_local_groups(maps:get(Position + 1, Placed, []), Env1, Local),
+    {ended(lists:reverse([Typed | Acc]), Local1), Type, Env2};
 infer_statements([#fn_declaration{name = Name} = Declaration | Rest], Span, Expect, Env, Local,
                  Acc) ->
-    Placeholder = maps:get(Name, Local#local_fns.placeholders),
-    Env1 = Env#env{type_state = ern_types:enter(Env#env.type_state)},
-    {Checked, Post, CheckedEnv} = check_value(Declaration, Placeholder, Env1),
-    Env2 = CheckedEnv#env{type_state = ern_types:leave(CheckedEnv#env.type_state)},
-    Local1 = Local#local_fns{checked = [Name | Local#local_fns.checked],
-                             waiting = Local#local_fns.waiting ++ [{Name, Post, Env2}]},
-    {Env3, Local2, Acc1} = release(Env2, Local1, [Checked | Acc]),
-    infer_statements(Rest, Span, Expect, Env3, Local2, Acc1);
+    %% report §5.4: its body sees the bindings in force here
+    Scopes = maps:put(Name, Env, Local#local_fns.scopes),
+    infer_statements(Rest, Span, Expect, Env, next(Local#local_fns{scopes = Scopes}),
+                     [Declaration | Acc]);
 infer_statements([#binding{operator = '='} = Binding | Rest], Span, Expect, Env, Local, Acc) ->
     Continue = fun(Next, Typed) ->
-                   infer_statements(Rest, Span, Expect, Next, Local, Typed ++ Acc)
+                   infer_statements(Rest, Span, Expect, Next, next(Local), Typed ++ Acc)
                end,
     case binding_fallback(Binding, Env) of
         none ->
@@ -8989,11 +9067,11 @@ infer_statements([#binding{span = BindingSpan, pattern = Pattern, annotation = A
     Bound = bound_names(Pattern),
     Env3 = known_bind_arrow(BindingSpan, Spans, Bound, ExprType, PatternType, Annotated),
     Env4 = bind_locals(Bindings, Env3),
-    %% the rest goes on with the block's statements so far, so that a local
-    %% fn's end there replaces the declaration of one before the `<-` that
-    %% ends with it (release/3)
+    %% the rest goes on with the block's statements so far, so that the
+    %% block's end puts each local fn's declaration as its group's end left
+    %% it in its place, one before the `<-` among them (ended/2)
     TypedBinding = Binding#binding{pattern = TypedPattern, expr = TypedExpr},
-    {Typed, RestType, Env5} = infer_statements(Rest, Span, Expect, Env4, Local,
+    {Typed, RestType, Env5} = infer_statements(Rest, Span, Expect, Env4, next(Local),
                                                [TypedBinding | Acc]),
     %% report §11.5: what fixed the block's type, the annotation that did,
     %% or else the block's last expression
@@ -9010,7 +9088,7 @@ infer_statements([Expr | Rest], Span, Expect, Env, Local, Acc) ->
     %% report §11.5: a statement binds nothing, so the rest of its block is
     %% checked after its error too
     Continue = fun(Next, Typed) ->
-                   infer_statements(Rest, Span, Expect, Next, Local, Typed ++ Acc)
+                   infer_statements(Rest, Span, Expect, Next, next(Local), Typed ++ Acc)
                end,
     try
         {Typed, Type, Env1} = infer(Expr, Env),

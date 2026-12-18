@@ -447,8 +447,38 @@ block_chain_without_a_square_test_() ->
 %% `let` and a chain of `+` of what it binds, of Count operands after the
 %% first.
 block_chain_allocated(Count) ->
-    Text = ["fn f(x : Int) : Int = {\n    let y = x;\n    y",
-            lists:duplicate(Count, "\n        + y"), "\n}\n"],
+    block_allocated(["fn f(x : Int) : Int = {\n    let y = x;\n    y",
+                     lists:duplicate(Count, "\n        + y"), "\n}\n"]).
+
+%% report §5.4, §3.9: a block's local fns are read and inferred in time
+%% that grows with the block and not with its square: of a block of local
+%% fns each naming the next, and of one of `let`s each calling a local fn
+%% declared below them, of 500 fns and of 2,000, the words the host
+%% allocates checking it are under eight times as many at four times the
+%% fns. A regression test: the fns each one reaches were walked for every
+%% waiting fn at every declaration, and the `let`s in force were sorted
+%% for every fn, so a chain of 400 fns took four seconds, and the `let`s
+%% grew eight times at four times the fns
+local_fns_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      [?assert(local_fns_allocated(Shape, 2000)
+                               < 8 * local_fns_allocated(Shape, 500))
+                       || Shape <- [chain, lets_above]]
+                  end}.
+
+%% The words allocated checking a function whose body is a block of Count
+%% local fns, each naming the next, or each called by a `let` above them.
+local_fns_allocated(chain, Count) ->
+    Fns = [io_lib:format("    fn g~b() = g~b();\n", [I, I + 1]) || I <- lists:seq(1, Count - 1)],
+    block_allocated(["fn f() : Int = {\n", Fns, io_lib:format("    fn g~b() = 1;\n", [Count]),
+                     "    g1()\n}\n"]);
+local_fns_allocated(lets_above, Count) ->
+    Lets = [io_lib:format("    let a~b = h~b(~b);\n", [I, I, I]) || I <- lists:seq(1, Count)],
+    Fns = [io_lib:format("    fn h~b(x) = x;\n", [I]) || I <- lists:seq(1, Count)],
+    block_allocated(["fn f() : Int = {\n", Lets, Fns, "    0\n}\n"]).
+
+%% The words allocated checking Text, which builds.
+block_allocated(Text) ->
     ern_helpers:allocated(fun() -> {ok, _, _, _} = check(Text) end).
 
 %% report §5.9, §6.3: a guard is read neither for redundancy nor for
@@ -4100,7 +4130,79 @@ local_fn_used_before_let_test() ->
     ?assertEqual(ok, ok("fn main() : Int = { let a = match Some(1) { Some(f) -> f | None -> 0 };"
                         " let c = 2; fn f() : Int = c; a + f() }")),
     ?assertEqual(ok, ok("fn main() : Int = { let a = { fn f() : Int = 1; f() }; let c = 2;"
-                        " fn f() : Int = c; a + f() }")).
+                        " fn f() : Int = c; a + f() }")),
+    %% report §5.4, §11.5: the refusal stands at the statement that uses the
+    %% fn, after the errors of the statements before it and before anything
+    %% after it is inferred. A regression test: it was read at the
+    %% definition's end, so a type error anywhere in it hid the refusal
+    ?assertEqual(["local function g is used before `let k`, which it references"],
+                 refusals("fn f(n : Int) = { let a = g(n); let k = 2; fn g(x) = x * k;"
+                          " a <> \"s\" }")),
+    ?assertEqual(["both operands of `<>` must have the same type: expected Int, found String",
+                  "local function g is used before `let k`, which it references"],
+                 refusals("fn f(n : Int) = { let _ = 1 <> \"s\"; let a = g(n); let k = 2;"
+                          " fn g(x) = x * k; a }")).
+
+%% report §5.4, §3.9: a block's local fns are inferred a group at a time,
+%% as a module's definitions are, the `let`s and expressions in order, and
+%% each group at the latest point after the groups it names and before
+%% every `let` or expression that names one of its fns, at any depth. So a
+%% use outside a group reads the fn's scheme, from another fn, from a `let`
+%% above the fn or below it, or from a lambda, and a fn is inferred after a
+%% `let` before its first use that fixes what it reads. A regression test:
+%% each fn was inferred where it stood, the fns it named below it
+%% placeholders of one type, and the first seven were refused
+local_fns_inferred_by_group_test() ->
+    ?assertEqual("() -> #(Int, String)",
+                 type_of("export fn f() = { fn both() = #(same(1), same(\"x\"));"
+                         " fn same(x) = x; both() }", f)),
+    ?assertEqual("() -> #(Int, String)",
+                 type_of("export fn f() = { let a = same(1); let b = same(\"x\");"
+                         " fn same(x) = x; #(a, b) }", f)),
+    ?assertEqual("() -> #(Int, String)",
+                 type_of("export fn f() = { let a = same(1); fn same(x) = x;"
+                         " let b = same(\"x\"); #(a, b) }", f)),
+    ?assertEqual("() -> #(#(Int, Int), #(String, Int))",
+                 type_of("export fn f() = { fn both() = #(same(1), same(\"x\")); let k = 5;"
+                         " fn same(x) = #(x, k); both() }", f)),
+    ?assertEqual("() -> #(String, Int)",
+                 type_of("export fn f() = { let g = fn(y) = #(same(y), same(1));"
+                         " fn same(x) = x; g(\"s\") }", f)),
+    %% a starter above the loop it spawns; the starter ended first, and the
+    %% loop was refused as a function of mailbox type Never that receives
+    ?assertEqual(ok, ok("fn main() : Unit = { fn starter() = spawn(fn() = loop());"
+                        " fn loop() = receive { x -> loop() }; let _ = starter(); Unit }")),
+    ?assertEqual("(Int) -> Int",
+                 type_of("export fn outer(p) = { fn double() = p + p; let n = p + 1;"
+                         " double() + n }", outer)),
+    %% a `let` that names the fn before the one that fixes what it reads
+    ?assertEqual({"the operand type of `+` is not determined",
+                  "annotate the parameter, `p : ...`"},
+                 refusal_and_help("fn outer(p) = { fn double() = p + p; let m = double();"
+                                  " let n = p + 1; m + n }")),
+    %% a use outside the fn's group fixes none of its types, so the fn is
+    %% refused as at the top level. A regression test: the use fixed `x`,
+    %% and each built
+    Undetermined = {"the operand type of `+` is not determined",
+                    "annotate the parameter, `x : ...`"},
+    ?assertEqual(Undetermined,
+                 refusal_and_help("fn twice(x) = x + x\n"
+                                  "fn main() : Unit = Io.println(Io.show(twice(1)))\n")),
+    ?assertEqual(Undetermined,
+                 refusal_and_help("fn main() : Unit = { let a = twice(1); fn twice(x) = x + x;"
+                                  " Io.println(Io.show(a)) }")),
+    ?assertEqual(Undetermined,
+                 refusal_and_help("fn main() : Unit = { fn go() = twice(1); fn twice(x) = x + x;"
+                                  " Io.println(Io.show(go())) }")),
+    %% a call within a group is at the called fn's own type
+    ?assertEqual("the argument of a recursive call does not fit g at its own type:"
+                 " expected Int, found String",
+                 refusal("fn main() : Unit = { fn f(x) = { let _ = g(1); g(\"s\") };"
+                         " fn g(y) = f(y); Io.println(Io.show(f(1))) }")),
+    %% a fn's body reads the bindings in force at its declaration, wherever
+    %% it is inferred
+    ?assertEqual("() -> Int",
+                 type_of("export fn m() = { let x = 1; fn f() = x; let x = \"s\"; f() }", m)).
 
 %% report §5.5
 bind_arrow_test() ->
@@ -4638,13 +4740,17 @@ failed_declaration_keeps_its_signature_test() ->
                           "fn f() : String = Io.show(unique([\"b\", \"a\"]))\n")).
 
 %% report §3.9, §11.5: an unannotated fn's body is checked against the
-%% result type its uses gave it, an earlier use's, a group member's or the
-%% body's own recursive one, and a body that disagrees is a mismatch. A
-%% regression test: each crashed the checker, which took the result type
-%% for a fresh variable
+%% result type its uses gave it, a group member's, a local one's among them,
+%% or the body's own recursive one, and a body that disagrees is a mismatch;
+%% a use outside the fn's group reads its scheme (§5.4), and the use is the
+%% mismatch. A regression test: each crashed the checker, which took the
+%% result type for a fresh variable
 unannotated_result_fixed_by_use_test() ->
     Rule = "the body does not have the result type ",
     ?assertEqual(Rule ++ "h's uses give it: expected Int, found String",
+                 refusal("fn main() : Int = {\n    fn g() = h() + 1;\n"
+                         "    fn h() = { let _ = g(); \"a\" };\n    g()\n}\n")),
+    ?assertEqual("both operands of `+` must have the same type: expected String, found Int",
                  refusal("fn main() : Int = {\n    let x = h() + 1;\n    fn h() = \"a\";\n"
                          "    x\n}\n")),
     %% in a group, whichever member is checked first fixes the type the
@@ -6606,19 +6712,24 @@ lambda_let_shows_before_it_generalizes_test() ->
 %% report §4.9, §3.9, Appendix E.1, E.12: a requirement, a `show` or a
 %% `Foreign.term` in a lambda a block's `let` binds, at a local it captures
 %% that a later statement of the block fixes, is refused as the lambda
-%% ends, as in a local fn; a lambda whose parameter's annotation fixes the
-%% requirement's variable, one used at two types that needs nothing, and an
-%% operator on the member's type itself build. Written with the code: each
-%% lambda built, the supply read at the enclosing definition's end
+%% ends, as in a local fn named before that statement; a local fn that
+%% nothing names is inferred after the block's last expression (§5.4), and
+%% builds. A lambda whose parameter's annotation fixes the requirement's
+%% variable, one used at two types that needs nothing, and an operator on
+%% the member's type itself build. Written with the code: each lambda
+%% built, the supply read at the enclosing definition's end
 lambda_let_captured_local_test() ->
     Captured = fun(Use, Later) ->
                    Lambda = refusal_and_help("fn f() : Unit = {\n    let xs = [];\n"
                                              "    let th = fn() = " ++ Use ++ ";\n"
                                              "    let ys = " ++ Later ++ " :: xs;\n    Unit\n}\n"),
                    Local = refusal_and_help("fn f() : Unit = {\n    let xs = [];\n"
-                                            "    fn th() = " ++ Use ++ ";\n"
+                                            "    fn th() = " ++ Use ++ ";\n    let _ = th;\n"
                                             "    let ys = " ++ Later ++ " :: xs;\n    Unit\n}\n"),
                    ?assertEqual(element(1, Local), element(1, Lambda)),
+                   ?assertEqual(ok, ok("fn f() : Unit = {\n    let xs = [];\n"
+                                       "    fn th() = " ++ Use ++ ";\n"
+                                       "    let ys = " ++ Later ++ " :: xs;\n    Unit\n}\n")),
                    Lambda
                end,
     ?assertMatch({"the type List(a) is not known whole here, and Io.show writes a value by its"
@@ -7063,9 +7174,10 @@ helps_and_spans_test() ->
     ?assertEqual("export Handle",
                  (diagnostic("foreign type Handle\nforeign fn open() : Handle = \"m:o/0\"\n"
                              "export fn f() : Handle = open()\n"))#diagnostic.help),
-    Body = diagnostic("fn main() : Int = {\n    let y = h();\n    let x = h() + 1;\n"
-                      "    fn h() = \"a\";\n    x\n}\n"),
-    ?assertEqual([{{3, 13, {3, 16}}, "this use gives h's result as Int"}],
+    Body = diagnostic("fn main() : Int = {\n    fn g() = {\n        let y = h();\n"
+                      "        let x = h() + 1;\n        x\n    };\n"
+                      "    fn h() = { let _ = g(); \"a\" };\n    g()\n}\n"),
+    ?assertEqual([{{4, 17, {4, 20}}, "this use gives h's result as Int"}],
                  Body#diagnostic.labels),
     %% report §11.5: the parameter the call lacks, as its declaration
     %% names it (a_call_short_of_arguments_test)

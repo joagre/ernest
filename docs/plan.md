@@ -59,12 +59,8 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
   new run's (§6.9). The session's recommendation is that it goes, its sentences read cold
   first (the release review before 0.14.0, *KI Kept*; the probes' `decide/runtime/keeper`).
 
-- **271. A block's local functions, inferred each after those it names**, as a module's
-  definitions are (§3.9). In a block, `fn both() = #(same(1), same("x")); fn same(x) = x`
-  is refused as a recursive call, and a starter written above the loop it spawns as
-  `a function with mailbox Never cannot receive`, where each builds reordered or at the top
-  level (the release review before 0.14.0, *C2 1*; the probes' `decide/checker/l9`). It
-  changes §5.4, so its sentences are read cold before the checker changes.
+- **271. A block's local functions, inferred as a module's**, built (the log's *A Block's
+  Functions Inferred as a Module's*).
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect

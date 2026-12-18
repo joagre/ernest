@@ -1,15 +1,24 @@
 %% Report §5.4: the rules for a local fn, read off a definition. Its name
-%% may not be one bound where it is declared (check_names/1); it may be
-%% used only after the lets of its block it references (check_order/1); and
-%% what its body refers to among given names (free_references/3), which the
-%% checker's grouping of a block's local fns reads too. A breach is thrown
-%% as the checker's type errors are.
+%% may not be one bound where it is declared (check_names/1), a breach
+%% thrown as the checker's type errors are; and a block's local fns are
+%% read off its statements before the block is inferred (local_fns/1): what
+%% each names and the first statement that reaches each, which the checker
+%% infers each group of them before, and the refusal of a local fn used
+%% before a `let` of its block it references, which the checker throws as
+%% it reaches the statement.
 -module(ern_scope).
 
--export([check_names/1, check_order/1, free_references/3]).
+-export([check_names/1, local_fns/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("shared/include/ern_diagnostic.hrl").
+
+%% A block's statements as local_fns/1 reads them: each with its position,
+%% {Position, Statement}; its local fns' names, each a key; and what each
+%% local fn references directly, by its name, {Named, InForce}: the local
+%% fns it names and the binding of each `let` name in force at its
+%% declaration, each {Name, LetPosition} (report §5.4, §4.6).
+-record(block, {statements, fns, references}).
 
 %% Report §5.4: a local fn may not take the name of a parameter or a
 %% variable in scope where it is declared, nor of a `let` of its block.
@@ -67,96 +76,109 @@ param_variables(Params) ->
 pattern_variables(Pattern) ->
     [{Name, Span} || {Name, Span, _} <- ern_ast:pattern_binders(Pattern)].
 
-%% Report §5.4: a local fn may be used only after every `let` of its block
-%% that it references, directly or through other local fns, has been
-%% evaluated. Uses are calls and value references alike.
--spec check_order(tuple()) -> ok.
-check_order(Node) ->
-    ern_ast:walk(fun(#e_block{statements = Statements}, Acc) -> block_order(Statements), Acc;
-                    (_, Acc) -> Acc
-                 end, Node, ok),
-    ok.
+%% Report §5.4: a block's local fns read off its statements: the local fns
+%% each one names, `Name => [Named]`; by each one reached the position of
+%% the first statement, a `let` or an expression, that names it or a local
+%% fn that reaches it, at any depth, counted from 1 over every statement;
+%% and a refusal, or none. A local fn may be used only after every `let` of
+%% its block that it references, directly or through other local fns, has
+%% been evaluated, so the first statement that reaches one before such a
+%% `let` is refused, {Position, Diagnostic}, and the reading stops there.
+%% Uses are calls and value references alike.
+%%
+%% Each local fn is reached once, so the reading takes time that grows
+%% with the block and not with its square.
+-spec local_fns([tuple()]) -> {#{atom() => [atom()]}, #{atom() => pos_integer()},
+                               none | {pos_integer(), ern_diagnostic:diagnostic()}}.
+local_fns(Statements) ->
+    Positioned = lists:enumerate(Statements),
+    Fns = maps:from_keys([Name || #fn_declaration{name = Name} <- Statements], true),
+    Block = #block{statements = Positioned, fns = Fns, references = references(Positioned, Fns)},
+    {Reached, Refusal} = read_uses(Positioned, Block, #{}),
+    {#{Name => Named || Name := {Named, _} <- Block#block.references}, Reached, Refusal}.
 
-block_order(Statements) ->
-    Fns = [Declaration || #fn_declaration{} = Declaration <- Statements],
-    FnNames = [Name || #fn_declaration{name = Name} <- Fns],
-    Indexed = lists:zip(lists:seq(1, length(Statements)), Statements),
-    %% every let binding of the block as an instance {Name, Index}
-    Lets = [{Name, LetIndex} || {LetIndex, #binding{pattern = Pattern}} <- Indexed,
-                                Name <- names(pattern_variables(Pattern))],
-    Direct = maps:from_list([{Name, references(Declaration, FnIndex, FnNames, Lets)}
-                             || {FnIndex, #fn_declaration{name = Name} = Declaration} <- Indexed]),
-    Needs = fun(Name) -> needed_lets(Name, Direct, [], []) end,
-    %% where each let instance is bound, for the error's label
-    BoundSpans = maps:from_list([{{Name, LetIndex}, Span}
-                                 || {LetIndex, #binding{pattern = Pattern}} <- Indexed,
-                                    {Name, Span} <- pattern_variables(Pattern)]),
-    lists:foldl(fun({LetIndex, #binding{pattern = Pattern, expr = Expr}}, Bound) ->
-                        check_uses(Expr, FnNames, Needs, Bound, BoundSpans),
-                        [{Name, LetIndex} || Name <- names(pattern_variables(Pattern))] ++ Bound;
-                   ({_, #fn_declaration{}}, Bound) ->
-                        Bound;
-                   ({_, Expr}, Bound) ->
-                        check_uses(Expr, FnNames, Needs, Bound, BoundSpans),
-                        Bound
-                end, [], Indexed).
-
-%% What a local fn references: its siblings, and the binding of each let
-%% name in force at its declaration, each `{Name, LetIndex}` (report §5.4,
-%% §4.6).
-references(#fn_declaration{params = Params, body = Body}, FnIndex, FnNames, Lets) ->
-    LetNames = lists:usort([Name || {Name, _} <- Lets]),
-    InForce = [{Reference, LetIndex} || Reference <- free_references(Body, Params, LetNames),
-                                        LetIndex <- [in_force(Reference, FnIndex, Lets)],
-                                        LetIndex =/= none],
-    {free_references(Body, Params, FnNames), InForce}.
-
-%% The latest binding of Name before statement FnIndex, or none.
-in_force(Name, FnIndex, Lets) ->
-    case [LetIndex || {LetName, LetIndex} <- Lets, LetName =:= Name, LetIndex < FnIndex] of
-        [] -> none;
-        Indexes -> lists:max(Indexes)
+read_uses([], _Block, Reached) ->
+    {Reached, none};
+read_uses([{_, #fn_declaration{}} | Rest], Block, Reached) ->
+    read_uses(Rest, Block, Reached);
+read_uses([{Position, Statement} | Rest], Block, Reached) ->
+    Expr = case Statement of
+               #binding{expr = Initializer} -> Initializer;
+               _ -> Statement
+           end,
+    try reached(Expr, Position, Block, Reached) of
+        Reached1 -> read_uses(Rest, Block, Reached1)
+    catch
+        throw:{type_error, Diagnostic} -> {Reached, {Position, Diagnostic}}
     end.
 
-%% The let instances a local fn needs, following references between local
-%% fns.
-needed_lets(Name, Direct, Seen, Acc) ->
-    case lists:member(Name, Seen) of
-        true -> Acc;
-        false ->
-            {Siblings, InForce} = maps:get(Name, Direct, {[], []}),
-            lists:foldl(fun(Sibling, Found) ->
-                                needed_lets(Sibling, Direct, [Name | Seen], Found)
-                        end, lists:usort(Acc ++ InForce), Siblings)
-    end.
+%% What each local fn references directly, read in one pass over the
+%% statements, which holds the latest binding of each `let` name so far.
+references(Positioned, Fns) ->
+    Read = fun({Position, #binding{pattern = Pattern}}, {Acc, Latest}) ->
+                   {Acc, lists:foldl(fun(Name, LatestAcc) -> LatestAcc#{Name => Position} end,
+                                     Latest, names(pattern_variables(Pattern)))};
+              ({_, #fn_declaration{name = Name, params = Params, body = Body}}, {Acc, Latest}) ->
+                   Free = lists:usort(ern_ast:free_names(Body, names(param_variables(Params)))),
+                   {Acc#{Name => {[Named || Named <- Free, is_map_key(Named, Fns)],
+                                  [{Named, LetPosition} || Named <- Free,
+                                                           #{Named := LetPosition} <- [Latest]]}},
+                    Latest};
+              (_, AccAndLatest) ->
+                   AccAndLatest
+           end,
+    {References, _} = lists:foldl(Read, {#{}, #{}}, Positioned),
+    References.
 
-%% Report §5.4: each use of a local fn of the block in a statement, a name
-%% free there: one a lambda's parameter, a clause's pattern, a `let` or an
-%% inner block's local fn binds names another value (ern_ast:free_uses/2).
-check_uses(Expr, FnNames, Needs, Bound, BoundSpans) ->
-    lists:foreach(fun(#e_var{span = Span, name = FnName}) ->
-                          lists:member(FnName, FnNames)
-                              andalso check_use(Span, FnName, Needs(FnName) -- Bound, BoundSpans)
-                  end, ern_ast:free_uses(Expr, [])).
+%% Report §5.4: each use of a local fn of the block in the statement at
+%% Position, a name free there: one a lambda's parameter, a clause's
+%% pattern, a `let` or an inner block's local fn binds names another value
+%% (ern_ast:free_uses/2). The local fns a use reaches for the first time
+%% are reached here, and each `let` they reference must stand before; one
+%% reached before was read then.
+reached(Expr, Position, #block{fns = Fns} = Block, Reached) ->
+    lists:foldl(fun(#e_var{name = Name} = Use, Acc) when is_map_key(Name, Fns) ->
+                        reach([Name], Use, Position, Block, Acc);
+                   (_, Acc) ->
+                        Acc
+                end, Reached, ern_ast:free_uses(Expr, [])).
 
-%% Report §5.4: a local fn used where a `let` it references is not yet
-%% evaluated, the first such `let` labeled.
-check_use(_Span, _FnName, [], _BoundSpans) ->
-    ok;
-check_use(Span, FnName, [{LetName, _} = Let | _], BoundSpans) ->
+reach([], _Use, _Position, _Block, Reached) ->
+    Reached;
+reach([Name | Names], Use, Position, Block, Reached) when is_map_key(Name, Reached) ->
+    reach(Names, Use, Position, Block, Reached);
+reach([Name | Names], Use, Position, #block{references = References} = Block, Reached) ->
+    {Named, InForce} = maps:get(Name, References),
+    lists:all(fun({_, LetPosition}) -> LetPosition < Position end, InForce)
+        orelse used_before_let(Use, Position, Block),
+    reach(Named ++ Names, Use, Position, Block, Reached#{Name => Position}).
+
+%% Report §5.4: a local fn used where a `let` it references, directly or
+%% through other local fns, is not yet evaluated, the first such `let`
+%% labeled.
+-spec used_before_let(#e_var{}, pos_integer(), #block{}) -> no_return().
+used_before_let(#e_var{span = Span, name = FnName}, Position,
+                #block{statements = Positioned} = Block) ->
+    [{LetName, LetPosition} | _] =
+        lists:usort([Let || {_, Bound} = Let <- needed_lets([FnName], Block, #{}, []),
+                            Bound >= Position]),
+    {LetPosition, #binding{pattern = Pattern}} = lists:keyfind(LetPosition, 1, Positioned),
+    {LetName, BoundSpan} = lists:keyfind(LetName, 1, pattern_variables(Pattern)),
     LetText = atom_to_list(LetName),
     fail(Span, "local function " ++ atom_to_list(FnName) ++ " is used before `let " ++ LetText
                ++ "`, which it references",
-         [{ern_diagnostic:span(maps:get(Let, BoundSpans)),
-           "`let " ++ LetText ++ "` is evaluated here"}],
+         [{ern_diagnostic:span(BoundSpan), "`let " ++ LetText ++ "` is evaluated here"}],
          "use " ++ atom_to_list(FnName) ++ " after `let " ++ LetText ++ "`").
 
-%% Unqualified names of the given set free in a local fn's body: outside
-%% its parameters and the bindings inside the body.
--spec free_references(term(), [tuple()], [atom()]) -> [atom()].
-free_references(Body, Params, Names) ->
-    lists:usort([Name || Name <- ern_ast:free_names(Body, names(param_variables(Params))),
-                         lists:member(Name, Names)]).
+%% The `let` bindings the local fns Names reference, directly or through
+%% other local fns, each local fn read once.
+needed_lets([], _Block, _Seen, Acc) ->
+    Acc;
+needed_lets([Name | Names], Block, Seen, Acc) when is_map_key(Name, Seen) ->
+    needed_lets(Names, Block, Seen, Acc);
+needed_lets([Name | Names], #block{references = References} = Block, Seen, Acc) ->
+    {Named, InForce} = maps:get(Name, References),
+    needed_lets(Named ++ Names, Block, Seen#{Name => true}, InForce ++ Acc).
 
 %% The names of Variables, each held with where it is bound.
 names(Variables) -> [Name || {Name, _} <- Variables].
