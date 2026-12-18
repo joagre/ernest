@@ -35,12 +35,10 @@ before 0.14.2 as it stood at `06517cf9`.
 
 ---
 
-## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
+## Milestone 0.15.0 (a block's functions, lines from a socket and the map's square)
 
-Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
-item 1 is built is decided after it, since a node that lets go of a version changes what
-"every version the node holds" means. Item 167 waits for OTP's answer to report 28, to be
-filed on or after 2026-12-28 (`docs/otp_bugs.md`).
+Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
+(`docs/otp_bugs.md`).
 
 - **276. `Json.errorText`**, built (the log's *`Json.errorText`*); issue 77 closes with
   0.15.0.
@@ -52,25 +50,6 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,
   line}`. To decide with the user from a proposal: a way of `Tcp`'s to read lines. It adds
   to `Tcp`'s listing, so it waits for this milestone.
-
-- **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
-  *What a node holds*). It is decided from the *What this proposes* of
-  [`proposals/purge/proposal.md`](proposals/purge/proposal.md), which has its probes beside it
-  and is written for a reader who knows the BEAM, short and in the host's own terms (the
-  log's *The Purge's Reading*).
-
-  To decide with the user, three things that could still be built, each with the
-  session's recommendation. The row keeps each definition's form once, which returns 4 to
-  5% of what a unit no file holds costs and adds no mechanism: recommended. Forms kept once
-  by hash across a module's versions, 15 to 27% for a table and a count: not now. A let-go,
-  a unit no process runs deleted and purged and loaded again at its next call, 23 to 29%
-  against the machinery the proposal's *What a let-go gives back* names: not recommended.
-  None changes what a user meets, a node that grows and is restarted, and none moves the
-  host's counts of module names, export entries, function entries and atoms (§11.2).
-
-  Two decisions for the user stand with it: whether the contradiction in the documentation
-  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
-  a token of the runtime's own is weighed.
 
 - **270. `Os.run`'s keeper**. To decide with the user: whether the process of the library's
   own that `Os.run` keeps goes. Since item 250 a restart kills each program its run opened,
@@ -86,12 +65,6 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   `a function with mailbox Never cannot receive`, where each builds reordered or at the top
   level (the release review before 0.14.0, *C2 1*; the probes' `decide/checker/l9`). It
   changes §5.4, so its sentences are read cold before the checker changes.
-
-- **1. `:trace f`**: each call of `f` on the node and each return printed at the
-  operator's prompt, with a bound a busy node needs, as Erlang's `recon_trace` has one.
-  Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), its six points decided
-  (the log's *The Trace's Six Points*). It matures: it is read against each owner it touches
-  before the user calls it ready, and the build's five probes come first.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect

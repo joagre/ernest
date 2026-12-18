@@ -1,6 +1,6 @@
 # Tracing a function's calls
 
-Status: it matures. Its six open points were decided with the user on 2026-12-04 (the log's *The Trace's Six Points*), and the item stands in Milestone 0.15.0 (*Items 1 and 2 Move to Milestone 0.15.0*): whether and when it is built is decided after the plan's item 2. It is not yet ready: it is still to be read against each owner it touches, and the build's first probes may change it. The plan's item 1.
+Status: not planned. Its six open points were decided with the user on 2026-12-04 (the log's *The Trace's Six Points*), and on 2026-12-18 the item left the plan until a running Ernest server asks a question that `:processes`, a fault's trace and a print do not answer (the log's *`:trace f` Leaves the Plan*). It was not yet read against each owner it touches, and the build's first probes may change it.
 
 All runs are on OTP 29.1.3, ERTS 17.1.2. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
 

@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: it matures. The reading was made on 2026-11-29, and its first proposal, the forms kept encoded, was decided with the user and built that day. What could still be built was measured on 2026-12-02, and nothing more is built now, decided with the user that day. The rest is decided first in Milestone 0.15.0, from *What this proposes*. The plan's item 2.
+Status: not planned. The reading was made on 2026-11-29, and its first proposal, the forms kept encoded, was decided with the user and built that day. What could still be built was measured on 2026-12-02, and nothing more is built now, decided with the user that day. On 2026-12-18 the rest left the plan, not planned, until a program loads code while it runs (the log's *What a Purge Needs Leaves the Plan*).
 
 All runs are on OTP 29, ERTS 17.1.2. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
 
@@ -37,7 +37,7 @@ What a user meets today: a node that is reloaded or sent new code without end gr
 
 **Before it is decided**, two things are worth reading, since neither was measured:
 
-- how many units a node that loads new code while it runs holds, and its code memory, over some weeks. No program does so today: ernest-httpd is restarted at each deploy, and would take new code while it serves only by a proposal not yet written (the plan's item 4). So there is no such node to read yet;
+- how many units a node that loads new code while it runs holds, and its code memory, over some weeks. No program does so today: ernest-httpd is restarted at each deploy, and no proposal has it take new code while it serves. So there is no such node to read yet;
 - how many units one reload makes. A load makes a version of a module, its forms unchanged, where a module it uses was placed as a version (`ern_code:placement/4`, read from the code), so *How long a node lasts* counts units and not reloads.
 
 ## What this does not propose
