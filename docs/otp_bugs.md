@@ -1733,21 +1733,19 @@ Found by a generator of random well-typed programs in a compiler that emits Erla
 
 ## 28. A raise reads a run of frames of one call site whole, whatever the backtrace depth
 
-Not filed. Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. Measured again on OTP 29.1.3 on 2026-12-18, when `gather_stacktrace` read the same in OTP-29.2 and on `maint` and a second search found no earlier issue; the report was then written plainly, to be pasted as it stands. Ernest meets it wherever a primitive takes the host's raise beneath a recursion, `String.toInt` in `List.map` among them.
+Not filed. Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. Measured again on OTP 29.1.3 on 2026-12-18, when `gather_stacktrace` read the same in OTP-29.2 and on `maint` and a second search found no earlier issue; the report was then written plainly, to be pasted as it stands, around `throw/1`, whose documentation names the non-local return, since a report on a caught error would meet the answer that an error is no hot path. A caught throw costs the same with its stack trace bound and without. Ernest meets it wherever a primitive takes the host's raise beneath a recursion, `String.toInt` in `List.map` among them.
 
-**Title:** Raising an exception walks the whole stack when the frames share a return address, so lists:map/2 with a catching fun is quadratic
+**Title:** A non-local return with throw/1 walks the whole stack below it in a body recursion, so lists:map/2 becomes quadratic
 
 **Describe the bug**
 
-When an error is raised, `handle_error` saves the stack trace through `save_stacktrace` and `gather_stacktrace` ([beam_common.c#L782](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L782)). This happens even when the exception is caught right away and nobody looks at the stack trace.
+The documentation of `throw/1` says it is "Intended to be used to do non-local returns from functions." But a throw, like any exception, saves a stack trace when it is raised, through `save_stacktrace` and `gather_stacktrace` ([beam_common.c#L782](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L782)). This happens even when the throw is caught right away and nobody asks for the stack trace.
 
-`gather_stacktrace` stops once it has `backtrace_depth` entries, but it only records an entry when the return address differs from the previous one ([L817](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L817)). In a body recursion every frame returns to the same place, so the whole run counts as one entry and the loop keeps going to the bottom of it. A raise then costs time in proportion to the depth of the recursion below it, about 0.6 to 0.9 ns per frame on my machine, whatever `backtrace_depth` is set to.
+`gather_stacktrace` stops once it has `backtrace_depth` entries, but it only records an entry when the return address differs from the previous one ([L817](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L817)). In a body recursion every frame returns to the same place, so the whole run counts as one entry and the loop keeps going to the bottom of it. A throw then costs time in proportion to the depth of the recursion below it, a little under a nanosecond per frame here, whatever `backtrace_depth` is set to. Where the throw is caught doesn't matter, and neither does whether the catch binds the stack trace: `catch throw:Y` and `catch throw:Y:St` both cost about 620 µs beneath a million frames.
 
-Where the exception is caught doesn't matter. A `try ... catch` in the function that raises still pays for every frame underneath.
+So `lists:map/2` becomes quadratic when its fun does a non-local return, since the fun for element K runs on top of K frames of `lists:map_1/2`. In the program below the fun breaks out of `lists:foreach/2` with a throw. Over 160,000 elements that takes 11 seconds, against 4 ms when it doesn't throw.
 
-This makes `lists:map/2` quadratic when the fun catches an error for each element, since the fun for element K runs on top of K frames of `lists:map_1/2`. Mapping `try binary_to_integer(B) catch error:badarg -> none end` over 160,000 binaries that aren't numbers takes about 11 seconds, against 3 ms when they all are.
-
-`process_info(Pid, current_stacktrace)` goes through the same walk (`erts_save_stacktrace`) and has the same cost.
+Errors go through the same code, so catching `badarg` from `binary_to_integer/1` in the fun gives the same numbers. `process_info(Pid, current_stacktrace)` uses the same walk (`erts_save_stacktrace`) as well.
 
 **To Reproduce**
 
@@ -1767,10 +1765,18 @@ one(Depth, Fun) -> 1 + two(Depth - 1, Fun).
 two(0, Fun) -> Fun();
 two(Depth, Fun) -> 1 + one(Depth - 1, Fun).
 
-to_integer(Text) -> try binary_to_integer(Text) catch error:badarg -> none end.
+%% The first negative number in List, or none: a non-local return out of
+%% lists:foreach/2 with throw.
+first_negative(List) ->
+    try
+        lists:foreach(fun(X) when X < 0 -> throw({found, X}); (_) -> ok end, List),
+        none
+    catch
+        throw:{found, X} -> X
+    end.
 
-raises(0) -> 0;
-raises(Count) -> to_integer(<<"x">>), raises(Count - 1).
+throws(0) -> ok;
+throws(Count) -> first_negative([-1]), throws(Count - 1).
 
 %% What Fun answers, run in a process of its own.
 in_process(Fun) ->
@@ -1782,18 +1788,19 @@ micros(Fun) ->
     Fun(),
     erlang:monotonic_time(microsecond) - Start.
 
-%% The microseconds one caught raise costs beneath Depth frames of Shape.
-raise(Shape, Depth) ->
+%% The microseconds one caught throw costs beneath Depth frames of Shape.
+throw_at(Shape, Depth) ->
     in_process(fun() ->
         Self = self(),
-        Shape(Depth, fun() -> Self ! micros(fun() -> raises(1000) end), 0 end),
+        Shape(Depth, fun() -> Self ! micros(fun() -> throws(1000) end), 0 end),
         receive Micros -> Micros / 1000 end
     end).
 
-%% The milliseconds lists:map/2 takes over Count copies of Text.
-map(Count, Text) ->
-    List = lists:duplicate(Count, Text),
-    in_process(fun() -> micros(fun() -> lists:map(fun to_integer/1, List) end) / 1000 end).
+%% The milliseconds lists:map/2 takes to run first_negative/1 over Count
+%% copies of List.
+map(Count, List) ->
+    Lists = lists:duplicate(Count, List),
+    in_process(fun() -> micros(fun() -> lists:map(fun first_negative/1, Lists) end) / 1000 end).
 
 %% The microseconds process_info/2 takes to read the stack of a process that
 %% waits beneath Depth frames of one call site.
@@ -1806,12 +1813,13 @@ info(Depth) ->
     Micros.
 
 main() ->
-    io:format("one caught raise, microseconds~n~10s ~14s ~15s~n",
+    io:format("one caught throw, microseconds~n~10s ~14s ~15s~n",
               ["frames", "one call site", "two call sites"]),
-    [io:format("~10B ~14.2f ~15.2f~n", [Depth, raise(fun same/2, Depth), raise(fun one/2, Depth)])
+    [io:format("~10B ~14.2f ~15.2f~n", [Depth, throw_at(fun same/2, Depth), throw_at(fun one/2, Depth)])
      || Depth <- [0, 1000, 10000, 100000, 1000000]],
-    io:format("lists:map/2, milliseconds~n~10s ~14s ~15s~n", ["elements", "<<\"x\">>", "<<\"7\">>"]),
-    [io:format("~10B ~14.1f ~15.1f~n", [Count, map(Count, <<"x">>), map(Count, <<"7">>)])
+    io:format("lists:map(fun first_negative/1, Lists), milliseconds~n~10s ~14s ~15s~n",
+              ["elements", "[-1] (throws)", "[1]"]),
+    [io:format("~10B ~14.1f ~15.1f~n", [Count, map(Count, [-1]), map(Count, [1])])
      || Count <- [20000, 40000, 80000, 160000]],
     io:format("process_info(Pid, current_stacktrace), microseconds~n"),
     [io:format("~10B ~14B~n", [Depth, info(Depth)]) || Depth <- [0, 1000000]],
@@ -1820,27 +1828,27 @@ main() ->
 
 ```
 $ erlc walk.erl && erl -noshell -pa . -run walk main
-one caught raise, microseconds
+one caught throw, microseconds
     frames  one call site  two call sites
-         0           0.11            0.10
-      1000           0.92            0.07
-     10000           7.63            0.09
-    100000          75.11            0.26
-   1000000         622.42            0.24
-lists:map/2, milliseconds
-  elements        <<"x">>         <<"7">>
-     20000          171.5             0.4
-     40000          680.0             0.8
-     80000         2714.7             2.5
-    160000        10881.9             3.3
+         0           0.14            0.11
+      1000           1.35            0.10
+     10000           8.86            0.13
+    100000          76.84            0.05
+   1000000         636.02            0.22
+lists:map(fun first_negative/1, Lists), milliseconds
+  elements  [-1] (throws)             [1]
+     20000          171.2             0.4
+     40000          681.7             1.0
+     80000         2725.2             4.4
+    160000        11002.7             4.3
 process_info(Pid, current_stacktrace), microseconds
-         0             10
-   1000000           1299
+         0              7
+   1000000           1403
 ```
 
 **Expected behavior**
 
-I'd expect the cost of a raise to be bounded by `backtrace_depth`, not by the depth of the stack below it. The "two call sites" column shows that this is already the case when the frames alternate between two return addresses.
+I'd expect a caught throw to cost about the same however deep the stack below it is. That is already the case when the frames alternate between two return addresses, as the "two call sites" column shows. Using throw for a non-local return shouldn't make a map quadratic.
 
 One fix could be to also limit how many frames the loop looks at, not only how many entries it keeps. The trace would then stop partway through a very long run instead of showing what lies below it. That seems an acceptable trade to me, but there may be a better way.
 
@@ -1850,9 +1858,7 @@ Measured on OTP 29.1.3 (erts 17.1.2, JIT) on Linux x86_64. `gather_stacktrace` i
 
 **Additional context**
 
-Only the entries above the run can stop the walk early, so a lower `backtrace_depth` hides the problem and a higher one doesn't help. With `erlang:system_flag(backtrace_depth, D)`, mapping over 40,000 bad binaries takes about 4 ms for D = 3 or 4, and about 700 ms for D = 5, 8, 16 and 64.
-
-I ran into this in a language I'm working on that compiles to BEAM. Its string-to-integer function returns an option by catching the `badarg` from `binary_to_integer/1`, and a map of it over a long list of strings that weren't numbers took seconds instead of milliseconds.
+Only the entries above the run can stop the walk early, so a lower `backtrace_depth` hides the problem and a higher one doesn't help. With `erlang:system_flag(backtrace_depth, D)`, the map over 40,000 elements takes about 6 ms for D up to 5, and about 700 ms for D = 6, 8, 16 and 64.
 
 ## 29. `file:read_file_info/1,2` gives an inode's low 32 bits
 
