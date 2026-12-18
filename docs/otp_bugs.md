@@ -1733,19 +1733,25 @@ Found by a generator of random well-typed programs in a compiler that emits Erla
 
 ## 28. A raise reads a run of frames of one call site whole, whatever the backtrace depth
 
-Not filed. Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. Ernest meets it wherever a primitive takes the host's raise beneath a recursion, `String.toInt` in `List.map` among them.
+Not filed. Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. Measured again on OTP 29.1.3 on 2026-12-18, when `gather_stacktrace` read the same in OTP-29.2 and on `maint` and a second search found no earlier issue; the report was then written plainly, to be pasted as it stands. Ernest meets it wherever a primitive takes the host's raise beneath a recursion, `String.toInt` in `List.map` among them.
 
-**Title:** A raise costs the stack beneath it where the frames return to one call site; lists:map/2 over a caught error is quadratic
+**Title:** Raising an exception walks the whole stack when the frames share a return address, so lists:map/2 with a catching fun is quadratic
 
 **Describe the bug**
 
-Every raise saves the stack's return addresses where it is raised, whether or not anything reads the stack trace: `handle_error` calls `save_stacktrace`, which calls `gather_stacktrace` (`erts/emulator/beam/beam_common.c`, line 782). The walk goes down the stack until it holds `backtrace_depth` entries, but it adds an entry only where a frame's return address differs from the one above it (line 817). So a run of frames that return to one call site, a body recursion's, is one entry, and the walk reads the run whole unless the entries fill above it. The raise then costs the recursion's depth, 0.6 to 0.9 nanoseconds a frame here, where the documentation of `backtrace_depth` names a maximum depth.
+When an error is raised, `handle_error` saves the stack trace through `save_stacktrace` and `gather_stacktrace` ([beam_common.c#L782](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L782)). This happens even when the exception is caught right away and nobody looks at the stack trace.
 
-Where the catch stands does not bound the walk: an error caught in the function that raised it pays for every frame beneath. `lists:map/2` is such a recursion. Its fun runs for element K beneath K frames of `lists:map_1/2`, so a fun that catches an error for each element makes the map quadratic. `process_info(Pid, current_stacktrace)` is the same walk, through `erts_save_stacktrace`.
+`gather_stacktrace` stops once it has `backtrace_depth` entries, but it only records an entry when the return address differs from the previous one ([L817](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L817)). In a body recursion every frame returns to the same place, so the whole run counts as one entry and the loop keeps going to the bottom of it. A raise then costs time in proportion to the depth of the recursion below it, about 0.6 to 0.9 ns per frame on my machine, whatever `backtrace_depth` is set to.
+
+Where the exception is caught doesn't matter. A `try ... catch` in the function that raises still pays for every frame underneath.
+
+This makes `lists:map/2` quadratic when the fun catches an error for each element, since the fun for element K runs on top of K frames of `lists:map_1/2`. Mapping `try binary_to_integer(B) catch error:badarg -> none end` over 160,000 binaries that aren't numbers takes about 11 seconds, against 3 ms when they all are.
+
+`process_info(Pid, current_stacktrace)` goes through the same walk (`erts_save_stacktrace`) and has the same cost.
 
 **To Reproduce**
 
-`walk.erl`, at the default depth, 8:
+`walk.erl`, with the default `backtrace_depth` of 8:
 
 ```erlang
 -module(walk).
@@ -1816,35 +1822,37 @@ main() ->
 $ erlc walk.erl && erl -noshell -pa . -run walk main
 one caught raise, microseconds
     frames  one call site  two call sites
-         0           0.10            0.10
-      1000           0.88            0.07
-     10000           7.84            0.11
-    100000          76.24            0.26
-   1000000         633.94            0.06
+         0           0.11            0.10
+      1000           0.92            0.07
+     10000           7.63            0.09
+    100000          75.11            0.26
+   1000000         622.42            0.24
 lists:map/2, milliseconds
   elements        <<"x">>         <<"7">>
-     20000          173.9             0.4
-     40000          734.5             0.8
-     80000         2778.5             1.7
-    160000        10930.6             4.1
+     20000          171.5             0.4
+     40000          680.0             0.8
+     80000         2714.7             2.5
+    160000        10881.9             3.3
 process_info(Pid, current_stacktrace), microseconds
-         0             12
-   1000000            660
+         0             10
+   1000000           1299
 ```
 
 **Expected behavior**
 
-A raise costs no more than the depth allows, whatever lies beneath it: 160,000 caught errors in `lists:map/2` in some tens of milliseconds, as beneath frames of two call sites. A limit on the frames the walk reads, beside the limit on the entries it keeps, would bound it, the trace then ending inside a run longer than the limit.
+I'd expect the cost of a raise to be bounded by `backtrace_depth`, not by the depth of the stack below it. The "two call sites" column shows that this is already the case when the frames alternate between two return addresses.
+
+One fix could be to also limit how many frames the loop looks at, not only how many entries it keeps. The trace would then stop partway through a very long run instead of showing what lies below it. That seems an acceptable trade to me, but there may be a better way.
 
 **Affected versions**
 
-OTP 29.1.2, erts 17.1.1 with the JIT, stdlib 8.1.1, on Linux x86_64.
+Measured on OTP 29.1.3 (erts 17.1.2, JIT) on Linux x86_64. `gather_stacktrace` is the same in OTP-29.2 and on `maint`.
 
 **Additional context**
 
-Frames of distinct call sites between the raise and the run spare the raise where they fill the entries, so a higher `backtrace_depth` spares fewer raises. The map's run is read whole at every depth of 5 or more: 40,000 elements take 3 ms at a depth of 4 and 700 ms at 5.
+Only the entries above the run can stop the walk early, so a lower `backtrace_depth` hides the problem and a higher one doesn't help. With `erlang:system_flag(backtrace_depth, D)`, mapping over 40,000 bad binaries takes about 4 ms for D = 3 or 4, and about 700 ms for D = 5, 8, 16 and 64.
 
-Found by a language that compiles to Erlang, whose conversion of a text to an integer answers an optional value by catching `binary_to_integer/1`'s error: its map over 80,000 texts that are no integers took 2.7 s, against 5 ms over texts that are.
+I ran into this in a language I'm working on that compiles to BEAM. Its string-to-integer function returns an option by catching the `badarg` from `binary_to_integer/1`, and a map of it over a long list of strings that weren't numbers took seconds instead of milliseconds.
 
 ## 29. `file:read_file_info/1,2` gives an inode's low 32 bits
 
