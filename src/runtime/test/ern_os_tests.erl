@@ -2046,16 +2046,19 @@ restarted_run_kills_its_program() ->
            end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
     ?assertEqual({ended, ended}, ern_waits:wait(ended)).
 
-%% Report §6.9, Appendix E.23, E.22: a program `Os.run` starts for a child
-%% that its group restarts while the run waits in its start is killed once
-%% it starts: Os's system process is held until the child's new run has
-%% begun, and the process of the program it then starts ends. A regression
-%% test: before the rule, the program was started for the restarted child,
-%% which owned it, and ran on
-restarted_start_kills_its_program_test_() ->
-    {timeout, 30, fun restarted_start_kills_its_program/0}.
+%% Report Appendix E.23, §6.9, E.22: a program `Os.run` starts for a child
+%% that its group restarts while the run waits in its start, Os's system
+%% process held until the child's new run has begun, starts in the new run,
+%% as a start's does: it runs on, owned by the child, which holds no address
+%% of it, and the child's next restart kills it, its process and the host's
+%% program. The child's first restart has ended before the program's
+%% process is made, so the program, seen running once it has started, ran
+%% on through it.
+%% The child's new run sleeps, a wait at which its next restart is taken.
+restarted_start_gives_its_program_to_the_new_run_test_() ->
+    {timeout, 30, fun restarted_start_gives_its_program_to_the_new_run/0}.
 
-restarted_start_kills_its_program() ->
+restarted_start_gives_its_program_to_the_new_run() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
@@ -2070,7 +2073,7 @@ restarted_start_kills_its_program() ->
                    ok = ern_waits:until(Pid, fun() -> is_calling(Pid, Os) end),
                    Fault(),
                    Pid = receive {run, Again} -> Again end,
-                   Pid ! {go, fun ern_waits:forever/0}
+                   Pid ! {go, fun() -> ern_rt:sleep(600000) end}
                after
                    erlang:resume_process(Os)
                end,
@@ -2078,16 +2081,37 @@ restarted_start_kills_its_program() ->
                erlang:trace(Os, false, [procs]),
                ern_waits:flushed(Os),
                MonitorRef = erlang:monitor(process, Program),
-               Self ! {ended, program_ended(MonitorRef)}
+               ok = ern_waits:until(Program, fun(Status) ->
+                                                 Status =:= waiting andalso is_started(Program)
+                                             end),
+               Watcher = ern_waits:number_watched(child_number(helper_number(Program))),
+               Fault(),
+               Pid = receive {run, Last} -> Last end,
+               Pid ! {go, fun ern_waits:forever/0},
+               Self ! {ended, {program_ended(MonitorRef), ern_waits:number_ended(Watcher)}}
            end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
-    ?assertEqual(ended, ern_waits:wait(ended)).
+    ?assertEqual({ended, ended}, ern_waits:wait(ended)).
 
-%% Report Appendix E.23: a run that answers leaves no process of its own
-%% behind: each process `Process.live` lists once `Os.run` has answered
-%% that it did not list before, the program's and the one that owned the
-%% program while the run waited, ends. Written with the rule, a guard of
-%% the owner's end: on the tree before, the program's process alone was
-%% listed, killed as it is now
+%% Whether the helper of Program has started its program: the helper's port
+%% stands and the helper has started a process of the operating system's.
+is_started(Program) ->
+    case [Port || Port <- erlang:ports(),
+                  erlang:port_info(Port, connected) =:= {connected, Program}] of
+        [Helper] ->
+            {os_pid, Number} = erlang:port_info(Helper, os_pid),
+            Task = integer_to_list(Number),
+            case file:read_file(lists:concat(["/proc/", Task, "/task/", Task, "/children"])) of
+                {ok, Listed} -> string:lexemes(binary_to_list(Listed), " \n") =/= [];
+                {error, _} -> false
+            end;
+        [] ->
+            false
+    end.
+
+%% Report Appendix E.23: a run that answers leaves no process behind: each
+%% process `Process.live` lists once `Os.run` has answered that it did not
+%% list before, the program's alone, since the run keeps none of its own
+%% (E.21), ends.
 run_leaves_no_process_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -2103,8 +2127,9 @@ run_leaves_no_process_test() ->
 %% processes leaves no room to serve answers
 %% `Left(Other("error:system_limit"))`, as a start does, and its caller
 %% lives on. It runs in a host of its own, whose table of 1024 processes
-%% the program fills before it runs `true`. A regression test: the run's
-%% keeper, spawned in the caller, faulted it
+%% the program fills before it runs `true`, which Os's system process cannot
+%% make the program's process for. A regression test: a process the run once
+%% spawned in its caller faulted it at the full table
 run_at_a_full_table_test_() ->
     {timeout, 60,
      fun() ->
@@ -2168,37 +2193,59 @@ killed_caller_kills_its_run() ->
     ?assertEqual({ended, ended}, ern_waits:wait(ended)).
 
 %% Report Appendix E.23, E.21: while its caller waits in `Os.run`'s read,
-%% `Process.live` lists the process the run keeps, whose site is the
-%% spawn's line in `run`'s body, matched as a number of any value so that
-%% the library's source may move, and which owns the program: `owned` of it
-%% lists the program's process, and `owned` of the caller does not. A
-%% regression test: before the rule, no such process was listed, and the
-%% caller owned the program
-run_keeps_a_listed_owner_test_() ->
-    {timeout, 30, fun run_keeps_a_listed_owner/0}.
+%% the one process `Process.live` lists that it did not list before the
+%% caller was spawned, beside the caller, is the program's, and the caller
+%% owns it: `owned` of the caller lists the program's process. A
+%% regression test: the run kept a process of the library's own, which
+%% `live` listed and which owned the program
+run_keeps_no_process_of_its_own_test_() ->
+    {timeout, 30, fun run_keeps_no_process_of_its_own/0}.
 
-run_keeps_a_listed_owner() ->
+run_keeps_no_process_of_its_own() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
+               Before = ern_rt:processes(),
                Running = fun() -> os_run(sleeping(), 600000) end,
                Caller = ern_rt:process_of(ern_rt:spawn(Running, <<"caller">>)),
                Program = read_by(Caller),
-               Kept = [Pid || Pid <- ern_rt:processes(), is_kept_by_run(Pid)],
-               Owned = {[process_owned(Pid) || Pid <- Kept], process_owned(Caller)},
-               Self ! {kept, {Owned, {[[Program]], []}}},
+               Listed = ern_rt:processes() -- [Caller | Before],
+               Self ! {listed, {{Listed, process_owned(Caller)}, {[Program], [Program]}}},
                ern_rt:kill(Caller)
            end, <<"main">>, ern_helpers:quiet()),
-    {Answered, Expected} = ern_waits:wait(kept),
+    {Answered, Expected} = ern_waits:wait(listed),
     ?assertEqual(Expected, Answered).
 
-%% Report Appendix E.23: whether the site of Pid is a spawn's line in
-%% `Os.run`'s body, `Os.run:` and a number of any value.
-is_kept_by_run(Pid) ->
-    case ern_rt:status(Pid) of
-        {'Some', {'Status', Site, _, _, _}} -> re:run(Site, "\\AOs\\.run:[0-9]+\\z") =/= nomatch;
-        'None' -> false
-    end.
+%% Report Appendix E.23, §6.9, E.21: a child that its group restarts while
+%% it waits in `Os.run`'s read leaves no program running, and while the run
+%% waits the one process `Process.live` lists that it did not list before
+%% the run is the program's: the run keeps no process of its own, the child
+%% owns the program, and the restart kills the program's process and the
+%% host's program.
+restarted_run_keeps_no_process_of_its_own_test_() ->
+    {timeout, 30, fun restarted_run_keeps_no_process_of_its_own/0}.
+
+restarted_run_keeps_no_process_of_its_own() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = self(),
+               {_, Fault} = ern_helpers:supervised(told_runs(EntryProcess)),
+               Pid = receive {run, First} -> First end,
+               Before = ern_rt:processes(),
+               Pid ! {go, fun() -> os_run(sleeping(), 600000) end},
+               Program = read_by(Pid),
+               Listed = ern_rt:processes() -- Before,
+               Watcher = ern_waits:number_watched(child_number(helper_number(Program))),
+               MonitorRef = erlang:monitor(process, Program),
+               Fault(),
+               Pid = receive {run, Again} -> Again end,
+               Pid ! {go, fun ern_waits:forever/0},
+               Self ! {ended, {{Listed, program_ended(MonitorRef), ern_waits:number_ended(Watcher)},
+                               {[Program], ended, ended}}}
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    {Answered, Expected} = ern_waits:wait(ended),
+    ?assertEqual(Expected, Answered).
 
 %% Report Appendix E.23: `Os.run` itself, as a program calls it, found in
 %% the library the run has loaded, so that its caller seen waiting waits in

@@ -51,13 +51,7 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
   line}`. To decide with the user from a proposal: a way of `Tcp`'s to read lines. It adds
   to `Tcp`'s listing, so it waits for this milestone.
 
-- **270. `Os.run`'s keeper**. To decide with the user: whether the process of the library's
-  own that `Os.run` keeps goes. Since item 250 a restart kills each program its run opened,
-  and a run without the keeper showed the program killed all the same. Without it `live`
-  lists one process fewer, E.23 loses a sentence, the known issues the `Os.run` half of a
-  line and `os.ern` about 40 lines; a program that opens as the restart comes is then the
-  new run's (§6.9). The session's recommendation is that it goes, its sentences read cold
-  first (the release review before 0.14.0, *KI Kept*; the probes' `decide/runtime/keeper`).
+- **270. `Os.run`'s keeper goes**, built (the log's *`Os.run`'s Keeper Goes*).
 
 - **271. A block's local functions, inferred as a module's**, built (the log's *A Block's
   Functions Inferred as a Module's*).

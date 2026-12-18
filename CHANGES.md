@@ -17,6 +17,7 @@ What changed:
 ### The library
 
 - `Json.errorText(error)`, a `Json.Error` in words, ``unexpected `<` at line 1, column 1``, which stand after a program's own as `Io.errorText`'s do: Appendix G.6.
+- `Os.run` keeping no process of its own while it waits, the program owned by its caller as `start`'s is and killed at the caller's restart or death as before, where `Process.live` listed a process of `Os.run`'s beside the program's; a program whose start crosses the caller's restart belongs to the new run, as `start`'s does, and runs on until the caller next restarts or the program ends: Appendix E.23, E.21.
 
 ## 0.14.2, 2026-12-15
 

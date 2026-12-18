@@ -174,10 +174,6 @@ type Msg =
                   owner : Process,
                   reply : IoReply(Address(ProgramMsg)))
 
-// What the keeper of a program `run` runs takes: the caller's ask that it
-// say once it watches the caller, and the caller's restart or end.
-type KeeperMsg = AskWatching(Reply(Unit)) | CallerLeft(Down)
-
 // Report §8.2: the system reference, the runtime's address of Os's process,
 // bound at each start.
 let reference : Address(Msg) = system(Foreign.atom("os"))
@@ -787,12 +783,12 @@ export fn give(program : Address(ProgramMsg), owner : Process) : Unit =
 
 /// Runs the program to its end and answers its exit status and all it wrote. It
 /// starts the program, ends its input after `command.input`, and reads it until
-/// it has exited, within `ms` milliseconds of its start. While `run` waits, the
-/// program is owned by a process of the library, which `Process.live` lists.
-/// Once `run` has read the exit status, or once its caller restarts while it
-/// waits, `run` kills the program's process, and the process of the library
-/// with it. A kill is asynchronous (report §6.9), so `Process.live` may still
-/// list the program's process or the process of the library as `run` answers.
+/// it has exited, within `ms` milliseconds of its start. The program is owned by
+/// the caller, as `start`'s is, and is killed when the caller dies or a restart
+/// of the caller ends the run during which it started (report §6.9). Once `run`
+/// has read the exit status, it kills the program's process. A kill is
+/// asynchronous, so `Process.live` may still list the program's process as
+/// `run` answers.
 ///
 /// It answers `Left` where the program did not run to its end, as `start` and
 /// `read` answer it. Where the program could not start, the answer is
@@ -819,61 +815,18 @@ export fn run(command : Command, ms : Int) : Either(Io.Error, Finished) =
         Left(Io.Timeout)
     else {
         let deadline = Clock.monotonic() + ms;
-        // Report Appendix E.23, §6.9: the program's owner is a keeper, a
-        // process that watches the caller and ends at its restart as at its
-        // end, whose death kills the program wherever the caller waits, in
-        // the start, the close of the input or a read. The program is
-        // started only once the keeper's watch stands, so that a restart
-        // before it is not missed: a keeper whose watch came after a
-        // restart of the caller starts nothing, and ends at the caller's
-        // next restart or end. The work is the caller's, so a fault in it
-        // is the caller's own. Report §12.5: a keeper the host's full table
-        // of processes leaves no room for answers as a start does.
-        let caller = Process.current();
-        let keeper <- spawned(fn() = spawn(fn() = watchCaller(caller)));
-        Address.callForever(keeper, AskWatching);
-        let finished = runFor(command, Process.fromAddress(keeper), deadline);
-        // Report Appendix E.23: the keeper killed with the run, a kill
-        // being asynchronous (§6.9)
-        kill(Process.fromAddress(keeper));
+        // Report Appendix E.23, §6.9: the caller owns the program, as a
+        // start's caller does, so that its death or its restart kills it
+        let owner = Process.current();
+        let program <- Address.callForever(reference, fn(reply) = Start(=command, =owner, =reply));
+        closeInput(program);
+        let finished = collect(program, deadline, [], []);
+        // Report Appendix E.23: the program killed where the milliseconds
+        // passed first, and its process, which lives on after the exit, where
+        // the exit status was read
+        kill(Process.fromAddress(program));
         finished
     }
-
-// The program started for `owner`, its input ended, and read to its end
-// within the deadline.
-fn runFor(command : Command, owner : Process, deadline : Int) : Either(Io.Error, Finished) = {
-    let program <- Address.callForever(reference, fn(reply) = Start(=command, =owner, =reply));
-    closeInput(program);
-    let finished = collect(program, deadline, [], []);
-    // Report Appendix E.23: the program killed where the milliseconds
-    // passed first, and its process, which lives on after the exit, where
-    // the exit status was read
-    kill(Process.fromAddress(program));
-    finished
-}
-
-// Report §6.9: the keeper's watch of the caller, a restart monitor, told of
-// a restart as of an end; the caller answered once it stands, and the
-// keeper's return at the caller's restart or end.
-fn watchCaller(caller : Process) : Unit receiving KeeperMsg = {
-    monitorRestarts(caller, CallerLeft);
-    receive {
-        AskWatching(reply) -> {
-            answer(reply, Unit);
-            receive {
-                CallerLeft(_) -> Unit
-            }
-        }
-      | CallerLeft(_) ->
-            Unit
-    }
-}
-
-// Report §12.5, §7.4: the process `spawning` spawns, or
-// `Left(Other("error:system_limit"))` where the host's full table of
-// processes leaves no room for it, the caller living on.
-foreign fn spawned(spawning : () -> Address(m)) : Either(Io.Error, Address(m)) =
-    "ern_os:spawned/1"
 
 // What the program wrote, read until its exit status, each read waiting
 // what is left of the time, the pieces of each stream kept newest first.

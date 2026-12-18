@@ -23,7 +23,7 @@
 %% until it has exited or been killed.
 -module(ern_os).
 
--export([loop/0, spawned/1, signal/2, locked/2, node_signaled/3, job_locked/1,
+-export([loop/0, signal/2, locked/2, node_signaled/3, job_locked/1,
          signal_number/1, host/0, umask/0, working_directory/0]).
 
 %% The most bytes of a write an `i` frame carries, the most the helper reads
@@ -115,16 +115,6 @@ spawn_program(Os, Command, Kind, Owner, Reply) ->
 
 site(pipes) -> <<"Os.start">>;
 site({terminal, _}) -> <<"Os.startTerminal">>.
-
-%% Report §7.4, §12.5, Appendix E.23: the process Spawning spawns, Os.run's
-%% keeper, spawned in the caller under the site its spawn names, or
-%% `Left(Other("error:system_limit"))` where the host's full table of
-%% processes leaves no room for it, the caller living on as a start's does.
--spec spawned(fun(() -> pid())) -> {'Right', pid()} | {'Left', {'Other', binary()}}.
-spawned(Spawning) ->
-    try {'Right', Spawning()}
-    catch error:system_limit -> {'Left', ern_io:limited()}
-    end.
 
 %% Command is `Command(program, arguments, input, environment,
 %% workingDirectory)`, its fields in their declared order (report §3.5),
