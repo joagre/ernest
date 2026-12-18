@@ -186,7 +186,7 @@ Found by a generator of random well-typed programs in a compiler that emits Erla
 
 ## 4. `string`'s searches match from inside a grapheme cluster
 
-Filed 2026-11-15 as [erlang/otp#12206](https://github.com/erlang/otp/issues/12206). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03, and names this report and 21: `string`'s searches match on a grapheme cluster's boundaries alone, and by its own word `"\n"` no longer matches the `"\n"` of `"\r\n"`. Found on 2026-10-05; the log's *String Stands on the Host*.
+Filed 2026-11-15 as [erlang/otp#12206](https://github.com/erlang/otp/issues/12206). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03 and approved by OTP on 2026-12-16, and names this report and 21: `string`'s searches match on a grapheme cluster's boundaries alone, and by its own word `"\n"` no longer matches the `"\n"` of `"\r\n"`. Found on 2026-10-05; the log's *String Stands on the Host*.
 
 **Title:** string:find/split/replace/trim can match inside a grapheme cluster
 
@@ -853,7 +853,7 @@ Where the connection's supervisor is started but one of its children is not, the
 
 ## 16. `ssl:format_error/1` raises `badarg` for a reason it does not name
 
-Filed 2026-11-15 as [erlang/otp#12218](https://github.com/erlang/otp/issues/12218). A contributor's fix, [#12270](https://github.com/erlang/otp/pull/12270), against `maint`, is open on 2026-11-28, and was acknowledged with a thumbs-up that day. Found on 2026-11-09 (the log's *A Program's TLS at a Full Table*); a program's TLS writes such a reason as the host prints it (`ern_tcp`).
+Filed 2026-11-15 as [erlang/otp#12218](https://github.com/erlang/otp/issues/12218). A contributor's fix, [#12270](https://github.com/erlang/otp/pull/12270), against `maint`, is open on 2026-11-28, and was acknowledged with a thumbs-up that day. Found on 2026-11-09 (the log's *A Program's TLS at a Full Table*); a program's TLS writes such a reason as the host prints it (`ern_tcp`). Closed on 2026-12-17 by #12270, merged into `maint` the same day and in no release yet; `ern_tcp:io_error/2`'s catch of `badarg` goes once Ernest requires the release that holds it.
 
 **Title:** ssl:format_error/1 raises badarg for a reason that is neither an atom nor a form it names
 
@@ -1033,7 +1033,7 @@ OTP 29, erts 17.1.1, on Linux x86_64.
 
 ## 21. `string:prefix/2` disagrees with `string:to_graphemes/1` on where a prefix may end
 
-Filed 2026-11-15 as [erlang/otp#12223](https://github.com/erlang/otp/issues/12223). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03, with report 4's. Found on 2026-11-10 by the release review's bench (the log's *The Release Review Before 0.10.0*); Ernest keeps `String.stripPrefix` in Ernest over its own graphemes (E.5).
+Filed 2026-11-15 as [erlang/otp#12223](https://github.com/erlang/otp/issues/12223). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03 and approved on 2026-12-16, with report 4's. Found on 2026-11-10 by the release review's bench (the log's *The Release Review Before 0.10.0*); Ernest keeps `String.stripPrefix` in Ernest over its own graphemes (E.5).
 
 **Title:** string:prefix/2 answers nomatch for a prefix that is a whole grapheme cluster, and matches a prefix that ends inside one
 
@@ -2148,6 +2148,8 @@ OTP 29.1.3, erts 17.1.2, kernel 11.0.4, on Linux x86_64.
 ## 35. A process suspended just before its `receive ... after` timeout is due never wakes
 
 Filed 2026-11-28 as [erlang/otp#12300](https://github.com/erlang/otp/issues/12300). Found on 2026-11-28 by a probe for MVP 4.18's item 1, a closer that looks at its socket a millisecond after the look before, under which four tests that hold the closer by `erlang:suspend_process/1` never ended; the log's *The Closer Looks Sooner*. A search of OTP's tracker on 2026-11-28 found no earlier issue. Nothing of Ernest's meets it but a test: the runtime suspends only a process it is killing, and the exit ends that process, or, for one that traps exits, reaches it as a message once it is let go, and none of the runtime's waits in an `after`.
+
+Labeled `stalled` by OTP. On 2026-12-17 another user, who met it in a test suite, posted its cause: the paused process timer of OTP 28.0 (#8670) resumes a timeout due within the tick by a flag that a waiting process never reads. The timeout was lost in 187 of 1,000 suspends on 29.2 and in none on 27.3, and the comment gives two candidate fixes in `erts_resume_paused_proc_timer()`.
 
 **Title:** A process suspended in the last half millisecond before its receive timeout is due stays waiting forever after erlang:resume_process/1
 
