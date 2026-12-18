@@ -8791,6 +8791,71 @@ removals_said_test() ->
         ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"]))
     end).
 
+%% report §11.1: a build of a directory under which no `.ern` is found says
+%% so, with `--verbose` or without, and ends with status 0: an empty
+%% directory, a root package whose `src` is gone built as `ern build .`, and
+%% a build root that holds only `.erc`, which it leaves in place. A
+%% regression test: each said nothing
+no_source_built_test() ->
+    in_directory(tmp(), fun() ->
+        write(".", "package.conf", manifest_of([])),
+        write(".", "src/app.ern", hello()),
+        ?assertEqual({0, <<>>}, said(["build", "src"])),
+        ok = filelib:ensure_path("empty"),
+        ?assertEqual({0, <<"ern build: empty holds no .ern; nothing is compiled\n">>},
+                     said(["build", "empty"])),
+        ?assertEqual({0, list_to_binary(lines(["source root empty", "build root empty",
+                                               "manifest package.conf",
+                                               "ern build: empty holds no .ern;"
+                                               " nothing is compiled"]))},
+                     said(["build", "--verbose", "empty"])),
+        ok = file:delete("src/app.ern"),
+        ok = file:del_dir("src"),
+        ?assertEqual({0, <<"ern build: . holds no .ern; nothing is compiled\n">>},
+                     said(["build", "."])),
+        ?assertEqual({0, <<"ern build: build holds no .ern; nothing is compiled\n">>},
+                     said(["build", "build"])),
+        ?assert(filelib:is_regular("build/app.erc"))
+    end).
+
+%% report §11.1, §11.4: a source directory emptied after a build and its
+%% documents says it holds no `.ern`, and still removes each stale `.erc`,
+%% and each document of a module whose source is gone, after the line;
+%% `_index.md`, which stands, is written again to list none
+no_source_swept_test() ->
+    in_directory(tmp(), fun() ->
+        write(".", "src/old.ern", "export fn two() : Int =\n    2\n"),
+        ?assertEqual({0, <<>>}, said(["build", "--build-root", "build", "src"])),
+        ?assertEqual({0, <<>>}, said(["doc", "--build-root", "build", "src"])),
+        ok = file:delete("src/old.ern"),
+        ?assertEqual({0, <<"ern build: src holds no .ern; nothing is compiled\n"
+                           "removed build/old.erc\n">>},
+                     said(["build", "--build-root", "build", "src"])),
+        ?assertEqual({0, <<"ern doc: src holds no .ern; nothing is compiled\n"
+                           "removed build/old.md\n">>},
+                     said(["doc", "--build-root", "build", "src"])),
+        ?assertEqual({ok, ["_index.md"]}, file:list_dir("build")),
+        ?assertEqual({ok, <<"# Modules\n\n">>}, file:read_file("build/_index.md"))
+    end).
+
+%% report §11.4: `ern doc` of a directory under which no `.ern` is found
+%% says so in its own name, with `--man` or without and with `--verbose` or
+%% without, and ends with status 0, writing no document and making no doc
+%% root. A regression test: it said nothing and wrote an empty `_index.md`
+no_source_documented_test() ->
+    in_directory(tmp(), fun() ->
+        ok = filelib:ensure_path("empty"),
+        Line = "ern doc: empty holds no .ern; nothing is compiled",
+        ?assertEqual({0, list_to_binary(lines([Line]))}, said(["doc", "empty"])),
+        ?assertEqual({0, list_to_binary(lines([Line]))},
+                     said(["doc", "--man", "--doc-root", "docs", "empty"])),
+        ?assertEqual({0, list_to_binary(lines(["source root empty", "build root empty",
+                                               "doc root docs", Line]))},
+                     said(["doc", "--verbose", "--doc-root", "docs", "empty"])),
+        ?assertEqual({ok, []}, file:list_dir("empty")),
+        ?assertNot(filelib:is_file("docs"))
+    end).
+
 %% report §11.4: a run of `ern doc` removes the document of a module whose
 %% source is gone with `--man` or without, and its page stays, a run of
 %% `--man` rewrites _index.md where it is there so that it lists no module

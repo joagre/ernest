@@ -906,17 +906,43 @@ doc_dir(Options, Path, ErrorDevice) ->
     SourceRoot = ern_build:source_root(Options, Path, Path),
     BuildRoot = ern_build:build_root(Options, SourceRoot),
     DocRoot = ern_build:doc_root(Options, BuildRoot),
+    case ern_job:sources(Path) of
+        [] -> no_source_documented(Options, Path, {SourceRoot, BuildRoot, DocRoot}, ErrorDevice);
+        Sources -> documented(Options, Path, {SourceRoot, BuildRoot, DocRoot}, Sources, ErrorDevice)
+    end.
+
+%% Report §11.4: a directory under which the walk finds no source, said
+%% after the roots --verbose says, with the flag or without. No document is
+%% written and no directory made; the documents of the modules whose
+%% sources are gone go, as in any run in which no module failed, and
+%% `_index.md` is written again where it stands and lists one.
+no_source_documented(Options, Path, {SourceRoot, BuildRoot, DocRoot}, ErrorDevice) ->
+    ern_build:started_said(Options, SourceRoot, BuildRoot,
+                           ern_build:verbose(Options, ErrorDevice)),
+    ern_build:no_source_said("ern doc", Path, ErrorDevice),
+    ern_build:sweep_documents(Path, SourceRoot, DocRoot, [], ern_build:saying(ErrorDevice)),
+    is_regular_file(filename:join(DocRoot, "_index.md"))
+        andalso write_index(doc_kind(Options), [], ern_build:is_stdlib_root(SourceRoot), DocRoot),
+    0.
+
+%% Report §11.4: what a directory's run writes, manual pages with --man and
+%% documents without.
+doc_kind(Options) ->
+    case lists:member(man, Options) of
+        true -> man;
+        false -> markdown
+    end.
+
+%% Report §11.4: the documents or pages of a directory's modules, its
+%% sources Sources.
+documented(Options, Path, {SourceRoot, BuildRoot, DocRoot}, Sources, ErrorDevice) ->
     %% the modules by their files and namespaces, which is all that tells
     %% whether a page is current, so no source is parsed to tell it
-    Sources = ern_job:sources(Path),
     {Unsorted, Misnamed} = ern_build:modules_of(Sources, SourceRoot, tree,
                                                 ern_build:load_path(Options)),
     Modules = lists:sort(Unsorted),
     IsStdlib = ern_build:is_stdlib_root(SourceRoot),
-    Kind = case lists:member(man, Options) of
-               true -> man;
-               false -> markdown
-           end,
+    Kind = doc_kind(Options),
     %% report §11.4: --verbose says each module read or compiled, and each
     %% document or page written
     Say = ern_build:verbose(Options, ErrorDevice),

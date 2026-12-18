@@ -6,6 +6,10 @@ Each release's note, newest first, from 0.7.0 on, the next release's first while
 
 What changed:
 
+### The toolchain and the shell
+
+- `ern build` and `ern doc` of a directory under which no `.ern` stands saying so, `ern build: src holds no .ern; nothing is compiled`, with status 0, and `ern doc` making no `_index.md` and no doc root there, where both said nothing and `ern doc` wrote an empty `_index.md`; a build's cleanup still removes the `.erc` of a source that is gone, after the line: §11.1, §11.4.
+
 ### The library
 
 - `Json.errorText(error)`, a `Json.Error` in words, ``unexpected `<` at line 1, column 1``, which stand after a program's own as `Io.errorText`'s do: Appendix G.6.

@@ -23,7 +23,7 @@ this is for seeing what is in it.
 
 **Standing sections.** [Starting Point](README.md#starting-point); [Kept from Unison](README.md#kept-from-unison); [Dropped from Unison](README.md#dropped-from-unison); [Tried and Rejected](README.md#tried-and-rejected); [Reasons Lifted Out of the Report](README.md#reasons-lifted-out-of-the-report).
 
-**2026-12-18.** [`Json.errorText`](2026-12-18.md#jsonerrortext-2026-12-18).
+**2026-12-18.** [`Json.errorText`](2026-12-18.md#jsonerrortext-2026-12-18), [A Build of Nothing Says So](2026-12-18.md#a-build-of-nothing-says-so-2026-12-18), [OTP Is Sent Only What a Program Meets](2026-12-18.md#otp-is-sent-only-what-a-program-meets-2026-12-18).
 
 **2026-12-16.** [C Is Reached Through Erlang](2026-12-16.md#c-is-reached-through-erlang-2026-12-16).
 

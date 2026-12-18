@@ -10,7 +10,7 @@
 %% and are not, so a change to them recompiles nothing.
 -module(ern_build).
 
--export([compile/4, compile_in_memory/5, started_said/4, packages_built/4,
+-export([compile/4, compile_in_memory/5, no_source_said/3, started_said/4, packages_built/4,
          held_another/4, verbose/2, saying/1, package_said/2, modules_of/4,
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
@@ -88,7 +88,7 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
     case Emit of
         {memory, Reading} ->
             started_said(Options, SourceRoot, BuildRoot, Say),
-            {Status, Compiled, _, _} = built_tree(Job, Path, Roots, load_path(Options),
+            {Status, Compiled, _, _} = built_tree(Job, given(Path), Roots, load_path(Options),
                                                   {memory, Reading(Say)}, Earlier, ErrorDevice,
                                                   Say),
             {Status, Compiled};
@@ -104,11 +104,30 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
             %% compiled against them as built
             package_said(Options, Say),
             {PackagesStatus, Built, _} = packages_built(Job, Options, ErrorDevice, Say),
-            {Status, Compiled, _, _} = built_tree(Job, Path, Roots,
+            Given = given(Path),
+            %% report §11.1: a directory under which the walk finds no source
+            %% is said, with the flag or without, before the cleanup's lines
+            [no_source_said(Job, Path, ErrorDevice) || {directory, _, []} <- [Given]],
+            {Status, Compiled, _, _} = built_tree(Job, Given, Roots,
                                                   load_path(with_built(Options, Built)), Emit,
                                                   Earlier, ErrorDevice, Say),
             {max(PackagesStatus, Status), Compiled}
     end.
+
+%% Report §11.1: what a build is given, a directory with the sources its
+%% walk finds under it (ern_job:sources/1), or a file.
+given(Path) ->
+    case filelib:is_dir(Path) of
+        true -> {directory, Path, ern_job:sources(Path)};
+        false -> {file, Path}
+    end.
+
+%% Report §11.1, §11.4: the line of the job named Job whose directory, Dir,
+%% holds no source under it, which the job says with the flag or without.
+-spec no_source_said(string(), file:filename(), io:device()) -> ok.
+no_source_said(Job, Dir, ErrorDevice) ->
+    Say = saying(ErrorDevice),
+    Say([Job, ": ", ern_job:shown(Dir), " holds no .ern; nothing is compiled"]).
 
 %% Report §11.1: --verbose's lines of the source root and the build root a
 %% build took.
@@ -159,8 +178,8 @@ packages_built(Job, Options, ErrorDevice, Say) ->
                                                           || Used <- Uses]),
                                     said_roots(Src, Build, Say),
                                     {PackageStatus, _, Failures, IsBroken} =
-                                        built_tree(Job, Src, {Src, Build, true}, LoadPath, erc,
-                                                   Earlier, ErrorDevice, Say),
+                                        built_tree(Job, given(Src), {Src, Build, true}, LoadPath,
+                                                   erc, Earlier, ErrorDevice, Say),
                                     Failed = [Namespace || {Namespace, _} <- Failures],
                                     Left = [Namespace || {Namespace, uncompiled} <- Failures],
                                     {max(StatusAcc, PackageStatus),
@@ -182,30 +201,26 @@ with_built(Options, Built) ->
              Option
      end || Option <- Options].
 
-%% Report §11.1: one build, the modules Path names, a file or a directory,
-%% from the source root into the build root, Roots, which say whether the
-%% source root was given, over the load path LoadPath, each failure
-%% reported as the job named Job reports it, and a directory's cleanup made
-%% where every module compiled. The status, the modules compiled in memory,
-%% the namespaces of the modules that failed or were left uncompiled, each
-%% with which (failure_kind/1), and whether a module failed that was not
-%% only left uncompiled.
+%% Report §11.1: one build, the modules Given names, a file or a directory
+%% with its sources (given/1), from the source root into the build root,
+%% Roots, which say whether the source root was given, over the load path
+%% LoadPath, each failure reported as the job named Job reports it, and a
+%% directory's cleanup made where every module compiled. The status, the
+%% modules compiled in memory, the namespaces of the modules that failed or
+%% were left uncompiled, each with which (failure_kind/1), and whether a
+%% module failed that was not only left uncompiled.
 %%
 %% Report §11.9: where one did, and the package's manifest names an earlier
 %% release than the running `ern`'s, the line Earlier says so after the
 %% errors and before the lines of the modules left uncompiled; Earlier is
 %% none where it names none such.
-built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Earlier, ErrorDevice,
+built_tree(Job, Given, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Earlier, ErrorDevice,
            Say) ->
-    IsDirectory = filelib:is_dir(Path),
-    Files = case IsDirectory of
-                true -> ern_job:sources(Path);
-                false -> [Path]
-            end,
-    Mode = case IsDirectory of
-               true -> tree;
-               false -> file
-           end,
+    {Path, Files, Mode} = case Given of
+                              {directory, Dir, Sources} -> {Dir, Sources, tree};
+                              {file, File} -> {File, [File], file}
+                          end,
+    IsDirectory = Mode =:= tree,
     IsErc = Emit =:= erc,
     %% report §11.1: the roots a dependency is found under, the build root
     %% and then each root of the load path, and report §11.9: a named

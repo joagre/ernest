@@ -45,6 +45,9 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
 - **276. `Json.errorText`**, built (the log's *`Json.errorText`*); issue 77 closes with
   0.15.0.
 
+- **318. A build of nothing says so**, built (the log's *A Build of Nothing Says So*); issue 95
+  closes with 0.15.0.
+
 - **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,
   line}`. To decide with the user from a proposal: a way of `Tcp`'s to read lines. It adds
