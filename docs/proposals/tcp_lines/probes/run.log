@@ -1,0 +1,22 @@
+=== gen_tcp
+two lines in one write: <<"a\n">>, <<"bb\n">>
+crlf: <<"a\r\n">>, <<"b\n">>
+20000-byte line, no packet_size: 9216 bytes, 9216 bytes, 1568 bytes LF, timeout
+20000-byte line, packet_size 100000: 9216 bytes, 9216 bytes, 1568 bytes LF, timeout
+20000-byte line, packet_size 1000: {error,emsgsize}
+1 MB line in 1 KB writes, no packet_size: 9216 bytes, 9216 bytes, 9216 bytes, 9216 bytes, ... (110 in all), 4672 bytes LF, timeout
+partial line then close: <<"done\n">>, closed
+buffer option 100000, 20000-byte line: 20000 bytes LF, timeout
+switch to raw after a line: <<"head\n">> then <<"RAW\nmore">>
+raw read of two lines: <<"x\ny\n">>
+=== ssl
+two lines in one write: <<"a\n">>, <<"bb\n">>
+crlf: <<"a\r\n">>, <<"b\n">>
+20000-byte line, no packet_size: 20000 bytes LF, timeout
+20000-byte line, packet_size 100000: 20000 bytes LF, timeout
+20000-byte line, packet_size 1000: {error,{invalid_packet,16384,bytes}}
+1 MB line in 1 KB writes, no packet_size: 1000000 bytes LF, timeout
+partial line then close: <<"done\n">>, closed
+buffer option 100000, 20000-byte line: 20000 bytes LF, timeout
+switch to raw after a line: <<"head\n">> then <<"RAW\nmore">>
+raw read of two lines: <<"x\ny\n">>

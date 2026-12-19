@@ -48,8 +48,8 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
 
 - **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
   hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,
-  line}`. To decide with the user from a proposal: a way of `Tcp`'s to read lines. It adds
-  to `Tcp`'s listing, so it waits for this milestone.
+  line}`. To decide with the user from its proposal, `docs/proposals/tcp_lines/`: a way of
+  `Tcp`'s to read lines. It adds to `Tcp`'s listing, so it waits for this milestone.
 
 - **270. `Os.run`'s keeper goes**, built (the log's *`Os.run`'s Keeper Goes*).
 
