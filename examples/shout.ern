@@ -8,15 +8,15 @@
 // What to look at:
 //
 // - A socket is a process, and its address is how the program talks to it:
-//   `Tcp.read`, `Tcp.write` and `Tcp.close` take the address (report
+//   `Tcp.readLine`, `Tcp.write` and `Tcp.close` take the address (report
 //   Appendix E.18).
 // - Port 0 asks the system for a free port, and `Tcp.port` says which it
 //   gave, so the server never collides with another on a fixed one.
-// - `serve` reads and `answerLines` answers each whole line, since a read
-//   answers what has arrived so far, which may be part of a line or more
-//   than one. Only the bytes just read are searched for a line feed, since
-//   those held from before hold none, so a long line costs no more than its
-//   bytes.
+// - `serve` reads a line at a time with `Tcp.readLine`, which answers the
+//   bytes through the next line feed, the line feed among them, however the
+//   line arrived. A line longer than `longestLine`, 4096 bytes, comes in
+//   parts of that many, each shouted as it comes, so a client cannot make
+//   the server hold more.
 // - The process that accepts a connection owns its socket, and `Tcp.give`
 //   hands it to the process that serves it, so that the socket is closed
 //   when that process ends, however it ends.
@@ -57,7 +57,7 @@ export fn main() : Unit =
 fn accepting(listener : Address(Tcp.ListenerMsg)) : Unit =
     match Tcp.acceptForever(listener) {
         Right(socket) -> {
-            let server = spawn(fn() = serve(socket, <<>>));
+            let server = spawn(fn() = serve(socket));
             Tcp.give(socket, Process.fromAddress(server));
             accepting(listener)
         }
@@ -65,33 +65,27 @@ fn accepting(listener : Address(Tcp.ListenerMsg)) : Unit =
             Io.log("shout: cannot accept: " <> Io.errorText(error))
     }
 
-// Reads for more, holding the start of a line that has not yet ended, until
-// the client closes the connection or falls silent.
-fn serve(socket : Address(Tcp.SocketMsg), pending : Bytes) : Unit =
-    match Tcp.read(socket, 60000) {
-        Right(more) -> answerLines(socket, pending, more)
-      | Left(_) -> Tcp.close(socket)
-    }
-
-// Answers each line that the bytes just read end, the first of them begun in
-// the bytes held, and reads on with what follows the last line feed.
-fn answerLines(socket : Address(Tcp.SocketMsg), pending : Bytes, more : Bytes) : Unit =
-    match Bytes.splitOnce(more, newline) {
-        Some(#(ending, rest)) ->
-            match Tcp.write(socket, shouted(pending <> ending), 5000) {
-                Right(Unit) -> answerLines(socket, <<>>, rest)
+// Answers each line in capitals, until the client closes the connection or
+// falls silent.
+fn serve(socket : Address(Tcp.SocketMsg)) : Unit =
+    match Tcp.readLine(socket, longestLine, 60000) {
+        Right(line) ->
+            match Tcp.write(socket, shouted(line), 5000) {
+                Right(Unit) -> serve(socket)
               | Left(_) -> Tcp.close(socket)
             }
-      | None ->
-            serve(socket, pending <> more)
+      | Left(_) ->
+            Tcp.close(socket)
     }
 
-// A line in capitals, with its line feed; a line that is not UTF-8 text is
-// answered as it came.
+// A line in capitals, its line feed kept; a line that is not UTF-8 text, a
+// part the limit cut inside a character among them, is answered as it came.
 fn shouted(line : Bytes) : Bytes =
     match String.fromUtf8(line) {
-        Some(text) -> String.toUtf8(String.toUpper(text)) <> newline
-      | None -> line <> newline
+        Some(text) -> String.toUtf8(String.toUpper(text))
+      | None -> line
     }
 
-let newline : Bytes = String.toUtf8("\n")
+// The longest line read whole; a longer one is read in parts of this many
+// bytes.
+let longestLine : Int = 4096

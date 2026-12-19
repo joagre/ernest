@@ -1,8 +1,8 @@
 # Lines from a socket
 
-Status: the plan's item 311 of Milestone 0.15.0, decided with the user on 2026-12-19 as
-recommended below, and read against its owners (the log's *A Socket Reads Lines*). To be
-built.
+Status: built, 2026-12-19, the plan's item 311 of Milestone 0.15.0, decided with the user
+that day as recommended below (the log's *A Socket Reads Lines*). Report Appendix E.18 holds
+its rules.
 
 ## The question
 

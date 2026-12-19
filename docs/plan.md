@@ -46,9 +46,7 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
 - **318. A build of nothing says so**, built (the log's *A Build of Nothing Says So*); issue 95
   closes with 0.15.0.
 
-- **311. Lines from a socket**, decided (the log's *A Socket Reads Lines*):
-  `Tcp.readLine` and `Tcp.readLineForever`, as `docs/proposals/tcp_lines/` says. Left: the
-  report's E.0 and E.18, then the code, the guide's §8.8 and `examples/shout.ern`.
+- **311. Lines from a socket**, built (the log's *A Socket Reads Lines*).
 
 - **270. `Os.run`'s keeper goes**, built (the log's *`Os.run`'s Keeper Goes*).
 

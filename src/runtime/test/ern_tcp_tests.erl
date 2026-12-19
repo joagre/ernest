@@ -2475,6 +2475,427 @@ reads(Socket, Pieces) ->
 sizes(Pieces) ->
     [byte_size(Piece) || Piece <- Pieces].
 
+%% Appendix E.18: a line read answers the bytes through the next line feed,
+%% as they arrived: a line with its line feed, a carriage return before it
+%% kept, the lines of one write one at a time, and a line of 20000 bytes
+%% written in two halves, which the host hands over in pieces of at most
+%% 9216 bytes, whole; and once the far end has closed, `Left(Closed)`.
+%% Written with the function
+read_line_answers_lines_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Long = <<(binary:copy(<<"x">>, 19999))/binary, "\n">>,
+    <<First:10000/binary, Second/binary>> = Long,
+    Written = [<<"one\n">>, <<"two\r\n">>, <<"a\nbb\nccc\n">>, First, Second],
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               [FarEnd ! {send, Bytes} || Bytes <- Written],
+               Lines = [read_line(Socket, 65536, 5000) || _ <- lists:seq(1, 6)],
+               FarEnd ! done,
+               Self ! {lines, {Lines, read_line(Socket, 65536, 5000)}}
+           end, <<"main">>, ern_helpers:quiet()),
+    gen_tcp:close(Listen),
+    Expected = [<<"one\n">>, <<"two\r\n">>, <<"a\n">>, <<"bb\n">>, <<"ccc\n">>, Long],
+    ?assertEqual({[{'Right', Line} || Line <- Expected], {'Left', 'Closed'}},
+                 ern_waits:wait(lines)).
+
+%% Appendix E.18: a line a program keeps keeps at most twice its bytes, as a
+%% line of the host's line mode keeps its own: each of 50 lines of 100 bytes
+%% written at once, which the host hands over in pieces of many lines, and
+%% the bytes a read takes after a line. A piece no line read cut is the
+%% host's own. Written with the code, a test of a place E.18 is silent on
+line_keeps_its_own_bytes_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Line = <<(binary:copy(<<"x">>, 99))/binary, "\n">>,
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               Kept = fun({'Right', Bytes}) ->
+                              {byte_size(Bytes), binary:referenced_byte_size(Bytes)}
+                      end,
+               FarEnd ! {send, binary:copy(Line, 50)},
+               Lines = [Kept(read_line(Socket, 1000, 5000)) || _ <- lists:seq(1, 50)],
+               FarEnd ! {send, binary:copy(Line, 50)},
+               First = Kept(read_line(Socket, 1000, 5000)),
+               Rest = Kept(read(Socket, 5000)),
+               FarEnd ! {send, binary:copy(<<"p">>, 5000)},
+               Piece = Kept(read(Socket, 5000)),
+               FarEnd ! done,
+               Self ! {kept, {[First | Lines], Rest, Piece}}
+           end, <<"main">>, ern_helpers:quiet()),
+    gen_tcp:close(Listen),
+    {Lines, {RestSize, RestKept}, {PieceSize, PieceKept}} = ern_waits:wait(kept),
+    ?assertEqual([], [Kept || {Size, Kept} <- Lines, Size =/= 100 orelse Kept > 200]),
+    ?assert(RestKept =< 2 * RestSize),
+    ?assertEqual(PieceSize, PieceKept).
+
+%% Appendix E.18: a line read answers at most its limit, the line feed
+%% counted: a longer line comes in parts of the limit, the rest the next
+%% read's, a line of the limit with its line feed comes whole, and one a
+%% byte longer comes without it, the line feed alone the next read's. A
+%% limit below 1 answers `Left(Invalid)`, on an open socket and on one that
+%% has ended, the forever twin's too, but with a time of 0 `Left(Timeout)`
+%% first (E.0 shape rule 8). Written with the functions
+read_line_limit_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               FarEnd ! {send, <<"abcdefghi\nabc\nabcd\n">>},
+               Parts = [read_line(Socket, 4, 5000) || _ <- lists:seq(1, 6)],
+               Open = [read_line(Socket, 0, 5000), read_line(Socket, -1, 5000),
+                       read_line_forever(Socket, 0), read_line(Socket, 0, 0)],
+               close(Socket),
+               Ended = [read_line(Socket, 0, 5000), read_line_forever(Socket, 0),
+                        read_line(Socket, 0, 0), read_line(Socket, 4, 5000)],
+               Self ! {limits, {Parts, Open, Ended}}
+           end, <<"main">>, ern_helpers:quiet()),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    Invalid = {'Left', 'Invalid'},
+    Timeout = {'Left', 'Timeout'},
+    ?assertEqual({[{'Right', Part} || Part <- [<<"abcd">>, <<"efgh">>, <<"i\n">>, <<"abc\n">>,
+                                               <<"abcd">>, <<"\n">>]],
+                  [Invalid, Invalid, Invalid, Timeout],
+                  [Invalid, Invalid, Timeout, {'Left', 'Closed'}]},
+                 ern_waits:wait(limits)).
+
+%% Appendix E.18: the bytes the far end wrote after its last line feed,
+%% before it closed, are answered as a line, cut by the limit as any line
+%% is, and then each read answers `Left(Closed)`. The reads begin once the
+%% far end has ended. Written with the function
+read_line_before_the_close_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               FarRef = erlang:monitor(process, FarEnd),
+               {'Right', Socket} = connect(Port, 2000),
+               FarEnd ! {send, <<"done\nabcdef">>},
+               FarEnd ! done,
+               %% a wait in a test's code, the host's to the deadlock detector
+               receive {'DOWN', FarRef, process, FarEnd, _} -> ok end,
+               Self ! {lines, [read_line(Socket, 100, 5000), read_line(Socket, 4, 5000),
+                               read_line(Socket, 100, 5000), read_line(Socket, 100, 5000),
+                               read(Socket, 5000)]}
+           end, <<"main">>, ern_helpers:quiet()),
+    gen_tcp:close(Listen),
+    Closed = {'Left', 'Closed'},
+    ?assertEqual([{'Right', <<"done\n">>}, {'Right', <<"abcd">>}, {'Right', <<"ef">>}, Closed,
+                  Closed],
+                 ern_waits:wait(lines)).
+
+%% Appendix E.18: what the socket holds is still read after a write has
+%% answered `Left(Closed)`: the line after the one a line read answered,
+%% which came in one piece with it, and then `Left(Closed)`. The far end
+%% writes two lines and closes, and the writes after the line read meet
+%% its close. Written with the function; read_after_a_failed_write covers
+%% the piece a read that timed out left
+line_read_after_a_failed_write_test() ->
+    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, Port} = inet:port(Listen),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               %% watched before it accepts, so that its end is seen
+               {FarEnd, FarRef} =
+                   spawn_monitor(fun() ->
+                                     {ok, Accepted} = gen_tcp:accept(Listen),
+                                     ok = gen_tcp:send(Accepted, <<"a\nb\n">>),
+                                     {ok, [{send_pend, 0}]} = inet:getstat(Accepted, [send_pend]),
+                                     ok = gen_tcp:close(Accepted)
+                                 end),
+               {'Right', Socket} = connect(Port, 2000),
+               %% a wait in a test's code, the host's to the deadlock detector
+               receive {'DOWN', FarRef, process, FarEnd, _} -> ok end,
+               First = read_line(Socket, 100, 5000),
+               Refused = lists:last(written_until_refused(Socket)),
+               Self ! {lines, [First, Refused, read_line(Socket, 100, 5000),
+                               read_line(Socket, 100, 5000)]}
+           end, <<"main">>, ern_helpers:quiet()),
+    gen_tcp:close(Listen),
+    Closed = {'Left', 'Closed'},
+    ?assertEqual([{'Right', <<"a\n">>}, Closed, {'Right', <<"b\n">>}, Closed],
+                 ern_waits:wait(lines)).
+
+%% Appendix E.18: a line read waiting as `close` ends the socket answers
+%% `Left(Closed)`, though the socket holds the start of its line, as a call
+%% waiting on a socket that ends does. Written with the function
+line_read_waiting_at_the_close_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               EntryProcess = self(),
+               Reader = ern_rt:spawn(fun() ->
+                                         EntryProcess ! {line, read_line(Socket, 100, 60000)}
+                                     end, <<"reader">>),
+               Pid = ern_rt:process_of(Socket),
+               ok = ern_waits:watching(Pid, ern_rt:process_of(Reader)),
+               taken_by_the_socket(Pid, FarEnd, <<"abc">>),
+               close(Socket),
+               %% a wait in a test's code, the host's to the deadlock detector
+               Self ! {line, receive {line, Line} -> Line end}
+           end, <<"main">>, ern_helpers:quiet()),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    ?assertEqual({'Left', 'Closed'}, ern_waits:wait(line)).
+
+%% Appendix E.18: the bytes after a line wait in the socket for the next
+%% read of either kind. `Tcp.read` answers them at once, given a
+%% millisecond, in which no piece of the host's would come; a line read
+%% after a `Tcp.read` that timed out answers from the piece the host took
+%% after it, as soon; and the reads are answered in the order they came: a
+%% read behind a line read that waits waits too, though the socket holds
+%% bytes. Written with the function
+line_and_piece_reads_mixed_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               Pid = ern_rt:process_of(Socket),
+               FarEnd ! {send, <<"head\nbody">>},
+               Head = read_line(Socket, 100, 5000),
+               Body = read(Socket, 1),
+               {'Left', 'Timeout'} = read(Socket, 20),
+               taken_by_the_socket(Pid, FarEnd, <<"late\nmore">>),
+               Late = read_line(Socket, 100, 1),
+               EntryProcess = self(),
+               LineReader = ern_rt:spawn(fun() ->
+                                             EntryProcess ! {line, read_line(Socket, 100, 60000)}
+                                         end, <<"line reader">>),
+               ok = ern_waits:watching(Pid, ern_rt:process_of(LineReader)),
+               PieceReader = ern_rt:spawn(fun() -> EntryProcess ! {piece, read(Socket, 60000)} end,
+                                          <<"piece reader">>),
+               ok = ern_waits:watching(Pid, ern_rt:process_of(PieceReader)),
+               FarEnd ! {send, <<"over\nrest">>},
+               %% waits in a test's code, the host's to the deadlock detector
+               Line = receive {line, AnsweredLine} -> AnsweredLine end,
+               Piece = receive {piece, AnsweredPiece} -> AnsweredPiece end,
+               Self ! {reads, [Head, Body, Late, Line, Piece]}
+           end, <<"main">>, ern_helpers:quiet()),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    Expected = [<<"head\n">>, <<"body">>, <<"late\n">>, <<"moreover\n">>, <<"rest">>],
+    ?assertEqual([{'Right', Bytes} || Bytes <- Expected], ern_waits:wait(reads)).
+
+%% Appendix E.18: a line read that times out has taken nothing: the start
+%% of a line the host handed the socket while the read waited stays in the
+%% socket for the next read, which answers it with the rest. The start is
+%% sent once the socket has taken the read, and comes long before the
+%% read's 200 ms have passed on a machine that runs the tests; where it came
+%% later, the host would take it for the socket as the next piece, and the
+%% answers would be the same. Written with the function
+line_read_that_timed_out_took_nothing_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               EntryProcess = self(),
+               Reader = ern_rt:spawn(fun() ->
+                                         EntryProcess ! {timed_out, read_line(Socket, 100, 200)}
+                                     end, <<"reader">>),
+               ok = ern_waits:watching(ern_rt:process_of(Socket), ern_rt:process_of(Reader)),
+               FarEnd ! {send, <<"abc">>},
+               %% a wait in a test's code, the host's to the deadlock detector
+               TimedOut = receive {timed_out, Answer} -> Answer end,
+               FarEnd ! {send, <<"def\n">>},
+               Self ! {lines, {TimedOut, read_line(Socket, 100, 5000)}}
+           end, <<"main">>, ern_helpers:quiet()),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    ?assertEqual({{'Left', 'Timeout'}, {'Right', <<"abcdef\n">>}}, ern_waits:wait(lines)).
+
+%% Appendix E.18, report §6.9, §8.6: a line read whose caller has ended
+%% before it is answered is dropped as one that times out is: the start of
+%% a line the host handed the socket for it stays in the socket for the
+%% next read, which answers it with the rest, and its count as a source
+%% ends with it, so that the program is found deadlocked after. Written
+%% with the function
+line_read_of_an_ended_caller_dropped_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Self = self(),
+    Result = ern_rt:run_main(
+               fun() ->
+                   {'Right', Socket} = connect(Port, 2000),
+                   Reader = ern_rt:spawn_monitored(fun() -> read_line(Socket, 100, 60000) end,
+                                                   fun(Down) -> {reader, Down} end,
+                                                   <<"reader">>),
+                   Pid = ern_rt:process_of(Socket),
+                   ReaderPid = ern_rt:process_of(Reader),
+                   ok = ern_waits:watching(Pid, ReaderPid),
+                   taken_by_the_socket(Pid, FarEnd, <<"abc">>),
+                   ern_rt:kill(Reader),
+                   receive {reader, _} -> ok end,
+                   ok = ern_waits:unwatched(Pid, ReaderPid),
+                   FarEnd ! {send, <<"def\n">>},
+                   Self ! {line, read_line(Socket, 100, 5000)},
+                   ern_waits:forever()
+               end, <<"main">>, ern_helpers:quiet()),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    ?assertEqual({'Right', <<"abcdef\n">>}, ern_waits:wait(line)),
+    ?assertMatch({fault, <<"deadlock">>, _}, Result).
+
+%% Appendix E.18: a line read searches each byte for a line feed at most
+%% once, so that a reader that loops on `readLine` with a short time over a
+%% long line that arrives slowly costs time linear in the line. The far end
+%% sends a line of 1 MB in 100 parts, each once the line read before it has
+%% timed out, and the lengths the socket's process gives the host's search,
+%% binary:match/3, which the host traces, add up to no more than the line;
+%% a search of what the socket held at each read would add up to some 50
+%% MB. The bound is the count of bytes searched, and holds however loaded
+%% the machine. Written with the code
+line_searched_once_test_() ->
+    {timeout, 60, fun line_searched_once/0}.
+
+line_searched_once() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Part = binary:copy(<<"x">>, 10000),
+    Parts = lists:duplicate(99, Part) ++ [<<(binary:part(Part, 0, 9999))/binary, "\n">>],
+    Line = iolist_to_binary(Parts),
+    Self = self(),
+    1 = erlang:trace_pattern({binary, match, 3}, true, [local]),
+    try
+        ok = ern_rt:run_main(
+               fun() ->
+                   {'Right', Socket} = connect(Port, 2000),
+                   Pid = ern_rt:process_of(Socket),
+                   1 = erlang:trace(Pid, true, [call, {tracer, Self}]),
+                   Answer = timed_out_until_answered(Socket, FarEnd, Parts),
+                   1 = erlang:trace(Pid, false, [call]),
+                   %% every trace message of Pid's is with the test's
+                   %% process, ahead of the answer; a wait in a test's code,
+                   %% the host's to the deadlock detector
+                   Delivered = erlang:trace_delivered(Pid),
+                   receive {trace_delivered, Pid, Delivered} -> ok end,
+                   Self ! {line, {Answer, Pid}}
+               end, <<"main">>, ern_helpers:quiet())
+    after
+        erlang:trace_pattern({binary, match, 3}, false, [local])
+    end,
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    {Answer, Pid} = ern_waits:wait(line),
+    Searched = searched(Pid, 0),
+    ?assertEqual({{'Right', Line}, true}, {Answer, Searched =< byte_size(Line)}).
+
+%% Line reads of Socket at most a millisecond each, the next of Parts sent
+%% by the far end after each that timed out, until one answers.
+timed_out_until_answered(Socket, FarEnd, Parts) ->
+    Rest = case Parts of
+               [Part | Later] -> FarEnd ! {send, Part}, Later;
+               [] -> []
+           end,
+    case read_line(Socket, 2000000, 1) of
+        {'Left', 'Timeout'} -> timed_out_until_answered(Socket, FarEnd, Rest);
+        Answer -> Answer
+    end.
+
+%% The bytes Pid's traced calls of binary:match/3 searched, each its scope's
+%% length, counted from Count.
+searched(Pid, Count) ->
+    receive
+        {trace, Pid, call, {binary, match, [_, _, [{scope, {_, Length}}]]}} ->
+            searched(Pid, Count + Length)
+    after 0 ->
+        Count
+    end.
+
+%% Appendix E.18: over TLS a line read reads as over TCP, a line of 100000
+%% bytes, longer than a piece, whole among its lines, and a
+%% `readLineForever` on a socket `accept` answered waits for the handshake
+%% without a limit, as tls_read_forever_waits_for_the_handshake's
+%% `readForever` does. Written with the functions
+tls_read_line_test() ->
+    #{server := Server} = pki(),
+    Long = <<(binary:copy(<<"x">>, 99999))/binary, "\n">>,
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Server),
+               {'Right', Port} = port(Listener),
+               %% waits in the host's code, the deadlock detector's foreign code
+               {ok, Slow} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
+               {'Right', Socket} = accept_forever(Listener),
+               EntryProcess = self(),
+               Reader = ern_rt:spawn(fun() ->
+                                         EntryProcess ! {line, read_line_forever(Socket, 200000)}
+                                     end, <<"reader">>),
+               ok = ern_waits:watching(ern_rt:process_of(Socket), ern_rt:process_of(Reader)),
+               {ok, Upgraded} = ssl:connect(Slow, [binary, {active, false},
+                                                   {verify, verify_none}], 5000),
+               ok = ssl:send(Upgraded, [<<"one\r\n">>, Long, <<"end\n">>]),
+               First = receive {line, Line} -> Line end,
+               Rest = [read_line(Socket, 200000, 5000) || _ <- [long, last]],
+               Self ! {lines, [First | Rest]},
+               ssl:close(Upgraded)
+           end),
+    ?assertEqual([{'Right', Line} || Line <- [<<"one\r\n">>, Long, <<"end\n">>]],
+                 ern_waits:wait(lines)).
+
+%% Appendix E.18, E.21: `Process.status` reads the wait of a `readLine`,
+%% whose request carries its time, as limited, and that of a
+%% `readLineForever` as not limited, each a call of the socket. Written
+%% with the functions; each reader is read once the socket watches it and
+%% it waits in its call, as ern_rt_tests' reads_limited reads its own
+line_reads_limited_or_not_test() ->
+    {Listen, Port, FarEnd} = line_far_end(),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               Readers = [ern_rt:spawn(fun() -> read_line(Socket, 100, 600000) end,
+                                       <<"M.line:1">>),
+                          ern_rt:spawn(fun() -> read_line_forever(Socket, 100) end,
+                                       <<"M.forever:2">>)],
+               ern_rt:timed(),
+               [ok = ern_waits:watching(ern_rt:process_of(Socket), ern_rt:process_of(Reader))
+                || Reader <- Readers],
+               [ok = ern_waits:calling(ern_rt:process_of(Reader)) || Reader <- Readers],
+               ern_rt:untimed(),
+               Self ! {reads, {[ern_rt:status(ern_rt:process_of(Reader)) || Reader <- Readers],
+                               ern_rt:process_of(Socket)}},
+               [ern_rt:kill(Reader) || Reader <- Readers]
+           end, <<"M.main">>, ern_helpers:quiet()),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    {Statuses, SocketPid} = ern_waits:wait(reads),
+    ?assertMatch([{'Some', {'Status', <<"M.line:1">>, _,
+                            {'Calling', {'Some', SocketPid}, true, _}, _}},
+                  {'Some', {'Status', <<"M.forever:2">>, _,
+                            {'Calling', {'Some', SocketPid}, false, _}, _}}],
+                 Statuses).
+
+%% A listener of the host's own on the loopback, its port, and a far end
+%% that accepts one connection on it and sends each piece it is given,
+%% until it is done and closes the connection (sending/1).
+line_far_end() ->
+    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, Port} = inet:port(Listen),
+    FarEnd = spawn(fun() ->
+                       {ok, Connection} = gen_tcp:accept(Listen),
+                       sending(Connection)
+                   end),
+    {Listen, Port, FarEnd}.
+
+%% Bytes the far end sends once told, taken by the socket's process Pid for
+%% a read that waits or after one that timed out, which the host's trace of
+%% what Pid takes in shows.
+taken_by_the_socket(Pid, FarEnd, Bytes) ->
+    1 = erlang:trace(Pid, true, ['receive']),
+    FarEnd ! {send, Bytes},
+    %% a wait in a test's code, the host's to the deadlock detector
+    receive {trace, Pid, 'receive', {tcp, _, Bytes}} -> ok end,
+    1 = erlang:trace(Pid, false, ['receive']),
+    ok = ern_waits:flushed(Pid).
+
 %% report §6.9, Appendix E.18: a listener is owned by the process that
 %% opened it and is killed when that process dies. A regression test of the
 %% rule, before which a listener belonged to no one and lived until the
@@ -6134,6 +6555,14 @@ accept_forever(Listener) ->
 
 read_forever(Socket) ->
     (ern_named:loaded('ern@tcp', readForever))(Socket).
+
+%% Report Appendix E.18: a line read with a time and without,
+%% `Tcp.readLine` and `Tcp.readLineForever` themselves.
+read_line(Socket, Limit, Ms) ->
+    (ern_named:loaded('ern@tcp', readLine))(Socket, Limit, Ms).
+
+read_line_forever(Socket, Limit) ->
+    (ern_named:loaded('ern@tcp', readLineForever))(Socket, Limit).
 
 remote(Socket) ->
     (ern_named:loaded('ern@tcp', remote))(Socket).

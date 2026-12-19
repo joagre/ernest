@@ -2,9 +2,10 @@
 ///
 /// Use `listen` and `accept` or `acceptForever` to serve connections, and
 /// `connect` to make one; `listenTls` and `connectTls` listen and connect over
-/// TLS. `read`, `readForever` and `write` move bytes over a connection, and
-/// `close` ends it, over TLS or not. A connection carries bytes, and a program
-/// frames its messages with bitstrings (report §5.11); there are no socket
+/// TLS. `read`, `readForever` and `write` move bytes over a connection,
+/// `readLine` and `readLineForever` read it a line at a time, and `close` ends
+/// it, over TLS or not. A connection carries bytes, and a program frames its
+/// messages with bitstrings (report §5.11) or lines; there are no socket
 /// options. `ipAddress` reads an IP address's text into its bytes.
 ///
 /// **A socket is a process.** `accept`, `acceptForever`, `connect` and
@@ -32,7 +33,7 @@
 /// its owner dies, or when a restart ends the run in which it opened. A read
 /// waiting when `close` ends the socket answers `Left(Closed)`, and so does
 /// every call that answers an `Either` and comes after the end, even
-/// `acceptForever` and `readForever`.
+/// `acceptForever`, `readForever` and `readLineForever`.
 ///
 /// `close` returns once the bytes written are with the kernel, and over TLS the
 /// record that ends the connection too, or once the bytes are dropped. So a
@@ -40,10 +41,12 @@
 /// and the program never read is dropped.
 ///
 /// **A wait that times out takes nothing.** The last argument of a function
-/// that waits is the milliseconds it waits, but for `acceptForever` and
-/// `readForever`, which are `accept` and `read` without a time and wait without
-/// a limit. A read, an accept or a connect that times out has taken nothing, so
-/// bytes that arrive later wait for the next read (report Appendix E.18).
+/// that waits is the milliseconds it waits, but for `acceptForever`,
+/// `readForever` and `readLineForever`, which are `accept`, `read` and
+/// `readLine` without a time and wait without a limit. A read, an accept or a
+/// connect that times out has taken nothing, so bytes that arrive later wait
+/// for the next read. So do the bytes a line read took before its time ran out
+/// (report Appendix E.18).
 ///
 /// **TLS.** A listener over TLS serves a certificate and its key, files in PEM.
 /// A socket that `accept` or `acceptForever` answers on a listener over TLS
@@ -118,13 +121,14 @@ export abstract type ListenerMsg =
   | CloseListener(Reply(Unit))
 
 /// What a connected socket's process takes. Its constructors are hidden, so a
-/// program uses `Tcp.read`, `Tcp.readForever`, `Tcp.write`, `Tcp.close`,
-/// `Tcp.give`, `Tcp.remote` and `Tcp.local` on it.
+/// program uses `Tcp.read`, `Tcp.readForever`, `Tcp.readLine`,
+/// `Tcp.readLineForever`, `Tcp.write`, `Tcp.close`, `Tcp.give`, `Tcp.remote`
+/// and `Tcp.local` on it.
 ///
 /// ### Examples
 ///
-/// A socket's address, which `read`, `readForever`, `write`, `close`, `give`,
-/// `remote` and `local` take:
+/// A socket's address, which `read`, `readForever`, `readLine`,
+/// `readLineForever`, `write`, `close`, `give`, `remote` and `local` take:
 ///
 /// ```ernest
 /// Tcp.connect("127.0.0.1", 7000, 1000)
@@ -134,6 +138,8 @@ export abstract type ListenerMsg =
 export abstract type SocketMsg =
     Read(ms : Int, reply : IoReply(Bytes))
   | ReadForever(IoReply(Bytes))
+  | ReadLine(limit : Int, ms : Int, reply : IoReply(Bytes))
+  | ReadLineForever(limit : Int, reply : IoReply(Bytes))
   | Write(bytes : Bytes, ms : Int, reply : IoReply(Unit))
   | Close(Reply(Unit))
   | Give(owner : Process)
@@ -488,11 +494,12 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 ///
 /// A socket that `accept` or `acceptForever` answers on the listener shakes
 /// hands when it is first read or written, within the milliseconds of that read
-/// or write, or without a limit for a `readForever`. A read or write that times
-/// out leaves the handshake under way. A handshake that fails closes the
-/// connection: the read or write waiting answers `Left(Other(text))`, in the
-/// host's words, and each later one `Left(Closed)`. A handshake the far end
-/// closes before it is done answers `Left(Closed)`.
+/// or write. A `readForever` or a `readLineForever` waits for the handshake
+/// without a limit. A read or write that times out leaves the handshake under
+/// way. A handshake that fails closes the connection: the read or write waiting
+/// answers `Left(Other(text))`, in the host's words, and each later one
+/// `Left(Closed)`. A handshake the far end closes before it is done answers
+/// `Left(Closed)`.
 ///
 /// `listenTls` answers `Left(Other(text))` for a file it cannot read or
 /// refuses, where `text` is the name of the file and what is wrong, on one
@@ -607,17 +614,21 @@ export fn connectTls(host : String,
 }
 
 /// Waits at most `ms` milliseconds for bytes from the connection, and answers
-/// what has arrived, at least one byte. It answers `Left(Closed)` once the
-/// connection has closed and all that came before is read, or once the socket
-/// has ended, however it ended, and `Left(Timeout)` where nothing comes in
-/// time, having taken nothing. A read whose caller has ended or restarted
-/// before it is answered is dropped, and what arrives waits for the next read.
-/// When the process waiting in the read restarts, the read is dropped before
-/// the new run begins. Where the far end resets the connection, a read answers
-/// as when it closes. Where a write answers `Left(Closed)` before a read does,
-/// what had arrived and the socket had not taken is lost, and over TLS so is
-/// the piece that the host takes ahead. The piece left by a read that timed out
-/// is still read.
+/// what has arrived, at least one byte. Where the socket holds bytes that no
+/// read has taken, left by a read that timed out or following the line that a
+/// line read answered, it answers them all. It answers them at once unless an
+/// earlier read still waits, since a socket answers its reads in the order
+/// they came. It answers `Left(Closed)` once the connection has closed and all
+/// that came before is read, or once the socket has ended, however it ended,
+/// and `Left(Timeout)` where nothing comes in time, having taken nothing.
+///
+/// A read whose caller has ended or restarted before it is answered is
+/// dropped, and what arrives waits for the next read. When the process waiting
+/// in the read restarts, the read is dropped before the new run begins. Where
+/// the far end resets the connection, a read answers as when it closes. Where a
+/// write answers `Left(Closed)` before a read does, what had arrived and the
+/// socket had not taken is lost, and over TLS so is the piece that the host
+/// takes ahead. The bytes the socket holds are still read.
 export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) =
     closedOrTimedOut(takeLimited(socket, fn(reply) = Read(=ms, =reply)), ms)
 
@@ -655,6 +666,118 @@ export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) 
 /// since 0.11.0
 export fn readForever(socket : Address(SocketMsg)) : Either(Io.Error, Bytes) =
     closed(takeUnlimited(socket, ReadForever))
+
+/// Waits at most `ms` milliseconds for the next line from the connection, and
+/// answers its bytes through its line feed, byte 10, as they arrived, a
+/// carriage return before the line feed among them. It answers at most `limit`
+/// bytes, the line feed counted: where `limit` bytes come before a line feed,
+/// it answers those, and the rest of the line is the next read's. Where the
+/// connection has closed after bytes with no line feed, it answers those bytes,
+/// and the next read answers `Left(Closed)`.
+///
+/// The read takes pieces from the host until its line has ended or reached
+/// `limit`, and searches each byte for a line feed once, so a long line costs
+/// no more than its bytes. The bytes after the line wait in the socket for the
+/// next read, of a line or with `read`, which answers them at once.
+///
+/// It answers `Left(Invalid)` for a `limit` below 1, whatever the state of the
+/// socket, but `Left(Timeout)` first where `ms` is 0 or below. Otherwise it
+/// answers as `read` does. It answers `Left(Closed)` once the connection has
+/// closed and all that came before is read, or once the socket has ended,
+/// however it ended. It answers `Left(Timeout)` where no line comes in time,
+/// having taken nothing, so that the bytes that came wait for the next read. A
+/// read whose caller has ended or restarted before it is answered is dropped
+/// the same way. When the process waiting in the read restarts, the read is
+/// dropped before the new run begins.
+///
+/// ### Examples
+///
+/// A line, and then the bytes the far end wrote after it before it closed the
+/// connection, and the close:
+///
+/// ```ernest
+/// {
+///     let listener <- Tcp.listen("127.0.0.1", 0);
+///     let port <- Tcp.port(listener);
+///     let client <- Tcp.connect("127.0.0.1", port, 1000);
+///     let socket <- Tcp.accept(listener, 1000);
+///     Tcp.closeListener(listener);
+///     let _ <- Tcp.write(client, String.toUtf8("one\ntwo"), 1000);
+///     Tcp.close(client);
+///     let line = Tcp.readLine(socket, 100, 1000);
+///     let last = Tcp.readLine(socket, 100, 1000);
+///     let closed = Tcp.readLine(socket, 100, 1000);
+///     Tcp.close(socket);
+///     Right(#(line, last, closed))
+/// }
+/// // => Right(#(Right(<<111, 110, 101, 10>>), Right(<<116, 119, 111>>), Left(Io.Closed)))
+/// ```
+///
+/// A limit below 1, and a line longer than the limit, which comes in parts:
+///
+/// ```ernest
+/// {
+///     let listener <- Tcp.listen("127.0.0.1", 0);
+///     let port <- Tcp.port(listener);
+///     let client <- Tcp.connect("127.0.0.1", port, 1000);
+///     let socket <- Tcp.accept(listener, 1000);
+///     Tcp.closeListener(listener);
+///     let _ <- Tcp.write(client, String.toUtf8("abcde\n"), 1000);
+///     let refused = Tcp.readLine(socket, 0, 1000);
+///     let first = Tcp.readLine(socket, 4, 1000);
+///     let rest = Tcp.readLine(socket, 4, 1000);
+///     Tcp.close(client);
+///     Tcp.close(socket);
+///     Right(#(refused, first, rest))
+/// }
+/// // => Right(#(Left(Io.Invalid), Right(<<97, 98, 99, 100>>), Right(<<101, 10>>)))
+/// ```
+///
+/// since 0.15.0
+export fn readLine(socket : Address(SocketMsg), limit : Int, ms : Int) : Either(Io.Error, Bytes) =
+    if ms > 0 && limit < 1 then
+        Left(Io.Invalid)
+    else
+        closedOrTimedOut(takeLimited(socket, fn(reply) = ReadLine(=limit, =ms, =reply)), ms)
+
+/// Waits without a limit for the next line from the connection, and answers
+/// its bytes, as `readLine` does without a time. It answers `Left(Invalid)` for
+/// a `limit` below 1, whatever the state of the socket. It answers
+/// `Left(Closed)` once the connection has closed and all that came before is
+/// read, or once the socket has ended, however it ended, before the read or
+/// while it waits. A read whose caller has ended or restarted before it is
+/// answered is dropped, having taken nothing. When the process waiting in the
+/// read restarts, the read is dropped before the new run begins. On a socket
+/// over TLS that `accept` or `acceptForever` answered, it waits for the
+/// handshake without a limit.
+///
+/// ### Examples
+///
+/// A line that ends in a carriage return and a line feed, and then the close:
+///
+/// ```ernest
+/// {
+///     let listener <- Tcp.listen("127.0.0.1", 0);
+///     let port <- Tcp.port(listener);
+///     let client <- Tcp.connect("127.0.0.1", port, 1000);
+///     let socket <- Tcp.acceptForever(listener);
+///     Tcp.closeListener(listener);
+///     let _ <- Tcp.write(client, String.toUtf8("hi\r\n"), 1000);
+///     Tcp.close(client);
+///     let line = Tcp.readLineForever(socket, 1024);
+///     let last = Tcp.readLineForever(socket, 1024);
+///     Tcp.close(socket);
+///     Right(#(line, last))
+/// }
+/// // => Right(#(Right(<<104, 105, 13, 10>>), Left(Io.Closed)))
+/// ```
+///
+/// since 0.15.0
+export fn readLineForever(socket : Address(SocketMsg), limit : Int) : Either(Io.Error, Bytes) =
+    if limit < 1 then
+        Left(Io.Invalid)
+    else
+        closed(takeUnlimited(socket, fn(reply) = ReadLineForever(=limit, =reply)))
 
 /// Writes `bytes` to the connection by the host's send, and answers
 /// `Right(Unit)` when the host's send answers, waiting at most `ms`

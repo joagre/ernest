@@ -17,6 +17,7 @@ What changed:
 
 ### The library
 
+- `Tcp.readLine(socket, limit, ms)` and `Tcp.readLineForever(socket, limit)`, the bytes through the next line feed as they arrived, a line longer than `limit` in parts of `limit` bytes and the last bytes before a close as a line, where a program joined `Tcp.read`'s pieces and found each line feed itself: Appendix E.18.
 - `Json.errorText(error)`, a `Json.Error` in words, ``unexpected `<` at line 1, column 1``, which stand after a program's own as `Io.errorText`'s do: Appendix G.6.
 - `Os.run` keeping no process of its own while it waits, the program owned by its caller as `start`'s is and killed at the caller's restart or death as before, where `Process.live` listed a process of `Os.run`'s beside the program's; a program whose start crosses the caller's restart belongs to the new run, as `start`'s does, and runs on until the caller next restarts or the program ends: Appendix E.23, E.21.
 

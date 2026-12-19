@@ -163,7 +163,7 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
 
    `remove` takes the key `get` takes, and on a set its element; a sequence's removal by index is `removeAt`, which takes the index `get` takes, and a removal by value is the program's, over `filter` or a loop.
 
-   A predicate over a type of two constructors comes with the other constructor's, `isSome` with `isNone`; an operation on a stream of text comes with its line form and its bytes form, `print` with `println` and `write`, `readLine` with `read`. A socket and a started program are read in pieces of bytes and have no line form. A division that faults on a zero divisor comes with its `Option` form in its type's module, `Int.div` beside `/`.
+   A predicate over a type of two constructors comes with the other constructor's, `isSome` with `isNone`; an operation on a stream of text comes with its line form and its bytes form, `print` with `println` and `write`, `readLine` with `read`. A started program is read in pieces of bytes and has no line form. A division that faults on a zero divisor comes with its `Option` form in its type's module, `Int.div` beside `/`.
 
    A conversion to text has its inverse where the text form is unambiguous and the type has no other way in; a `Char` has `String.toList` and needs none.
 
@@ -227,7 +227,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
 
    `Timeout` is `Io.Error`'s, and a function that answers it answers `Either(Io.Error, a)` or a library's error that wraps it (shape rule 11). A call, whose one failure is no answer, answers `None` (§6.6).
 
-   `Address.callForever`, `Tcp.acceptForever`, `Tcp.readForever`, `Os.readForever`, `Process.run`, `Process.runEach`, `Test.faults` and `Code.load` are the waits on another party without a limit: a function named `Forever` says so in its name, `Process.run` and `Process.runEach` wait as direct calls of their `f` would (E.21), `Test.faults` waits as `Process.run` does (E.24), and `Code.load` waits for the bindings it evaluates (E.28). A write, a connect and a request of a file have no such form. Without a limit too, `Tcp.listen` and `Tcp.listenTls` look up a name they are given for a host, and `Tcp.listenTls`, `Code.load` and `Code.hashes` read their files.
+   `Address.callForever`, `Tcp.acceptForever`, `Tcp.readForever`, `Tcp.readLineForever`, `Os.readForever`, `Process.run`, `Process.runEach`, `Test.faults` and `Code.load` are the waits on another party without a limit: a function named `Forever` says so in its name, `Process.run` and `Process.runEach` wait as direct calls of their `f` would (E.21), `Test.faults` waits as `Process.run` does (E.24), and `Code.load` waits for the bindings it evaluates (E.28). A write, a connect and a request of a file have no such form. Without a limit too, `Tcp.listen` and `Tcp.listenTls` look up a name they are given for a host, and `Tcp.listenTls`, `Code.load` and `Code.hashes` read their files.
 
    One that delivers later takes a function from the message to the caller's mailbox type and delivers to the caller, as `monitor` does (§6.9). A time is as §7.4 says: one below zero is 0, and a wait given 0 has run out as it begins, answering `Left(Timeout)` before any other answer, the host given nothing, or a call `None` (§6.6), but where its section orders its answers otherwise.
 9. An exported function takes no `Bool` that chooses between two behaviors. It takes a type whose constructors name them: `render(doc, Plain)`, not `render(doc, false)`. A `Bool` that is the value operated on, as in `Bool.toString`, is not such a choice.
@@ -740,7 +740,11 @@ Fs.sync : (Path, Int) -> Either(Io.Error, Unit) // a regular file's bytes or a d
 
 ### Appendix E.18. `tcp.ern` (namespace `Tcp`)
 
-Over TCP's system reference (§8.2). The primitives are `listen`, `listenTls`, `connect` and `connectTls`, which reach TCP's process, and `accept`, `acceptForever`, `read`, `readForever`, `write`, `port`, `remote`, `local`, `close` and `closeListener`, which reach the process of the listener or the socket they are given, each through a call private to the module, and two beneath `ipAddress` and the reading of a host (E.0 rule 1). A call of `connect`, `connectTls`, `accept`, `read` or `write` has no time of its own: its request carries the time its callee answers within, and `Process.status` reads its wait as limited (E.21); one of `acceptForever`, `readForever`, `port`, `remote`, `local`, `close` or `closeListener` takes no time, and its wait is not limited. `close` and `closeListener` answer `Unit` once their callee has ended, and at once where it has ended already, and on a socket as `close` says (below). `give` is Ernest over the prelude's sends.
+Over TCP's system reference (§8.2). The primitives are `listen`, `listenTls`, `connect` and `connectTls`, which reach TCP's process, and `accept`, `acceptForever`, `read`, `readForever`, `readLine`, `readLineForever`, `write`, `port`, `remote`, `local`, `close` and `closeListener`, which reach the process of the listener or the socket they are given, each through a call private to the module, and two beneath `ipAddress` and the reading of a host (E.0 rule 1).
+
+A call of `connect`, `connectTls`, `accept`, `read`, `readLine` or `write` has no time of its own: its request carries the time its callee answers within, and `Process.status` reads its wait as limited (E.21); one of `acceptForever`, `readForever`, `readLineForever`, `port`, `remote`, `local`, `close` or `closeListener` takes no time, and its wait is not limited. `close` and `closeListener` answer `Unit` once their callee has ended, and at once where it has ended already, and on a socket as `close` says (below). `give` is Ernest over the prelude's sends.
+
+A *read* is a call of `read`, `readForever`, `readLine` or `readLineForever`, and a *line read* is a call of `readLine` or `readLineForever`. A socket takes its reads in turn, in the order they came: a read waits while an earlier read waits.
 
 A socket is a process: its address can be sent like any other, and its process killed and monitored. A socket and a listener are bound to their node (§3.11). Sockets and listeners are foreign processes (§8.4) but not system processes, so `Process.live`, `Process.status` and `Process.subscribeFaults` include them.
 
@@ -753,11 +757,11 @@ A key is found not the certificate's by a signature made with it that the key of
 
 A socket `accept` answers on such a listener is accepted before its handshake, which runs in the socket's own process:
 
-- the first `read` or `write` waits for it within its own milliseconds, a `Left(Timeout)` leaving the handshake under way;
+- the first read or `write` waits for it within its own milliseconds, a `Left(Timeout)` leaving the handshake under way;
 - a handshake that fails closes the connection, the read or write waiting answering `Left(Other(text))`, the host's reason, and later ones `Left(Closed)`;
 - a handshake the far end closes before it is done answers `Left(Closed)`.
 
-A `readForever` waits for the handshake without a limit.
+A `readForever` or a `readLineForever` waits for the handshake without a limit.
 
 `connectTls` answers once its handshake is done, within its milliseconds, or the `Left` the handshake failed with, `Other(text)`; a handshake the far end closes before it is done answers `Left(Closed)`; a file of certificates it cannot read or refuses answers as `listenTls`'s files do, read before the dial.
 
@@ -779,7 +783,7 @@ The site of a listener is `Tcp.listen` or `Tcp.listenTls`, and of a socket `Tcp.
 
 A listener or a socket may open after the process that asked for it has restarted. No process then holds its address, and it lives until a restart of its owner ends it (§6.9) or it ends another way.
 
-After its connection closes, from either end or by a failure, `remote` and `local` answer `Left(Closed)`, and so does each `Tcp.read` once what had arrived is read, as below.
+After its connection closes, from either end or by a failure, `remote` and `local` answer `Left(Closed)`, and so does each read once what had arrived is read, as below.
 
 A listener lives until `Tcp.closeListener`, until it is killed, until a fault ends it (§6.5), until its owner dies, until a restart of its owner closes it as §6.9 says, or until the program ends. Closing it answers an `accept` waiting on it with `Left(Closed)`. A listener takes a port where connections that an earlier listener accepted are still closing, the host's `SO_REUSEADDR`. A name is looked up, its IPv4 address before its IPv6 one. A listener takes connections of its address's family alone, `"::"` IPv6's and never an IPv4 connection as `::ffff:a.b.c.d`, so a listener on `"0.0.0.0"` and one on `"::"` stand on one port together, and a program that serves both families opens both; a listen on an IPv4-mapped address, `::ffff:a.b.c.d`, answers `Left(Invalid)`.
 
@@ -803,13 +807,17 @@ Over TLS the host holds the record that ends the connection as it holds the sock
 
 On a socket or a listener that has ended, however it ended, or that ends while a call waits on it or in its mailbox, a function that answers an `Either` answers `Left(Closed)`; `close`, `give` and `closeListener` do nothing.
 
-`Tcp.read` is the host's receive: it answers one piece as the host hands it over, and no more where more has arrived. A piece's ends are the host's: a write may arrive in several pieces, and several writes in one. Over TCP a piece is at most 9216 bytes, the host's buffer for the socket. Over TLS a piece is what the TLS records hold that the next 9216 bytes of the connection complete, and the read waits on where they complete none. A TLS record holds at most 16384 bytes, so a piece is fewer than 25600 bytes.
+`Tcp.read` is the host's receive: it answers one piece as the host hands it over, and no more where more has arrived. Where, at a `Tcp.read`'s turn, the socket's process holds bytes no read has taken, what a read that timed out left or what followed a line read's line, the read answers them all without a wait. A piece's ends are the host's: a write may arrive in several pieces, and several writes in one. Over TCP a piece is at most 9216 bytes, the host's buffer for the socket. Over TLS a piece is what the TLS records hold that the next 9216 bytes of the connection complete, and the read waits on where they complete none. A TLS record holds at most 16384 bytes, so a piece is fewer than 25600 bytes.
 
-The host takes one piece from the kernel for each read, and nothing without one. Over TLS it takes what the handshake needs, and then one piece ahead of the reads, which the host's process of the connection holds. Once the run's first `listenTls` or `connectTls` has started the host's TLS, the host takes one piece ahead too on a connection of its `ssl` that foreign code opens (§8.4).
+`readLine(socket, limit, ms)` answers the bytes through the next line feed, byte 10, as they arrived, a carriage return before it among them. A line read answers at most `limit` bytes, the line feed counted: where `limit` bytes come before a line feed, it answers those, and the rest of the line is the next read's. A limit below 1 answers `Left(Invalid)`, whatever the state of the socket. Where the connection has closed after bytes with no line feed, a line read answers those bytes.
+
+A line read takes pieces from the host until its line has ended or reached its limit, and each byte is searched for a line feed at most once. The bytes after its line wait in the socket's process for the next read.
+
+The host takes pieces from the kernel only for a read: one for a `read` or a `readForever`, and for a line read as many as its line needs. Over TLS it takes what the handshake needs, and then one piece ahead of the reads, which the host's process of the connection holds. Once the run's first `listenTls` or `connectTls` has started the host's TLS, the host takes one piece ahead too on a connection of its `ssl` that foreign code opens (§8.4).
 
 What the far end has written beyond what the host has taken waits in the kernel's buffer for receiving, and once that is full in the far end's buffer for sending. On Linux the buffer for receiving starts at the second number of `net.ipv4.tcp_rmem`, 131072 bytes by default, and the kernel grows it to match the rate at which the program reads, to the third at most, 6291456 by default. A program that reads slower than the far end writes can keep it at the second. A far end's buffer for sending on Linux grows to the third number of its `net.ipv4.tcp_wmem` at most, 4194304 by default. Once both are full, a far end written in Ernest holds its writes, and holds them back, as below.
 
-What had arrived before the far end closed is read before a read answers `Left(Closed)`, unless a write is answered `Left(Closed)` first. Such a write closes the host's socket, and what had arrived and the socket had not taken is lost, over TLS the piece the host takes ahead among it. The piece a read that timed out left is still read (below). A connection the far end closes has closed once the host learns of it: when it has taken what arrived before the close, or as a write fails. Until then a write answers `Right(Unit)`, though a far end that reads no more takes none of its bytes.
+What had arrived before the far end closed is read before a read answers `Left(Closed)`, unless a write is answered `Left(Closed)` first. Such a write closes the host's socket, and what had arrived and the socket had not taken is lost, over TLS the piece the host takes ahead among it. What the socket's process holds is still read: what a read that timed out left (below), and what followed a line read's line. A connection the far end closes has closed once the host learns of it: when it has taken what arrived before the close, or as a write fails. Until then a write answers `Right(Unit)`, though a far end that reads no more takes none of its bytes.
 
 A reset by the far end is read as its close is, what had arrived before it read first, and a read cannot tell the two apart: it answers `Left(Closed)` for both. A program that must know that it has every byte frames what is sent.
 
@@ -821,7 +829,7 @@ A `Left(Timeout)` does not undo the write, but that of a write given 0, which th
 
 A write after the connection has closed, from either end or by a failure, answers `Left(Closed)`, and one the host refuses for another reason answers `Left(Other(text))`, the host's reason. A write of no bytes answers as any write does and sends nothing, over TLS no record.
 
-`acceptForever(listener)` and `readForever(socket)` are `accept` and `read` without a time: each waits without a limit, and answers as `accept` and `read` do, but for `Left(Timeout)`.
+`acceptForever(listener)`, `readForever(socket)` and `readLineForever(socket, limit)` are `accept`, `read` and `readLine` without a time: each waits without a limit, and answers as its twin does, but for `Left(Timeout)`.
 
 A read, a write, an accept or a connect given 0 answers `Left(Timeout)` before any other answer, whatever the state of its socket or its listener, the host given nothing (E.0 shape rule 8). A port outside 0 to 65535, and a host or a path that holds U+0000, which names none, answer `Left(Invalid)`. A request the table of processes leaves no room to serve, but a run's first over TLS (above), answers as §12.5 says.
 
@@ -829,7 +837,7 @@ A read, a write, an accept or a connect given 0 answers `Left(Timeout)` before a
 
 So does any other text that `ipAddress` does not read and that holds `:` or `%`, which no name holds, `::1%1` among them, or whose last label is digits alone, `0` to `9`, which no host name's is (RFC 1123, section 2.1): `192.0.2.08`, `999.1.1.1` and `1.2.3.4.5`. A text's labels are what its `.` separate, and its last label is the last of them that is not empty. An IPv6 address in `fe80::/10`, a link-local one, answers `Left(Invalid)` too.
 
-A read, an accept, or a connect that times out has taken nothing: the host still takes the next piece to arrive, which waits in the socket's process for the next read, a connection that arrives later waits in the listener's backlog for the next accept, and a connect's connection that completes later is closed. A read or an accept whose caller has ended or restarted (§6.9) before it is answered is dropped the same way, and a restart drops the one its process waits in before the new run begins. A piece answered before the socket learns of its caller's end or restart is dropped with the answer (§6.2), and is no later read's.
+A read, an accept, or a connect that times out has taken nothing. The host still takes the next piece to arrive, which waits in the socket's process for the next read, as do the pieces a line read took from the host. A connection that arrives later waits in the listener's backlog for the next accept, and a connect's connection that completes later is closed. A read or an accept whose caller has ended or restarted (§6.9) before it is answered is dropped the same way, and a restart drops the one its process waits in before the new run begins. A piece or a line answered before the socket learns of its caller's end or restart is dropped with the answer (§6.2), and is no later read's.
 
 A connection the host hands an accept as it is dropped is closed, or its socket is opened for the accept's caller (above). A connection the host hands an accept while the listener ends by a kill, a fault or its owner's death is closed. A connect whose caller restarts runs on. There are no options.
 
@@ -847,6 +855,8 @@ Tcp.listenTls : (String, Int, Path, Path) -> Either(Io.Error, Address(ListenerMs
 Tcp.connectTls : (String, Int, Verification, Int) -> Either(Io.Error, Address(SocketMsg)) // host, port, the check of the far end's certificate; answers once the handshake is done
 Tcp.read : (Address(SocketMsg), Int) -> Either(Io.Error, Bytes) // one piece of what has arrived, at least one byte
 Tcp.readForever : (Address(SocketMsg)) -> Either(Io.Error, Bytes) // read without a limit
+Tcp.readLine : (Address(SocketMsg), Int, Int) -> Either(Io.Error, Bytes) // socket, the longest line, ms: the bytes through the next line feed
+Tcp.readLineForever : (Address(SocketMsg), Int) -> Either(Io.Error, Bytes) // readLine without a time
 Tcp.write : (Address(SocketMsg), Bytes, Int) -> Either(Io.Error, Unit)
 Tcp.close : (Address(SocketMsg)) -> Unit
 Tcp.give : (Address(SocketMsg), Process) -> Unit // makes the process the socket's owner

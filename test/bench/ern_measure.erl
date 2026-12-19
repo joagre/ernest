@@ -1300,12 +1300,15 @@ tcp_scenarios(Bytes) ->
     TcpWrite = Tcp(write),
     TcpRead = Tcp(read),
     TcpReadForever = Tcp(readForever),
+    TcpReadLine = Tcp(readLine),
+    TcpReadLineForever = Tcp(readLineForever),
     TcpGive = Tcp(give),
     FromAddress = ern_named:function('ern@process', fromAddress),
     TcpRemote = Tcp(remote),
     TcpLocal = Tcp(local),
     Options = host_listening(),
     Size = byte_size(Bytes),
+    Line = <<(binary:part(Bytes, 0, Size - 1))/binary, "\n">>,
     [{<<"Tcp.listen">>,
       {fun() -> {'Right', Other} = TcpListen(?LOOPBACK, 0), TcpCloseListener(Other) end,
        fun() -> {ok, Other} = gen_tcp:listen(0, Options), gen_tcp:close(Other) end}},
@@ -1356,6 +1359,28 @@ tcp_scenarios(Bytes) ->
                     end
             end),
        made(fun host_paired/0, fun({Client, Server}) -> host_sent(Client, Server, Bytes) end)}},
+     %% a line written and read, beside the host's line mode, which reads it
+     %% as its line (report Appendix E.18)
+     {<<"Tcp.readLine">>,
+      {made(fun tcp_paired/0,
+            fun({Client, Server}) ->
+                    fun() ->
+                            TcpWrite(Client, Line, 1000),
+                            {'Right', _} = TcpReadLine(Server, Size, 1000)
+                    end
+            end),
+       made(fun host_line_paired/0,
+            fun({Client, Server}) -> host_line_sent(Client, Server, Line) end)}},
+     {<<"Tcp.readLineForever">>,
+      {made(fun tcp_paired/0,
+            fun({Client, Server}) ->
+                    fun() ->
+                            TcpWrite(Client, Line, 1000),
+                            {'Right', _} = TcpReadLineForever(Server, Size)
+                    end
+            end),
+       made(fun host_line_paired/0,
+            fun({Client, Server}) -> host_line_sent(Client, Server, Line) end)}},
      {<<"Tcp.give">>,
       {made(fun tcp_connected/0,
             fun({_, Client}) -> fun() -> TcpGive(Client, FromAddress(ern_rt:self())) end end),
@@ -1384,6 +1409,14 @@ host_sent(Client, Server, Bytes) ->
     fun() ->
             ok = gen_tcp:send(Client, Bytes),
             {ok, _} = gen_tcp:recv(Server, byte_size(Bytes))
+    end.
+
+%% The host's send of Line from the client, which the server in the host's
+%% line mode receives as its line.
+host_line_sent(Client, Server, Line) ->
+    fun() ->
+            ok = gen_tcp:send(Client, Line),
+            {ok, Line} = gen_tcp:recv(Server, 0)
     end.
 
 %% Report Appendix E.18: a listener on the loopback and its port, a client
@@ -1422,6 +1455,13 @@ host_connected() ->
 host_paired() ->
     {Listener, Client} = host_connected(),
     {ok, Server} = gen_tcp:accept(Listener),
+    {Client, Server}.
+
+%% The host's pair with its server in the host's line mode, which answers
+%% each recv a line.
+host_line_paired() ->
+    {Client, Server} = host_paired(),
+    ok = inet:setopts(Server, [{packet, line}]),
     {Client, Server}.
 
 terminal_scenarios() ->

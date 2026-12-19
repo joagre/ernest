@@ -1,16 +1,21 @@
 %% Report §8.2, Appendix E.18: the process behind Tcp's reference, and the
 %% processes behind a listener and a socket. A socket is a process: it owns
-%% the host's socket and lives until Close, answering each read
-%% `Left(Closed)` once its connection has closed, and its address can be
-%% monitored, killed, and adapted like any other. Each request that waits
-%% carries its milliseconds, and the process that owns the stream decides
-%% whether time ran out, so that a request that timed out has taken
-%% nothing; an accept or a read without a time carries none, and waits
-%% with no deadline and no timer. Such a request, a connect, an accept, a
-%% read or a write, is a source (report §8.6), counted from its arrival
-%% until answered or dropped, with a time or without. A listen waits on the
-%% host alone, and its caller's call to this process, which the reaper
-%% reads, covers it.
+%% the host's socket and lives until Close, answering each read from the
+%% bytes it holds and then `Left(Closed)` once its connection has closed,
+%% and its address can be monitored, killed, and adapted like any other.
+%%
+%% Each request that waits carries its milliseconds, and the process that
+%% owns the stream decides whether time ran out, so that a request that
+%% timed out has taken nothing; an accept or a read without a time carries
+%% none, and waits with no deadline and no timer. Such a request, a
+%% connect, an accept, a read or a write, is a source (report §8.6),
+%% counted from its arrival until answered or dropped, with a time or
+%% without. A listen waits on the host alone, and its caller's call to this
+%% process, which the reaper reads, covers it.
+%%
+%% A socket splits lines itself, from the bytes it holds, since the host's
+%% line mode cuts a long line at its own size and drops the last bytes
+%% before a close (the log's *A Socket Reads Lines*).
 %%
 %% A listener and a socket over TLS are the same processes over the host's
 %% ssl, whose functions mirror gen_tcp's and inet's: the host's socket is
@@ -59,19 +64,21 @@
 -record(accept, {worker, caller}).
 
 %% A socket's process: its transport, the host's socket, the writer that
-%% writes to it, its owner and the owner's monitor, the reads with no bytes
-%% yet, oldest first, the writes the writer holds, oldest first, the bytes
-%% no read has taken, and whether the connection is open or closed, or,
-%% for a socket over TLS that accept answered, handshaking until its
-%% handshake ends. The host's socket is asked for bytes only while a read
-%% waits, so a program that stops reading holds the far end back.
+%% writes to it, its owner and the owner's monitor, the reads waiting,
+%% oldest first, the writes the writer holds, oldest first, the bytes no
+%% read has taken, how many of their first bytes are known to hold no line
+%% feed, and whether the connection is open or closed, or, for a socket
+%% over TLS that accept answered, handshaking until its handshake ends. The
+%% host's socket is asked for bytes only while the oldest read waits, so a
+%% program that stops reading holds the far end back.
 -record(connection, {transport, socket, writer, owner, monitor_ref, waiting = [],
-                     writes = [], buffer = <<>>, state = open}).
+                     writes = [], buffer = <<>>, searched = 0, state = open}).
 
-%% A read waiting: its reply, the reference of its caller's monitor, which
-%% names the read to its timer too, its deadline and its timer, each `none`
-%% for a read without a time.
--record(read, {reply, monitor_ref, deadline, timer}).
+%% A read waiting: its kind, `piece` for a read or a readForever and
+%% `{line, Limit}` for a line read, its reply, the reference of its
+%% caller's monitor, which names the read to its timer too, its deadline
+%% and its timer, each `none` for a read without a time.
+-record(read, {kind, reply, monitor_ref, deadline, timer}).
 
 %% A write the writer holds, oldest first in the connection: its reply, its
 %% deadline, and its timer, `expired` once it has answered `Left(Timeout)`.
@@ -1071,16 +1078,26 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
                         monitor_ref = MonitorRef, state = State} = Connection) ->
     receive
         %% E.0 shape rule 8: a read given no time has run out as it begins,
-        %% whatever has arrived, and takes nothing
+        %% whatever has arrived, and takes nothing, a line read whatever its
+        %% limit
         {'Read', Ms, Reply} when Ms =< 0 ->
             ern_rt:answer(Reply, {'Left', 'Timeout'}),
             socket_loop(Connection);
+        {'ReadLine', _, Ms, Reply} when Ms =< 0 ->
+            ern_rt:answer(Reply, {'Left', 'Timeout'}),
+            socket_loop(Connection);
         {'Read', Ms, Reply} ->
-            socket_loop(read(ern_rt:deadline(Ms), Reply, Connection));
-        %% report Appendix E.18: a read without a time, which waits with no
-        %% deadline
+            socket_loop(read(piece, ern_rt:deadline(Ms), Reply, Connection));
+        %% report Appendix E.18: a line read of at most Limit bytes, which
+        %% tcp.ern sends with a Limit of 1 or more
+        {'ReadLine', Limit, Ms, Reply} ->
+            socket_loop(read({line, Limit}, ern_rt:deadline(Ms), Reply, Connection));
+        %% report Appendix E.18: a read and a line read without a time,
+        %% which wait with no deadline
         {'ReadForever', Reply} ->
-            socket_loop(read(none, Reply, Connection));
+            socket_loop(read(piece, none, Reply, Connection));
+        {'ReadLineForever', Limit, Reply} ->
+            socket_loop(read({line, Limit}, none, Reply, Connection));
         %% E.0 shape rule 8: a write given no time has run out as it
         %% begins, and gives the host nothing
         {'Write', _, Ms, Reply} when Ms =< 0 ->
@@ -1122,11 +1139,12 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
             die_with(Connection, {ern, killed});
         %% report Appendix E.18, §6.9: a read whose caller has ended or
         %% restarted before it was answered, by the caller's `DOWN` or by
-        %% the message its restart sends (ern_rt:until_answered/4)
+        %% the message its restart sends (ern_rt:until_answered/4); the read
+        %% after it may be answered then
         {'DOWN', ReadRef, process, _, _} ->
-            socket_loop(dropped(ReadRef, Connection));
+            socket_loop(served(dropped(ReadRef, Connection)));
         {'$ern_left', Reply} ->
-            socket_loop(left_read(Reply, Connection));
+            socket_loop(served(left_read(Reply, Connection)));
         %% report Appendix E.18: `close` answers once the socket's bytes
         %% and, over TLS, the record that ends the connection are with the
         %% kernel, or the bytes are dropped: as the socket ends where it
@@ -1135,7 +1153,7 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
         %% handshake has not ended, nothing was sent and no record can be,
         %% and it answers as the socket ends.
         {'Close', Closing} ->
-            #connection{writes = Writes} = closed('Closed', Connection),
+            #connection{writes = Writes} = ended_reads('Closed', State, Connection),
             ern_rt:stop(Writer),
             %% report Appendix E.18: each write it holds answers `Left(Closed)`,
             %% and one the writer answered first keeps its answer
@@ -1572,58 +1590,110 @@ written(#connection{writes = [#write{timer = Timer} | Rest]} = Connection) ->
     Timer =:= expired orelse ern_rt:let_go(Timer),
     Connection#connection{writes = Rest}.
 
-%% Report Appendix E.18: a read is answered the bytes no read has taken, or
-%% `Left(Closed)` once the connection has closed, or else waits until its
-%% deadline, or without one, counted as a source, its caller watched, the
-%% host's socket asked for bytes when it is the first to wait on an open
-%% connection; one that waits for a handshake waits within its own
-%% milliseconds, or without a limit, and a `Left(Timeout)` leaves the
-%% handshake under way.
-read(Deadline, Reply, #connection{waiting = Waiting, buffer = Buffer,
-                                  state = State} = Connection) ->
-    case {Buffer, State} of
-        {<<>>, closed} ->
+%% Report Appendix E.18: a read of Kind is answered from the bytes no read
+%% has taken where they answer it (answerable/4), or `Left(Closed)` once
+%% the connection has closed and they are read, or else waits until its
+%% deadline, or without one, the host's socket asked for bytes where it is
+%% the oldest to wait on an open connection. A read behind one that waits
+%% waits too, so that the reads are answered in the order they came. One
+%% that waits for a handshake waits within its own milliseconds, or
+%% without a limit, and a `Left(Timeout)` leaves the handshake under way.
+read(Kind, Deadline, Reply, #connection{waiting = [], buffer = Buffer, searched = Searched,
+                                        state = State} = Connection) ->
+    case answerable(Kind, Buffer, Searched, State) of
+        {none, _} when State =:= closed ->
             ern_rt:answer(Reply, {'Left', 'Closed'}),
             Connection;
-        {<<>>, _} ->
-            ern_rt:source_begin(),
-            MonitorRef = erlang:monitor(process, ern_rt:reply_process(Reply)),
-            Read = #read{reply = Reply, monitor_ref = MonitorRef, deadline = Deadline,
-                         timer = arm({read, MonitorRef}, Deadline)},
-            Waiting =/= [] orelse asked(Connection),
-            Connection#connection{waiting = Waiting ++ [Read]};
-        _ ->
-            ern_rt:answer(Reply, {'Right', Buffer}),
-            Connection#connection{buffer = <<>>}
+        {none, Known} ->
+            asked(waiting(Kind, Deadline, Reply, Connection#connection{searched = Known}));
+        {Count, Known} ->
+            {Taken, Took} = took(Count, Known, Connection),
+            ern_rt:answer(Reply, {'Right', Taken}),
+            Took
+    end;
+read(Kind, Deadline, Reply, Connection) ->
+    waiting(Kind, Deadline, Reply, Connection).
+
+%% The connection with a read of Kind waiting last, counted as a source,
+%% its caller watched.
+waiting(Kind, Deadline, Reply, #connection{waiting = Waiting} = Connection) ->
+    ern_rt:source_begin(),
+    MonitorRef = erlang:monitor(process, ern_rt:reply_process(Reply)),
+    Read = #read{kind = Kind, reply = Reply, monitor_ref = MonitorRef, deadline = Deadline,
+                 timer = arm({read, MonitorRef}, Deadline)},
+    Connection#connection{waiting = Waiting ++ [Read]}.
+
+%% Report Appendix E.18: how many of the first bytes of Buffer a read of
+%% Kind is answered, or `none` where it waits for more, and how many of
+%% Buffer's first bytes are known to hold no line feed once it has looked,
+%% Searched of them known before, so that no byte is searched twice. A
+%% piece read takes every byte. A line read takes the bytes through the
+%% first line feed among its first Limit, Limit bytes where none is among
+%% them, and once the connection has closed, the bytes it holds where they
+%% are fewer and hold none.
+answerable(piece, <<>>, Searched, _) ->
+    {none, Searched};
+answerable(piece, Buffer, Searched, _) ->
+    {byte_size(Buffer), Searched};
+answerable({line, Limit}, Buffer, Searched, State) ->
+    Size = byte_size(Buffer),
+    Scope = min(Size, Limit),
+    case Searched < Scope andalso
+             binary:match(Buffer, <<$\n>>, [{scope, {Searched, Scope - Searched}}]) of
+        {Index, _} -> {Index + 1, Index};
+        _ when Size >= Limit -> {Limit, max(Searched, Limit)};
+        _ when State =:= closed, Size > 0 -> {Size, Size};
+        _ -> {none, Size}
+    end.
+
+%% The first Count bytes of the buffer, and the connection holding the rest,
+%% of whose first bytes Known less Count are known to hold no line feed. A
+%% read that takes every byte leaves the buffer empty, holding no reference
+%% to the bytes it answered.
+took(Count, _, #connection{buffer = Buffer} = Connection) when Count =:= byte_size(Buffer) ->
+    {own(Buffer), Connection#connection{buffer = <<>>, searched = 0}};
+took(Count, Known, #connection{buffer = Buffer} = Connection) ->
+    <<Taken:Count/binary, Rest/binary>> = Buffer,
+    {own(Taken), Connection#connection{buffer = Rest, searched = max(0, Known - Count)}}.
+
+%% Bytes answered, copied where they keep referenced more than twice their
+%% size, a line of the host's piece, so that a program that keeps a line
+%% keeps no more than twice its bytes, where a line of the host's line mode
+%% keeps its own.
+own(Bytes) ->
+    case binary:referenced_byte_size(Bytes) > 2 * byte_size(Bytes) of
+        true -> binary:copy(Bytes);
+        false -> Bytes
     end.
 
 %% Report Appendix E.18: the handshake is done, and a read that waits for
 %% bytes asks the host's socket for them; a connection that closed while it
 %% ran stays closed.
-handshaken(#connection{state = handshaking, waiting = Waiting} = Connection) ->
-    Open = Connection#connection{state = open},
-    Waiting =/= [] andalso asked(Open),
-    Open;
+handshaken(#connection{state = handshaking} = Connection) ->
+    asked(Connection#connection{state = open});
 handshaken(Connection) ->
     Connection.
 
-%% The host's socket asked for bytes once, on an open connection.
-asked(#connection{transport = Transport, socket = Socket, state = open} = Connection) ->
+%% The host's socket asked for bytes once, where a read waits on an open
+%% connection.
+asked(#connection{transport = Transport, socket = Socket, waiting = [_ | _],
+                  state = open} = Connection) ->
     _ = (inet_module(Transport)):setopts(Socket, [{active, once}]),
     Connection;
 asked(Connection) ->
     Connection.
 
-%% A read's time has passed: answered `Left(Timeout)`, or armed again where
-%% the deadline is past the host's longest timer; one answered as it came
-%% is gone.
+%% A read's time has passed: answered `Left(Timeout)`, having taken
+%% nothing, the read after it served (served/1), or armed again where the
+%% deadline is past the host's longest timer; one answered as it came is
+%% gone.
 read_timed_out(MonitorRef, #connection{waiting = Waiting} = Connection) ->
     case lists:keytake(MonitorRef, #read.monitor_ref, Waiting) of
         {value, #read{deadline = Deadline} = Read, Rest} ->
             case ern_rt:remaining(Deadline) of
                 0 ->
                     answered_read(Read, {'Left', 'Timeout'}),
-                    Connection#connection{waiting = Rest};
+                    served(Connection#connection{waiting = Rest});
                 _ ->
                     Again = Read#read{timer = arm({read, MonitorRef}, Deadline)},
                     Later = lists:keystore(MonitorRef, #read.monitor_ref, Waiting, Again),
@@ -1633,9 +1703,19 @@ read_timed_out(MonitorRef, #connection{waiting = Waiting} = Connection) ->
             Connection
     end.
 
-%% Bytes that came: the oldest read waiting answered them, the host's
-%% socket asked again while another waits; where none waits, its read timed
-%% out as they came, and they wait for the next.
+%% Bytes that came join the bytes no read has taken, the reads waiting are
+%% served from them (served/1), and the host's socket is asked again while
+%% one still waits; where none waits, its read timed out as they came, and
+%% they wait for the next. Bytes that come to none held are held as the host
+%% gave them, since a join to nothing copies them, so a read answers the
+%% host's piece itself.
+arrived(Bytes, #connection{buffer = <<>>} = Connection) ->
+    asked(served(Connection#connection{buffer = Bytes}));
+arrived(Bytes, #connection{buffer = Buffer} = Connection) ->
+    asked(served(Connection#connection{buffer = <<Buffer/binary, Bytes/binary>>})).
+
+%% Report Appendix E.18: the reads waiting answered from the bytes no read
+%% has taken, oldest first, while the oldest can be answered (answerable/4).
 %%
 %% Report Appendix E.18: the bytes go to a read whose caller lives as it is
 %% answered. A caller's `DOWN` comes after its end, ordered with nothing
@@ -1644,20 +1724,24 @@ read_timed_out(MonitorRef, #connection{waiting = Waiting} = Connection) ->
 %% whose caller has ended is dropped as its `DOWN` would drop it, and the
 %% bytes go to the next. Bytes that come before a restart's message are
 %% answered to the read its caller left, and are dropped with the answer.
-arrived(Bytes, #connection{waiting = Waiting, buffer = Buffer} = Connection) ->
-    case Waiting of
-        [#read{reply = Reply, monitor_ref = MonitorRef} = Read | Rest] ->
+served(#connection{waiting = [#read{kind = Kind, reply = Reply, monitor_ref = MonitorRef} = Read
+                              | Rest],
+                   buffer = Buffer, searched = Searched, state = State} = Connection) ->
+    case answerable(Kind, Buffer, Searched, State) of
+        {none, Known} ->
+            Connection#connection{searched = Known};
+        {Count, Known} ->
             case erlang:is_process_alive(ern_rt:reply_process(Reply)) of
                 true ->
-                    answered_read(Read, {'Right', Bytes}),
-                    Rest =/= [] andalso asked(Connection),
-                    Connection#connection{waiting = Rest};
+                    {Taken, Took} = took(Count, Known, Connection#connection{waiting = Rest}),
+                    answered_read(Read, {'Right', Taken}),
+                    served(Took);
                 false ->
-                    arrived(Bytes, dropped(MonitorRef, Connection))
-            end;
-        [] ->
-            Connection#connection{buffer = <<Buffer/binary, Bytes/binary>>}
-    end.
+                    served(dropped(MonitorRef, Connection#connection{searched = Known}))
+            end
+    end;
+served(Connection) ->
+    Connection.
 
 %% A read answered: its timer let go, its caller no longer watched, and its
 %% count as a source ended once it has its answer.
@@ -1668,8 +1752,9 @@ answered_read(#read{reply = Reply, monitor_ref = MonitorRef, timer = Timer}, Ans
 
 %% Report Appendix E.18, §6.9: a read whose caller has ended or restarted
 %% before it was answered is dropped as one that times out is: it has taken
-%% nothing, and bytes that arrive later wait for the next read. Its caller
-%% is no longer watched, a `DOWN` on its way among it.
+%% nothing, and the bytes the socket holds and those that arrive later wait
+%% for the next read. Its caller is no longer watched, a `DOWN` on its way
+%% among it.
 dropped(MonitorRef, #connection{waiting = Waiting} = Connection) ->
     {value, #read{timer = Timer}, Rest} = lists:keytake(MonitorRef, #read.monitor_ref, Waiting),
     ern_rt:let_go(Timer),
@@ -1694,13 +1779,21 @@ arm(_, none) ->
 arm(Kind, Deadline) ->
     erlang:send_after(ern_rt:remaining(Deadline), erlang:self(), {deadline, Kind}).
 
-%% Report Appendix E.18: once the connection has closed, each read waiting
-%% answers `Left(Closed)`, or a failed handshake's `Left`, and each read
-%% after `Left(Closed)`, the socket living on until Close. Report Appendix
-%% E.28: the socket is then spent.
-closed(Error, #connection{owner = Owner, waiting = Waiting, state = State} = Connection) ->
+%% Report Appendix E.18: once the connection has closed, from either end or
+%% by a failure, the reads waiting are served from the bytes the socket
+%% holds, a line read answered those with no line feed as its line
+%% (served/1); each read left answers `Left(Closed)`, or a failed
+%% handshake's `Left`, and each read after is answered from the bytes and
+%% then `Left(Closed)`, the socket living on until Close.
+closed(Error, #connection{state = State} = Connection) ->
+    ended_reads(Error, State, served(Connection#connection{state = closed})).
+
+%% Each read waiting answered `Left(Error)`, and the connection closed.
+%% Report Appendix E.28: the socket is spent once its connection has
+%% closed, where it was Before not closed yet.
+ended_reads(Error, Before, #connection{owner = Owner, waiting = Waiting} = Connection) ->
     lists:foreach(fun(Read) -> answered_read(Read, {'Left', Error}) end, Waiting),
-    State =:= closed orelse ern_rt:spent(Owner),
+    Before =:= closed orelse ern_rt:spent(Owner),
     Connection#connection{waiting = [], state = closed}.
 
 endpoint(closed, _) ->

@@ -589,7 +589,7 @@ The *prelude* holds the names every module may use without a module's name befor
 - **Subject first, callbacks last**, so the pipe works: `xs |> List.foldLeft(0, fn(acc, x) = acc + x)`.
 - **A conversion is named by the other type.** Where one type is built from the other, or the other encodes it, the module of the first type holds both directions: `String.fromList` and `String.toList`, `Bytes.toHex` and `Bytes.fromHex`. Any other conversion is a `toX` in the module of its argument: `String.toInt`, `Int.toString`.
 - **A partial operation returns `Option`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Option`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program turns an `Io.Error` into text with `Io.errorText`, which gives `"not found"` for `Io.NotFound`. A program may instead write its own text for the cases it cares about, by a `match` over the constructors of `Io.Error`, and leave the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression.
-- **A function that waits takes a timeout in milliseconds, last**, and may answer `Left(Io.Timeout)`: `Fs.read(path, 5000)`. `Io.Timeout` is an `Io.Error` whichever module answers it, `Peer.find` (§8.2) too. A wait on a file, a socket, a peer or a program the runtime started takes a timeout, since each can hang unseen. A wait with no end in view has a form that takes no timeout and says so in its name: `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` (§8.8, §8.9).
+- **A function that waits takes a timeout in milliseconds, last**, and may answer `Left(Io.Timeout)`: `Fs.read(path, 5000)`. `Io.Timeout` is an `Io.Error` whichever module answers it, `Peer.find` (§8.2) too. A wait on a file, a socket, a peer or a program the runtime started takes a timeout, since each can hang unseen. A wait with no end in view has a form that takes no timeout and says so in its name: `Tcp.acceptForever`, `Tcp.readForever`, `Tcp.readLineForever` and `Os.readForever` (§8.8, §8.9).
 
   The functions that wait on the program's own streams take no timeout: `Io.readLine`, `Io.read`, `Io.print`, `Io.println`, `Io.write` and their standard-error forms, and the functions of `Terminal` that wait on those streams. A read that fails faults the process that asked, and a stream that cannot be written ends the program (report §7.4, §12.1).
 - **A `String` is text, not a list.** Its length and positions count what a reader sees as letters, which `String.graphemes` gives one by one; `String.toList` gives its `Char`s.
@@ -1576,7 +1576,7 @@ fn waitForTick(state : World) : Unit receiving GameMsg =
 
 A time is the milliseconds since the epoch, which `Clock.now()` answers, and elapsed time is measured by `Clock.monotonic()`, a reading that never goes back (report Appendix E.15). A program that wants a fresh seed takes the time, `Random.seed(Clock.now())`.
 
-**What does not deliver.** `Io.readLine`, `Os.read` (§8.9) and `Tcp.read` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come gives the reading to a process of its own, which reads and sends what it read to an address it was given:
+**What does not deliver.** `Io.readLine`, `Os.read` (§8.9), `Tcp.read` and `Tcp.readLine` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come gives the reading to a process of its own, which reads and sends what it read to an address it was given:
 
 ```ernest
 type ChatMsg = Line(Option(String)) | Said(String)
@@ -3281,7 +3281,9 @@ A socket is read by pulling. `Tcp.read(socket, ms)` answers what has arrived, at
 
 One process may read a socket while another writes to it, and a read that waits answers `Left(Io.Closed)` when the socket is closed. The host takes a write whole, whatever its size. A write given while the host holds nothing returns at once. A write given behind earlier bytes returns at once where it and the earlier bytes come to fewer than 8192 bytes. Otherwise it returns, within its milliseconds, once the host holds 4096 or fewer. When the kernel's buffer for sending is full, that wait depends on the far end reading (report Appendix E.18). A write answers `Left(Io.Closed)` once the far end has gone.
 
-Bytes arrive in pieces that may end inside a line or inside a character, so lines are split off the bytes before they become text. The bytes up to the last line feed, `Bytes.lastIndexOf(bytes, <<10>>)`, are whole lines, and those after it wait for the next piece. Only the piece just read is searched, since the bytes that wait hold no line feed, so a long line is not read again at each piece. A stream of text whose pieces may cut a character is read with `String.fromUtf8Piece`. `String.fromUtf8Piece` answers the text of a piece, and the bytes of the character the piece ends inside, which go before the next piece (report Appendix E.5).
+A protocol of lines is read with `Tcp.readLine(socket, limit, ms)`, or `Tcp.readLineForever(socket, limit)` for a reader with no time to give. Each answers the bytes through the next line feed, the line feed and any carriage return before it kept. A line longer than `limit` bytes comes in parts of `limit` bytes, its line feed in the last, so the far end cannot make the reader hold more than the limit. The bytes the far end sent after its last line feed, before it closed, come as a line with no line feed. The bytes after a line wait in the socket for the next read, of either kind (report Appendix E.18).
+
+A line is bytes, and `String.fromUtf8` makes it text. A part that the limit cut may end inside a character, and so may a piece that `Tcp.read` answers. `String.fromUtf8Piece` reads text that comes in such parts: it answers a part's text, and the bytes of the character the part ends inside, which go before the next part (report Appendix E.5).
 
 A server that sends each line back, and says it is still there every ten seconds:
 
@@ -3310,38 +3312,33 @@ fn session(socket : Address(Tcp.SocketMsg)) : Unit receiving Session = {
     let me = self();
     let _ = spawn(fn() = reader(socket, adapted(me, Arrived)));
     let _ = Clock.alarm(10000, Ticked);
-    talk(socket, <<>>)
+    talk(socket)
 }
 
-// What the socket gives, and None once the connection has gone, sent to an
-// address that knows nothing of the session's mailbox.
+// Each line the socket gives, and None once the connection has gone, sent to
+// an address that knows nothing of the session's mailbox.
 fn reader(socket : Address(Tcp.SocketMsg), recipient : Address(Option(Bytes))) : Unit =
-    match Tcp.readForever(socket) {
-        Right(bytes) -> {
-            send(recipient, Some(bytes));
+    match Tcp.readLineForever(socket, 65536) {
+        Right(line) -> {
+            send(recipient, Some(line));
             reader(socket, recipient)
         }
       | Left(_) ->
             send(recipient, None)
     }
 
-fn talk(socket : Address(Tcp.SocketMsg), rest : Bytes) : Unit receiving Session =
+fn talk(socket : Address(Tcp.SocketMsg)) : Unit receiving Session =
     receive {
-        Arrived(Some(bytes)) ->
-            match Bytes.lastIndexOf(bytes, <<10>>) {
-                Some(index) ->
-                    match Tcp.write(socket, rest <> Bytes.slice(bytes, 0, index + 1), 5000) {
-                        Right(_) -> talk(socket, Bytes.drop(bytes, index + 1))
-                      | Left(_) -> Tcp.close(socket)
-                    }
-              | None ->
-                    talk(socket, rest <> bytes)
+        Arrived(Some(line)) ->
+            match Tcp.write(socket, line, 5000) {
+                Right(_) -> talk(socket)
+              | Left(_) -> Tcp.close(socket)
             }
       | Ticked(_) ->
             match Tcp.write(socket, String.toUtf8("still here\n"), 5000) {
                 Right(_) -> {
                     let _ = Clock.alarm(10000, Ticked);
-                    talk(socket, rest)
+                    talk(socket)
                 }
               | Left(_) ->
                     Tcp.close(socket)
