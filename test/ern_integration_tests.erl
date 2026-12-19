@@ -2822,7 +2822,7 @@ format_input() ->
     ?assertEqual({0, <<"fn f(x) =\n    x + 1\n">>}, sh(Loose ++ "-'")),
     ?assertEqual({1, <<"-\n">>}, sh(Loose ++ "--check -'")),
     Broken = "sh -c 'printf \"fn h( = 1\\n\" | ../bin/ern format -",
-    ?assertMatch({1, <<"-:1:7: expected a pattern instead of `=`\n", _/binary>>},
+    ?assertMatch({1, <<"-:1:7: [unexpected-token] expected a pattern instead of `=`\n", _/binary>>},
                  sh(Broken ++ " >/dev/null'")),
     ?assertEqual({1, <<"fn h( = 1\n">>}, sh(Broken ++ " 2>/dev/null'")),
     {_, Alone} = sh("../bin/ern format - ../examples/hello.ern"),
@@ -2860,7 +2860,8 @@ diagnostic_as_cataloged() ->
     ern_helpers:tmp("ern_cataloged_", fun diagnostic_as_cataloged/1).
 
 diagnostic_as_cataloged(Dir) ->
-    {Code, Console} = catalog_example(<<"### A character outside the language (">>),
+    {Code, Console} = catalog_example(<<"### `illegal-character`: A character outside the"
+                                        " language (">>),
     File = filename:join(Dir, "example.ern"),
     ok = file:write_file(File, Code),
     {1, Output} = sh("../bin/ern build --source-root " ++ Dir ++ " " ++ File),

@@ -90,7 +90,7 @@
 ;; the diagnostic `ern build' prints, read the way `M-x compile' reads it
 (let* ((entry (assq 'ernest compilation-error-regexp-alist-alist))
        (re (nth 1 entry))
-       (line "/home/a person/src/ernest/src/stdlib/list.ern:2:13: unknown name y"))
+       (line "/home/a person/src/ernest/src/stdlib/list.ern:2:13: [unknown-name] unknown name y"))
   (ernest-test-want "the error regexp is registered" (and entry t) t)
   (ernest-test-want "compilation-error-regexp-alist names it"
                     (and (memq 'ernest compilation-error-regexp-alist) t) t)

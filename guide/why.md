@@ -88,7 +88,7 @@ Counter.CounterMsg changed: the binding old is of its previous version, Counter$
 > let new = spawn(fn() = Counter.count(0))
 new : Address(Counter.CounterMsg)
 > send(old, Counter.Reset)
-input 5:1:11: the argument does not fit send: expected Counter$1.CounterMsg, found Counter.CounterMsg
+input 5:1:11: [type-mismatch] the argument does not fit send: expected Counter$1.CounterMsg, found Counter.CounterMsg
 1 | send(old, Counter.Reset)
   | ---- send : (Address(a), a) -> Unit
   |           ^^^^^^^^^^^^^
@@ -156,7 +156,7 @@ fn count(total : Int) : Unit receiving CounterMsg =
 
 ```console
 $ ern build other.ern
-other.ern:6:5: count needs mailbox CounterMsg, and the mailbox here is OtherMsg
+other.ern:6:5: [wrong-mailbox] count needs mailbox CounterMsg, and the mailbox here is OtherMsg
 4 |
 5 | export fn main() : Unit receiving OtherMsg =
   |                                   -------- main is declared `receiving OtherMsg` here
@@ -370,7 +370,7 @@ export fn main() : Unit =
 
 ```console
 $ ern build color.ern
-color.ern:7:24: sorted needs Color.compare, and Color has no compare
+color.ern:7:24: [missing-member] sorted needs Color.compare, and Color has no compare
 6 | export fn main() : Unit =
 7 |     Io.println(Io.show(sorted([Green, Red])))
   |                        ^^^^^^
@@ -385,11 +385,11 @@ At the prompt a requirement of a `hash` is refused, and so is a `negate` for `St
 $ ern shell
 Ernest 0.15.0, session 1. :help for help.
 > fn hashed(x : a) : Int needs a.hash = 0
-input 1:1:30: `hash` is not what a requirement names: `+`, `-`, `*`, `/`, `%`, `<>`, `compare`, `negate` or `show`
+input 1:1:30: [invalid-member] `hash` is not what a requirement names: `+`, `-`, `*`, `/`, `%`, `<>`, `compare`, `negate` or `show`
 1 | fn hashed(x : a) : Int needs a.hash = 0
   |                              ^^^^^^
 > fn String.negate(s : String) : String = s
-input 2:1:4: String is not a type declared in this module
+input 2:1:4: [member-of-undeclared-type] String is not a type declared in this module
 1 | fn String.negate(s : String) : String = s
   |    ^^^^^^^^^^^^^
 ```

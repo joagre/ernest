@@ -2,13 +2,16 @@
 -ifndef(ERN_DIAGNOSTIC_HRL).
 -define(ERN_DIAGNOSTIC_HRL, true).
 
--record(diagnostic, {span, message, labels = [], help, incomplete = false,
+-record(diagnostic, {span, code, message, labels = [], help, incomplete = false,
                      expected = undefined, within = undefined, unknown_namespace = undefined,
                      unknown_name = undefined, nearest_help = undefined,
                      uncompared = undefined, lowercase_module = undefined,
                      found_nowhere = undefined, unequal = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
-%% message: string(), the first line.
+%% code: atom(), the error code, one of Appendix I's, the quoted atom
+%%   spelled as the appendix spells it, `'no-equality'`, which the first
+%%   line writes in brackets after the place (ern_error_code:all/0).
+%% message: string(), the first line's text after the error code.
 %% labels: [{ern_diagnostic:span(), string()}], the secondary spans the message
 %%   depends on, each with its label.
 %% help: string() | undefined, the one line naming the fix.

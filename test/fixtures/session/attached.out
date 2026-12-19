@@ -2,7 +2,7 @@ Ernest 0.15.0-dev, session 1. :help for help.
 > 3 : Int
 > written at the prompt
 > no command :detach; :help lists them
-> input 4:1:1: unknown name Counter.start
+> input 4:1:1: [unknown-name] unknown name Counter.start
 1 | Counter.start()
   | ^^^^^^^^^^^^^
   | = help: :load Counter puts it in scope
@@ -19,7 +19,7 @@ Ernest 0.15.0-dev, session 1. :help for help.
 it : Option(Int)
 > Counter.start:11 receiving
 bare node receiving
-> > input 15:1:1: unknown name c
+> > input 15:1:1: [unknown-name] unknown name c
 1 | c
   | ^
 > Counter.start:11 receiving

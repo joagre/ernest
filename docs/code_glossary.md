@@ -8,6 +8,7 @@ An entry gives the name, what it names and where the code holds it. The mechanis
 
 - **Span**: the source a node or a diagnostic's label covers (§11.5); a token's start is its `Position`. Not `Pos` for a span.
 - **Diagnostic**: an error the toolchain reports, `#diagnostic{}` (§11.5); its text is its `Message`. Not `#diag{}`, `D`, `Error`, `Msg`.
+- **ErrorCode**: a diagnostic's error code (§11.5, Appendix I), `#diagnostic{}`'s `code`, held as the quoted atom the appendix spells, `'no-equality'`, so that a search for a code finds its places; `ern_error_code:all/0` lists them. Not `Code`, which elsewhere is a program's text or its loaded code.
 - **HelpText**: an argument, a callee or a hole as a help writes it in the fix for the text at hand (§11.5), `ern_ast:help_text/1`; a pattern's is written whole by the parser's `pattern_text/1`. Not `argument_text`.
 - **Env**: the names in scope as the checker reads them, the word every Hindley-Milner text uses. Not `En`, `E`. The shell's session is a `Session`, the host's variables an `Environment`.
 - **TypeState**: the checker's type variables and substitution, `#type_state{}`. Not `St`, `S`.

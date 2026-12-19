@@ -82,7 +82,8 @@
   (ernest-format-buffer)
   (ernest-test-want "a broken buffer, after laying out" (buffer-string) "fn h( = 1\n")
   (ernest-test-want "the diagnostic" (ernest-format-diagnostic)
-                    (concat (buffer-name) ":1:7: expected a pattern instead of `=`"))
+                    (concat (buffer-name)
+                            ":1:7: [unexpected-token] expected a pattern instead of `=`"))
   (ernest-test-want "the diagnostic's mode"
                     (buffer-local-value 'major-mode (get-buffer ernest--format-errors-buffer))
                     'compilation-mode))
@@ -118,7 +119,8 @@
                               (nth 2 case))
             (when (equal (nth 0 case) "broken.ern")
               (ernest-test-want "the diagnostic on save" (ernest-format-diagnostic)
-                                "broken.ern:1:7: expected a pattern instead of `=`"))
+                                (concat "broken.ern:1:7: [unexpected-token] expected a pattern"
+                                        " instead of `=`")))
             ;; a formatter that cannot run is shown where a diagnostic is,
             ;; since the save's own message would hide a message at once
             (when (equal (nth 0 case) "missing.ern")

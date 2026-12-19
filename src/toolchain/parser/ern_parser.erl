@@ -253,12 +253,12 @@ heading_level(Line) ->
     end.
 
 heading_too_high(Line, Column, Level, 2) ->
-    #diagnostic{span = {Line, Column, {Line, Column + 3}},
+    #diagnostic{span = {Line, Column, {Line, Column + 3}}, code = 'shallow-heading',
                 message = lists:flatten(io_lib:format("a heading of level ~B in the module's doc "
                                                       "block, which the page's title is", [Level])),
                 help = "write it `##` or deeper: the module's page has its title at level 1"};
 heading_too_high(Line, Column, Level, 3) ->
-    #diagnostic{span = {Line, Column, {Line, Column + 3}},
+    #diagnostic{span = {Line, Column, {Line, Column + 3}}, code = 'shallow-heading',
                 message = lists:flatten(io_lib:format("a heading of level ~B in a declaration's "
                                                       "doc block, which the page's sections are",
                                                       [Level])),
@@ -315,7 +315,7 @@ check_docs_attached([], _, _) ->
     ok.
 
 doc_documents_nothing(Position) ->
-    diagnostic(Position, "a doc block documents nothing here",
+    diagnostic(Position, 'detached-doc-block', "a doc block documents nothing here",
                "a doc block stands directly above a top-level declaration, a constructor or a"
                " named field; a comment is written `//`").
 
@@ -442,7 +442,7 @@ declaration(Tokens, Ended) ->
                         true -> Ended;
                         false -> none
                     end,
-            wanted(declaration, ern_lexer:position(Token),
+            wanted(declaration, ern_lexer:position(Token), 'unexpected-token',
                    "expected a declaration (" ++ Starts ++ ") instead of " ++ describe(Token),
                    declaration_help(Tokens2, After))
     end.
@@ -504,8 +504,9 @@ type_declaration([{ident, Position, type} | Rest], Doc, Export) ->
                 {Declared, Derived, AfterDerives};
             [{ident, DerivesPosition, derives} | _] ->
                 %% report §3.5, §11.5: there is nothing to derive over
-                fail(DerivesPosition, "`derives` follows a type's constructors, and "
-                                      ++ atom_to_list(Name) ++ " has none");
+                fail(DerivesPosition, 'derives-without-constructors',
+                     "`derives` follows a type's constructors, and "
+                     ++ atom_to_list(Name) ++ " has none");
             [{typename, _, _} = Token | _] ->
                 %% report §3.5, Appendix A: no declaration opens with a type
                 %% name, so one here is a constructor whose `=` was left out
@@ -528,8 +529,9 @@ alias_declaration(Position, Rest, Doc, Export) ->
     {Body, Rest3} = field_type(expect(Rest2, '=')),
     case Rest3 of
         [{ident, DerivesPosition, derives} | _] ->
-            fail(DerivesPosition, "`derives` follows a type's constructors, and the alias "
-                                  ++ atom_to_list(Name) ++ " has none");
+            fail(DerivesPosition, 'derives-without-constructors',
+                 "`derives` follows a type's constructors, and the alias "
+                 ++ atom_to_list(Name) ++ " has none");
         _ ->
             spanned({#alias_declaration{span = Position, doc = Doc, export = Export,
                                         name = Name, params = Params, param_spans = ParamSpans,
@@ -556,13 +558,14 @@ optional_derives([{ident, {Line, Column, _, PreviousEnd}, derives},
   when Word =:= compare; Word =:= equality ->
     case Rest of
         [{',', _} = Comma | _] ->
-            fail(ern_lexer:position(Comma), "`derives` names one of compare and equality",
+            fail(ern_lexer:position(Comma), 'derives-both',
+                 "`derives` names one of compare and equality",
                  "`derives compare` gives an abstract type its equality too");
         _ ->
             {{Word, ern_diagnostic:span({Line, Column, End, PreviousEnd})}, Rest}
     end;
 optional_derives([{ident, _, derives}, Token | _]) ->
-    fail(ern_lexer:position(Token),
+    fail(ern_lexer:position(Token), 'unknown-derivation',
          "`derives` names compare or equality, not " ++ describe(Token));
 optional_derives(Tokens) ->
     {undefined, Tokens}.
@@ -650,8 +653,9 @@ abstract_declaration([{ident, Position, abstract} | Rest], Doc, Export) ->
     {TypeDeclaration, Rest1} = case Rest of
                                    [{ident, _, type} | _] ->
                                        type_declaration(Rest, undefined, false);
-                                   [Token | _] -> fail(ern_lexer:position(Token),
-                                                       "expected `type` after `abstract`")
+                                   [Token | _] ->
+                                       fail(ern_lexer:position(Token), 'unexpected-token',
+                                            "expected `type` after `abstract`")
                                end,
     spanned({#abstract_declaration{span = Position, doc = Doc, export = Export,
                                    declaration = TypeDeclaration}, Rest1}).
@@ -687,26 +691,27 @@ member([{ident, Position, Variable}, {'.', _}, Token | Rest]) ->
                    %% report §11.5: the error covers the member as written,
                    %% `a.zero`
                    {Line, Column, _, _} = Position,
-                   Unnamed = "`" ++ atom_to_list(Word) ++ "` is not what a requirement names: "
-                       ++ members_text(requirement),
                    lists:member(Word, [compare, negate, show])
-                       orelse fail({Line, Column, End}, Unnamed),
+                       orelse fail({Line, Column, End}, 'invalid-member',
+                                   "`" ++ atom_to_list(Word) ++ "` is not what a requirement"
+                                   " names: " ++ members_text(requirement)),
                    Word;
                _ ->
                    %% report §2.6: the message names the six operators that
                    %% may be members, since `<` is an operator too
                    is_userop(Token)
-                       orelse fail(ern_lexer:position(Token),
+                       orelse fail(ern_lexer:position(Token), 'unexpected-token',
                                    Expected ++ " instead of " ++ describe(Token)),
                    ern_lexer:symbol(Token)
            end,
     spanned({#member{span = Position, member_of = Variable, name = Name}, Rest});
 member([{ident, _, Variable}, Token | _]) ->
-    fail(ern_lexer:position(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
          "expected `.` after " ++ atom_to_list(Variable) ++ " instead of " ++ describe(Token),
          "a requirement names a member of a type variable, as `needs a.compare`");
 member([Token | _]) ->
-    fail(ern_lexer:position(Token), instead("expected a type variable", Token),
+    {ErrorCode, Message} = instead("expected a type variable", Token),
+    fail(ern_lexer:position(Token), ErrorCode, Message,
          "a requirement names a member of a type variable, as `needs a.compare`").
 
 %% Report §4.5, Appendix A's DeclName: a member, declared with `fn`, is an
@@ -719,25 +724,29 @@ declaration_name([{typename, _, MemberOf}, {'.', _}, Token | Rest]) ->
     on_dot_line(Token, Expected),
     case Token of
         {ident, Position, Name} ->
-            NoMember = atom_to_list(Name) ++ " cannot be a member of " ++ atom_to_list(MemberOf)
-                       ++ ": a member is " ++ members_text(declaration),
-            Help = "a type's other operations are functions of its module: write `fn "
-                   ++ atom_to_list(Name) ++ "`",
-            lists:member(Name, [compare, negate]) orelse fail(Position, NoMember, Help),
+            lists:member(Name, [compare, negate])
+                orelse fail(Position, 'invalid-member',
+                            atom_to_list(Name) ++ " cannot be a member of "
+                            ++ atom_to_list(MemberOf) ++ ": a member is "
+                            ++ members_text(declaration),
+                            "a type's other operations are functions of its module: write `fn "
+                            ++ atom_to_list(Name) ++ "`"),
             {MemberOf, Name, Rest};
         _ ->
             %% report §2.6: the message names the six operators that may
             %% be members, since `<` is an operator too
             is_userop(Token)
-                orelse fail(ern_lexer:position(Token),
+                orelse fail(ern_lexer:position(Token), 'unexpected-token',
                             Expected ++ " instead of " ++ describe(Token)),
             {MemberOf, ern_lexer:symbol(Token), Rest}
     end;
 declaration_name([{typename, _, _} = Token | _]) ->
-    fail(ern_lexer:position(Token), "expected a name instead of " ++ describe(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
+         "expected a name instead of " ++ describe(Token),
          "a function's name begins with a lowercase letter");
 declaration_name([Token | _]) ->
-    fail(ern_lexer:position(Token), instead("expected a name", Token)).
+    {ErrorCode, Message} = instead("expected a name", Token),
+    fail(ern_lexer:position(Token), ErrorCode, Message).
 
 %% Report §4.5, §4.6, Appendix A's LetDecl: a `let` declares no member.
 let_name([{ident, _, Name} | Rest]) ->
@@ -745,19 +754,21 @@ let_name([{ident, _, Name} | Rest]) ->
 let_name([{typename, Position, MemberOf}, {'.', _}, {ident, _, Name} = Token | _])
   when Name =/= compare, Name =/= negate ->
     on_dot_line(Token, "expected a name after `.`"),
-    fail(Position, "a `let` declares no member of " ++ atom_to_list(MemberOf),
+    fail(Position, 'let-member', "a `let` declares no member of " ++ atom_to_list(MemberOf),
          "a type's values are named in its module, as its functions are:"
          " write `let " ++ atom_to_list(Name) ++ "`");
 let_name([{typename, Position, MemberOf}, {'.', _} | _] = Tokens) ->
     {_, Member, _} = declaration_name(Tokens),
-    fail(Position, "a `let` declares no member of " ++ atom_to_list(MemberOf),
+    fail(Position, 'let-member', "a `let` declares no member of " ++ atom_to_list(MemberOf),
          "a member is declared with `fn`: write `fn " ++ atom_to_list(MemberOf) ++ "."
          ++ atom_to_list(Member) ++ "(...)`");
 let_name([{typename, _, _} = Token | _]) ->
-    fail(ern_lexer:position(Token), "expected a name instead of " ++ describe(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
+         "expected a name instead of " ++ describe(Token),
          "a value's name begins with a lowercase letter");
 let_name([Token | _]) ->
-    fail(ern_lexer:position(Token), instead("expected a name", Token)).
+    {ErrorCode, Message} = instead("expected a name", Token),
+    fail(ern_lexer:position(Token), ErrorCode, Message).
 
 params(Tokens) ->
     Rest = expect(Tokens, '('),
@@ -807,8 +818,8 @@ unmarked(_, _) ->
 %% mark Appendix A derives too (ern_ast:mark_refusal/2).
 -spec refuse_mark(ern_diagnostic:span(), result | plain | process_only, atom()) -> no_return().
 refuse_mark(Span, Where, Name) ->
-    {Message, Help} = ern_ast:mark_refusal(Where, Name),
-    fail(Span, Message, Help).
+    {ErrorCode, Message, Help} = ern_ast:mark_refusal(Where, Name),
+    fail(Span, ErrorCode, Message, Help).
 
 mark_span({Line, Column, _}, {_, _, End, _}) ->
     {Line, Column, End}.
@@ -851,7 +862,8 @@ unmarked_before_body(Parsed, _) ->
 %% follows it, since other languages write a function's result type after
 %% `->` and a lambda's body too; the help writes both.
 optional_result_type([{'->', Position} | _], _Marks) ->
-    fail(Position, "a function's result type follows `:` and its body `=`, not `->`",
+    fail(Position, 'arrow-result-type',
+         "a function's result type follows `:` and its body `=`, not `->`",
          "write `fn(x) : Int = x + 1`");
 optional_result_type([{':', _} | Rest], Marks) ->
     {Type, Rest1} = unmarked_before_body(type(Rest, Marks), Marks),
@@ -861,7 +873,8 @@ optional_result_type([{':', _} | Rest], Marks) ->
             %% function's mailbox type after one is written around the type
             %% in parentheses, the one spelling (principle 2)
             not is_bare_effectful_function(Type) orelse
-                fail(Position, "a second `receiving` after a function type's own",
+                fail(Position, 'second-receiving',
+                     "a second `receiving` after a function type's own",
                      "write the function's mailbox type after the type in parentheses,"
                      " `: ((A) -> B receiving M) receiving N`"),
             {Effect, Rest3} = unmarked_before_body(type(Rest2, Marks), Marks),
@@ -889,7 +902,8 @@ let_declaration([{'let', Position} | Rest], Doc, Export) ->
                               _ -> {undefined, Rest1}
                           end,
     Rest3 = case {Rest2, Annotation} of
-                {[{'<-', ArrowPosition} | _], _} -> fail(ArrowPosition, "`<-` is a block form",
+                {[{'<-', ArrowPosition} | _], _} -> fail(ArrowPosition, 'bind-outside-block',
+                                                         "`<-` is a block form",
                                                          "a top-level `let` uses `=`");
                 {[{'=', _} | AfterEquals], _} -> AfterEquals;
                 {[Token | _], undefined} ->
@@ -929,6 +943,7 @@ foreign_declaration([{ident, Position, foreign}, {fn, _} | Rest], Doc, Export) -
     {ResultType, Effect, Rest5} = case optional_result_type(Rest4, result) of
                                       {undefined, _, _} ->
                                           fail(ern_lexer:position(hd(Rest4)),
+                                               'foreign-without-result',
                                                "a foreign function declares its result type");
                                       Annotated -> Annotated
                                   end,
@@ -944,11 +959,11 @@ foreign_declaration([{ident, Position, foreign}, {fn, _} | Rest], Doc, Export) -
                                              name_span = NameSpan},
                      Rest7});
         [Token | _] ->
-            fail(ern_lexer:position(Token),
+            fail(ern_lexer:position(Token), 'unexpected-token',
                  "expected the implementation name as a string instead of " ++ describe(Token))
     end;
 foreign_declaration([{ident, _, foreign}, Token | _], _Doc, _Export) ->
-    fail(ern_lexer:position(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
          "expected `type` or `fn` after `foreign` instead of " ++ describe(Token)).
 
 %% Report §4.7, Appendix A: ForeignVar = typevar [ "=" ].
@@ -1001,13 +1016,13 @@ type([{typename, Position, _} | _] = Tokens, Marks) ->
             %% report §11.5: over the whole name, with how an argument is
             %% written, which is true whether the name was meant as a type's
             %% argument, `List.a`, or is a value's, `Io.println`
-            fail(span_through(Position, Tokens, Rest),
+            fail(span_through(Position, Tokens, Rest), 'unexpected-token',
                  "expected a type name; a qualified type ends in an uppercase name",
                  "a type's arguments are written in parentheses, as `List(a)`, and a lowercase"
                  " name after `.` names a value");
         {{member, _, _}, Rest} ->
             %% report §4.5: a member's name, `Int.+`, names no type
-            fail(span_through(Position, Tokens, Rest),
+            fail(span_through(Position, Tokens, Rest), 'unexpected-token',
                  "expected a type name; a qualified type ends in an uppercase name")
     end;
 type([{ident, Position, Name}, {'+', MarkPosition} | _], _Marks) ->
@@ -1019,10 +1034,12 @@ type([{ident, Position, Name} | Rest], _Marks) ->
 type([{fn, Position} | _], _Marks) ->
     %% report §3.4, §11.5: a function type is written without `fn`, and the
     %% help names the form, a fixed example rather than the types written
-    wanted(typename, Position, "expected a type instead of the reserved word `fn`",
+    wanted(typename, Position, 'unexpected-token',
+           "expected a type instead of the reserved word `fn`",
            "a function type is written without `fn`, as `(Int) -> Int`");
 type([Token | _], _Marks) ->
-    wanted(typename, ern_lexer:position(Token), instead("expected a type", Token)).
+    {ErrorCode, Message} = instead("expected a type", Token),
+    wanted(typename, ern_lexer:position(Token), ErrorCode, Message).
 
 %% What reads one type of a list of types under Marks.
 listed(Marks) ->
@@ -1043,7 +1060,8 @@ parenthesized(Position, Params, [{'->', _} | Rest], Marks) ->
     case Rest1 of
         [{ident, ReceivingPosition, receiving} | Rest2] ->
             not is_bare_effectful_function(ResultType) orelse
-                fail(ReceivingPosition, "a second `receiving` after a function type's own",
+                fail(ReceivingPosition, 'second-receiving',
+                     "a second `receiving` after a function type's own",
                      "write the function's mailbox type after its result in parentheses,"
                      " `(A) -> ((B) -> C receiving M) receiving N`"),
             {Effect, Rest3} = type(Rest2, Marks),
@@ -1056,7 +1074,7 @@ parenthesized(_, [#t_var{span = Span, name = Name, equality = true}], _, foreign
     %% report §3, §4.7: the mark stands in a list of types of a foreign
     %% function's parameters, and the help names them
     Text = atom_to_list(Name),
-    fail(Span, "a type in parentheses takes no equality mark",
+    fail(Span, 'misplaced-equality-mark', "a type in parentheses takes no equality mark",
          "the mark stands in a list of types, as `List(" ++ Text ++ "=)` or `(" ++ Text
          ++ "=) -> Bool`");
 parenthesized(Position, [#t_var{name = Name, equality = true}], [Next | _], Marks) ->
@@ -1074,11 +1092,12 @@ parenthesized(Position, [Type], Rest, _Marks) ->
     spanned({setelement(2, Type, Position), Rest});
 parenthesized(Position, [], Rest, _Marks) ->
     %% report §11.2: at the input's end a further line may hold the `->`
-    Diagnostic = diagnostic(Position, "expected a type inside the parentheses, or `->` after them",
+    Diagnostic = diagnostic(Position, 'unexpected-token',
+                            "expected a type inside the parentheses, or `->` after them",
                             "the type with one value is Unit, and its value is written `Unit`"),
     throw({parse_error, Diagnostic#diagnostic{incomplete = is_at_end(Rest)}});
 parenthesized(_, _, [Token | _], _Marks) ->
-    fail(ern_lexer:position(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
          "expected `->` after a parameter list instead of " ++ describe(Token),
          "a tuple type is written with `#(`, as `#(Int, Int)`").
 
@@ -1103,9 +1122,13 @@ qualified([{'.', _}, Token | Rest], Namespace, Current) ->
                true -> closing_dot_help();
                false -> undefined
            end,
-    is_userop(Token)
-        orelse fail(ern_lexer:position(Token), instead("expected a name after `.`", Token), Help),
-    {{member, Namespace ++ [Current], ern_lexer:symbol(Token)}, Rest};
+    case is_userop(Token) of
+        true ->
+            {{member, Namespace ++ [Current], ern_lexer:symbol(Token)}, Rest};
+        false ->
+            {ErrorCode, Message} = instead("expected a name after `.`", Token),
+            fail(ern_lexer:position(Token), ErrorCode, Message, Help)
+    end;
 qualified(Rest, Namespace, Current) ->
     {{con, Namespace, Current}, Rest}.
 
@@ -1142,7 +1165,8 @@ members_text(Where) ->
 -spec member_written(ern_diagnostic:span(), string(), atom()) -> no_return().
 member_written(Span, Written, Operator) ->
     Text = atom_to_list(Operator),
-    fail(Span, Written ++ " names a member, which an expression reaches through `" ++ Text ++ "`",
+    fail(Span, 'named-member',
+         Written ++ " names a member, which an expression reaches through `" ++ Text ++ "`",
          "write `x " ++ Text ++ " y`, or where a function is wanted a lambda, `fn(x, y) = x "
          ++ Text ++ " y`").
 
@@ -1183,7 +1207,8 @@ refuse_juxtaposition(After, [Token | _] = Tokens) ->
 %% holds, with the help it has there.
 -spec refuse_operand({atom(), tuple()}, [tuple()]) -> no_return().
 refuse_operand(After, [Token | _] = Tokens) ->
-    fail(ern_lexer:position(Token), describe(Token) ++ " cannot follow an expression",
+    fail(ern_lexer:position(Token), 'unexpected-token',
+         describe(Token) ++ " cannot follow an expression",
          after_expression_help(After, Tokens)).
 
 %% Report §2.4: whether Token is `export`, `type`, `abstract` or
@@ -1204,7 +1229,7 @@ lambda(Tokens, Position, Place) ->
     case Rest2 of
         [{ident, NeedsPosition, needs} | _] ->
             %% report §4.9: a requirement is a `fn` declaration's
-            fail(NeedsPosition, "a lambda declares no requirement",
+            fail(NeedsPosition, 'lambda-requirement', "a lambda declares no requirement",
                  "declare a `fn` with the requirement and pass it");
         _ -> ok
     end,
@@ -1228,7 +1253,7 @@ if_expr(Tokens, Position, Place) ->
             %% report §11.5: at the `if`, which the next line need not show;
             %% report §11.2: where the input ended there, a further line may
             %% hold the `else`, and the shell takes it
-            Diagnostic = diagnostic(Position, "`if` needs an `else`",
+            Diagnostic = diagnostic(Position, 'missing-else', "`if` needs an `else`",
                                     "every `if` is an expression; give the"
                                     " other branch a value"),
             throw({parse_error, Diagnostic#diagnostic{incomplete = is_at_end([Next])}})
@@ -1266,12 +1291,12 @@ receive_clauses([{'after', Position} | Rest], Acc) ->
                          clause_body),
     case {Rest2, Acc} of
         {[{'|', _}, {'after', _} | _], _} ->
-            fail(Position, "the `after` clause of a `receive` comes last");
+            fail(Position, 'misplaced-after', "the `after` clause of a `receive` comes last");
         {[{'|', _} | _], _} ->
-            fail(Position, "the `after` clause of a `receive` comes last",
+            fail(Position, 'misplaced-after', "the `after` clause of a `receive` comes last",
                  "move it after the pattern clauses");
         {[{'}', _} | _], []} ->
-            fail(Position, "a `receive` takes a message",
+            fail(Position, 'after-only-receive', "a `receive` takes a message",
                  "to wait a time, write `Clock.sleep(" ++ ern_ast:help_text(Timeout) ++ ")`");
         _ ->
             {After, _} = spanned({#after_clause{span = Position, timeout = Timeout,
@@ -1318,13 +1343,13 @@ binexpr(Tokens, Min) ->
 binexpr_loop(_, [{'+', _}, {'+', {Line, Column, _, {Line, Column}} = Position} | _], _) ->
     %% report §11.5: no expression begins with `+`, so a `+` written against
     %% the operator `+` is `++`, which Ernest writes `<>`
-    wanted(expression, Position, "expected an expression instead of `+`",
+    wanted(expression, Position, 'unexpected-token', "expected an expression instead of `+`",
            "write `<>` to concatenate");
 binexpr_loop(_, [{'/', _}, {'=', {Line, Column, _, {Line, Column}} = Position} | Rest], _) ->
     %% report §11.5, §4.8: no expression begins with `=`, so one written
     %% against the operator `/` is Erlang's `/=`, which Ernest writes
     %% `!=`; where a `<` stands against it too, `=<` was meant first
-    wanted(expression, Position, "expected an expression instead of `=`",
+    wanted(expression, Position, 'unexpected-token', "expected an expression instead of `=`",
            case is_less_than_after(Rest) of
                true -> less_or_equal_help();
                false -> "inequality is written `!=`"
@@ -1427,10 +1452,11 @@ calls(Expr, [{'.', _}, Token | _] = Tokens) ->
     case {is_userop(Token), reserved_word(Token), is_after_closing_dot(Token)} of
         {true, _, _} -> member_after(Expr, Token);
         {false, _, true} ->
-            fail(ern_lexer:position(Token), instead("expected a field's name", Token),
-                 closing_dot_help());
+            {ErrorCode, Message} = instead("expected a field's name", Token),
+            fail(ern_lexer:position(Token), ErrorCode, Message, closing_dot_help());
         {false, {ok, _}, false} ->
-            fail(ern_lexer:position(Token), instead("expected a field's name", Token));
+            {ErrorCode, Message} = instead("expected a field's name", Token),
+            fail(ern_lexer:position(Token), ErrorCode, Message);
         {false, none, false} ->
             no_component_after(Token),
             {Expr, Tokens}
@@ -1444,10 +1470,12 @@ calls(Expr, Tokens) ->
 %% the help that a pattern takes the component, and a float, which the
 %% lexer makes of `p.1.0`, none.
 no_component_after({int, Position, _} = Token) ->
-    fail(Position, instead("expected a name after `.`", Token),
+    {ErrorCode, Message} = instead("expected a name after `.`", Token),
+    fail(Position, ErrorCode, Message,
          "a tuple's component is taken by a pattern, `let #(first, _) = p`");
 no_component_after({float, Position, _} = Token) ->
-    fail(Position, instead("expected a name after `.`", Token));
+    {ErrorCode, Message} = instead("expected a name after `.`", Token),
+    fail(Position, ErrorCode, Message);
 no_component_after(_) ->
     ok.
 
@@ -1470,9 +1498,13 @@ is_first_of_line(Token) ->
 on_dot_line({eof, _}, _Expected) ->
     ok;
 on_dot_line(Token, Expected) ->
-    is_first_of_line(Token)
-        andalso fail(ern_lexer:position(Token), instead(Expected, Token), closing_dot_help()),
-    ok.
+    case is_first_of_line(Token) of
+        true ->
+            {ErrorCode, Message} = instead(Expected, Token),
+            fail(ern_lexer:position(Token), ErrorCode, Message, closing_dot_help());
+        false ->
+            ok
+    end.
 
 closing_dot_help() ->
     "nothing ends with `.`, and statements are separated by `;`".
@@ -1560,7 +1592,7 @@ primary([{'receive', Position} | Rest]) ->
 primary([{'(', _}, {')', Position} | _]) ->
     %% report §3.1, §11.5: `()` is no value, and the help says how Unit's
     %% one value is written
-    wanted(expression, Position, "expected an expression instead of `)`",
+    wanted(expression, Position, 'unexpected-token', "expected an expression instead of `)`",
            "Unit's one value is written `Unit`");
 primary([{'(', {Line, Column, _, _}} | Rest]) ->
     %% report §11.5: a parenthesized expression spans its parentheses, so a
@@ -1570,9 +1602,10 @@ primary([{'(', {Line, Column, _, _}} | Rest]) ->
     {_, _, _, End} = ern_lexer:position(hd(Rest2)),
     {setelement(2, Expr, {Line, Column, End}), Rest2};
 primary([{'_', Position} | _]) ->
-    fail(Position, "`_` is a pattern, not an expression");
+    fail(Position, 'wildcard-expression', "`_` is a pattern, not an expression");
 primary([{Keyword, Position} | _]) when Keyword =:= 'if'; Keyword =:= fn ->
-    fail(Position, "`" ++ atom_to_list(Keyword) ++ "` is not an operand", "parenthesize it");
+    fail(Position, 'reserved-word-operand',
+         "`" ++ atom_to_list(Keyword) ++ "` is not an operand", "parenthesize it");
 primary([Token | _]) ->
     %% report §11.5, §2.2: a `%` where an expression stands begins
     %% another language's comment
@@ -1580,7 +1613,7 @@ primary([Token | _]) ->
                {'%', _} -> comment_help();
                _ -> undefined
            end,
-    wanted(expression, ern_lexer:position(Token),
+    wanted(expression, ern_lexer:position(Token), 'unexpected-token',
            "expected an expression instead of " ++ describe(Token), Help).
 
 %% Report §2.5: an interpolation's text, and each hole the name or the
@@ -1590,8 +1623,11 @@ primary([Token | _]) ->
 %% stands is refused at the word, as it is where a name is expected.
 interpolated({hole, _, Tokens}) ->
     case [Token || Token <- Tokens, reserved_word(Token) =/= none] of
-        [Reserved | _] -> fail(ern_lexer:position(Reserved), instead("expected a name", Reserved));
-        [] -> ok
+        [Reserved | _] ->
+            {ErrorCode, Message} = instead("expected a name", Reserved),
+            fail(ern_lexer:position(Reserved), ErrorCode, Message);
+        [] ->
+            ok
     end,
     {_, _, {Line, Column} = End, _} = ern_lexer:position(lists:last(Tokens)),
     {Expr, [{eof, _}]} = postfix(Tokens ++ [{eof, {Line, Column, End, End}}]),
@@ -1706,8 +1742,8 @@ constructor_expr(Position, Namespace, Name, [{'(', _} = Paren | Rest]) ->
             %% argument would stand, and positional or named is not
             %% decided yet: what may stand here is a value or a field's
             %% name, and only the constructor's type tells which
-            Diagnostic = diagnostic(EndPosition, instead("expected an expression", EndToken),
-                                    undefined),
+            {ErrorCode, Message} = instead("expected an expression", EndToken),
+            Diagnostic = diagnostic(EndPosition, ErrorCode, Message, undefined),
             Expected = #expected_field{kind = field_or_value, namespace = Namespace,
                                        constructor_name = Name},
             Enclosing = #enclosing{namespace = Namespace, name = Name, argument = none},
@@ -1783,7 +1819,7 @@ field_name(#expected_field{namespace = Namespace, constructor_name = Constructor
 %% The segments of a path after its first, each after a `.`, in an update;
 %% completion is told the segments typed so far (report §11.2).
 path_segments([{'.', DotPosition} | _], construction, _Expected, _SoFar) ->
-    fail(DotPosition, "a path stands in a record update only",
+    fail(DotPosition, 'misplaced-path', "a path stands in a record update only",
          "write the field's value as a construction, or update a value with `..`");
 path_segments([{'.', _} | Rest], update, #expected_field{namespace = Namespace,
                                                          constructor_name = Name} = Expected,
@@ -1810,7 +1846,7 @@ field_colon_help(Name) ->
 %% Report §5.6: a path written where a construction's one positional
 %% field stands, `C(a.b = e)`, is refused as a path, not as a `)` missing.
 no_path(#e_selection{span = Span}, [{'=', _} | _]) ->
-    fail(Span, "a path stands in a record update only",
+    fail(Span, 'misplaced-path', "a path stands in a record update only",
          "write the field's value as a construction, or update a value with `..`");
 no_path(_, _) ->
     ok.
@@ -1820,7 +1856,7 @@ no_path(_, _) ->
 %%
 
 block([{'}', Position} | _], _BlockPosition) ->
-    fail(Position, "a block needs at least one expression");
+    fail(Position, 'empty-block', "a block needs at least one expression");
 block(Tokens, Position) ->
     {Statements, Rest} = statements(Tokens, []),
     spanned({#e_block{span = Position, statements = Statements}, Rest}).
@@ -1830,16 +1866,19 @@ statements(Tokens, Acc) ->
     case Rest of
         [{';', SemicolonPosition}, {'}', _} | _] ->
             %% report §11.5: at the `;` the help says to remove
-            fail(SemicolonPosition, "a block ends with an expression", "remove the trailing `;`");
+            fail(SemicolonPosition, 'missing-block-value',
+                 "a block ends with an expression", "remove the trailing `;`");
         [{';', _} | Rest1] ->
             statements(Rest1, [Statement | Acc]);
         [{'}', BracePosition} | Rest1] ->
             case Statement of
                 #binding{} ->
-                    fail(BracePosition, "a block ends with an expression, not a `let`",
+                    fail(BracePosition, 'missing-block-value',
+                         "a block ends with an expression, not a `let`",
                          "add the expression the block is worth after it");
                 #fn_declaration{} ->
-                    fail(BracePosition, "a block ends with an expression, not a `fn`",
+                    fail(BracePosition, 'missing-block-value',
+                         "a block ends with an expression, not a `fn`",
                          "add the expression the block is worth after it");
                 _ ->
                     {lists:reverse([Statement | Acc]), Rest1}
@@ -1847,7 +1886,8 @@ statements(Tokens, Acc) ->
         [{'<-', _} = Arrow | _] ->
             %% report §11.5, §5.5, §2.6: a `<-` after a statement binds as
             %% `let n <- o` does, or compares with a negative number
-            fail(ern_lexer:position(Arrow), instead("expected `;` or `}`", Arrow),
+            {ErrorCode, Message} = instead("expected `;` or `}`", Arrow),
+            fail(ern_lexer:position(Arrow), ErrorCode, Message,
                  "`<-` binds after `let`, as `let n <- o`; write `a < -1` to compare with a"
                  " negative number");
         [Token | _] ->
@@ -1934,7 +1974,8 @@ pattern(Tokens) ->
             spanned({#p_as{span = ern_ast:span(Pattern), pattern = Pattern, name = Name,
                            name_span = ern_diagnostic:span(NamePosition)}, Rest1});
         [{as, _}, Token | _] ->
-            fail(ern_lexer:position(Token), instead("expected a name after `as`", Token));
+            {ErrorCode, Message} = instead("expected a name after `as`", Token),
+            fail(ern_lexer:position(Token), ErrorCode, Message);
         _ ->
             {Pattern, Rest}
     end.
@@ -1959,7 +2000,7 @@ no_or_inside(Alternatives, Site) ->
         none ->
             ok;
         #p_or{span = Span} ->
-            fail(Span, "an `or` stands between a clause's whole patterns",
+            fail(Span, 'nested-or', "an `or` stands between a clause's whole patterns",
                  or_help(Site, Alternatives))
     end.
 
@@ -2115,19 +2156,19 @@ atompat([{Kind, Position, Value} | Rest]) when Kind =:= int; Kind =:= float; Kin
 atompat([{'-', Position}, {Kind, _, Value} | Rest]) when Kind =:= int; Kind =:= float ->
     spanned({#p_literal{span = Position, kind = Kind, value = negated(Value)}, Rest});
 atompat([{'-', _}, Token | _]) ->
-    fail(ern_lexer:position(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
          "expected a number after `-` in a pattern instead of " ++ describe(Token));
 atompat([{interpolation, Position, _} | _]) ->
     %% report §5.10, §2.5: a pattern takes a literal, and an interpolation
     %% is none
-    fail(Position, "a string in a pattern holds no hole",
+    fail(Position, 'pattern-hole', "a string in a pattern holds no hole",
          "bind the value and compare it in a guard");
 atompat([{typename, Position, _} | _] = Tokens) ->
     case qualified(Tokens) of
         {{con, Namespace, Name}, Rest} -> constructor_pattern(Position, Namespace, Name, Rest);
         {_, Rest} ->
             %% a value's name or a member's, `Int.+`, which is a function
-            fail(span_through(Position, Tokens, Rest),
+            fail(span_through(Position, Tokens, Rest), 'unexpected-token',
                  "expected a constructor; a pattern cannot name a function or value")
     end;
 atompat([{Open, _} | _] = Tokens) when Open =:= '#('; Open =:= '['; Open =:= '<<' ->
@@ -2135,7 +2176,7 @@ atompat([{Open, _} | _] = Tokens) when Open =:= '#('; Open =:= '['; Open =:= '<<
 atompat([{'(', _}, {')', Position} | _]) ->
     %% report §3.1, §11.5: `()` is no pattern, and the help says how Unit's
     %% one value is written, as where an expression stands
-    wanted(pattern, Position, "expected a pattern instead of `)`",
+    wanted(pattern, Position, 'unexpected-token', "expected a pattern instead of `)`",
            "Unit's one value is written `Unit`");
 atompat([{'(', {Line, Column, _, _}} | Rest]) ->
     %% report §5.10, §11.5: a pattern in parentheses is that pattern, and
@@ -2147,7 +2188,8 @@ atompat([{'(', {Line, Column, _, _}} | Rest]) ->
     {_, _, _, End} = ern_lexer:position(hd(Rest2)),
     {setelement(2, Pattern, {Line, Column, End}), Rest2};
 atompat([Token | _]) ->
-    wanted(pattern, ern_lexer:position(Token), instead("expected a pattern", Token)).
+    {ErrorCode, Message} = instead("expected a pattern", Token),
+    wanted(pattern, ern_lexer:position(Token), ErrorCode, Message).
 
 constructor_pattern(Position, Namespace, Name, [{'(', _} | Rest]) ->
     case Rest of
@@ -2164,9 +2206,10 @@ constructor_pattern(Position, Namespace, Name, [{'(', _} | Rest]) ->
         [{eof, EndPosition} = EndToken | _] ->
             %% report §11.2: as in an expression, a field's name or a
             %% pattern may stand here, and the constructor's type tells
+            {ErrorCode, Message} = instead("expected a pattern", EndToken),
             wanted(#expected_field{kind = field_or_pattern, namespace = Namespace,
                                    constructor_name = Name},
-                   EndPosition, instead("expected a pattern", EndToken));
+                   EndPosition, ErrorCode, Message);
         _ ->
             {Pattern, Rest1} = positional_pattern(Rest),
             no_path_pattern(Pattern, Rest1),
@@ -2246,7 +2289,7 @@ named_fields(Tokens, Namespace, Name, Written) ->
 %% Report §5.6: a path written where a constructor pattern's one
 %% positional field stands, `C(a.b = p)`, is refused as a path.
 no_path_pattern(#p_var{}, [{'.', DotPosition} | _]) ->
-    fail(DotPosition, "a path stands in a record update only, not in a pattern",
+    fail(DotPosition, 'misplaced-path', "a path stands in a record update only, not in a pattern",
          "match the field with a constructor pattern of its own");
 no_path_pattern(_, _) ->
     ok.
@@ -2277,7 +2320,7 @@ field_pattern_of(Namespace, ConstructorName) ->
 
 %% Report §5.6: a path updates, and a pattern takes apart.
 no_path_in_field_pattern([{'.', DotPosition} | _]) ->
-    fail(DotPosition, "a path stands in a record update only, not in a pattern",
+    fail(DotPosition, 'misplaced-path', "a path stands in a record update only, not in a pattern",
          "match the field with a constructor pattern of its own");
 no_path_in_field_pattern(_) ->
     ok.
@@ -2316,20 +2359,22 @@ bit_spec([{ident, Position, unit}, {'(', _} | Rest]) ->
     {Expr, Rest1} = expr(Rest),
     {{unit, Position, Expr}, expect_after_expression(Rest1, ')', {other, Expr})};
 bit_spec([{ident, Position, unit} | _]) ->
-    fail(Position, "there is no `unit` specifier", unit_help(false, undefined));
+    fail(Position, 'unit-specifier', "there is no `unit` specifier", unit_help(false, undefined));
 bit_spec([{ident, Position, Name} | Rest]) ->
     case lists:member(Name, ?SPECS) of
         true -> {Name, Rest};
-        false -> fail(Position, "unknown bitstring specifier `" ++ atom_to_list(Name) ++ "`",
+        false -> fail(Position, 'unknown-specifier',
+                      "unknown bitstring specifier `" ++ atom_to_list(Name) ++ "`",
                       specifiers_help())
     end;
 bit_spec([{int, _, Size} = Token | _]) ->
     %% report §5.11: a size is written as a specifier of its own, where
     %% Erlang writes the number after the colon
-    fail(ern_lexer:position(Token), "expected a bitstring specifier instead of " ++ describe(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
+         "expected a bitstring specifier instead of " ++ describe(Token),
          "a size is written `size(" ++ integer_to_list(Size) ++ ")`");
 bit_spec([Token | _]) ->
-    fail(ern_lexer:position(Token),
+    fail(ern_lexer:position(Token), 'unexpected-token',
          "expected a bitstring specifier instead of " ++ describe(Token)).
 
 %% Report §5.11: the specifiers, as the help of one the language lacks
@@ -2345,7 +2390,7 @@ specifiers_help() ->
 no_unit(Specs) ->
     case lists:keyfind(unit, 1, Specs) of
         {unit, Position, Unit} ->
-            fail(Position, "there is no `unit` specifier",
+            fail(Position, 'unit-specifier', "there is no `unit` specifier",
                  unit_help(lists:keyfind(size, 1, Specs), Unit));
         false ->
             ok
@@ -2616,15 +2661,16 @@ expected_instead(Expected, Token) ->
 expected_instead(Expected, Token, Help) ->
     Message = "expected " ++ Expected ++ " instead of " ++ describe(Token),
     case ern_lexer:symbol(Token) of
-        '<-' -> fail(ern_lexer:position(Token), Message,
+        '<-' -> fail(ern_lexer:position(Token), 'unexpected-token', Message,
                      "`<-` is one token; write `a < -1` to compare with a negative number");
-        _ -> fail(ern_lexer:position(Token), Message, Help)
+        _ -> fail(ern_lexer:position(Token), 'unexpected-token', Message, Help)
     end.
 
 expect_ident_position([{ident, Position, Name} | Rest]) ->
     {Name, Position, Rest};
 expect_ident_position([Token | _]) ->
-    fail(ern_lexer:position(Token), instead("expected a name", Token)).
+    {ErrorCode, Message} = instead("expected a name", Token),
+    fail(ern_lexer:position(Token), ErrorCode, Message).
 
 expect_typename(Tokens) ->
     {Name, _, Rest} = expect_typename_position(Tokens),
@@ -2636,11 +2682,13 @@ expect_typename_position([{ident, IdentPosition, Name} = Token | _]) ->
                none -> "a type name begins with an uppercase letter";
                Typename -> "a type name begins with an uppercase letter: `" ++ Typename ++ "`"
            end,
-    Diagnostic = diagnostic(IdentPosition, "expected a type name instead of " ++ describe(Token),
+    Diagnostic = diagnostic(IdentPosition, 'unexpected-token',
+                            "expected a type name instead of " ++ describe(Token),
                             Help),
     throw({parse_error, Diagnostic#diagnostic{expected = typename}});
 expect_typename_position([Token | _]) ->
-    wanted(typename, ern_lexer:position(Token), instead("expected a type name", Token)).
+    {ErrorCode, Message} = instead("expected a type name", Token),
+    wanted(typename, ern_lexer:position(Token), ErrorCode, Message).
 
 %% The type name an identifier was meant as, its leading `_` gone and its
 %% first letter uppercase, or none where no letter begins what is left.
@@ -2672,13 +2720,13 @@ spanned({Node, [Next | _] = Rest}) ->
     {_, _, _, End} = ern_lexer:position(Next),
     {setelement(2, Node, {Line, Column, End}), Rest}.
 
-%% Report §2.4, §11.5: what was expected where a token stood instead; a
-%% reserved word where a name, a type or a pattern stands names nothing,
-%% and is said to be reserved.
+%% Report §2.4, §11.5: what was expected where a token stood instead, with
+%% its error code; a reserved word where a name, a type or a pattern stands
+%% names nothing, and is said to be reserved.
 instead(Expected, Token) ->
     case reserved_word(Token) of
-        {ok, Word} -> "`" ++ Word ++ "` is a reserved word, and names nothing";
-        none -> Expected ++ " instead of " ++ describe(Token)
+        {ok, Word} -> {'reserved-word', "`" ++ Word ++ "` is a reserved word, and names nothing"};
+        none -> {'unexpected-token', Expected ++ " instead of " ++ describe(Token)}
     end.
 
 %% Report §2.4: a word the lexer gives as a token of its own, `true` and
@@ -2720,26 +2768,29 @@ describe({Symbol, _} = Token) ->
 %% and a pattern alike, which a `)` after one says; any other token there
 %% is refused as what stands in the `)`'s place (§11.5).
 components(Position, {[_], [{')', _} | _]}) ->
-    fail(Position, "a tuple has two components or more",
+    fail(Position, 'one-component-tuple', "a tuple has two components or more",
          "write the component itself, or add another");
 components(_, Parsed) ->
     Parsed.
 
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), iodata()) -> no_return().
-fail(Position, Message) ->
-    fail(Position, Message, undefined).
+%% Report §11.5: each refusal with its error code, one of Appendix I's.
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), iodata()) -> no_return().
+fail(Position, ErrorCode, Message) ->
+    fail(Position, ErrorCode, Message, undefined).
 
 %% Report §11.2: what the parser wanted here, for the shell's
 %% completion, which asks what may stand at the cursor. Only the
 %% categories completion acts on are marked; every other failure leaves
 %% the field alone.
--spec wanted(term(), ern_diagnostic:position(), iodata()) -> no_return().
-wanted(What, Position, Message) ->
-    wanted(What, Position, Message, undefined).
+-spec wanted(term(), ern_diagnostic:position(), atom(), iodata()) -> no_return().
+wanted(What, Position, ErrorCode, Message) ->
+    wanted(What, Position, ErrorCode, Message, undefined).
 
--spec wanted(term(), ern_diagnostic:position(), iodata(), string() | undefined) -> no_return().
-wanted(What, Position, Message, Help) ->
-    throw({parse_error, (diagnostic(Position, Message, Help))#diagnostic{expected = What}}).
+-spec wanted(term(), ern_diagnostic:position(), atom(), iodata(), string() | undefined) ->
+          no_return().
+wanted(What, Position, ErrorCode, Message, Help) ->
+    throw({parse_error,
+           (diagnostic(Position, ErrorCode, Message, Help))#diagnostic{expected = What}}).
 
 %% What a failure inside this call wanted, where the caller knows it and
 %% the failing code does not: a field name belongs to its constructor.
@@ -2750,10 +2801,10 @@ tagging(What, Parse) ->
     end.
 
 %% Report §11.5: the message states the rule, the help line the fix.
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), iodata(), string() | undefined) ->
-          no_return().
-fail(Position, Message, Help) ->
-    throw({parse_error, diagnostic(Position, Message, Help)}).
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), iodata(),
+           string() | undefined) -> no_return().
+fail(Position, ErrorCode, Message, Help) ->
+    throw({parse_error, diagnostic(Position, ErrorCode, Message, Help)}).
 
 %% Report §3.1: a negated literal, and no negative zero, so `-0.0` is the
 %% zero.
@@ -2765,6 +2816,6 @@ negated(Number) -> -Number.
 is_at_end([{eof, _} | _]) -> true;
 is_at_end(_) -> false.
 
-diagnostic(Position, Message, Help) ->
-    #diagnostic{span = ern_diagnostic:span(Position), message = lists:flatten(Message),
-                help = Help}.
+diagnostic(Position, ErrorCode, Message, Help) ->
+    #diagnostic{span = ern_diagnostic:span(Position), code = ErrorCode,
+                message = lists:flatten(Message), help = Help}.

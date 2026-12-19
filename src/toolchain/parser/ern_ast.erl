@@ -222,22 +222,23 @@ types_text(Types, Shown) ->
 shown_namespace(#t_named{written = Written}, written) -> Written;
 shown_namespace(#t_named{namespace = Namespace}, resolved) -> Namespace.
 
-%% Report §4.7: the message and the help that refuse a mark of the variable
-%% Name where none is written, by where it stands: an `=` in a foreign
-%% function's result, `result`; an `=` in any annotation outside a foreign
-%% declaration, `plain`; and an `e+` anywhere, `process_only`. The parser
-%% refuses the marks Appendix A derives in no type, and the checker the
-%% rest.
--spec mark_refusal(result | plain | process_only, atom()) -> {string(), string()}.
+%% Report §4.7, §11.5: the error code, the message and the help that refuse
+%% a mark of the variable Name where none is written, by where it stands:
+%% an `=` in a foreign function's result, `result`; an `=` in any
+%% annotation outside a foreign declaration, `plain`; and an `e+` anywhere,
+%% `process_only`. The parser refuses the marks Appendix A derives in no
+%% type, and the checker the rest.
+-spec mark_refusal(result | plain | process_only, atom()) -> {atom(), string(), string()}.
 mark_refusal(result, Name) ->
     Text = atom_to_list(Name),
-    {"a foreign function's result type takes no equality mark",
+    {'misplaced-equality-mark', "a foreign function's result type takes no equality mark",
      "mark " ++ Text ++ " in the parameters, `" ++ Text ++ "=`"};
 mark_refusal(plain, Name) ->
-    {"the equality mark is written in a foreign function's parameters alone",
+    {'misplaced-equality-mark',
+     "the equality mark is written in a foreign function's parameters alone",
      inferred_mark_help(Name)};
 mark_refusal(process_only, Name) ->
-    {"the process-only mark is never written", inferred_mark_help(Name)}.
+    {'process-only-mark', "the process-only mark is never written", inferred_mark_help(Name)}.
 
 inferred_mark_help(Name) ->
     "write `" ++ atom_to_list(Name) ++ "`; the compiler infers the mark".

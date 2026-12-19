@@ -56,7 +56,7 @@ The compiler checks more than sends. `count` receives from the mailbox of the pr
 
 ```console
 $ ern build other.ern
-other.ern:6:5: count needs mailbox CounterMsg, and the mailbox here is OtherMsg
+other.ern:6:5: [wrong-mailbox] count needs mailbox CounterMsg, and the mailbox here is OtherMsg
 4 |
 5 | export fn main() : Unit receiving OtherMsg =
   |                                   -------- main is declared `receiving OtherMsg` here

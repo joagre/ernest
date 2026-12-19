@@ -272,8 +272,8 @@ kept(Base) ->
     ?assert(filelib:is_regular(Package ++ "/lib/leaf/VERSION")),
     ?assertNot(filelib:is_dir(Package ++ "/lib/leaf/build")),
     {1, Refused} = InWork("build main.ern"),
-    ?assertEqual("main.ern:2:29: no module Leaf under the source root or on the load path;"
-                 " leaf 1.0.0 is installed and not built; ern install builds it",
+    ?assertEqual("main.ern:2:29: [unknown-module] no module Leaf under the source root or on the"
+                 " load path; leaf 1.0.0 is installed and not built; ern install builds it",
                  hd(lines(Refused))),
     ?assertEqual({0, <<>>}, InWork("install")),
     ?assertEqual({0, <<>>}, InWork("build main.ern")),

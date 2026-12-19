@@ -64,7 +64,8 @@ local_fn_name(Span, Name, InScope, What) ->
         false ->
             ok;
         {Name, BoundSpan} ->
-            fail(Span, "local function " ++ atom_to_list(Name) ++ " has the name of " ++ What,
+            fail(Span, 'local-function-shadows',
+                 "local function " ++ atom_to_list(Name) ++ " has the name of " ++ What,
                  [{ern_diagnostic:span(BoundSpan), atom_to_list(Name) ++ " is bound here"}],
                  "rename the function or the variable")
     end.
@@ -165,8 +166,9 @@ used_before_let(#e_var{span = Span, name = FnName}, Position,
     {LetPosition, #binding{pattern = Pattern}} = lists:keyfind(LetPosition, 1, Positioned),
     {LetName, BoundSpan} = lists:keyfind(LetName, 1, pattern_variables(Pattern)),
     LetText = atom_to_list(LetName),
-    fail(Span, "local function " ++ atom_to_list(FnName) ++ " is used before `let " ++ LetText
-               ++ "`, which it references",
+    fail(Span, 'used-before-let',
+         "local function " ++ atom_to_list(FnName) ++ " is used before `let " ++ LetText
+         ++ "`, which it references",
          [{ern_diagnostic:span(BoundSpan), "`let " ++ LetText ++ "` is evaluated here"}],
          "use " ++ atom_to_list(FnName) ++ " after `let " ++ LetText ++ "`").
 
@@ -183,9 +185,10 @@ needed_lets([Name | Names], #block{references = References} = Block, Seen, Acc) 
 %% The names of Variables, each held with where it is bound.
 names(Variables) -> [Name || {Name, _} <- Variables].
 
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars(),
+%% Report §11.5: each refusal with its error code, one of Appendix I's.
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), io_lib:chars(),
            [{ern_diagnostic:span(), string()}], string() | undefined) -> no_return().
-fail(Span, Message, Labels, Help) ->
-    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+fail(Span, ErrorCode, Message, Labels, Help) ->
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
                                    message = lists:flatten(Message),
                                    labels = Labels, help = Help}}).

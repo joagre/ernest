@@ -364,19 +364,20 @@ taken(_Line) ->
 %%
 %% Report §11.2, Appendix E.0 shape rule 6: an example that does not
 %% compile fails with the first of its errors, where it stands in the
-%% example (placed/4), its message and the help that qualifies a name the
-%% documented module exports (qualifying/2), or with the refusal of a
-%% module it names that the run would refuse; one whose last line is
-%% `// => v`, standing alone, runs, and fails where `Io.show` of its value
-%% is not `v`; any other is `compiled` where it compiles, and runs nothing
-%% (module_text/3).
+%% example (placed/4), its error code, its message and the help that
+%% qualifies a name the documented module exports (qualifying/2), or with
+%% the refusal of a module it names that the run would refuse; one whose
+%% last line is `// => v`, standing alone, runs, and fails where `Io.show`
+%% of its value is not `v`; any other is `compiled` where it compiles, and
+%% runs nothing (module_text/3).
 example(Name, Block, Start, #example_module{namespace = Namespace, before = Before,
                                             build = Build, unit = Unit} = Module, Naming, Held) ->
     {Text, Value, Lead} = laid_out(Namespace, Before, Block),
     {Checked, Held1} = checked(iolist_to_binary(Text), Module, Naming, Held),
     {case {Checked, Value} of
-         {{error, [#diagnostic{message = Message} = Diagnostic | _]}, _} ->
-             {failed(Name, [placed(Diagnostic, Lead, lines(Before), Start), Message
+         {{error, [#diagnostic{code = ErrorCode, message = Message} = Diagnostic | _]}, _} ->
+             {failed(Name, [placed(Diagnostic, Lead, lines(Before), Start),
+                            "[", atom_to_list(ErrorCode), "] ", Message
                             | qualifying(Diagnostic, Module)]),
               none};
          {{refused, Refusal}, _} ->

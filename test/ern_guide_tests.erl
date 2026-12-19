@@ -930,10 +930,11 @@ check({rejected, #{files := [{Name, Code} | Beside], shown := Shown} = Unit}) ->
     Output = named_from(Dir, unicode:characters_to_binary(?capturedOutput)),
     ok = file:del_dir_r(Dir),
     ?assertMatch({1, _}, {Status, Output}),
-    %% rejected for its own reason, not for a slip in the example
+    %% rejected for its own reason, not for a slip in the example; the
+    %% error code stands before the message (report §11.5)
     maps:get(any_reason, Unit, false) orelse
-        ?assertEqual(nomatch, re:run(Output, "^[^:\\s]+:[0-9]+:[0-9]+: (expected |unknown name)",
-                                     [multiline])),
+        ?assertEqual(nomatch, re:run(Output, "^[^:\\s]+:[0-9]+:[0-9]+: \\[[a-z0-9-]+\\]"
+                                             " (expected |unknown name)", [multiline])),
     %% on the line the block marks, where it marks one
     Marked = [Number
               || {Number, Line} <- lists:zip(lists:seq(1, length(lines(Code))), lines(Code)),

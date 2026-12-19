@@ -1130,7 +1130,7 @@ declarations(Declarations) ->
 %% of them per input; a `let` beside a declaration would be a top-level
 %% `let`, which §4.6 generalizes where its initializer is a value.
 one_let(Span) ->
-    #diagnostic{span = ern_diagnostic:span(Span),
+    #diagnostic{span = ern_diagnostic:span(Span), code = 'let-beside-declaration',
                 message = "a `let` at the prompt is an input of its own",
                 help = "run this `let` on an input of its own, or make it a `let`"
                        " inside a declaration's body"}.
@@ -1358,7 +1358,7 @@ unsettled(Type, Env, Binds, Typed) ->
             none;
         _ ->
             Text = ern_types:format(Type, TypeState),
-            {refused, #diagnostic{span = input_span(Typed),
+            {refused, #diagnostic{span = input_span(Typed), code = 'unsettled-binding',
                                   message = lists:flatten(
                                               io_lib:format(undetermined_text(Binds),
                                                             [bound_names(Binds), Text])),

@@ -7042,8 +7042,8 @@ leaf_placement_test() ->
 %% labeled whole, its parentheses with it, nested ones too. A regression
 %% test: the label began at the type inside, a column late
 parenthesized_annotation_labeled_whole_test() ->
-    ?assertEqual("example.ern:2:31: the body does not have the declared result type: expected"
-                 " (Int) -> Msg, found (Int) -> Int\n"
+    ?assertEqual("example.ern:2:31: [type-mismatch] the body does not have the declared result"
+                 " type: expected (Int) -> Msg, found (Int) -> Int\n"
                  "1 | type Msg = Got(Int)\n"
                  "2 | fn maker() : ((Int) -> Msg) = fn(n : Int) = n\n"
                  "  |              -------------- result type (Int) -> Msg declared here\n"
@@ -7338,7 +7338,7 @@ maker(Annotation, Body) ->
 %% regression test: the label said the annotation was without `receiving`,
 %% and the help asked for the `receiving` it holds
 result_type_receiving_labeled_test() ->
-    ?assertEqual("example.ern:4:17: take needs a mailbox, and maker receives nothing\n"
+    ?assertEqual("example.ern:4:17: [no-mailbox] take needs a mailbox, and maker receives nothing\n"
                  "2 | fn take() : Int receiving Msg = receive { Got(k) -> k }\n"
                  "3 | fn maker() : () -> Int receiving Msg = {\n"
                  "  |              ----------------------- the `receiving` here is the result"
@@ -7486,8 +7486,9 @@ adapted_lambda(Use, Rest) ->
 
 %% Its refusal, the lines after the lambda's first one Shown.
 adapted_lambda_refused(Shown) ->
-    "example.ern:4:21: the argument does not fit adapted: expected (a) -> Msg, found (Int) ->"
-    " Msg receiving Msg (a function that receives nothing and one that receives do not match)\n"
+    "example.ern:4:21: [type-mismatch] the argument does not fit adapted: expected (a) -> Msg,"
+    " found (Int) -> Msg receiving Msg (a function that receives nothing and one that receives do"
+    " not match)\n"
     "3 | fn front(target : Address(Msg), process : Process, me : Address(Msg)) :"
     " Address(Int) =\n"
     "4 |     adapted(target, fn(n : Int) = {\n"
@@ -7556,9 +7557,9 @@ receiving_lambda_labels_its_first_use_test() ->
 %% body to which a use gave its result type, has the use labeled as at an
 %% argument
 receiving_lambda_labeled_where_it_stands_test() ->
-    ?assertEqual("example.ern:3:20: the argument does not fit monitor: expected (Down) -> m,"
-                 " found (Down) -> Msg receiving Msg (a function that receives nothing and one"
-                 " that receives do not match)\n"
+    ?assertEqual("example.ern:3:20: [type-mismatch] the argument does not fit monitor: expected"
+                 " (Down) -> m, found (Down) -> Msg receiving Msg (a function that receives nothing"
+                 " and one that receives do not match)\n"
                  "2 | fn watch(first : Process, second : Process) : Unit receiving Msg =\n"
                  "3 |     monitor(first, fn(d) = {\n"
                  "  |     ------- monitor : (Process, (Down) -> m) -> Unit receiving m\n"
@@ -7571,9 +7572,9 @@ receiving_lambda_labeled_where_it_stands_test() ->
                          "        monitor(second, Ended);\n"
                          "        Ended(d)\n"
                          "    })\n")),
-    ?assertEqual("example.ern:3:31: the body does not have the declared result type: expected"
-                 " (Int) -> Msg, found (Int) -> Msg receiving Msg (a function that receives"
-                 " nothing and one that receives do not match)\n"
+    ?assertEqual("example.ern:3:31: [type-mismatch] the body does not have the declared result"
+                 " type: expected (Int) -> Msg, found (Int) -> Msg receiving Msg (a function that"
+                 " receives nothing and one that receives do not match)\n"
                  "2 | fn take() : Int receiving Msg = receive { Got(k) -> k }\n"
                  "3 | fn adapter() : (Int) -> Msg = fn(n : Int) = Got(take() + n)\n"
                  "  |                ------------ result type (Int) -> Msg declared here\n"
@@ -7585,9 +7586,9 @@ receiving_lambda_labeled_where_it_stands_test() ->
                  printed("type Msg = Got(Int)\n"
                          "fn take() : Int receiving Msg = receive { Got(k) -> k }\n"
                          "fn adapter() : (Int) -> Msg = fn(n : Int) = Got(take() + n)\n")),
-    ?assertEqual("example.ern:2:21: the argument does not fit adapted: expected (a) -> b, found"
-                 " (c) -> d receiving e (a function that receives nothing and one that receives"
-                 " do not match)\n"
+    ?assertEqual("example.ern:2:21: [type-mismatch] the argument does not fit adapted: expected (a)"
+                 " -> b, found (c) -> d receiving e (a function that receives nothing and one that"
+                 " receives do not match)\n"
                  "1 | fn front(target, process, wrap, make) =\n"
                  "2 |     adapted(target, fn(n) = {\n"
                  "  |     ------- adapted : (Address(b), (a) -> b) -> Address(a)\n"
@@ -7600,8 +7601,8 @@ receiving_lambda_labeled_where_it_stands_test() ->
                          "        make(n)\n"
                          "    })\n")),
     Take = "type Msg = Got(Int)\nfn take() : Int receiving Msg = receive { Got(k) -> k }\n",
-    ?assertEqual("example.ern:4:28: the field run: expected () -> Int, found () -> Int"
-                 " receiving Msg"
+    ?assertEqual("example.ern:4:28: [type-mismatch] the field run: expected () -> Int, found () ->"
+                 " Int receiving Msg"
                  " (a function that receives nothing and one that receives do not match)\n"
                  "3 | type Job = Job(run : () -> Int)\n"
                  "4 | fn job() : Job = Job(run = fn() = take())\n"
@@ -7612,9 +7613,9 @@ receiving_lambda_labeled_where_it_stands_test() ->
                  " function that receives\n",
                  printed(Take ++ "type Job = Job(run : () -> Int)\n"
                          "fn job() : Job = Job(run = fn() = take())\n")),
-    ?assertEqual("example.ern:7:15: the body does not have the result type second's uses give"
-                 " it: expected (Int) -> Msg, found (Int) -> Msg receiving Msg (a function that"
-                 " receives nothing and one that receives do not match)\n"
+    ?assertEqual("example.ern:7:15: [type-mismatch] the body does not have the result type second's"
+                 " uses give it: expected (Int) -> Msg, found (Int) -> Msg receiving Msg (a"
+                 " function that receives nothing and one that receives do not match)\n"
                  "3 | fn first() = {\n"
                  "4 |     let f : (Int) -> Msg = second();\n"
                  "  |                            --------"
@@ -7639,9 +7640,9 @@ receiving_lambda_labeled_where_it_stands_test() ->
 %% receives
 receiving_lambda_unlabeled_test() ->
     Take = "type Msg = Got(Int)\nfn take() : Int receiving Msg = receive { Got(k) -> k }\n",
-    ?assertEqual("example.ern:4:66: the argument does not fit adapted: expected (a) -> Msg,"
-                 " found (Int) -> Msg receiving Msg (a function that receives nothing and one"
-                 " that receives do not match)\n"
+    ?assertEqual("example.ern:4:66: [type-mismatch] the argument does not fit adapted: expected (a)"
+                 " -> Msg, found (Int) -> Msg receiving Msg (a function that receives nothing and"
+                 " one that receives do not match)\n"
                  "3 | fn adapt(n : Int) = Got(take() + n)\n"
                  "4 | fn front(target : Address(Msg)) : Address(Int) = adapted(target, adapt)\n"
                  "  |                                                  -------"
@@ -7650,9 +7651,9 @@ receiving_lambda_unlabeled_test() ->
                  printed(Take ++ "fn adapt(n : Int) = Got(take() + n)\n"
                          "fn front(target : Address(Msg)) : Address(Int) ="
                          " adapted(target, adapt)\n")),
-    ?assertEqual("example.ern:5:21: the argument does not fit adapted: expected (a) -> Msg,"
-                 " found (Int) -> Msg receiving Msg (a function that receives nothing and one"
-                 " that receives do not match)\n"
+    ?assertEqual("example.ern:5:21: [type-mismatch] the argument does not fit adapted: expected (a)"
+                 " -> Msg, found (Int) -> Msg receiving Msg (a function that receives nothing and"
+                 " one that receives do not match)\n"
                  "4 |     let adapt = fn(n : Int) = Got(take() + n);\n"
                  "5 |     adapted(target, adapt)\n"
                  "  |     ------- adapted : (Address(b), (a) -> b) -> Address(a)\n"
@@ -7661,8 +7662,8 @@ receiving_lambda_unlabeled_test() ->
                          "    let adapt = fn(n : Int) = Got(take() + n);\n"
                          "    adapted(target, adapt)\n"
                          "}\n")),
-    ?assertEqual("example.ern:4:39: the argument does not fit apply: expected (Int) -> Int"
-                 " receiving String, found (Int) -> Int receiving Msg\n"
+    ?assertEqual("example.ern:4:39: [type-mismatch] the argument does not fit apply: expected (Int)"
+                 " -> Int receiving String, found (Int) -> Int receiving Msg\n"
                  "3 | fn apply(f : (Int) -> Int receiving String) : Int receiving String = f(1)\n"
                  "4 | fn g() : Int receiving String = apply(fn(n : Int) = take() + n)\n"
                  "  |                                 -----"

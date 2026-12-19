@@ -58,12 +58,12 @@ counter : Address(Counter.CounterMsg)
 > Address.call(counter, Counter.Get, 1000)
 Some(5) : Option(Int)
 > send(counter, "five")
-input 5:1:15: the argument does not fit send: expected Counter.CounterMsg, found String
+input 5:1:15: [type-mismatch] the argument does not fit send: expected Counter.CounterMsg, found String
 1 | send(counter, "five")
   | ---- send : (Address(a), a) -> Unit
   |               ^^^^^^
 > fn other() : Unit receiving String = Counter.count(0)
-input 6:1:38: Counter.count needs mailbox Counter.CounterMsg, and the mailbox here is String
+input 6:1:38: [wrong-mailbox] Counter.count needs mailbox Counter.CounterMsg, and the mailbox here is String
 1 | fn other() : Unit receiving String = Counter.count(0)
   |                             ------ other is declared `receiving String` here
   |                                      ^^^^^^^^^^^^^^^^
@@ -362,7 +362,7 @@ Tally, from tally.erc
 Counter, compiled again
 Counter.CounterMsg changed: the bindings counter and far are of its previous version, Counter$3.CounterMsg
 > Counter.apply(far, "inc apples 2")
-input 21:1:15: the argument does not fit Counter.apply: expected Address(Counter.CounterMsg), found Address(Counter$3.CounterMsg)
+input 21:1:15: [type-mismatch] the argument does not fit Counter.apply: expected Address(Counter.CounterMsg), found Address(Counter$3.CounterMsg)
 1 | Counter.apply(far, "inc apples 2")
   | ------------- Counter.apply : (Address(Counter.CounterMsg), String) -> String
   |               ^^^
@@ -456,7 +456,7 @@ At the shell, the reload, a spawn the compiler refuses, and both counters starte
 Counter, compiled again
 Counter.CounterMsg changed: the binding counter is of its previous version, Counter$4.CounterMsg
 > Peer.spawn("foo", fn() = Counter.count(Tally.empty()), 5000)
-input 29:1:19: Peer.spawn starts a process whose mailbox type Counter.CounterMsg is bound to its node, since it holds a function
+input 29:1:19: [node-bound-value] Peer.spawn starts a process whose mailbox type Counter.CounterMsg is bound to its node, since it holds a function
 1 | Peer.spawn("foo", fn() = Counter.count(Tally.empty()), 5000)
   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   | = help: start it on the peer from `Peer.compute`, whose function spawns it and answers an adapted address of a type that crosses, or keep a function on this node and send the process values that cross

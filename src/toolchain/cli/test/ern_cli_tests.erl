@@ -614,8 +614,8 @@ directory_error_control_written_test() ->
     Dir = tmp(),
     write(Dir ++ "/d\x7Fd", "m.ern", "export let x = = 1\n"),
     {1, Said} = said(["build", Dir ++ "/d\x7Fd"]),
-    ?assertEqual([list_to_binary(Dir ++ "/d\\x7Fd/m.ern:1:16: expected an expression instead"
-                                       " of `=`"),
+    ?assertEqual([list_to_binary(Dir ++ "/d\\x7Fd/m.ern:1:16: [unexpected-token] expected an"
+                                       " expression instead of `=`"),
                   <<"1 | export let x = = 1">>],
                  lists:sublist(binary:split(Said, <<"\n">>, [global]), 2)),
     ?assertEqual(nomatch, binary:match(Said, <<16#7F>>)).
@@ -876,7 +876,7 @@ source_not_utf8_test() ->
     Dir = tmp(),
     Source = write(Dir, "bad.ern", <<"fn main() : Unit = ", 16#FF, "\n">>),
     ?assertEqual(1, build_err(["--source-root", Dir, Source])),
-    ?assertMatch({_, _}, said_text(<<"bad.ern:1:20: input is not valid UTF-8">>)).
+    ?assertMatch({_, _}, said_text(<<"bad.ern:1:20: [invalid-utf8] input is not valid UTF-8">>)).
 
 %%
 %% ern build, report §11.1
@@ -1203,8 +1203,8 @@ refused_dependency_fails_its_module_alone_test() ->
     write(Dir, "src/y.ern", "export let y : Int = \"no\"\n"),
     ?assertEqual(1, ern_err(Build)),
     Output = captured(),
-    ?assertMatch({_, _}, binary:match(Output, <<"y.ern:1:22: the value does not have the declared"
-                                                " type">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"y.ern:1:22: [type-mismatch] the value does not"
+                                                " have the declared type">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"ern build: no module Util, which A uses: ">>)).
 
 %% report §11.1, §11.6: in a directory build or format a path that breaks
@@ -2123,7 +2123,8 @@ operators_across_modules_test() ->
     ?assertEqual(<<"3\n2.5\ntrue\n">>, captured()),
     write(Dir, "src/bad.ern", "export fn f(a : Geo.Vec.Vec, b) = a - b\n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    ?assertMatch({_, _}, said_text(<<"bad.ern:1:35: `-` is not defined on Geo.Vec.Vec\n">>)),
+    ?assertMatch({_, _}, said_text(<<"bad.ern:1:35: [undefined-operator] `-` is not defined on"
+                                     " Geo.Vec.Vec\n">>)),
     ?assertNot(filelib:is_regular(Dir ++ "/build/bad.erc")).
 
 %% report §3.10, §4.5, §11.2: a type member of another module is reached
@@ -2456,8 +2457,8 @@ member_reached_through_its_namespace_test() ->
           "    Io.println(Int.toString(Main.Stack.one()))\n"
           "}\n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    ?assertMatch({_, _}, said_text(<<"user.ern:2:19: `Main.Stack.compare` names a member, which"
-                                     " an expression reaches through `compare`\n">>)).
+    ?assertMatch({_, _}, said_text(<<"user.ern:2:19: [named-member] `Main.Stack.compare` names a"
+                                     " member, which an expression reaches through `compare`\n">>)).
 
 %% report §4.2, §11.5: `Main.Stack.compare`, where the module of the type's
 %% name keeps a `compare` private beside the type's exported member, is
@@ -2474,7 +2475,7 @@ private_module_value_beside_member_test() ->
           "export fn one() : Int = 1\n"),
     User = "export fn f() : Ordering = Main.Stack.compare(1, 2)\n",
     write(Dir, "src/user.ern", User),
-    Refused = <<":1:28: Main.Stack.compare is a function Main.Stack keeps private\n"
+    Refused = <<":1:28: [private-name] Main.Stack.compare is a function Main.Stack keeps private\n"
                 "1 | export fn f() : Ordering = Main.Stack.compare(1, 2)\n"
                 "  |                            ^^^^^^^^^^^^^^^^^^\n"
                 "  | = help: `export fn compare` in Main.Stack exports it\n">>,
@@ -2576,8 +2577,8 @@ own_type_name_beside_module_test() ->
     ?assertMatch({_, _}, said_text(<<"ern build: module cycle: Main, Main.Stack\n">>)),
     write(Dir, "src/main/stack.ern", "export fn one() : Int = 1\n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    ?assertMatch({_, _}, said_text(<<"main.ern:5:46: `Main.Stack.compare` names a member, which"
-                                     " an expression reaches through `compare`\n">>)).
+    ?assertMatch({_, _}, said_text(<<"main.ern:5:46: [named-member] `Main.Stack.compare` names a"
+                                     " member, which an expression reaches through `compare`\n">>)).
 
 %% report §4.2, §4.5: a `compare` that the module of a type's name exports,
 %% where the type declares none, is that module's function and no member of
@@ -2593,8 +2594,8 @@ module_compare_is_no_member_test() ->
           "export fn main() : Unit =\n"
           "    Io.println(Io.show(compare(Shapes.Stack([]), Shapes.Stack([1]))))\n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    ?assertMatch({_, _}, said_text(<<"main.ern:2:24: compare needs Shapes.Stack.compare, and"
-                                     " Shapes.Stack has no compare\n">>)).
+    ?assertMatch({_, _}, said_text(<<"main.ern:2:24: [missing-member] compare needs"
+                                     " Shapes.Stack.compare, and Shapes.Stack has no compare\n">>)).
 
 %% report §4.2, §11.1: in the module that declares a type, `Stack.compare`
 %% where the type derives `equality` and no `compare` is the module of the
@@ -2631,8 +2632,8 @@ shared_namespace_requirement_test() ->
     write(Dir, "src/user.ern",
           "fn f(left : b, right : b) : b = Main.Stack.least(left, right)\n" ++ hello()),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    ?assertMatch({_, _}, said_text(<<"user.ern:1:33: Main.Stack.least needs b.compare, which f"
-                                     " does not declare\n">>)).
+    ?assertMatch({_, _}, said_text(<<"user.ern:1:33: [undeclared-requirement] Main.Stack.least"
+                                     " needs b.compare, which f does not declare\n">>)).
 
 %% report §4.2: a module under the parent's namespace is reached from the
 %% parent by its last segment, the shortest resolving form, its functions,
@@ -2751,13 +2752,14 @@ hidden_name_help_test() ->
             [{[{"util.ern", "export fn g() : Int = 1\n"},
                {"top/shell/util.ern", "export fn f() : Int = 2\n"},
                {"top/shell.ern", Calls}],
-              <<"shell.ern:1:51: unknown name Top.Shell.Util.g\n">>, Hides("Util")},
+              <<"shell.ern:1:51: [unknown-name] unknown name Top.Shell.Util.g\n">>, Hides("Util")},
              {[{"top/shell/json/pretty.ern", "export fn pretty() : String = \"pretty\"\n"},
                {"top/shell.ern", "export fn valued(value : Json.Value) : Int = 0\n"}],
-              <<"shell.ern:1:26: unknown type Top.Shell.Json.Value\n">>, Hides("Json")},
+              <<"shell.ern:1:26: [unknown-name] unknown type Top.Shell.Json.Value\n">>,
+              Hides("Json")},
              {[{"top/shell/util.ern", "export fn f() : Int = 2\n"},
                {"top/shell.ern", Calls}],
-              <<"shell.ern:1:51: unknown name Top.Shell.Util.g\n">>, none}]].
+              <<"shell.ern:1:51: [unknown-name] unknown name Top.Shell.Util.g\n">>, none}]].
 
 %% report §11.5: `ern build` helps an unknown qualified name, a type's
 %% among them, with the nearest name of its kind its namespace exports,
@@ -2785,20 +2787,20 @@ nearest_name_help_test() ->
           "export fn main() : Unit = Unit\n"),
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
-     || Line <- [<<"main.ern:1:18: unknown name Shapes.areaa\n">>,
+     || Line <- [<<"main.ern:1:18: [unknown-name] unknown name Shapes.areaa\n">>,
                  <<"help: the nearest name Shapes exports is `Shapes.area`\n">>,
-                 <<"main.ern:2:25: unknown constructor Shapes.Circel\n">>,
+                 <<"main.ern:2:25: [unknown-name] unknown constructor Shapes.Circel\n">>,
                  <<"help: the nearest name Shapes exports is `Shapes.Circle`\n">>,
                  <<"help: the nearest name List exports is `List.forEach`\n">>,
-                 <<"main.ern:4:16: unknown name List.fold\n">>,
+                 <<"main.ern:4:16: [unknown-name] unknown name List.fold\n">>,
                  <<"help: the names List exports that begin with `fold` are `List.foldLeft` and"
                    " `List.foldRight`\n">>,
-                 <<"main.ern:5:10: unknown type Shapes.Shap\n">>,
+                 <<"main.ern:5:10: [unknown-name] unknown type Shapes.Shap\n">>,
                  <<"help: the nearest name Shapes exports is `Shapes.Shape`\n">>,
-                 <<"main.ern:6:16: unknown name Prelude.zz\n">>,
-                 <<"main.ern:7:27: unknown name Prelude.spwan\n">>,
+                 <<"main.ern:6:16: [unknown-name] unknown name Prelude.zz\n">>,
+                 <<"main.ern:7:27: [unknown-name] unknown name Prelude.spwan\n">>,
                  <<"help: the nearest name Prelude exports is `spawn`\n">>,
-                 <<"shell.ern:1:30: unknown name Top.Shell.Codec.encod\n">>,
+                 <<"shell.ern:1:30: [unknown-name] unknown name Top.Shell.Codec.encod\n">>,
                  <<"help: the nearest name Top.Shell.Codec exports is `Codec.encode`\n">>]],
     ?assertEqual([nomatch],
                  [binary:match(Error, <<"help:">>)
@@ -2833,8 +2835,8 @@ fill_namespace_found_nowhere_test() ->
                                       "export fn main() : Unit = Unit\n"),
     Build = ["build", "--build-root", Dir ++ "/build", Dir ++ "/src"],
     ?assertMatch({_, 1, {_, _}},
-                 said_holding(Build, <<"main.ern:4:22: no module Nope under the source root or"
-                                       " on the load path\n">>)),
+                 said_holding(Build, <<"main.ern:4:22: [unknown-module] no module Nope under the"
+                                       " source root or on the load path\n">>)),
     write(Dir, "src/main.ern", Ops ++ "fn f() : Ops = Ops(..Geo, =compare)\n"
                                       "fn g() : Ops = Ops(..Geo.Point, =compare)\n"
                                       "fn h() : RankOps = RankOps(..Rank, =compare)\n"
@@ -2870,12 +2872,13 @@ fill_namespace_found_nowhere_filled_test() ->
                   <<" no module ", Segment/binary, " under the source root or on the load path\n">>
               end,
     ?assertEqual([1, 1, 2, 1, 1, 1, 0],
-                 [Count(<<"main.ern:3:18:", (Nowhere(<<"Lst">>))/binary>>),
-                  Count(<<"main.ern:4:18:", (Nowhere(<<"Lst">>))/binary>>),
+                 [Count(<<"main.ern:3:18: [unknown-module]", (Nowhere(<<"Lst">>))/binary>>),
+                  Count(<<"main.ern:4:18: [unknown-module]", (Nowhere(<<"Lst">>))/binary>>),
                   Count(<<"help: the nearest name is `List`\n">>),
-                  Count(<<"main.ern:5:18:", (Nowhere(<<"Zzqx">>))/binary>>),
+                  Count(<<"main.ern:5:18: [unknown-module]", (Nowhere(<<"Zzqx">>))/binary>>),
                   Count(Nowhere(<<"Zzqx">>)),
-                  Count(<<"main.ern:8:18: `G(..Geo)` lacks width: Geo has no width\n">>),
+                  Count(<<"main.ern:8:18: [fill-lacks-field] `G(..Geo)` lacks width: Geo has no"
+                          " width\n">>),
                   Count(<<"lacks reverse">>)]).
 
 %% report §11.5, §4.2: a first segment found nowhere is helped with the
@@ -2911,14 +2914,16 @@ build_helps_of_other_modules_test() ->
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     Shapes = list_to_binary(ern_job:path_text(filename:join(Dir, "src/shapes.ern"))),
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
-     || Line <- [<<"main.ern:1:17: no module Adress under the source root or on the load path\n">>,
+     || Line <- [<<"main.ern:1:17: [unknown-module] no module Adress under the source root or on"
+                   " the load path\n">>,
                  <<"help: the nearest name is `Address`\n">>,
                  <<"help: the nearest name is `Shapes`\n">>,
                  <<"help: give Stack a compare in ", Shapes/binary, ", `derives compare` on its"
                    " declaration or `export fn Stack.compare`\n">>,
                  <<"help: give Handle a compare in ", Shapes/binary,
                    ", `export fn Handle.compare`\n">>,
-                 <<"main.ern:5:25: Shapes.Money.+ is a member Shapes keeps private\n">>,
+                 <<"main.ern:5:25: [private-name] Shapes.Money.+ is a member Shapes keeps"
+                   " private\n">>,
                  <<"help: `export foreign fn Money.+` in Shapes exports it\n">>,
                  <<"Shapes.Msg.compare is a member Shapes keeps private\n">>,
                  <<"help: `export type Msg` in Shapes exports it\n">>,
@@ -2957,17 +2962,17 @@ build_helps_of_equality_test() ->
              (list_to_binary(ern_job:path_text(filename:join(Dir, "src/stack.ern"))))/binary,
              " with `derives equality`\n">>,
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
-     || Line <- [<<"main.ern:1:17: `==` is not defined on Stack.Stack(Int), an abstract type that"
-                   " derives no equality\n">>,
-                 <<"main.ern:2:31: Stack.Stack(Int), an abstract type that derives no equality,"
-                   " does not support equality, which List.contains requires of its first"
+     || Line <- [<<"main.ern:1:17: [no-equality] `==` is not defined on Stack.Stack(Int), an"
+                   " abstract type that derives no equality\n">>,
+                 <<"main.ern:2:31: [no-equality] Stack.Stack(Int), an abstract type that derives no"
+                   " equality, does not support equality, which List.contains requires of its first"
                    " argument\n">>,
-                 <<"main.ern:3:17: `==` is not defined on Stack.Ticket, an abstract type that"
-                   " derives no equality\n">>,
-                 <<"main.ern:4:17: `==` is not defined on Far.Far, an abstract type that derives"
-                   " no equality\n">>,
-                 <<"holder.ern:1:38: Holder cannot derive equality: Stack.Stack(Int) has no"
-                   " equality\n">>]],
+                 <<"main.ern:3:17: [no-equality] `==` is not defined on Stack.Ticket, an abstract"
+                   " type that derives no equality\n">>,
+                 <<"main.ern:4:17: [no-equality] `==` is not defined on Far.Far, an abstract type"
+                   " that derives no equality\n">>,
+                 <<"holder.ern:1:38: [underivable-member] Holder cannot derive equality:"
+                   " Stack.Stack(Int) has no equality\n">>]],
     ?assertEqual(3, length(binary:matches(Said, Help))),
     ?assertEqual(3, length(binary:matches(Said, <<"help: ">>))).
 
@@ -2996,7 +3001,8 @@ lowercase_module_at_the_roots_test() ->
     {1, Said} = said(["build", "--source-root", Dir ++ "/src", "--build-root", Dir ++ "/build",
                       "--load-path", Extra, Dir ++ "/src/net/main.ern"]),
     Helped = [{Line, Help} || Error <- binary:split(Said, <<"\n\n">>, [global]),
-                              [Line | _] <- [binary:split(Error, <<": unknown name">>)],
+                              [Line | _] <- [binary:split(Error,
+                                                          <<": [unknown-name] unknown name">>)],
                               Help <- [case binary:match(Error, <<"= help: ">>) of
                                            nomatch -> none;
                                            {At, Length} ->
@@ -3005,7 +3011,7 @@ lowercase_module_at_the_roots_test() ->
                                                                            - Length),
                                                                <<"\n">>))
                                        end],
-                              binary:match(Error, <<": unknown name">>) =/= nomatch],
+                              binary:match(Error, <<": [unknown-name] unknown name">>) =/= nomatch],
     Upper = <<"a module's name begins with an uppercase letter, ">>,
     ?assertEqual([<<Upper/binary, "`Shapes.area`">>, none, none, <<Upper/binary, "`Geo.width`">>,
                   none, <<Upper/binary, "`Far.size`">>],
@@ -3042,35 +3048,35 @@ module_found_nowhere_named_test() ->
             [{[{"typed.ern", "fn sum(point : Geo.Point) : Int =\n    point.x + point.y\n\n"
                              "export fn main() : Unit =\n"
                              "    Io.println(Int.toString(sum(Geo.origin())))\n"}],
-              [<<"typed.ern:1:16: ", (Nowhere(<<"Geo">>))/binary>>],
+              [<<"typed.ern:1:16: [unknown-module] ", (Nowhere(<<"Geo">>))/binary>>],
               [<<"typed.ern:5:33: ">>]},
              {[{"made.ern", "fn made() : Int = {\n    let p = Geo.Point(1, 2);\n    0\n}\n\n"
                             "fn matched(n : Int) : Int = match n { Grid.Origin -> 0 | _ -> 1 }\n"}],
-              [<<"made.ern:2:13: ", (Nowhere(<<"Geo">>))/binary>>,
-               <<"made.ern:6:39: ", (Nowhere(<<"Grid">>))/binary>>],
+              [<<"made.ern:2:13: [unknown-module] ", (Nowhere(<<"Geo">>))/binary>>,
+               <<"made.ern:6:39: [unknown-module] ", (Nowhere(<<"Grid">>))/binary>>],
               []},
              {[{"listed.ern",
                 "export fn main() : Unit = Io.println(Int.toString(Lsit.size([1])))\n"}],
-              [<<"listed.ern:1:51: ", (Nowhere(<<"Lsit">>))/binary>>,
+              [<<"listed.ern:1:51: [unknown-module] ", (Nowhere(<<"Lsit">>))/binary>>,
                <<"help: the nearest name is `List`\n">>],
               []},
              {[{"geo/notes.txt", "no module\n"},
                {"named.ern", "export fn main() : Unit = Io.println(Geo.Shape.area())\n"}],
-              [<<"named.ern:1:38: ", (Nowhere(<<"Geo">>))/binary>>],
+              [<<"named.ern:1:38: [unknown-module] ", (Nowhere(<<"Geo">>))/binary>>],
               []},
              {[{"geo/a.ern", "export fn a() : Int = 1\n"},
                {"named.ern", "export fn main() : Unit = Io.println(Geo.Shape.area())\n"}],
-              [<<"named.ern:1:38: unknown name Geo.Shape.area\n">>],
+              [<<"named.ern:1:38: [unknown-name] unknown name Geo.Shape.area\n">>],
               []},
              {[{"listed.ern",
                 "export fn main() : Unit = Io.println(Int.toString(List.foo([1])))\n"}],
-              [<<"listed.ern:1:51: unknown name List.foo\n">>],
+              [<<"listed.ern:1:51: [unknown-name] unknown name List.foo\n">>],
               []},
              {[{"geo.ern", "export fn origin() : Int = 0\n"},
                {"typed.ern", "fn sum(point : Geo.Point) : Int = 0\n\n"
                              "export fn main() : Unit = Io.println(Int.toString(Geo.width()))\n"}],
-              [<<"typed.ern:1:16: unknown type Geo.Point\n">>,
-               <<"typed.ern:3:51: unknown name Geo.width\n">>],
+              [<<"typed.ern:1:16: [unknown-name] unknown type Geo.Point\n">>,
+               <<"typed.ern:3:51: [unknown-name] unknown name Geo.width\n">>],
               []}]],
     %% a module on the load path is found there
     LoadDir = tmp(),
@@ -3080,7 +3086,8 @@ module_found_nowhere_named_test() ->
     ?assertEqual(0, ern(["build", "--build-root", LoadDir ++ "/libs", LoadDir ++ "/geo_lib"])),
     {1, Loaded} = said(["build", "--load-path", LoadDir ++ "/libs", "--build-root",
                         LoadDir ++ "/build", LoadDir ++ "/src"]),
-    ?assertMatch({_, _}, binary:match(Loaded, <<"named.ern:1:51: unknown name Geo.width\n">>)).
+    ?assertMatch({_, _}, binary:match(Loaded, <<"named.ern:1:51: [unknown-name] unknown name"
+                                                " Geo.width\n">>)).
 
 %% report §11.5: the prelude's type was once `Optional`, and a program
 %% written for it is refused with the namespace it now has as the nearest.
@@ -3091,8 +3098,8 @@ old_option_name_has_the_nearest_test() ->
           "export fn main() : Unit = Io.println(Io.show(Optional.map(Some(1), fn(x) = x)))\n"),
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
-     || Line <- [<<"main.ern:1:46: no module Optional under the source root or on the load"
-                   " path\n">>,
+     || Line <- [<<"main.ern:1:46: [unknown-module] no module Optional under the source root or on"
+                   " the load path\n">>,
                  <<"help: the nearest name is `Option`\n">>]].
 
 %% report §11.5: a first segment found nowhere with no namespace near is
@@ -3117,8 +3124,9 @@ module_found_nowhere_refused_once_test() ->
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     Count = fun(Text) -> length(binary:matches(Said, Text)) end,
     Http = <<" no module Http under the source root or on the load path\n">>,
-    ?assertEqual([1, 1, 2], [Count(<<"main.ern:2:16:", Http/binary>>),
-                             Count(<<"other.ern:1:39:", Http/binary>>), Count(Http)]),
+    ?assertEqual([1, 1, 2], [Count(<<"main.ern:2:16: [unknown-module]", Http/binary>>),
+                             Count(<<"other.ern:1:39: [unknown-module]", Http/binary>>),
+                             Count(Http)]),
     ?assertEqual([3, 3, 2],
                  [Count(<<"no module Strng under the source root or on the load path\n">>),
                   Count(<<"help: the nearest name is `String`\n">>),
@@ -3170,7 +3178,8 @@ too_long_name_test() ->
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
     Output = captured(),
     Long = <<" is written longer than its shortest resolving form\n">>,
-    [?assertMatch({_, _}, binary:match(Output, <<"user.ern:", Where/binary, ": ", Name/binary,
+    [?assertMatch({_, _}, binary:match(Output, <<"user.ern:", Where/binary,
+                                                 ": [overqualified-name] ", Name/binary,
                                                  Long/binary>>))
      || {Where, Name} <- [{<<"3:19">>, <<"Top.Shell.Region.Region">>},
                           {<<"4:20">>, <<"Top.Shell.Region.Region">>},
@@ -3197,8 +3206,9 @@ own_value_shortest_test() ->
                    "export fn main() : Unit = Io.println(shown(\"a\") <> longer(\"b\"))\n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
     Output = captured(),
-    ?assertMatch({_, _}, binary:match(Output, <<"user.ern:5:45: Top.Shell.User.name is written"
-                                                " longer than its shortest resolving form\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"user.ern:5:45: [overqualified-name]"
+                                                " Top.Shell.User.name is written longer than its"
+                                                " shortest resolving form\n">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"help: write `User.name`\n">>)),
     write(Dir, "src/top/shell/user.ern",
           Shown ++ "export fn main() : Unit = Io.println(shown(\"a\"))\n"),
@@ -3293,7 +3303,8 @@ private_fields_outside_its_module_test() ->
     write(Dir, "lib/epx.ern", Epx),
     write(Dir, "app/main.ern", Main),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/lib-build", Dir ++ "/lib"])),
-    Refused = <<" Epx.Msg is a type Epx keeps private, and its fields are its module's alone\n">>,
+    Refused = <<" [private-name] Epx.Msg is a type Epx keeps private, and its fields are its"
+                " module's alone\n">>,
     Help = <<"  | = help: `export type Msg` in Epx exports it\n">>,
     [begin
          {1, Said} = said(["build" | Args]),
@@ -4203,7 +4214,7 @@ doc_examples_run_test() ->
                    "two: passed\n"
                    "module Adds example 1: passed\n"
                    "Adds.f example 1: failed: expected 3, got 4\n"
-                   "Adds.f example 2: failed: 16:1: unknown name Adds.twice\n"
+                   "Adds.f example 2: failed: 16:1: [unknown-name] unknown name Adds.twice\n"
                    "5 cases, 2 failed\n">>,
                  captured()),
     write(Dir, "held/adds.ern",
@@ -4248,13 +4259,13 @@ doc_example_failure_says_where_test() ->
           "export fn changed(n : Int) : Int = n + 1\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/stock.erc"])),
-    ?assertEqual(<<"Stock.changed example 1: failed: 4:5: `after` is a reserved word, and names"
-                   " nothing\n"
-                   "Stock.changed example 2: failed: 9:20: both operands of `+` must have the"
-                   " same type: expected Int, found String\n"
-                   "Stock.changed example 3: failed: 14:5: the argument does not fit Stock.changed:"
-                   " expected Int, found String\n"
-                   "Stock.changed example 4: failed: 22:5: unknown name nowhere\n"
+    ?assertEqual(<<"Stock.changed example 1: failed: 4:5: [reserved-word] `after` is a reserved"
+                   " word, and names nothing\n"
+                   "Stock.changed example 2: failed: 9:20: [type-mismatch] both operands of `+`"
+                   " must have the same type: expected Int, found String\n"
+                   "Stock.changed example 3: failed: 14:5: [type-mismatch] the argument does not"
+                   " fit Stock.changed: expected Int, found String\n"
+                   "Stock.changed example 4: failed: 22:5: [unknown-name] unknown name nowhere\n"
                    "4 cases, 4 failed\n">>,
                  captured()).
 
@@ -4570,7 +4581,7 @@ private_doc_example_test() ->
                    "Doubles.Box example 1: passed\n"
                    "Doubles.twice example 1: passed\n"
                    "Doubles.quadruple example 1: passed\n"
-                   "Doubles.quadruple example 2: failed: 25:1: unknown name twice\n"
+                   "Doubles.quadruple example 2: failed: 25:1: [unknown-name] unknown name twice\n"
                    "5 cases, 1 failed\n">>,
                  captured()),
     %% the units the private examples were compiled in go with the run
@@ -4643,10 +4654,12 @@ example_names_the_module_qualified_test() ->
           "fn added(a : Int) : Int = a\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/checks.erc"])),
-    ?assertEqual(<<"module Checks example 1: failed: 4:1: unknown name add; write `Checks.add`\n"
-                   "Checks.add example 1: failed: 11:1: unknown name add; write `Checks.add`\n"
+    ?assertEqual(<<"module Checks example 1: failed: 4:1: [unknown-name] unknown name add; write"
+                   " `Checks.add`\n"
+                   "Checks.add example 1: failed: 11:1: [unknown-name] unknown name add; write"
+                   " `Checks.add`\n"
                    "Checks.add example 2: passed\n"
-                   "Checks.add example 3: failed: 21:1: unknown name added\n"
+                   "Checks.add example 3: failed: 21:1: [unknown-name] unknown name added\n"
                    "4 cases, 3 failed\n">>,
                  captured()).
 
@@ -5313,7 +5326,7 @@ doc_example_names_a_module_on_the_load_path_test() ->
                    "Top\n"
                    "Top.one example 1: passed\n"
                    "1 case, 0 failed\n"
-                   "Top.one example 1: failed: 4:1: unknown name Top.Child.twice\n"
+                   "Top.one example 1: failed: 4:1: [unknown-name] unknown name Top.Child.twice\n"
                    "1 case, 1 failed\n">>,
                  captured()).
 
@@ -5342,9 +5355,9 @@ doc_example_names_no_module_test() ->
           "export fn one() : Int = 1\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/top.erc"])),
-    ?assertEqual(<<"Top.one example 1: failed: 4:1: no module Nowhere under the source root or on"
-                   " the load path\n"
-                   "Top.one example 2: failed: 8:1: unknown name Top.Nowhere.thing\n"
+    ?assertEqual(<<"Top.one example 1: failed: 4:1: [unknown-module] no module Nowhere under the"
+                   " source root or on the load path\n"
+                   "Top.one example 2: failed: 8:1: [unknown-name] unknown name Top.Nowhere.thing\n"
                    "Top.one example 3: passed\n"
                    "3 cases, 2 failed\n">>,
                  captured()).
@@ -7909,8 +7922,8 @@ parse_error_test() ->
     File = write(Dir, "a.ern", "export fn f() : Int = \n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir])),
     Output = captured(),
-    ?assertEqual(<<(list_to_binary(File))/binary, ":2:1: expected an expression instead of"
-                   " the end of input\n1 | export fn f() : Int =\n2 |\n  | ^\n\n">>,
+    ?assertEqual(<<(list_to_binary(File))/binary, ":2:1: [unexpected-token] expected an expression"
+                   " instead of the end of input\n1 | export fn f() : Int =\n2 |\n  | ^\n\n">>,
                  Output).
 
 %% A build of a directory holding one module of Source, written in UTF-8:
@@ -7926,10 +7939,12 @@ built(Source) ->
 character_literal_errors_test() ->
     {1, Ended} = built("export fn f() : Char = '"),
     ?assertMatch({_, _},
-                 binary:match(Ended, <<":1:24: the character literal never closes\n">>)),
+                 binary:match(Ended, <<":1:24: [unclosed-delimiter] the character literal never"
+                                       " closes\n">>)),
     {1, Long} = built("export fn f() : Char = 'a\\'b'\n"),
     ?assertMatch({_, _},
-                 binary:match(Long, <<":1:24: a character literal holds one code point\n">>)).
+                 binary:match(Long, <<":1:24: [multi-character-literal] a character literal holds"
+                                      " one code point\n">>)).
 
 %% report §11.5: an excerpt draws DEL as its picture and a C1 control as
 %% U+FFFD, one column each, and the caret stands under it
@@ -7938,7 +7953,8 @@ excerpt_draws_controls_test() ->
     ?assertMatch({_, _}, binary:match(Delete, <<"1 | export fn f() : String = \"a\x{2421}b\"\n"
                                                 "  |                            ^\n"/utf8>>)),
     {1, Control} = built("export fn f() : String = \"a\x{9B}b\"\n"),
-    ?assertMatch({_, _}, binary:match(Control, <<":1:28: control character U+009B\n">>)),
+    ?assertMatch({_, _}, binary:match(Control, <<":1:28: [control-character] control character"
+                                                 " U+009B\n">>)),
     ?assertMatch({_, _}, binary:match(Control, <<"1 | export fn f() : String = \"a\x{FFFD}b\"\n"
                                                  "  |                            ^\n"/utf8>>)).
 
@@ -7948,7 +7964,8 @@ excerpt_draws_controls_test() ->
 %% build writes
 excerpt_draws_bidirectional_test() ->
     {1, Output} = built(["export fn f() : String = \"a", 16#202E, "b\"\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<":1:28: bidirectional control U+202E\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<":1:28: [control-character] bidirectional control"
+                                                " U+202E\n">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"1 | export fn f() : String = \"a\x{FFFD}b\"\n"
                                                 "  |                            ^\n"/utf8>>)),
     ?assertMatch({_, _}, binary:match(Output, <<"= help: a string or a character literal writes"
@@ -7978,12 +7995,14 @@ pattern_help_escapes_a_return_test() ->
 %% where a parse error stands later in the module
 doc_block_errors_test() ->
     {1, Heading} = built("/// #\n/// Text.\n\nexport fn f() : Int = 1\n"),
-    ?assertMatch({_, _}, binary:match(Heading, <<":1:1: a heading of level 1 in the module's doc"
-                                                 " block, which the page's title is\n">>)),
+    ?assertMatch({_, _}, binary:match(Heading, <<":1:1: [shallow-heading] a heading of level 1 in"
+                                                 " the module's doc block, which the page's title"
+                                                 " is\n">>)),
     {1, Misplaced} = built("export fn f() : Int = {\n    /// misplaced\n    1\n}\n\n"
                            "fn g() : Int = )\n"),
     ?assertMatch({_, _},
-                 binary:match(Misplaced, <<":2:5: a doc block documents nothing here\n">>)).
+                 binary:match(Misplaced, <<":2:5: [detached-doc-block] a doc block documents"
+                                           " nothing here\n">>)).
 
 %% report §11.1, §11.5: a directory build compiles every module but one that
 %% uses a module that failed, and reports every failure, a module that
@@ -8008,8 +8027,8 @@ compile_error_test() ->
     Dir = tmp(),
     File = write(Dir, "bad.ern", "export fn main() : Unit = Io.println(1)\n"),
     ?assertEqual(1, build_err(["--source-root", Dir, File])),
-    ?assertEqual(<<(list_to_binary(File))/binary, ":1:38: the argument does not fit Io.println:"
-                   " expected String, found Int\n"
+    ?assertEqual(<<(list_to_binary(File))/binary, ":1:38: [type-mismatch] the argument does not fit"
+                   " Io.println: expected String, found Int\n"
                    "1 | export fn main() : Unit = Io.println(1)\n"
                    "  |                           ---------- Io.println : (String) -> Unit\n"
                    "  |                                      ^\n"
@@ -8026,8 +8045,8 @@ error_first_line_test() ->
     File = write(Dir, "bad.ern", "export fn main() : Unit = Io.println(1)\n"),
     ?assertEqual(1, build_err(["--source-root", Dir, File])),
     [First | Rest] = binary:split(captured(), <<"\n">>, [global]),
-    ?assertEqual(<<(list_to_binary(File))/binary, ":1:38: the argument does not fit Io.println:"
-                   " expected String, found Int">>, First),
+    ?assertEqual(<<(list_to_binary(File))/binary, ":1:38: [type-mismatch] the argument does not fit"
+                   " Io.println: expected String, found Int">>, First),
     ?assertEqual([], [Line || Line <- Rest, binary:match(Line, list_to_binary(File)) =/= nomatch]),
     [?assertEqual(1, ern_err([Job, "--short-errors", File])) || Job <- ["build", "doc", "format"]].
 
@@ -8724,8 +8743,9 @@ doc_root_made_where_all_fail_test() ->
     in_directory(tmp(), fun() ->
         write(".", "src/bad.ern", "export fn x() : Int = \"s\"\n"),
         {Errors, Status} = standard_error_of(["doc", "--doc-root", "docs", "src"]),
-        ?assertEqual({1, "src/bad.ern:1:23: the body does not have the declared result type"},
-                     {Status, lists:sublist(Errors, 65)}),
+        ?assertEqual({1, "src/bad.ern:1:23: [type-mismatch] the body does not have the declared"
+                         " result type"},
+                     {Status, lists:sublist(Errors, 81)}),
         ?assertEqual(nomatch, string:find(Errors, "ern doc:")),
         ?assertEqual({ok, <<"# Modules\n\n">>}, file:read_file("docs/_index.md")),
         {ManErrors, 1} = standard_error_of(["doc", "--man", "--doc-root", "man/docs", "src"]),
@@ -11611,8 +11631,8 @@ member_source_unopened_file_test() ->
                      ?assertEqual({0, <<"Less\n">>}, said(["run", "src/user.erc"])),
                      ?assertMatch({0, _}, said(["doc", "--source-root", "src", User])),
                      pipe_at("src/main/stack.ern"),
-                     Member = <<"src/user.ern:2:24: `Main.Stack.compare` names a member, which an"
-                                " expression reaches through `compare`\n">>,
+                     Member = <<"src/user.ern:2:24: [named-member] `Main.Stack.compare` names a"
+                                " member, which an expression reaches through `compare`\n">>,
                      [?assertMatch({1, <<Member:(byte_size(Member))/binary, _/binary>>},
                                    said([Job, "--source-root", "src", User]))
                       || Job <- ["build", "doc"]]
@@ -12794,9 +12814,9 @@ package_namespace_stale_removed() ->
     Removed = <<"removed build/ps_big.erc\n">>,
     Compiled(false),
     {1, Nowhere} = said(["build", "src"]),
-    ?assertMatch({0, _}, binary:match(Nowhere, <<Removed/binary, "src/ps_main.ern:2:16: no module"
-                                                 " PsBig under the source root or on the load"
-                                                 " path\n">>)),
+    ?assertMatch({0, _}, binary:match(Nowhere, <<Removed/binary, "src/ps_main.ern:2:16:"
+                                                 " [unknown-module] no module PsBig under the"
+                                                 " source root or on the load path\n">>)),
     ?assertNot(filelib:is_file("build/ps_big.erc")),
     named_package(".", "ps_big", "1.0.0", "package"),
     Compiled(true),
@@ -13136,8 +13156,9 @@ package_build_unused_entry_test() ->
                      write(".", "package.conf", manifest_of([{"un_leaf", "1.0.0"},
                                                              {"un_bare", "2.0.0"}])),
                      write(".", "main.ern", hello()),
-                     ?assertEqual({1, <<"lib/un_leaf/src/un_leaf/broken.ern:1:4: expected a name"
-                                        " instead of `(`\n1 | fn (\n  |    ^\n\n">>},
+                     ?assertEqual({1, <<"lib/un_leaf/src/un_leaf/broken.ern:1:4: [unexpected-token]"
+                                        " expected a name instead of `(`\n"
+                                        "1 | fn (\n  |    ^\n\n">>},
                                   said(["build", "main.ern"])),
                      ?assert(filelib:is_regular("lib/un_leaf/build/un_leaf.erc")),
                      ?assert(filelib:is_regular("main.erc"))
@@ -13628,7 +13649,7 @@ package_load_path_of_a_build() ->
           "export fn main() : Unit =\n"
           "    Io.println(LbMid.word() <> LbCodec.word() <> LbExtra.word())\n"),
     Nowhere = fun(File, Name, Help) ->
-                  ["lib/lb_mid/src/lb_mid/", File, ".ern:2:5: no module ", Name,
+                  ["lib/lb_mid/src/lb_mid/", File, ".ern:2:5: [unknown-module] no module ", Name,
                    " under the source root or on the load path\n"
                    "1 | export fn word() : String =\n2 |     ", Name, ".word()\n"
                    "  |     ^^^^^^^^^^^^\n", Help, "\n"]
@@ -14478,8 +14499,8 @@ installation_package_none() ->
     installation_programs(Work),
     {1, "", Built} = installed_ern(Bare, Work, "build --verbose ip_main.ern"),
     ?assert(lists:prefix(lines(["source root .", "build root .",
-                                "ip_main.ern:2:16: no module IpEpx under the source root or on"
-                                " the load path"]), Built)),
+                                "ip_main.ern:2:16: [unknown-module] no module IpEpx under the"
+                                " source root or on the load path"]), Built)),
     Unpacked = {1, "", "ern unpack: package.conf: no such file or directory\n"},
     ?assertEqual(Unpacked, installed_ern(Bare, Work, "unpack")),
     ?assertEqual(Unpacked, installed_ern(installed_epx(), Work, "unpack")).
@@ -14671,7 +14692,8 @@ installation_package_stale_removed() ->
     ok = file:del_dir_r(installation_package(Tree) ++ "/lib/ip_epx/build"),
     Compiled(),
     {1, "", Nowhere} = installed_ern(Tree, Work, "build ip_main.ern"),
-    ?assert(lists:prefix("removed ip_epx.erc\nip_main.ern:2:16: no module IpEpx under the source"
+    ?assert(lists:prefix("removed ip_epx.erc\n"
+                         "ip_main.ern:2:16: [unknown-module] no module IpEpx under the source"
                          " root or on the load path; ip_epx 0.3.0 is installed and not built; ern"
                          " install builds it\n", Nowhere)),
     ?assertNot(filelib:is_file(Stale)).
@@ -14693,7 +14715,8 @@ installation_package_not_built() ->
     ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_main.ern")),
     ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_checked.ern")),
     ok = file:del_dir_r(installation_package(Tree) ++ "/lib/ip_epx/build"),
-    Nowhere = "ip_main.ern:2:16: no module IpEpx under the source root or on the load path;"
+    Nowhere = "ip_main.ern:2:16: [unknown-module] no module IpEpx under the source root or on the"
+              " load path;"
         " ip_epx 0.3.0 is installed and not built; ern install builds it\n",
     [begin
          {1, _, Said} = installed_ern(Tree, Work, Job ++ " ip_main.ern"),
@@ -14702,9 +14725,9 @@ installation_package_not_built() ->
     write(Work, "ip_filled.ern", "type H = H(hello : () -> String)\n\n"
                                  "export fn main() : Unit =\n    Io.println(H(..IpEpx).hello())\n"),
     {1, _, Filled} = installed_ern(Tree, Work, "build ip_filled.ern"),
-    ?assert(lists:prefix("ip_filled.ern:4:20: no module IpEpx under the source root or on the"
-                         " load path; ip_epx 0.3.0 is installed and not built; ern install"
-                         " builds it\n", Filled)),
+    ?assert(lists:prefix("ip_filled.ern:4:20: [unknown-module] no module IpEpx under the source"
+                         " root or on the load path; ip_epx 0.3.0 is installed and not built; ern"
+                         " install builds it\n", Filled)),
     [?assertEqual({1, "", "ern " ++ Job ++ ": no module IpEpx, which " ++ User ++ " uses, on the"
                    " load path; ip_epx 0.3.0 is installed and not built; ern install builds it\n"},
                   installed_ern(Tree, Work, Job ++ " " ++ Given))

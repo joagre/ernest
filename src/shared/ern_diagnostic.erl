@@ -1,8 +1,8 @@
 %% Diagnostics, report §11.5: one record for every stage, rendered as the
-%% first line `file:line:column: message`, then the source with a gutter,
-%% the spans underlined and labeled, and at most one help line. A source's
-%% lines are cut here, for the excerpt and the formatter, and the lexer
-%% reads each line's end as they do.
+%% first line `file:line:column: [code] message`, then the source with a
+%% gutter, the spans underlined and labeled, and at most one help line. A
+%% source's lines are cut here, for the excerpt and the formatter, and the
+%% lexer reads each line's end as they do.
 -module(ern_diagnostic).
 
 -export([span/1, short/2, format/3, source_lines/1, without_bom/1, without_return/1]).
@@ -25,10 +25,11 @@
 span({Line, Column, End, _PreviousEnd}) -> {Line, Column, End};
 span({_, _, _} = Span) -> Span.
 
-%% The first line alone: what a tool parses.
+%% The first line alone: what a tool parses, the error code in brackets
+%% after the place (report §11.5, Appendix I).
 -spec short(string(), diagnostic()) -> string().
-short(File, #diagnostic{span = {Line, Column, _}, message = Message}) ->
-    lists:flatten(io_lib:format("~ts:~B:~B: ~ts", [File, Line, Column, Message])).
+short(File, #diagnostic{span = {Line, Column, _}, code = ErrorCode, message = Message}) ->
+    lists:flatten(io_lib:format("~ts:~B:~B: [~ts] ~ts", [File, Line, Column, ErrorCode, Message])).
 
 %% The first line, then the source with the spans underlined, the primary
 %% with `^`, each label's with `-` followed by the label, and the help line.

@@ -567,7 +567,7 @@ one_clause([#fn_declaration{span = First, member_of = MemberOf, name = Name, par
         true ->
             one_clause([Next | Rest]);
         false ->
-            fail(Second, "a function has one clause",
+            fail(Second, 'multiple-clauses', "a function has one clause",
                  [{ern_diagnostic:span(First), "first clause"}],
                  "write one clause whose body is a `match`")
     end;
@@ -598,7 +598,8 @@ declared_twice(Declarations) ->
         none ->
             ok;
         {{Kind, Key}, First, Second} ->
-            fail(Second, atom_to_list(Kind) ++ " " ++ key_text(Key) ++ " is declared twice",
+            fail(Second, 'duplicate-declaration',
+                 atom_to_list(Kind) ++ " " ++ key_text(Key) ++ " is declared twice",
                  [{ern_diagnostic:span(First), "first declared here"}], undefined)
     end.
 
@@ -633,7 +634,8 @@ constructor_named_as_type(Declarations, Env) ->
                        _ -> "rename the constructor; " ++ atom_to_list(Name) ++ " is "
                                 ++ where_declared(Kind, Where)
                    end,
-            fail(Span, "constructor " ++ atom_to_list(Name) ++ " is named as the "
+            fail(Span, 'constructor-named-as-type',
+                 "constructor " ++ atom_to_list(Name) ++ " is named as the "
                  ++ atom_to_list(Kind) ++ " " ++ atom_to_list(Name), [], Help)
     end.
 
@@ -651,7 +653,8 @@ field_declared_twice(Declarations) ->
         [] ->
             ok;
         [{Name, First, Second} | _] ->
-            fail(Second, "field " ++ atom_to_list(Name) ++ " is declared twice",
+            fail(Second, 'duplicate-declaration',
+                 "field " ++ atom_to_list(Name) ++ " is declared twice",
                  [{ern_diagnostic:span(First), "first declared here"}], undefined)
     end.
 
@@ -667,7 +670,8 @@ one_positional_field(Declarations) ->
             ok;
         [{Name, Comma} | _] ->
             Text = atom_to_list(Name),
-            fail(Comma, "a constructor has exactly one positional field", [],
+            fail(Comma, 'several-positional-fields',
+                 "a constructor has exactly one positional field", [],
                  "name the fields, `" ++ Text ++ "(x : ..., y : ...)`, or hold a tuple, `" ++ Text
                  ++ "(#(..., ...))`")
     end.
@@ -696,7 +700,7 @@ abstract_hides_nothing(Declarations, Namespace) ->
             Written = [["export " || Export, not AtPrompt], "type ", Text,
                        [["(", lists:join(", ", [atom_to_list(Param) || Param <- Params]), ")"]
                         || Params =/= []]],
-            fail(abstract_word(ern_diagnostic:span(Span)),
+            fail(abstract_word(ern_diagnostic:span(Span)), 'abstract-hides-nothing',
                  Text ++ " has no constructor for `abstract` to hide", [],
                  lists:flatten(["write `", Written, "`"]))
     end.
@@ -715,7 +719,7 @@ abstract_alias(#abstract_declaration{span = Span,
     Text = atom_to_list(Name),
     Written = [["export " || not AtPrompt], "abstract type ", head_text(Name, Params),
                " = ", Text, "(...)"],
-    fail(abstract_word(ern_diagnostic:span(Span)),
+    fail(abstract_word(ern_diagnostic:span(Span)), 'abstract-hides-nothing',
          Text ++ " is an alias, which has no constructor for `abstract` to hide", [],
          lists:flatten(["a type that hides what it holds has a constructor, `", Written, "`"])).
 
@@ -814,7 +818,8 @@ host_names(Declarations) ->
                                    kind = Kind}) ->
                       Function = atom_to_list(MemberOf) ++ "." ++ atom_to_list(Name),
                       length(Function) =< ern_namespace:host_name_limit()
-                          orelse fail(Span, host_member_text(Kind, Name, Function), [],
+                          orelse fail(Span, 'host-name-too-long',
+                                      host_member_text(Kind, Name, Function), [],
                                       host_member_help(MemberOf, Function))
                   end, Members).
 
@@ -1165,8 +1170,8 @@ annotation_type(#t_var{span = Span, name = Name, equality = true}, _, _) ->
     %% report §4.7: the mark stands in a foreign function's parameters
     %% alone, which signature_shape takes off before it comes here, and the
     %% compiler infers it anywhere else
-    {Message, Help} = ern_ast:mark_refusal(plain, Name),
-    fail(Span, Message, [], Help);
+    {ErrorCode, Message, Help} = ern_ast:mark_refusal(plain, Name),
+    fail(Span, ErrorCode, Message, [], Help);
 annotation_type(#t_var{name = Name}, AnnotationVariables, Env) ->
     case AnnotationVariables of
         #{Name := Variable} -> {Variable, AnnotationVariables, Env#env.type_state};
@@ -1204,7 +1209,7 @@ annotation_type(#t_fn{params = Params, result_type = Result, effect = Effect},
 %% module's scope prints it.
 arity(Span, QualifiedName, Arity, Args, #env{type_state = TypeState}) ->
     length(Args) =:= Arity orelse
-        fail(Span, io_lib:format("~s takes ~B type argument~s, not ~B",
+        fail(Span, 'type-argument-count', io_lib:format("~s takes ~B type argument~s, not ~B",
                                  [ern_types:type_name_text(QualifiedName, TypeState), Arity,
                                   plural(Arity), length(Args)])).
 
@@ -1282,7 +1287,7 @@ lookup_type_name(Span, [], Name, #env{types = Types} = Env) ->
         error ->
             case Types of
                 #{[Name] := #type_info{params = Params}} -> {[Name], length(Params)};
-                _ -> fail(Span, "unknown type " ++ atom_to_list(Name), [],
+                _ -> fail(Span, 'unknown-name', "unknown type " ++ atom_to_list(Name), [],
                           plain_nearest_help(Name, plain_names(types, Env)))
             end
     end;
@@ -1351,8 +1356,9 @@ unknown_type(Span, QualifiedName, #env{private_types = PrivateTypes,
               end,
     case Private of
         {Kind, Keyword} ->
-            fail(Span, ern_namespace:text(QualifiedName) ++ " is " ++ Kind ++ " "
-                       ++ ern_namespace:text(Module) ++ " keeps private", [],
+            fail(Span, 'private-name',
+                 ern_namespace:text(QualifiedName) ++ " is " ++ Kind ++ " "
+                 ++ ern_namespace:text(Module) ++ " keeps private", [],
                  export_help(Keyword, QualifiedName, Module));
         none ->
             unknown(Span, "type", QualifiedName, Env)
@@ -1515,8 +1521,9 @@ unnamed_parameter(#alias_declaration{name = Name, params = Params, param_spans =
         [] ->
             ok;
         [{Param, Span} | _] ->
-            fail(Span, "the parameter " ++ atom_to_list(Param) ++ " of " ++ atom_to_list(Name)
-                       ++ " occurs nowhere in its body", [],
+            fail(Span, 'unused-alias-parameter',
+                 "the parameter " ++ atom_to_list(Param) ++ " of " ++ atom_to_list(Name)
+                 ++ " occurs nowhere in its body", [],
                  "a parameter that only tells two types apart is a type's, `"
                  ++ held_text(Name, Params, Body) ++ "`")
     end.
@@ -1537,7 +1544,7 @@ alias_cycle(#alias_declaration{name = Name, params = Params, body = Body}, Cycli
                           _ -> "the alias " ++ atom_to_list(Name) ++ " names itself through "
                                    ++ listed_names(Through)
                       end,
-            fail(ern_ast:span(Node), Message, [],
+            fail(ern_ast:span(Node), 'recursive-alias', Message, [],
                  "a type that holds itself has a constructor, `" ++ held_text(Name, Params, Body)
                  ++ "`")
     end.
@@ -1769,7 +1776,7 @@ at_parameters(QualifiedName, #t_named{name = Named, args = Args} = Annotation, D
                     %% another order, a walk would call itself at another type
                     Written = [Name || #t_var{name = Name} <- Args],
                     Written =:= Params
-                        orelse fail(ern_ast:span(Annotation),
+                        orelse fail(ern_ast:span(Annotation), 'nonuniform-recursion',
                                     atom_to_list(Named) ++ " is named at "
                                     ++ arguments_text(Listed(Written), Written) ++ " in " ++ Where
                                     ++ ", and a type of a recursive group is named in its fields"
@@ -1779,7 +1786,7 @@ at_parameters(QualifiedName, #t_named{name = Named, args = Args} = Annotation, D
                                                        Listed, Env));
                 [First | _] ->
                     {Type, _, TypeState} = annotation_type(First, #{}, Env),
-                    fail(ern_ast:span(Annotation),
+                    fail(ern_ast:span(Annotation), 'nonuniform-recursion',
                          atom_to_list(Named) ++ " is named at " ++ ern_types:format(Type, TypeState)
                          ++ " in " ++ Where ++ ", and a type of a recursive group is named in its"
                          " fields at the declaring type's parameters alone", [],
@@ -2036,7 +2043,7 @@ not_prelude(Span, Name) ->
     not_prelude(Span, Name, "a type").
 
 not_prelude(Span, 'Prelude', What) ->
-    fail(Span, "Prelude names the prelude, and " ++ What ++ " may not take it");
+    fail(Span, 'prelude-as-name', "Prelude names the prelude, and " ++ What ++ " may not take it");
 not_prelude(_, _, _) ->
     ok.
 
@@ -2046,9 +2053,10 @@ distinct_parameters(Name, Params, ParamSpans) ->
     lists:foldl(fun({Param, Span}, Seen) ->
                     case lists:keyfind(Param, 1, Seen) of
                         {Param, First} ->
-                            fail(Span, "type variable " ++ atom_to_list(Param)
-                                       ++ " appears twice among the parameters of "
-                                       ++ atom_to_list(Name),
+                            fail(Span, 'duplicate-variable',
+                                 "type variable " ++ atom_to_list(Param)
+                                 ++ " appears twice among the parameters of "
+                                 ++ atom_to_list(Name),
                                  [{First, "first written here"}], undefined);
                         false ->
                             [{Param, Span} | Seen]
@@ -2163,8 +2171,9 @@ declared_field_type(Syntax, {Kind, TypeName, Params}, AnnotationVariables, Env) 
             [Variable | _] = [VariableSpan || #t_var{span = VariableSpan, name = Name}
                                                   <- variable_nodes(Syntax),
                                               Name =:= Extra],
-            fail(Variable, "type variable " ++ atom_to_list(Extra)
-                           ++ " is not a parameter of " ++ atom_to_list(TypeName), [],
+            fail(Variable, 'unbound-type-variable',
+                 "type variable " ++ atom_to_list(Extra)
+                 ++ " is not a parameter of " ++ atom_to_list(TypeName), [],
                  Keyword ++ head_text(TypeName, Params ++ [Extra]) ++ " = ...` declares it")
     end.
 
@@ -2289,14 +2298,15 @@ register_value_name(Declaration, #env{local_values = LocalValues} = Env) ->
     %% report §3.12, §11.5: an alias has no member
     case MemberOf =/= undefined andalso own_alias(MemberOf, Env) of
         {ok, #alias_info{body = Body}} ->
-            fail(name_span(Declaration), atom_to_list(MemberOf) ++ " is an alias, and takes no"
-                                         " member", [], alias_member_help(Body, Name, Env));
+            fail(name_span(Declaration), 'alias-member',
+                 atom_to_list(MemberOf) ++ " is an alias, and takes no"
+                 " member", [], alias_member_help(Body, Name, Env));
         _ ->
             ok
     end,
     %% report §11.5: a member of no type it may name is refused at its name
     Declared = MemberOf =:= undefined orelse member_of_type(MemberOf, Env) =/= error,
-    Declared orelse fail(name_span(Declaration),
+    Declared orelse fail(name_span(Declaration), 'member-of-undeclared-type',
                          atom_to_list(MemberOf) ++ " is not a type declared in this module"),
     QualifiedName = value_qualified_name(Env, MemberOf, Name),
     Lets = case Declaration of
@@ -2689,10 +2699,11 @@ call_scheme(Span, Name, Annotation, Variable, #env{type_state = TypeState} = Env
                      TypeState1};
                 false ->
                     Text = atom_to_list(Name),
-                    fail(Span, "the type of " ++ Text ++ ", "
-                               ++ ern_types:format(Variable, TypeState1) ++ ", is not determined,"
-                               " and a top-level `let` whose initializer is no value is not"
-                               " generalized where its type holds " ++ Held, [],
+                    fail(Span, 'ungeneralized-let',
+                         "the type of " ++ Text ++ ", "
+                         ++ ern_types:format(Variable, TypeState1) ++ ", is not determined,"
+                         " and a top-level `let` whose initializer is no value is not"
+                         " generalized where its type holds " ++ Held, [],
                          undetermined_let_help(Text, Annotation, Variable, TypeState1))
             end
     end.
@@ -2857,7 +2868,7 @@ member_shape(Declaration, #scheme{type = {tfn, Params, Effect, ResultType}} = Sc
                     Breaking = shape_span(Declaration, Params, MemberOfType, Arity,
                                           ern_types:substitute(Effect, TypeState) =/= none,
                                           TypeState),
-                    fail(Breaking,
+                    fail(Breaking, 'member-signature',
                          ern_namespace:text([lists:last(TypeQualifiedName), Member])
                          ++ " must have the type " ++ Shown(Expected) ++ ", not "
                          ++ Shown(Scheme#scheme.type), [], Help)
@@ -2922,7 +2933,7 @@ early_compare_shape(Declaration, ResultAnnotation, {tfn, Params, _, ResultType},
                        [] -> {tcon, TypeQualifiedName, []}
                    end,
             Shown = fun(Type) -> ern_types:format(Type, TypeState) end,
-            fail(ern_ast:span(ResultAnnotation),
+            fail(ern_ast:span(ResultAnnotation), 'member-signature',
                  ern_namespace:text([lists:last(TypeQualifiedName), compare])
                  ++ " must have the type "
                  ++ Shown({tfn, [Self, Self], none, {tcon, ['Ordering'], []}})
@@ -3091,7 +3102,7 @@ depends_on_itself(Span, Name, Body, Between, Fns) ->
                                || {MemberOf, ValueName} <- Between],
                       ", through " ++ lists:join(", ", Names)
               end,
-    #diagnostic{span = ern_diagnostic:span(Span),
+    #diagnostic{span = ern_diagnostic:span(Span), code = 'cyclic-initializer',
                 message = lists:flatten(["the initializer of ", LetName, " depends on itself",
                                          Through]),
                 help = cycle_help(LetName, Body, Between, Fns)}.
@@ -3171,11 +3182,13 @@ requirement_variables(#fn_declaration{requirement = Members}, AnnotationVariable
          #{Variable := Type} ->
              {tvar, Id} = ern_types:resolve(Type, TypeState),
              lists:member(Id, Values)
-                 orelse fail(Span, atom_to_list(Variable) ++ " is an effect variable, and a"
-                                   " requirement names a type variable in a value position"),
+                 orelse fail(Span, 'effect-variable-requirement',
+                             atom_to_list(Variable) ++ " is an effect variable, and a"
+                             " requirement names a type variable in a value position"),
              {{tvar, Id}, Member};
          _ ->
-             fail(Span, atom_to_list(Variable) ++ " is no type variable of the signature")
+             fail(Span, 'unknown-requirement-variable',
+                  atom_to_list(Variable) ++ " is no type variable of the signature")
      end
      || #member{span = Span, member_of = Variable, name = Member} <- Members].
 
@@ -3185,8 +3198,9 @@ named_once(Members) ->
     lists:foldl(fun(#member{span = Span, member_of = Variable, name = Name}, Seen) ->
                     case Seen of
                         #{{Variable, Name} := First} ->
-                            fail(Span, "the requirement names " ++ atom_to_list(Variable) ++ "."
-                                       ++ atom_to_list(Name) ++ " twice",
+                            fail(Span, 'duplicate-requirement',
+                                 "the requirement names " ++ atom_to_list(Variable) ++ "."
+                                 ++ atom_to_list(Name) ++ " twice",
                                  [{ern_diagnostic:span(First), "first named here"}], undefined);
                         _ ->
                             Seen#{{Variable, Name} => Span}
@@ -3224,8 +3238,8 @@ equality_marks(Annotations, Rest) ->
     case [Variable || #t_var{equality = true} = Variable <- variable_nodes(Rest)] of
         [] -> ok;
         [#t_var{span = Span, name = Name} | _] ->
-            {Message, Help} = ern_ast:mark_refusal(result, Name),
-            fail(Span, Message, [], Help)
+            {ErrorCode, Message, Help} = ern_ast:mark_refusal(result, Name),
+            fail(Span, ErrorCode, Message, [], Help)
     end,
     Marks = [Variable || #t_var{equality = true} = Variable <- variable_nodes(Annotations)],
     lists:foldl(fun equality_mark/2, [], Marks).
@@ -3234,7 +3248,8 @@ equality_mark(#t_var{span = Span, name = Name}, Marked) ->
     case lists:keyfind(Name, 1, Marked) of
         {_, First} ->
             Text = atom_to_list(Name),
-            fail(Span, Text ++ " is marked twice", [{ern_diagnostic:span(First), "first here"}],
+            fail(Span, 'duplicate-mark',
+                 Text ++ " is marked twice", [{ern_diagnostic:span(First), "first here"}],
                  "write `" ++ Text ++ "=` once; it marks every occurrence of " ++ Text);
         false -> Marked ++ [{Name, Span}]
     end.
@@ -3390,22 +3405,26 @@ check_value(#foreign_fn_declaration{span = Span, params = Params, implementation
         {ok, {_, _, Arity}} when Arity =:= length(Params) -> ok;
         {ok, {_, _, Arity}} ->
             Count = length(Params),
-            fail(ErrorSpan, io_lib:format("the implementation names arity ~B, and ~s has ~B"
+            fail(ErrorSpan, 'implementation-arity',
+                 io_lib:format("the implementation names arity ~B, and ~s has ~B"
                                           " parameter~s",
                                           [Arity, declaration_name(Declaration), Count,
                                            plural(Count)]));
         {too_long, Part, Name} ->
-            fail(ErrorSpan, ern_namespace:host_name_text("the implementation's " ++ Part
+            fail(ErrorSpan, 'host-name-too-long',
+                 ern_namespace:host_name_text("the implementation's " ++ Part
                                                          ++ " name", Name));
         %% report §11.1: a unit's functions are named by their position
         {unit, Module} ->
-            fail(ErrorSpan, "the implementation names " ++ Module ++ ", a unit of Ernest's,"
-                            " whose functions are named by their position", [],
+            fail(ErrorSpan, 'implementation-names-unit',
+                 "the implementation names " ++ Module ++ ", a unit of Ernest's,"
+                 " whose functions are named by their position", [],
                  "call an Ernest function by its name, and name the host's own module here");
         error ->
             Count = length(Params),
-            fail(ErrorSpan, "the implementation of " ++ declaration_name(Declaration)
-                            ++ " is not written `module:function/arity`", [],
+            fail(ErrorSpan, 'malformed-implementation',
+                 "the implementation of " ++ declaration_name(Declaration)
+                 ++ " is not written `module:function/arity`", [],
                  lists:flatten(io_lib:format("write the host's module and function and the"
                                              " arity ~B, as `module:function/~B`",
                                              [Count, Count])))
@@ -3487,7 +3506,8 @@ distinct_param_names(Params) ->
                     All = [{Name, Span} || {Name, Span, _} <- ern_ast:pattern_binders(Pattern)],
                     Binders = [Binder || {Name, _} = Binder <- All,
                                          lists:keyfind(Name, 1, All) =:= Binder],
-                    [fail(Span, "parameter " ++ atom_to_list(Name) ++ " appears twice",
+                    [fail(Span, 'duplicate-variable',
+                          "parameter " ++ atom_to_list(Name) ++ " appears twice",
                           [{ern_diagnostic:span(First), "first bound here"}], undefined)
                      || {Name, Span} <- Binders, {_, First} <- [lists:keyfind(Name, 1, Seen)]],
                     Binders ++ Seen
@@ -3498,7 +3518,8 @@ bind_param(#param{span = Span, pattern = Pattern, annotation = Annotation} = Par
            {Env, AnnotationVariables}) ->
     whole_pattern(Pattern, Env),
     {TypedPattern, PatternType, Bindings, Env1} = check_pattern(Pattern, Env),
-    irrefutable(Pattern, Env1) orelse fail(Span, "a parameter pattern must be irrefutable", [],
+    irrefutable(Pattern, Env1) orelse fail(Span, 'refutable-parameter',
+                                           "a parameter pattern must be irrefutable", [],
                                            "take the value whole, and match on it in the body"),
     {AnnotationVariables1, Env2} =
         param_annotation(Annotation, Pattern, PatternType, AnnotationVariables, Env1),
@@ -3909,9 +3930,10 @@ needless(Declared, #t_var{span = EffectSpan, name = Written}, Type, Held, TypeSt
                 true ->
                     ok;
                 false ->
-                    fail(EffectSpan, Declared ++ " receives nothing, and `receiving "
-                                     ++ atom_to_list(Written)
-                                     ++ "` names no parameter's mailbox type",
+                    fail(EffectSpan, 'unused-receiving',
+                         Declared ++ " receives nothing, and `receiving "
+                         ++ atom_to_list(Written)
+                         ++ "` names no parameter's mailbox type",
                          [], "write " ++ Declared ++ "'s type without `receiving`")
             end;
         _ ->
@@ -4025,7 +4047,8 @@ earliest(Items) ->
 %% one reported.
 -spec unresolved(tuple(), env()) -> no_return().
 unresolved(#deferred_bind_arrow{span = Span, local = Local}, _Env) ->
-    fail(Span, "`<-` needs to know whether the value is an Either or an Option", [],
+    fail(Span, 'undetermined-type',
+         "`<-` needs to know whether the value is an Either or an Option", [],
          annotate_help(Local));
 unresolved(#deferred_operator{span = Span, operator = Operator, operand_type = OperandType,
                               local = Local}, Env) ->
@@ -4036,8 +4059,9 @@ unresolved(#deferred_operator{span = Span, operator = Operator, operand_type = O
     case signature_variable(OperandType, Env) of
         {Variable, Declaration} ->
             Wanted = Variable ++ "." ++ atom_to_list(Member),
-            fail(Span, "`" ++ operator_text(Operator) ++ "` needs " ++ Wanted ++ ", which "
-                       ++ Declaration ++ " does not declare", [],
+            fail(Span, 'undeclared-requirement',
+                 "`" ++ operator_text(Operator) ++ "` needs " ++ Wanted ++ ", which "
+                 ++ Declaration ++ " does not declare", [],
                  requirement_help(Wanted, Declaration));
         none ->
             undetermined(Span, "the operand type of `" ++ atom_to_list(Operator)
@@ -4053,8 +4077,9 @@ unresolved(#deferred_hole{span = Span, text = Text, operand_type = OperandType, 
     %% of the signature is a type no hole takes
     case signature_variable(OperandType, Env) of
         {Variable, Declaration} ->
-            fail(Span, hole_needs(Text) ++ ", and " ++ Text ++ " is a value of " ++ Variable
-                       ++ ", a type variable of " ++ Declaration ++ "'s signature", [],
+            fail(Span, 'hole-type',
+                 hole_needs(Text) ++ ", and " ++ Text ++ " is a value of " ++ Variable
+                 ++ ", a type variable of " ++ Declaration ++ "'s signature", [],
                  "under `needs " ++ Variable ++ ".show`, write its text first, `let text = "
                  "Io.show(" ++ Text ++ ")`");
         none ->
@@ -4068,8 +4093,9 @@ unresolved(#deferred_selection{span = Span, field = Field, operand_type = Operan
     %% reached as on a known type
     case signature_variable(OperandType, Env) of
         {Variable, Declaration} ->
-            fail(Span, "a value of " ++ Variable ++ ", a type variable of " ++ Declaration
-                       ++ "'s signature, has no field " ++ atom_to_list(Field), [],
+            fail(Span, 'field-of-type-variable',
+                 "a value of " ++ Variable ++ ", a type variable of " ++ Declaration
+                 ++ "'s signature, has no field " ++ atom_to_list(Field), [],
                  written_on_variable(Variable, Field, OperandType, Env));
         none ->
             undetermined(Span, "the type whose field " ++ atom_to_list(Field)
@@ -4100,11 +4126,11 @@ undetermined(Span, Message, Read, OperandType, Local,
             %% report §4.8: the `receive` is labeled, the first line names
             %% the function it stands in, and the help gives that function
             %% its mailbox type
-            fail(Span, Message ++ " in " ++ Function,
+            fail(Span, 'undetermined-type', Message ++ " in " ++ Function,
                  [{ern_diagnostic:span(ReceiveSpan), "this `receive` takes the message"}],
                  "give " ++ Function ++ " its mailbox type, `receiving ...`" ++ Constructor);
         [] ->
-            fail(Span, Message, [], annotate_help(Local))
+            fail(Span, 'undetermined-type', Message, [], annotate_help(Local))
     end.
 
 %% Report §11.5: the help that asks for an annotation names the kind of
@@ -4244,8 +4270,9 @@ solve_one(#deferred_bind_arrow{span = Span, spans = {_, ExprSpan}, expr_type = E
         {{tvar, _}, _} ->
             unsolved;
         {Other, _} ->
-            fail(Span, "`<-` needs an Either or an Option, not "
-                       ++ ern_types:format(Other, TypeState))
+            fail(Span, 'not-either-or-option',
+                 "`<-` needs an Either or an Option, not "
+                 ++ ern_types:format(Other, TypeState))
     end.
 
 %% Report §11.5: the pattern is reported where it stands, against the value
@@ -4268,9 +4295,10 @@ bind_arrow(#deferred_bind_arrow{spans = {PatternSpan, ExprSpan}, expr_type = Exp
         {ok, TypeState1} ->
             Env1#env{type_state = TypeState1};
         {error, _} ->
-            fail(ExprSpan, "the value of `<-` must have the block's sum type: expected "
-                           ++ ern_types:format(RestType, TypeState) ++ ", found "
-                           ++ ern_types:format(ExprType, TypeState),
+            fail(ExprSpan, 'type-mismatch',
+                 "the value of `<-` must have the block's sum type: expected "
+                 ++ ern_types:format(RestType, TypeState) ++ ", found "
+                 ++ ern_types:format(ExprType, TypeState),
                  labels(fixed_label(Fixed, RestType, TypeState)), undefined)
     end.
 
@@ -4317,13 +4345,15 @@ check_pending(#pending_restriction{id = Id, span = Span, need = Need, who = Who,
         {false, _} ->
             ok;
         {Lack, undefined} ->
-            unequal(Span, lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
-                          ++ ", does not support equality, " ++ need_text(Need, Who)
-                          ++ identity_hint(Type), later_use(Span, Body, Env), Lack, Env);
+            unequal(Span, 'no-equality',
+                    lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
+                    ++ ", does not support equality, " ++ need_text(Need, Who)
+                    ++ identity_hint(Type), later_use(Span, Body, Env), Lack, Env);
         {Lack, {ArgumentSpan, Index}} ->
-            unequal(ArgumentSpan, lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
-                                  ++ ", does not support equality, "
-                                  ++ argument_need_text(Need, Who, Index) ++ identity_hint(Type),
+            unequal(ArgumentSpan, 'no-equality',
+                    lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
+                    ++ ", does not support equality, "
+                    ++ argument_need_text(Need, Who, Index) ++ identity_hint(Type),
                     [callee_label(Span, Who)], Lack, Env)
     end.
 
@@ -4601,8 +4631,9 @@ hole_of(Span, Text, Type, #env{type_state = TypeState} = Env) ->
                        undefined -> "Io.show";
                        ToString -> ToString
                    end,
-            fail(Span, hole_needs(Text) ++ ", and " ++ Text ++ " is "
-                       ++ kind_and_type(Type, TypeState), [],
+            fail(Span, 'hole-type',
+                 hole_needs(Text) ++ ", and " ++ Text ++ " is "
+                 ++ kind_and_type(Type, TypeState), [],
                  "write its text first, `let text = " ++ Call ++ "(" ++ Text ++ ")`")
     end.
 
@@ -4724,7 +4755,8 @@ derived_members(Declarations, Failed, Env) ->
 %% and its fields are not read.
 derived_equality(Declarations, Failed, Env) ->
     lists:foreach(fun(#type_declaration{name = Name, derives = {equality, Span}}) ->
-                          fail(Span, atom_to_list(Name) ++ " derives equality and is not abstract",
+                          fail(Span, 'non-abstract-equality',
+                               atom_to_list(Name) ++ " derives equality and is not abstract",
                                [], "remove `derives equality`; only an abstract type takes it");
                      (_) ->
                           ok
@@ -4755,12 +4787,14 @@ equality_field(Name, Annotation, #env{local_types = LocalTypes} = Env) ->
             ok;
         Found ->
             Text = atom_to_list(Name),
-            Message = Text ++ " cannot derive equality: " ++ ern_types:format(Type, TypeState)
-                ++ " has no equality",
             Span = ern_diagnostic:span(ern_ast:span(Annotation)),
             {Help, Unequal} = equality_field_help(Text, Found, Env#env{type_state = TypeState}),
-            throw({type_error, #diagnostic{span = Span, message = Message, help = Help,
-                                           unequal = Unequal}})
+            throw({type_error,
+                   #diagnostic{span = Span, code = 'underivable-member',
+                               message = Text ++ " cannot derive equality: "
+                                         ++ ern_types:format(Type, TypeState)
+                                         ++ " has no equality",
+                               help = Help, unequal = Unequal}})
     end.
 
 equality_field_help(_Text, {nothing, {tcon, QualifiedName, _}}, Env) ->
@@ -4787,7 +4821,8 @@ declared_too(#type_declaration{name = Name, derives = {compare, Span}}, Declarat
                           <- Declarations, MemberOf =:= Name] of
         [] -> ok;
         [Declared | _] ->
-            fail(Span, atom_to_list(Name) ++ " derives compare and declares it too",
+            fail(Span, 'derived-and-declared',
+                 atom_to_list(Name) ++ " derives compare and declares it too",
                  [{ern_diagnostic:span(Declared), "declared here"}],
                  "keep the declaration, or `derives compare`")
     end.
@@ -4935,7 +4970,7 @@ written_namespace(QualifiedName, #env{namespace = Namespace}) ->
 -spec cannot_derive(atom(), tuple(), atom(), env()) -> no_return().
 cannot_derive(MemberOf, Annotation, Member, Env) ->
     {Type, _, TypeState} = annotation_type(Annotation, #{}, Env),
-    fail(ern_ast:span(Annotation),
+    fail(ern_ast:span(Annotation), 'underivable-member',
          atom_to_list(MemberOf) ++ ".compare cannot be derived: "
          ++ ern_types:format(Type, TypeState) ++ " has no " ++ atom_to_list(Member), [],
          "declare `fn " ++ atom_to_list(MemberOf) ++ ".compare` yourself, or hold a field whose"
@@ -5187,8 +5222,9 @@ named_constructor(#constructor_info{qualified_name = QualifiedName, name = Name}
 %% (§4.2).
 fill_namespace(#e_constructor{span = Span, namespace = ['Prelude'], name = Name, args = none,
                               base = undefined}, _) ->
-    fail(Span, "`Prelude." ++ atom_to_list(Name) ++ "` names no namespace: `Prelude.` reaches"
-               " one of the prelude's names", [],
+    fail(Span, 'prelude-namespace',
+         "`Prelude." ++ atom_to_list(Name) ++ "` names no namespace: `Prelude.` reaches"
+         " one of the prelude's names", [],
          "write the namespace after `..` as it is, `.." ++ atom_to_list(Name) ++ "`");
 fill_namespace(#e_constructor{namespace = Namespace, name = Name, args = none, base = undefined},
                _) ->
@@ -5216,9 +5252,10 @@ filled(#e_constructor{span = Span, name = Name,
         ++ WrittenBase ++ ")`",
     %% report §5.6: a path updates a value, which a namespace is not
     lists:foreach(fun(#field_set{span = SetSpan, name = Field, path = [_ | _] = Rest}) ->
-                          fail(SetSpan, "`" ++ path_text([Field | Rest]) ++ "` is a path, which"
-                                        " updates a value, and `.." ++ WrittenBase
-                                        ++ "` names a namespace");
+                          fail(SetSpan, 'misplaced-path',
+                               "`" ++ path_text([Field | Rest]) ++ "` is a path, which"
+                               " updates a value, and `.." ++ WrittenBase
+                               ++ "` names a namespace");
                      (_) ->
                           ok
                   end, FieldSets),
@@ -5323,11 +5360,12 @@ no_namespace(Span, Text, #alias_info{body = Body}, Written, #env{type_state = Ty
 -spec no_namespace(ern_diagnostic:position() | ern_diagnostic:span(), string(),
                    string() | undefined) -> no_return().
 no_namespace(Span, Text, Help) ->
-    fail(Span, Text ++ " is an alias, which is no namespace", [], Help).
+    fail(Span, 'alias-namespace', Text ++ " is an alias, which is no namespace", [], Help).
 
 named_type_namespace(Span, [Name] = Namespace, Env) ->
     own_type_name(Name, Env) =/= error
         orelse throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+                                               code = 'unknown-name',
                                                message = "unknown type " ++ atom_to_list(Name),
                                                unknown_namespace = Namespace}});
 named_type_namespace(Span, Namespace, Env) ->
@@ -5355,8 +5393,9 @@ fill_field(Span, {Written, WrittenBase}, Namespace, Field, Env) ->
                         negate -> "negate = fn(x) = -x"
                     end,
             Member = member_text({tcon, Namespace, []}, Field, Env#env.type_state),
-            fail(Span, Written ++ " lacks " ++ atom_to_list(Field) ++ ": " ++ Member
-                       ++ " is a member, which a fill does not take", [],
+            fail(Span, 'fill-lacks-field',
+                 Written ++ " lacks " ++ atom_to_list(Field) ++ ": " ++ Member
+                 ++ " is a member, which a fill does not take", [],
                  "add `" ++ Given ++ "` beside `.." ++ WrittenBase ++ "`");
         false ->
             ok
@@ -5371,8 +5410,9 @@ fill_field(Span, {Written, WrittenBase}, Namespace, Field, Env) ->
             {#field_set{span = Span, name = Field,
                         expr = #e_var{span = Span, namespace = Namespace, name = Field}}, Env2};
         none ->
-            fail(Span, Written ++ " lacks " ++ atom_to_list(Field) ++ ": "
-                       ++ ern_namespace:text(Namespace) ++ " has no " ++ atom_to_list(Field))
+            fail(Span, 'fill-lacks-field',
+                 Written ++ " lacks " ++ atom_to_list(Field) ++ ": "
+                 ++ ern_namespace:text(Namespace) ++ " has no " ++ atom_to_list(Field))
     end.
 
 %%
@@ -5388,8 +5428,9 @@ updated_through_paths(#e_constructor{span = Span, name = Name} = Expr, Names, Fi
                       Constructed, Base, FieldSets, Env) ->
     lists:foreach(fun(#field_set{span = SetSpan, name = FieldName}) ->
                       lists:member(FieldName, Names)
-                          orelse fail(SetSpan, atom_to_list(Name) ++ " has no field "
-                                               ++ atom_to_list(FieldName))
+                          orelse fail(SetSpan, 'unknown-field',
+                                      atom_to_list(Name) ++ " has no field "
+                                      ++ atom_to_list(FieldName))
                   end, FieldSets),
     no_path_covers_another(FieldSets),
     %% report §5.2: the base and each field's value are places; §11.5: a
@@ -5487,21 +5528,25 @@ reached_constructor(FieldName, [{_, Path, _, FirstSpan} | _], Names, FieldTypes,
                 #type_info{constructors = [#constructor_info{qualified_name = Constructor}]} ->
                     {constructor_namespace(Constructor, Env), lists:last(Constructor)};
                 #type_info{constructors = []} ->
-                    fail(FirstSpan, "`" ++ Written ++ "` reaches " ++ Shown
-                                    ++ ", which has no fields");
+                    fail(FirstSpan, 'fieldless-path',
+                         "`" ++ Written ++ "` reaches " ++ Shown
+                         ++ ", which has no fields");
                 #type_info{constructors = Constructors} ->
-                    fail(FirstSpan, io_lib:format("`~s` reaches ~s, which has ~B constructors,"
+                    fail(FirstSpan, 'several-constructors',
+                         io_lib:format("`~s` reaches ~s, which has ~B constructors,"
                                                   " and a path goes through a type with one",
                                                   [Written, Shown, length(Constructors)]))
             end;
         {tvar, _} ->
             ern_types:is_unknown(FieldType, TypeState)
-                orelse fail(FirstSpan, "the type of " ++ atom_to_list(FieldName) ++ " under `"
-                                       ++ Written ++ "` is not determined", [],
+                orelse fail(FirstSpan, 'undetermined-type',
+                            "the type of " ++ atom_to_list(FieldName) ++ " under `"
+                            ++ Written ++ "` is not determined", [],
                             annotate_help(Local)),
             unknown;
         _ ->
-            fail(FirstSpan, "`" ++ Written ++ "` reaches " ++ Shown ++ ", which has no fields")
+            fail(FirstSpan, 'fieldless-path',
+                 "`" ++ Written ++ "` reaches " ++ Shown ++ ", which has no fields")
     end.
 
 %% Report §4.2: a constructor as the module writes it, the prelude's past a
@@ -5523,12 +5568,14 @@ no_path_covers_another(FieldSets) ->
                     [case {Path =:= Other,
                            lists:prefix(Path, Other) orelse lists:prefix(Other, Path)} of
                          {true, _} ->
-                             fail(Span, "field " ++ path_text(Path) ++ " is given twice",
+                             fail(Span, 'duplicate-field',
+                                  "field " ++ path_text(Path) ++ " is given twice",
                                   [{ern_diagnostic:span(OtherSpan), "first given here"}],
                                   undefined);
                          {false, true} ->
-                             fail(Span, "`" ++ path_text(Path) ++ "` and `" ++ path_text(Other)
-                                        ++ "` update one field",
+                             fail(Span, 'overlapping-paths',
+                                  "`" ++ path_text(Path) ++ "` and `" ++ path_text(Other)
+                                  ++ "` update one field",
                                   [{ern_diagnostic:span(OtherSpan), "given here"}],
                                   "give the field once, or paths into it that do not overlap");
                          _ -> ok
@@ -5614,8 +5661,9 @@ supply(Span, Type, service, _Need, _Outer, #env{type_state = TypeState} = Env) -
     Message = ern_types:substitute(ern_types:resolve(Type, TypeState), TypeState),
     Text = ern_types:format(Message, TypeState),
     ern_types:free_variables(Message, TypeState) =:= []
-        orelse fail(Span, "Peer.service names a service at a message type known whole, and here"
-                          " it is " ++ Text, [],
+        orelse fail(Span, 'crossing-type-variable',
+                    "Peer.service names a service at a message type known whole, and here"
+                    " it is " ++ Text, [],
                     "annotate the service where it is bound, `let service : Peer.Service(Msg) ="
                     " Peer.service(\"name\")`"),
     case {ern_bound:binds(Message, Env), ern_bound:resource_message(Message)} of
@@ -5623,13 +5671,15 @@ supply(Span, Type, service, _Need, _Outer, #env{type_state = TypeState} = Env) -
             {#service_type{type = Message}, Env};
         {_, {Phrase, Held}} ->
             %% report §3.11: the message type of a resource is bound itself
-            fail(Span, "Peer.service names a service at " ++ Text ++ ", " ++ Phrase ++ ", which"
-                       " is bound to its node", [],
+            fail(Span, 'node-bound-value',
+                 "Peer.service names a service at " ++ Text ++ ", " ++ Phrase ++ ", which"
+                 " is bound to its node", [],
                  "offer a process of the program's own, which holds the " ++ Held
                  ++ " and takes values that cross");
         {Why, none} ->
-            fail(Span, "Peer.service names a service at " ++ Text ++ ", which is bound to its"
-                       " node, since it holds " ++ Why, [],
+            fail(Span, 'node-bound-value',
+                 "Peer.service names a service at " ++ Text ++ ", which is bound to its"
+                 " node, since it holds " ++ Why, [],
                  "keep " ++ ern_bound:binds(Message, help, Env) ++ " out of " ++ Text
                  ++ "; send a value that crosses, which the process acts on")
     end;
@@ -5774,9 +5824,10 @@ answers(Span, Type, Member, Shape, Result, Need, TypeState) ->
                           1 -> "(a) -> a";
                           _ -> "(a, a) -> a"
                       end,
-            fail(Span, needer_text(Need) ++ " needs " ++ Wanted ++ " : "
-                       ++ ern_types:format(Shape, TypeState) ++ ", and " ++ Wanted ++ " answers "
-                       ++ ern_types:format(Result, TypeState), [],
+            fail(Span, 'member-misfit',
+                 needer_text(Need) ++ " needs " ++ Wanted ++ " : "
+                 ++ ern_types:format(Shape, TypeState) ++ ", and " ++ Wanted ++ " answers "
+                 ++ ern_types:format(Result, TypeState), [],
                  "a requirement names `" ++ atom_to_list(Member) ++ "` at one type, " ++ General
                  ++ "; a function that takes the operation as a parameter takes this one")
     end.
@@ -5784,9 +5835,10 @@ answers(Span, Type, Member, Shape, Result, Need, TypeState) ->
 -spec misfit(ern_diagnostic:span(), term(), atom(), term(), term(), term(), term()) ->
           no_return().
 misfit(Span, Type, Member, Shape, Instance, Need, TypeState) ->
-    fail(Span, needer_text(Need) ++ " needs " ++ member_text(Type, Member, TypeState) ++ " : "
-               ++ ern_types:format(Shape, TypeState) ++ ", and the member's type is "
-               ++ ern_types:format(Instance, TypeState)).
+    fail(Span, 'member-misfit',
+         needer_text(Need) ++ " needs " ++ member_text(Type, Member, TypeState) ++ " : "
+         ++ ern_types:format(Shape, TypeState) ++ ", and the member's type is "
+         ++ ern_types:format(Instance, TypeState)).
 
 -spec no_member(ern_diagnostic:span(), term(), atom(), term(), term(), env()) -> no_return().
 no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespace = Namespace,
@@ -5829,7 +5881,7 @@ no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespac
                      _ ->
                          undefined
                  end,
-    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = 'missing-member',
                                    message = lists:flatten(needer_text(Need) ++ " needs " ++ Wanted
                                                            ++ ", and " ++ Text ++ " has no "
                                                            ++ atom_to_list(Member)),
@@ -5859,8 +5911,9 @@ not_in_force(Span, Variable, Member, Need, Outer, #env{type_state = TypeState} =
     case {signature_variable(Variable, Env), Need} of
         {{Name, Declaration}, _} ->
             Wanted = Name ++ "." ++ atom_to_list(Member),
-            fail(Span, needer_text(Need) ++ " needs " ++ Wanted ++ ", which " ++ Declaration
-                       ++ " does not declare", [], requirement_help(Wanted, Declaration));
+            fail(Span, 'undeclared-requirement',
+                 needer_text(Need) ++ " needs " ++ Wanted ++ ", which " ++ Declaration
+                 ++ " does not declare", [], requirement_help(Wanted, Declaration));
         {none, {fill, _, Binder}} ->
             Name = variable_text(Variable, TypeState),
             %% report §5.6, §11.5: the binding that holds the record is what
@@ -5870,9 +5923,10 @@ not_in_force(Span, Variable, Member, Need, Outer, #env{type_state = TypeState} =
                        none -> "bind the value with an annotation, `let value : ... = ...`";
                        _ -> "annotate the binding, `let " ++ Binder ++ " : ... = ...`"
                    end,
-            fail(Span, needer_text(Need) ++ " needs " ++ Name ++ "." ++ atom_to_list(Member)
-                       ++ ", and the record's type leaves the variable " ++ Name
-                       ++ " undetermined", [], Help);
+            fail(Span, 'unnameable-requirement',
+                 needer_text(Need) ++ " needs " ++ Name ++ "." ++ atom_to_list(Member)
+                 ++ ", and the record's type leaves the variable " ++ Name
+                 ++ " undetermined", [], Help);
         {none, {shown, _}} ->
             not_shown(Span, ern_types:substitute(Variable, TypeState), Need, Env);
         {none, _} ->
@@ -5880,16 +5934,19 @@ not_in_force(Span, Variable, Member, Need, Outer, #env{type_state = TypeState} =
             Wanted = Name ++ "." ++ atom_to_list(Member),
             case Env#env.definition of
                 {'let', _} ->
-                    fail(Span, needer_text(Need) ++ " needs " ++ Wanted
-                               ++ ", which a top-level `let` cannot declare", [],
+                    fail(Span, 'requirement-in-let',
+                         needer_text(Need) ++ " needs " ++ Wanted
+                         ++ ", which a top-level `let` cannot declare", [],
                          "declare a `fn` with `needs " ++ Wanted ++ "`");
                 {fn, [$$ | _]} ->
                     %% report §11.2: an input at the prompt, named as no
                     %% program names a function (§2.3), has no signature
-                    fail(Span, needer_text(Need) ++ " needs " ++ Wanted ++ ", " ++ At, [],
+                    fail(Span, 'unnameable-requirement',
+                         needer_text(Need) ++ " needs " ++ Wanted ++ ", " ++ At, [],
                          "apply it at a known type, or declare a `fn` with the requirement");
                 _ ->
-                    fail(Span, needer_text(Need) ++ " needs " ++ Wanted ++ ", " ++ At, [],
+                    fail(Span, 'unnameable-requirement',
+                         needer_text(Need) ++ " needs " ++ Wanted ++ ", " ++ At, [],
                          open_help(Variable, Wanted, Outer, Env))
             end
     end.
@@ -5987,7 +6044,7 @@ not_shown(Span, Type, Need, #env{type_state = TypeState}) ->
                  ++ ".show, and Io.show writes a type known whole, or a requirement's type"
                  " variable", "pass"}
         end,
-    fail(Span, Message, [],
+    fail(Span, 'type-not-known-whole', Message, [],
          "bind the value with an annotation, `let value : "
          ++ ern_types:format_annotation(Type, TypeState) ++ " = ...`, and " ++ Passed
          ++ " that; at a type variable of the signature, a requirement `needs a.show` lets it"
@@ -6002,8 +6059,9 @@ not_exposed(Span, Type, #env{type_state = TypeState} = Env) ->
                        " of that variable";
                false -> "annotate the value where it is bound"
            end,
-    fail(Span, "the type " ++ ern_types:format(Type, TypeState) ++ " is not known whole here, and"
-               " Foreign.term gives foreign code a value by its type", [], Help).
+    fail(Span, 'type-not-known-whole',
+         "the type " ++ ern_types:format(Type, TypeState) ++ " is not known whole here, and"
+         " Foreign.term gives foreign code a value by its type", [], Help).
 
 holds_signature_variable(Type, #env{signature = Signature, type_state = TypeState}) ->
     Free = ern_types:free_variables(Type, TypeState),
@@ -6090,10 +6148,10 @@ resolve_select(Span, Field, OperandType, #env{type_state = TypeState} = Env) ->
                 #type_info{constructors = [_ | _] = Constructors} ->
                     selected_field_type(Span, Field, Type, Constructors, Env);
                 #type_info{} ->
-                    fail(Span, Shown ++ " has no field " ++ FieldText)
+                    fail(Span, 'unknown-field', Shown ++ " has no field " ++ FieldText)
             end;
         _ ->
-            fail(Span, Shown ++ " has no field " ++ FieldText)
+            fail(Span, 'unknown-field', Shown ++ " has no field " ++ FieldText)
     end.
 
 %% Report §3.5, §5.6, §11.5: the declaration of the type whose fields a
@@ -6107,13 +6165,15 @@ reached_type(Span, QualifiedName, Shown,
     IsOwn = maps:get(lists:last(QualifiedName), LocalTypes, undefined) =:= QualifiedName,
     case {Types, PrivateTypes} of
         {#{QualifiedName := #type_info{abstract = true}}, _} when not IsOwn ->
-            fail(Span, Shown ++ " is abstract, and its fields are its module's alone");
+            fail(Span, 'abstract-fields',
+                 Shown ++ " is abstract, and its fields are its module's alone");
         {#{QualifiedName := TypeInfo}, _} ->
             TypeInfo;
         {_, #{QualifiedName := TypeInfo}} ->
             Module = lists:droplast(QualifiedName),
-            fail(Span, Shown ++ " is a type " ++ ern_namespace:text(Module)
-                       ++ " keeps private, and its fields are its module's alone", [],
+            fail(Span, 'private-name',
+                 Shown ++ " is a type " ++ ern_namespace:text(Module)
+                 ++ " keeps private, and its fields are its module's alone", [],
                  export_help(type_keyword(TypeInfo), QualifiedName, Module));
         _ ->
             %% report §11.1: a type no interface declares is the
@@ -6129,7 +6189,7 @@ selected_field_type(Span, Field, Type, Constructors, Env) ->
                        false
                end,
     lists:any(HasField, Constructors)
-        orelse fail(Span, Shown ++ " has no field " ++ atom_to_list(Field)),
+        orelse fail(Span, 'unknown-field', Shown ++ " has no field " ++ atom_to_list(Field)),
     %% report §11.5: each message names the constructors it compares
     Step = fun(ConstructorInfo, Acc) ->
                constructor_field_type(Span, Field, Type, Shown, ConstructorInfo, Acc)
@@ -6145,9 +6205,10 @@ constructor_field_type(Span, Field, Type, Shown,
     FieldNames = case Fields of {named, Named} -> Named; _ -> [] end,
     case index_of(Field, FieldNames) of
         none ->
-            fail(Span, "not every constructor of " ++ Shown ++ " has the field "
-                       ++ atom_to_list(Field) ++ ": " ++ constructor_text(ConstructorInfo, Env)
-                       ++ " has none");
+            fail(Span, 'partial-field',
+                 "not every constructor of " ++ Shown ++ " has the field "
+                 ++ atom_to_list(Field) ++ ": " ++ constructor_text(ConstructorInfo, Env)
+                 ++ " has none");
         Index ->
             {{tfn, FieldTypes, none, Constructed}, TypeState1} =
                 constructor_instance(ConstructorInfo, Env#env.type_state),
@@ -6169,11 +6230,12 @@ one_field_type(Span, Field, Shown, {Previous, PreviousType}, {Constructor, Field
             Env#env{type_state = TypeState1};
         {error, _} ->
             Name = atom_to_list(Field),
-            fail(Span, Shown ++ " has no field " ++ Name ++ " of one type: " ++ Name ++ " is "
-                       ++ ern_types:format(PreviousType, TypeState) ++ " in "
-                       ++ constructor_text(Previous, Env) ++ " and "
-                       ++ ern_types:format(FieldType, TypeState) ++ " in "
-                       ++ constructor_text(Constructor, Env))
+            fail(Span, 'inconsistent-field-type',
+                 Shown ++ " has no field " ++ Name ++ " of one type: " ++ Name ++ " is "
+                 ++ ern_types:format(PreviousType, TypeState) ++ " in "
+                 ++ constructor_text(Previous, Env) ++ " and "
+                 ++ ern_types:format(FieldType, TypeState) ++ " in "
+                 ++ constructor_text(Constructor, Env))
     end.
 
 index_of(Item, Items) -> index_of(Item, Items, 1).
@@ -6298,8 +6360,9 @@ private_member(Span, QualifiedName, Member, #env{private_values = PrivateValues}
                                                           Module);
                        {function, _} -> export_help("fn", MemberQualifiedName, Module)
                    end,
-            fail(Span, ern_namespace:text(MemberQualifiedName) ++ " is a member "
-                       ++ ern_namespace:text(Module) ++ " keeps private", [], Help);
+            fail(Span, 'private-name',
+                 ern_namespace:text(MemberQualifiedName) ++ " is a member "
+                 ++ ern_namespace:text(Module) ++ " keeps private", [], Help);
         _ ->
             ok
     end.
@@ -6308,7 +6371,8 @@ private_member(Span, QualifiedName, Member, #env{private_values = PrivateValues}
 %% the operator, and a prefix `-`, which is `negate` (§5.1), as negation.
 -spec not_defined(ern_diagnostic:span(), atom(), term(), env()) -> no_return().
 not_defined(Span, negate, Type, #env{type_state = TypeState} = Env) ->
-    fail(Span, "negation is not defined on " ++ ern_types:format(Type, TypeState), [],
+    fail(Span, 'undefined-operator',
+         "negation is not defined on " ++ ern_types:format(Type, TypeState), [],
          negate_help(ern_types:resolve(Type, TypeState), Env));
 not_defined(Span, Operator, Type, #env{type_state = TypeState}) ->
     %% report §4.8: strings are joined by `<>`
@@ -6316,8 +6380,9 @@ not_defined(Span, Operator, Type, #env{type_state = TypeState}) ->
                {'+', ?STRING} -> "`<>` joins two strings";
                _ -> undefined
            end,
-    fail(Span, "`" ++ atom_to_list(Operator) ++ "` is not defined on "
-               ++ ern_types:format(Type, TypeState), [], Help).
+    fail(Span, 'undefined-operator',
+         "`" ++ atom_to_list(Operator) ++ "` is not defined on "
+         ++ ern_types:format(Type, TypeState), [], Help).
 
 %% Report §11.5, §5.1: the help of a negation on a type without `negate`
 %% declares the member where the module or the session declares the type;
@@ -6358,17 +6423,19 @@ rigid_annotation_variables(Span, Rigid, #env{type_state = TypeState}) ->
     lists:foreach(fun({_Name, {tvar, _}}) ->
                           ok;
                      ({Name, Type}) ->
-                          fail(Span, "type variable " ++ atom_to_list(Name)
-                                     ++ " in the annotation is used as "
-                                     ++ ern_types:format(Type, TypeState))
+                          fail(Span, 'rigid-type-variable',
+                               "type variable " ++ atom_to_list(Name)
+                               ++ " in the annotation is used as "
+                               ++ ern_types:format(Type, TypeState))
                   end, Resolved),
     case [{First, Second} || {First, {tvar, FirstId}} <- Resolved,
                              {Second, {tvar, SecondId}} <- Resolved, First < Second,
                              FirstId =:= SecondId] of
         [] -> ok;
         [{First, Second} | _] ->
-            fail(Span, "type variables " ++ atom_to_list(First) ++ " and " ++ atom_to_list(Second)
-                       ++ " in the annotation are used as one type")
+            fail(Span, 'rigid-type-variable',
+                 "type variables " ++ atom_to_list(First) ++ " and " ++ atom_to_list(Second)
+                 ++ " in the annotation are used as one type")
     end.
 
 %% Report §11.5: a callee's type for the label at its call: a name's as its
@@ -6532,7 +6599,8 @@ infer(#e_call{pipe = true,
   when ConstructorArgs =/= none ->
     %% report §5.7, Appendix A: a construction is a value of its type, never
     %% a function, which the pipe applies and does not fill
-    fail(ConstructorSpan, "a construction is a value, not a call, and `|>` does not fill it", [],
+    fail(ConstructorSpan, 'piped-construction',
+         "a construction is a value, not a call, and `|>` does not fill it", [],
          "put the piped value in the construction itself");
 infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Place} = Env) ->
     %% report §4.5: a member's name called, refused with the call to write
@@ -6547,7 +6615,7 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
     Name = callee_name(Callee),
     case ern_types:resolve(CalleeType, Env1#env.type_state) of
         {tfn, ParamTypes, _, _} when length(ParamTypes) =/= length(Args) ->
-            fail(Span, io_lib:format("~s takes ~B argument~s, not ~B",
+            fail(Span, 'argument-count', io_lib:format("~s takes ~B argument~s, not ~B",
                                      [Name, length(ParamTypes), plural(length(ParamTypes)),
                                       length(Args)]),
                  [], arity_help(TypedCallee, Name, ParamTypes, Args, Env1));
@@ -6622,7 +6690,7 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
             %% Appendix A: empty parentheses after a constructor are a call
             %% of its value, and one without fields is no function (report
             %% §5.6)
-            fail(Span, "empty parentheses after " ++ Name, [],
+            fail(Span, 'empty-parentheses', "empty parentheses after " ++ Name, [],
                  "a constructor without fields is written without parentheses, `" ++ Name ++ "`");
         Other ->
             %% report §11.5, §6.6: a `Reply` called with one argument
@@ -6634,8 +6702,9 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
                        _ ->
                            undefined
                    end,
-            fail(Span, Name ++ " is not a function; it has type "
-                       ++ ern_types:format(Other, Env1#env.type_state), [], Help)
+            fail(Span, 'not-a-function',
+                 Name ++ " is not a function; it has type "
+                 ++ ern_types:format(Other, Env1#env.type_state), [], Help)
     end;
 infer(#e_not{expr = Operand} = Expr, Env) ->
     %% report §4.8: `!` is Bool's, as `&&` and `||` are, its operand's
@@ -6716,7 +6785,7 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
                                not is_map_key(Name, Env#env.annotation_variables)],
     case {New, Env#env.generalizing} of
         {[_ | _], false} ->
-            fail(LambdaSpan,
+            fail(LambdaSpan, 'ungeneralized-type-variable',
                  "type variable " ++ atom_to_list(lists:min([Name || {Name, _} <- New]))
                  ++ " in the lambda's annotation means every type, and the lambda is not"
                  " generalized", [],
@@ -7131,7 +7200,8 @@ never_returns(#place{span = Placed} = Place, #e_call{span = Span, callee = Calle
         false ->
             ok;
         Kind ->
-            fail(Span, "`" ++ call_text(Call) ++ "` never returns, " ++ outcome_text(Place, Env),
+            fail(Span, 'never-returns',
+                 "`" ++ call_text(Call) ++ "` never returns, " ++ outcome_text(Place, Env),
                  labels(Origin),
                  refusal_help(Kind, Place, Call, {Callee, {tfn, [], Effect, ResultType}}, Env))
     end;
@@ -7369,7 +7439,7 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
         {none, none} ->
             {Expr#e_constructor{type = ConstructorType}, ConstructorType, Env1};
         {none, _} ->
-            fail(Span, Text ++ " takes no fields");
+            fail(Span, 'no-fields', Text ++ " takes no fields");
         {positional, {positional, Arg}} ->
             {tfn, [FieldType], none, Constructed} = ConstructorType,
             %% report §5.2: a constructor's argument is a place
@@ -7389,7 +7459,8 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
                                          expr = #e_var{namespace = [], name = Field}}]}} ->
             positional_pun(Span, ConstructorInfo, Field, Env);
         {positional, {named, _}} ->
-            fail(Span, Text ++ " has one positional field, not named fields");
+            fail(Span, 'one-positional-field',
+                 Text ++ " has one positional field, not named fields");
         {{named, Names}, {named, FieldSets}} ->
             {tfn, FieldTypes, none, Constructed} = ConstructorType,
             Base =:= undefined orelse one_constructor(Span, ConstructorInfo, Env1),
@@ -7400,8 +7471,9 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
                 expression ->
                     %% report §5.6: a record update gives at least one field
                     Base =:= undefined orelse FieldSets =/= []
-                        orelse fail(Span, "a record update gives at least one field after its"
-                                          " `..`", [],
+                        orelse fail(Span, 'empty-update',
+                                    "a record update gives at least one field after its"
+                                    " `..`", [],
                                     "give the fields that change; with none, the value after"
                                     " `..` is the record"),
                     Base =:= undefined
@@ -7410,7 +7482,7 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
                     infer_named(Expr, Names, FieldTypes, Constructed, Base, FieldSets, none, Env1)
             end;
         {{named, Names}, _} ->
-            fail(Span, Text ++ " has named fields", [],
+            fail(Span, 'named-fields', Text ++ " has named fields", [],
                  "write `" ++ named_form(constructor_code(ConstructorInfo, Env), Names, "...")
                  ++ "`")
     end.
@@ -7428,7 +7500,7 @@ reply_lacking(#e_constructor{span = Span, args = {named, FieldSets}}, Constructo
                 {tcon, ['Reply'], [_]} ->
                     Text = atom_to_list(Field),
                     Fields = [field_text(FieldSet) || FieldSet <- FieldSets] ++ ["=" ++ Text],
-                    fail(Span, "missing field " ++ Text, [],
+                    fail(Span, 'missing-field', "missing field " ++ Text, [],
                          lists:flatten(["write `fn(", Text, ") = ",
                                         constructor_code(ConstructorInfo, Env), "(",
                                         lists:join(", ", Fields), ")`"]));
@@ -7474,8 +7546,9 @@ reply_lacking_call(#e_call{span = Span, pipe = false, args = [],
                 {{tfn, [Field], _, _}, TypeState} ->
                     case ern_types:resolve(Field, TypeState) of
                         {tcon, ['Reply'], [_]} ->
-                            fail(Span, constructor_text(ConstructorInfo, Env)
-                                       ++ " takes 1 argument, not 0", [],
+                            fail(Span, 'argument-count',
+                                 constructor_text(ConstructorInfo, Env)
+                                 ++ " takes 1 argument, not 0", [],
                                  "write `" ++ constructor_code(ConstructorInfo, Env) ++ "`");
                         _ ->
                             ok
@@ -7512,7 +7585,8 @@ constructor_as_function(#e_constructor{span = Span, namespace = Namespace, name 
     case {Fields, ern_types:resolve(Expected, Env#env.type_state)} of
         {{named, Names}, {tfn, Params, _, _}} when length(Params) =:= length(Names) ->
             Texts = [atom_to_list(Field) || Field <- Names],
-            fail(Span, constructor_text(ConstructorInfo, Env) ++ " has named fields", [],
+            fail(Span, 'named-fields',
+                 constructor_text(ConstructorInfo, Env) ++ " has named fields", [],
                  lists:flatten(["write `fn(", lists:join(", ", Texts), ") = ",
                                 constructor_code(ConstructorInfo, Env), "(",
                                 lists:join(", ", ["=" ++ Text || Text <- Texts]), ")`"]));
@@ -7633,8 +7707,9 @@ receive_guard(Operand, Env) when is_record(Operand, e_var); is_record(Operand, e
     guard_operand(Operand, Env),
     Env;
 receive_guard(Guard, _) ->
-    fail(ern_ast:span(Guard), "a `receive` guard combines `true`, `false`, Bool variables, and"
-                              " comparisons with `!`, `&&`, and `||`, and calls nothing",
+    fail(ern_ast:span(Guard), 'receive-guard-call',
+         "a `receive` guard combines `true`, `false`, Bool variables, and"
+         " comparisons with `!`, `&&`, and `||`, and calls nothing",
          [], ?GUARD_CALLS_HELP).
 
 %% Report §6.3: a `receive` guard orders a type the runtime orders, by the
@@ -7654,8 +7729,9 @@ guard_order(Span, Type, Env) ->
 %% does not order, a type variable of the signature among them.
 -spec unordered(ern_diagnostic:span(), term(), env()) -> no_return().
 unordered(Span, Type, Env) ->
-    fail(Span, "a `receive` guard orders only Int, Float, String, Char, and Bool, not "
-               ++ ern_types:format(Type, Env#env.type_state),
+    fail(Span, 'receive-guard-order',
+         "a `receive` guard orders only Int, Float, String, Char, and Bool, not "
+         ++ ern_types:format(Type, Env#env.type_state),
          [], "receive the message and `match` it").
 
 %% An operand: a variable of the pattern or of the enclosing function, a
@@ -7671,22 +7747,26 @@ guard_operand(#e_var{namespace = [], name = Name}, #env{locals = Locals})
   when is_map_key(Name, Locals) ->
     ok;
 guard_operand(#e_var{referent = Referent} = Variable, Env) ->
+    %% the guard was checked as a Bool before this walk, which refused a
+    %% name of a function, by `==` or by the type of a bare operand
     is_top_let(Referent, Env)
-        orelse fail(ern_ast:span(Variable),
-                    callee_name(Variable) ++ " is a function, and a `receive` guard calls nothing",
-                    [], ?GUARD_CALLS_HELP);
+        orelse defect(ern_ast:span(Variable),
+                      callee_name(Variable) ++ " is a function, and a `receive` guard calls"
+                      " nothing");
 guard_operand(#e_selection{expr = Selected} = Operand, Env) ->
     case Selected of
         _ when is_record(Selected, e_var); is_record(Selected, e_selection) ->
             guard_operand(Selected, Env);
         _ ->
-            fail(ern_ast:span(Operand), "a `receive` guard selects a field from a variable, a"
-                                        " top-level `let`, or a field of one, and calls nothing",
+            fail(ern_ast:span(Operand), 'receive-guard-call',
+                 "a `receive` guard selects a field from a variable, a"
+                 " top-level `let`, or a field of one, and calls nothing",
                  [], ?GUARD_CALLS_HELP)
     end;
 guard_operand(Operand, _) ->
-    fail(ern_ast:span(Operand), "a comparison in a `receive` guard compares variables, top-level"
-                                " lets, their fields, literals, and nullary constructors",
+    fail(ern_ast:span(Operand), 'receive-guard-operand',
+         "a comparison in a `receive` guard compares variables, top-level"
+         " lets, their fields, literals, and nullary constructors",
          [], "receive the message and `match` it").
 
 %% Whether a name's referent is a top-level `let`, of this module or another.
@@ -8033,10 +8113,11 @@ use_effect(Span, Name, Effect, LambdaHelp,
                                     Called#env{type_state = TypeState1}
                             end;
                         {error, {mismatch, _, _}} ->
-                            fail(Span, Name ++ " needs mailbox "
-                                       ++ ern_types:format(Effect, TypeState)
-                                       ++ ", and the mailbox here is "
-                                       ++ ern_types:format(Have, TypeState),
+                            fail(Span, 'wrong-mailbox',
+                                 Name ++ " needs mailbox "
+                                 ++ ern_types:format(Effect, TypeState)
+                                 ++ ", and the mailbox here is "
+                                 ++ ern_types:format(Have, TypeState),
                                  labels(Origin),
                                  effect_mismatch_help(Name, Effect, LambdaHelp, Env));
                         {error, _Reason} when LambdaHelp =:= undefined ->
@@ -8128,7 +8209,8 @@ needs_mailbox(Span, Name, Effect, Origin, TypeState) ->
 -spec needs_mailbox(ern_diagnostic:span(), string(), term(), string() | undefined) ->
           no_return().
 needs_mailbox(Span, Name, Origin, Help) ->
-    fail(Span, Name ++ " needs a mailbox, and " ++ what(Origin) ++ " receives nothing",
+    fail(Span, 'no-mailbox',
+         Name ++ " needs a mailbox, and " ++ what(Origin) ++ " receives nothing",
          labels(Origin), Help).
 
 %% Report §3.9, §11.5: a call whose mailbox type Effect would bind an
@@ -8148,8 +8230,9 @@ rigid_mailbox(Span, Name, Effect, Have, Origin, LambdaHelp, TypeState) ->
             needs_mailbox(Span, Name, Origin,
                           default(LambdaHelp, help(Origin, {mailbox, Written})));
         _ ->
-            fail(Span, Name ++ " needs mailbox " ++ ern_types:format(Effect, TypeState)
-                       ++ ", and the mailbox here is " ++ ern_types:format(Have, TypeState),
+            fail(Span, 'wrong-mailbox',
+                 Name ++ " needs mailbox " ++ ern_types:format(Effect, TypeState)
+                 ++ ", and the mailbox here is " ++ ern_types:format(Have, TypeState),
                  labels(Origin),
                  default(LambdaHelp, "declare " ++ what(Origin) ++ " `receiving " ++ Written
                                      ++ "`"))
@@ -8197,17 +8280,20 @@ is_free_standing(Effect, Held, TypeState) ->
 %% constructor, Mailbox, in a function or in a top-level initializer.
 -spec never_receives(ern_diagnostic:span(), ern_types:type(), term(), env()) -> no_return().
 never_receives(Span, Mailbox, #effect_origin{what = top_let, help = Help} = Origin, Env) ->
-    fail(Span, "a top-level initializer runs with mailbox " ++ mailbox_text(Mailbox, Env)
-               ++ " and cannot receive", labels(Origin), Help);
+    fail(Span, 'cannot-receive',
+         "a top-level initializer runs with mailbox " ++ mailbox_text(Mailbox, Env)
+         ++ " and cannot receive", labels(Origin), Help);
 never_receives(Span, Mailbox, #effect_origin{what = Name} = Origin, Env) ->
     %% report §11.5: the function named, and the `receiving` that fixed its
     %% mailbox labeled
-    fail(Span, Name ++ " is declared with mailbox " ++ mailbox_text(Mailbox, Env)
-               ++ " and cannot receive", labels(Origin),
+    fail(Span, 'cannot-receive',
+         Name ++ " is declared with mailbox " ++ mailbox_text(Mailbox, Env)
+         ++ " and cannot receive", labels(Origin),
          "give " ++ Name ++ " another mailbox type with `receiving`; to wait a time, write"
          " `Clock.sleep(ms)`");
 never_receives(Span, Mailbox, _, Env) ->
-    fail(Span, unnamed_receives_text(Mailbox, Env), [], "to wait a time, write `Clock.sleep(ms)`").
+    fail(Span, 'cannot-receive',
+         unnamed_receives_text(Mailbox, Env), [], "to wait a time, write `Clock.sleep(ms)`").
 
 %% Report §6.8, §11.5: a lambda whose `receive` the type expected of it
 %% gives a type with no constructor as its mailbox is refused at the
@@ -8217,7 +8303,8 @@ never_given(Receives, Origin, #env{type_state = TypeState} = Env) when Origin =/
     lists:foreach(fun({Span, Mailbox, _}) ->
                       Resolved = ern_types:resolve(Mailbox, TypeState),
                       not is_no_constructor(Resolved, Env)
-                          orelse fail(Span, unnamed_receives_text(Resolved, Env), labels(Origin),
+                          orelse fail(Span, 'cannot-receive',
+                                      unnamed_receives_text(Resolved, Env), labels(Origin),
                                       "to wait a time, write `Clock.sleep(ms)`")
                   end, lists:reverse(Receives));
 never_given(_Receives, _Origin, _Env) ->
@@ -8242,7 +8329,7 @@ mailbox_text(Mailbox, #env{type_state = TypeState}) ->
 %% function.
 -spec never_waits(ern_diagnostic:span(), string()) -> no_return().
 never_waits(Span, What) ->
-    fail(Span, What ++ " runs with mailbox Never and cannot receive", [],
+    fail(Span, 'cannot-receive', What ++ " runs with mailbox Never and cannot receive", [],
          "the wait can never end, since nothing has the type Never; give the mailbox the"
          " messages' type, in a pattern or with `receiving`").
 
@@ -8262,7 +8349,8 @@ twice(Fields, Verb) ->
     case repeated(Fields) of
         none -> ok;
         {Name, First, Second} ->
-            fail(Second, "field " ++ atom_to_list(Name) ++ " is " ++ Verb ++ " twice",
+            fail(Second, 'duplicate-field',
+                 "field " ++ atom_to_list(Name) ++ " is " ++ Verb ++ " twice",
                  [{ern_diagnostic:span(First), "first " ++ Verb ++ " here"}], undefined)
     end.
 
@@ -8321,8 +8409,9 @@ infer_fields(Expr, Names, FieldTypes, Constructed, Base, FieldSets, Fill, Env) -
     %% report §11.5: at the field given, as a field matched is
     lists:foreach(fun(#field_set{span = FieldSpan, name = FieldName}) ->
                       lists:member(FieldName, Names) orelse
-                          fail(FieldSpan, constructed_text(Expr, Env) ++ " has no field "
-                                          ++ atom_to_list(FieldName))
+                          fail(FieldSpan, 'unknown-field',
+                               constructed_text(Expr, Env) ++ " has no field "
+                               ++ atom_to_list(FieldName))
                   end, FieldSets),
     {TypedBase, Env1} = named_base(Expr, Base, Names -- SetNames, Constructed, Env),
     Check = fun(FieldSet, Acc) ->
@@ -8336,8 +8425,9 @@ infer_fields(Expr, Names, FieldTypes, Constructed, Base, FieldSets, Fill, Env) -
 %% is none, every field given.
 named_base(#e_constructor{span = Span}, undefined, Missing, _Constructed, Env) ->
     Missing =:= [] orelse
-        fail(Span, "missing field" ++ plural(length(Missing)) ++ " "
-                   ++ lists:join(", ", [atom_to_list(Field) || Field <- Missing])),
+        fail(Span, 'missing-field',
+             "missing field" ++ plural(length(Missing)) ++ " "
+             ++ lists:join(", ", [atom_to_list(Field) || Field <- Missing])),
     {undefined, Env};
 named_base(Expr, Base, _Missing, Constructed, Env) ->
     %% report §5.2: the base is a place
@@ -8411,7 +8501,8 @@ one_constructor(Span, #constructor_info{type_qualified_name = TypeQualifiedName}
             true;
         #type_info{constructors = Constructors} ->
             Shown = ern_types:format({tcon, TypeQualifiedName, []}, Env#env.type_state),
-            fail(Span, io_lib:format("`..` is allowed only on a type with one constructor, and"
+            fail(Span, 'several-constructors',
+                 io_lib:format("`..` is allowed only on a type with one constructor, and"
                                      " ~s has ~B", [Shown, length(Constructors)]),
                  [], "give every field of " ++ constructor_text(ConstructorInfo, Env))
     end.
@@ -8421,7 +8512,8 @@ one_constructor(Span, #constructor_info{type_qualified_name = TypeQualifiedName}
 %% `Some(x = x)` is told the same.
 -spec positional_pun(ern_diagnostic:span(), #constructor_info{}, atom(), env()) -> no_return().
 positional_pun(Span, ConstructorInfo, Field, Env) ->
-    fail(Span, constructor_text(ConstructorInfo, Env) ++ " has one positional field", [],
+    fail(Span, 'one-positional-field',
+         constructor_text(ConstructorInfo, Env) ++ " has one positional field", [],
          "write `" ++ constructor_code(ConstructorInfo, Env) ++ "(" ++ atom_to_list(Field)
          ++ ")`").
 
@@ -8509,19 +8601,19 @@ restrict_equality(Span, Type, Env) ->
                         || Id <- Variables],
             Env#env{type_state = TypeState1, pending = Compared ++ Env#env.pending};
         Lack ->
-            unequal(Span, "`==` is not defined on "
-                          ++ lacking_text(ern_types:format(Substituted, TypeState), Lack)
-                          ++ identity_hint(Substituted), [], Lack, Env)
+            unequal(Span, 'no-equality', "`==` is not defined on "
+                    ++ lacking_text(ern_types:format(Substituted, TypeState), Lack)
+                    ++ identity_hint(Substituted), [], Lack, Env)
     end.
 
 %% Report §11.5: a refusal for want of equality, its help named by the
 %% build or the session where the type Lack names is another module's
 %% abstract type whose declaration may end in `derives equality`
 %% (ern_build:equality_hinted/2).
--spec unequal(ern_diagnostic:span(), io_lib:chars(), [{ern_diagnostic:span(), string()}],
+-spec unequal(ern_diagnostic:span(), atom(), io_lib:chars(), [{ern_diagnostic:span(), string()}],
               {itself | inside, string(), term()}, env()) -> no_return().
-unequal(Span, Message, Labels, {_, _, Unequal}, Env) ->
-    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+unequal(Span, ErrorCode, Message, Labels, {_, _, Unequal}, Env) ->
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
                                    message = lists:flatten(Message), labels = Labels,
                                    unequal = unequal_declaration(Unequal, Env)}}).
 
@@ -8737,7 +8829,8 @@ first_found(Find, [Type | Types]) ->
 clause_mailbox(Span, Clauses, #env{effect_origin = Origin} = Env) ->
     case ern_types:resolve(Env#env.effect, Env#env.type_state) of
         none ->
-            fail(Span, "`receive` needs a mailbox, and " ++ what(Origin) ++ " receives nothing",
+            fail(Span, 'no-mailbox',
+                 "`receive` needs a mailbox, and " ++ what(Origin) ++ " receives nothing",
                  labels(Origin), help(Origin, patterns_mailbox(Clauses, Env)));
         {tvar, _} = Variable ->
             {Mailbox, TypeState} = ern_types:fresh(Env#env.type_state, [process_only]),
@@ -8895,7 +8988,8 @@ one_local_fn([], _Seen) ->
 one_local_fn([#fn_declaration{span = Span, name = Name} | Rest], Seen) ->
     case lists:keyfind(Name, 1, Seen) of
         {Name, First} ->
-            fail(Span, "local function " ++ atom_to_list(Name) ++ " is declared twice in the block",
+            fail(Span, 'duplicate-declaration',
+                 "local function " ++ atom_to_list(Name) ++ " is declared twice in the block",
                  [{ern_diagnostic:span(First), "first declared here"}], undefined);
         false ->
             one_local_fn(Rest, [{Name, Span} | Seen])
@@ -8906,9 +9000,10 @@ one_local_fn([#fn_declaration{span = Span, name = Name} | Rest], Seen) ->
 plain_local_fn(#fn_declaration{member_of = undefined}) ->
     ok;
 plain_local_fn(#fn_declaration{span = DeclarationSpan, member_of = MemberOf, name = Name}) ->
-    fail(DeclarationSpan, "a member, `fn " ++ local_name(MemberOf, Name)
-                          ++ "`, is a top-level form;"
-                          " a local function has a plain name").
+    fail(DeclarationSpan, 'local-member',
+         "a member, `fn " ++ local_name(MemberOf, Name)
+         ++ "`, is a top-level form;"
+         " a local function has a plain name").
 
 %% Report §3.9, §6.2, §4.9: a group of a block's local fns inferred as a
 %% top-level group is (check_group/2): each member's body checked in the
@@ -9052,7 +9147,8 @@ infer_statements([#binding{span = BindingSpan, pattern = Pattern, annotation = A
     {TypedExpr, ExprType, Env1} = initializer(Binding, fun() -> infer(Expr, Env) end),
     whole_pattern(Pattern, Env1),
     {TypedPattern, PatternType, Bindings, Env2} = check_pattern(Pattern, Env1),
-    irrefutable(Pattern, Env2) orelse fail(BindingSpan, "a `let` pattern must be irrefutable", [],
+    irrefutable(Pattern, Env2) orelse fail(BindingSpan, 'refutable-let',
+                                           "a `let` pattern must be irrefutable", [],
                                            "use `match` for a pattern that can fail"),
     Annotated = case Annotation of
                     undefined -> Env2;
@@ -9118,8 +9214,9 @@ known_bind_arrow(Span, {PatternSpan, ExprSpan}, Bound, ExprType, PatternType, En
         {tcon, ['Either'], [_, ValueType]} -> Inside(ValueType);
         {tcon, ['Option'], [ValueType]} -> Inside(ValueType);
         {tvar, _} -> Env;
-        Other -> fail(Span, "`<-` needs an Either or an Option, not "
-                            ++ ern_types:format(Other, TypeState))
+        Other -> fail(Span, 'not-either-or-option',
+                      "`<-` needs an Either or an Option, not "
+                      ++ ern_types:format(Other, TypeState))
     end.
 
 %% Report §4.6: a block's `let p = e` checked: the binding as typed, and the
@@ -9152,7 +9249,8 @@ let_binding(#binding{span = BindingSpan, pattern = Pattern, annotation = Annotat
     Env1 = Inferred#env{binder = Env#env.binder},
     whole_pattern(Pattern, Env1),
     {TypedPattern, PatternType, Bindings, Env2} = check_pattern(Pattern, Env1),
-    irrefutable(Pattern, Env2) orelse fail(BindingSpan, "a `let` pattern must be irrefutable", [],
+    irrefutable(Pattern, Env2) orelse fail(BindingSpan, 'refutable-let',
+                                           "a `let` pattern must be irrefutable", [],
                                            "use `match` for a pattern that can fail"),
     Env3 = unify_at(ern_ast:span(Pattern), ExprType, PatternType, Env2,
                     {pattern, "the pattern does not fit the value", bound_names(Pattern)},
@@ -9245,7 +9343,7 @@ annotated_value(BindingSpan, Pattern, Annotation, Expr, Generalize, Env) ->
                                not is_map_key(Name, Env#env.annotation_variables)],
     case {New, Generalize} of
         {[_ | _], false} ->
-            fail(BindingSpan,
+            fail(BindingSpan, 'ungeneralized-type-variable',
                  "type variable " ++ atom_to_list(lists:min([Name || {Name, _} <- New]))
                  ++ " in the annotation means every type, and a `let` in a block is"
                  " generalized only over a lambda", [],
@@ -9335,8 +9433,9 @@ statement_unit(Expr, Type, #env{type_state = TypeState, rigid = Rigid} = Env) ->
                                " `: a`, as `fault` has";
                        false -> "`let _ = ...` discards it on purpose"
                    end,
-            fail(ern_ast:span(Expr), "this statement's value is discarded: expected Unit, found "
-                                     ++ ern_types:format(Type, TypeState), [], Help)
+            fail(ern_ast:span(Expr), 'discarded-value',
+                 "this statement's value is discarded: expected Unit, found "
+                 ++ ern_types:format(Type, TypeState), [], Help)
     end.
 
 %%
@@ -9364,7 +9463,8 @@ check_pattern(Pattern, Env) ->
             %% after `as` binds as a variable does
             [First, Second | _] = [Span || {Name, Span, _} <- ern_ast:pattern_binders(Pattern),
                                            Name =:= Repeated],
-            fail(Second, "variable " ++ atom_to_list(Repeated) ++ " appears twice in the pattern",
+            fail(Second, 'duplicate-variable',
+                 "variable " ++ atom_to_list(Repeated) ++ " appears twice in the pattern",
                  [{ern_diagnostic:span(First), "first bound here"}], twice_help(Repeated))
     end,
     {TypedPattern, Type, Bindings, Env1}.
@@ -9415,7 +9515,8 @@ alternatives_differ(Span, Names, AlternativeNames) ->
            end,
     %% report §5.10: `as` names what one alternative matches, and `or` stands
     %% between whole patterns, so each alternative names the value itself
-    fail(Span, "the alternatives of a clause bind different variables: " ++ Text, [],
+    fail(Span, 'mismatched-alternatives',
+         "the alternatives of a clause bind different variables: " ++ Text, [],
          "bind each name in every alternative, as `Some(1) as x or Some(2) as x`").
 
 infer_pattern(#p_wildcard{} = Pattern, Env) ->
@@ -9438,7 +9539,7 @@ infer_pattern(#p_constructor{span = Span, namespace = Namespace, name = Name,
         {none, none} ->
             {Pattern#p_constructor{type = ConstructorType}, ConstructorType, [], Env1};
         {none, _} ->
-            fail(Span, Text ++ " takes no fields");
+            fail(Span, 'no-fields', Text ++ " takes no fields");
         {positional, {positional, SubPattern}} ->
             {tfn, [FieldType], none, Constructed} = ConstructorType,
             {TypedSubPattern, SubType, Bindings, Env2} = infer_pattern(SubPattern, Env1),
@@ -9449,11 +9550,11 @@ infer_pattern(#p_constructor{span = Span, namespace = Namespace, name = Name,
             positional_pun(Span, ConstructorInfo, Field, Env);
         {positional, {positionals, SubPatterns}} ->
             {tfn, [FieldType], none, _} = ConstructorType,
-            fail(Span, Text ++ " has one positional field", [],
+            fail(Span, 'one-positional-field', Text ++ " has one positional field", [],
                  positionals_help(ern_types:resolve(FieldType, TypeState), length(SubPatterns),
                                   Code, Text));
         {positional, _} ->
-            fail(Span, Text ++ " has one positional field", [],
+            fail(Span, 'one-positional-field', Text ++ " has one positional field", [],
                  "write `" ++ Code ++ "(_)` to match any " ++ Text);
         {{named, Names}, {named, FieldPatterns}} ->
             {tfn, FieldTypes, none, Constructed} = ConstructorType,
@@ -9478,7 +9579,7 @@ infer_pattern(#p_constructor{span = Span, namespace = Namespace, name = Name,
                        {positional, #p_wildcard{}} -> Any;
                        _ -> "write `" ++ named_form(Code, Names, "...") ++ "`"
                    end,
-            fail(Span, Text ++ " has named fields", [], Help)
+            fail(Span, 'named-fields', Text ++ " has named fields", [], Help)
     end;
 infer_pattern(#p_tuple{elements = Elements} = Pattern, Env) ->
     Infer = fun(Element, Acc) ->
@@ -9559,7 +9660,7 @@ check_field_pattern(#field_pattern{span = FieldSpan, name = FieldName,
                                    pattern = SubPattern} = FieldPattern,
                     Text, Names, FieldTypes, Env) ->
     lists:member(FieldName, Names) orelse
-        fail(FieldSpan, Text ++ " has no field " ++ atom_to_list(FieldName)),
+        fail(FieldSpan, 'unknown-field', Text ++ " has no field " ++ atom_to_list(FieldName)),
     FieldType = lists:nth(index_of(FieldName, Names), FieldTypes),
     {TypedSubPattern, SubType, SubBindings, Env1} = infer_pattern(SubPattern, Env),
     Env2 = unify_at(FieldSpan, FieldType, SubType, Env1,
@@ -9602,7 +9703,8 @@ bit_pattern(#bit_segment{span = Span, value = SegmentValue, specs = Specs} = Seg
         #p_var{} -> ok;
         #p_wildcard{} -> ok;
         #p_literal{kind = Kind, value = Value} -> literal_fits(SegmentValue, Kind, Value, Spec);
-        _ -> fail(ern_ast:span(SegmentValue), "a segment pattern is a variable, `_`, or a literal")
+        _ -> fail(ern_ast:span(SegmentValue), 'complex-segment-pattern',
+                  "a segment pattern is a variable, `_`, or a literal")
     end,
     %% a size expression receives nothing and sees the earlier segments
     %% (report §5.11)
@@ -9633,7 +9735,7 @@ literal_fits(Literal, int, Value, #{kind := int, size := {const, Bits}, sign := 
             signed -> {"a signed", -(1 bsl (Bits - 1)), (1 bsl (Bits - 1)) - 1}
         end,
     (Value >= Low andalso Value =< High)
-        orelse fail(ern_ast:span(Literal),
+        orelse fail(ern_ast:span(Literal), 'literal-overflows-segment',
                     io_lib:format("the literal does not fit ~s segment of ~B bits, which holds"
                                   " ~B to ~B", [Signedness, Bits, Low, High]));
 literal_fits(Literal, float, Value, #{kind := float, size := {const, Bits}}) ->
@@ -9643,7 +9745,7 @@ literal_fits(Literal, float, Value, #{kind := float, size := {const, Bits}}) ->
                   64 -> infinity
               end,
     (Largest =:= infinity orelse abs(Value) =< Largest)
-        orelse fail(ern_ast:span(Literal),
+        orelse fail(ern_ast:span(Literal), 'literal-overflows-segment',
                     io_lib:format("the literal does not fit a float segment of ~B bits, whose"
                                   " largest finite value is ~s",
                                   [Bits, float_to_list(Largest, [short])]));
@@ -9664,8 +9766,9 @@ check_sizes(Specs, Env) ->
 %% matching; the `match` or `receive` reads a top-level `let` before it.
 size_shape(Expr, Env) ->
     size_expression(Expr, Env) orelse
-        fail(ern_ast:span(Expr), "a size in a pattern is a variable, a top-level `let`, an Int"
-                                 " literal, or `+`, `-`, `*` of them").
+        fail(ern_ast:span(Expr), 'uncomputable-size',
+             "a size in a pattern is a variable, a top-level `let`, an Int"
+             " literal, or `+`, `-`, `*` of them").
 
 size_expression(#e_literal{kind = int}, _) -> true;
 size_expression(#e_var{namespace = [], name = Name}, #env{locals = Locals})
@@ -9706,9 +9809,10 @@ sibling_size(#e_var{span = Span, name = Name}, Bound, Earlier, Env) ->
         {Name, BoundSpan} when not is_map_key(Name, Earlier) ->
             NameText = atom_to_list(Name),
             is_known_name(Name, Env) orelse
-                fail(Span, NameText ++ " is bound in the same pattern, and a size names a variable"
-                           " an earlier segment of its bitstring binds, or one bound before the"
-                           " pattern",
+                fail(Span, 'size-before-binding',
+                     NameText ++ " is bound in the same pattern, and a size names a variable"
+                     " an earlier segment of its bitstring binds, or one bound before the"
+                     " pattern",
                      [{ern_diagnostic:span(BoundSpan), NameText ++ " is bound here"}],
                      "match the bitstring in a `match` of its own, once " ++ NameText
                      ++ " is bound");
@@ -9734,7 +9838,7 @@ segment_rule(#{kind := Kind}) -> "a `" ++ atom_to_list(Kind) ++ "` segment".
 spec_of(Span, Specs) ->
     case ern_bitspec:spec(Specs) of
         {ok, Spec} -> Spec;
-        {error, Message} -> fail(Span, Message)
+        {error, ErrorCode, Message} -> fail(Span, ErrorCode, Message)
     end.
 
 %% Report §5.11: a bit count that is constant and not a multiple of 8 is
@@ -9753,7 +9857,8 @@ alignment(Span, Segments, What) ->
     {Bits, Open} = lists:foldl(Count, {0, false}, Segments),
     case not Open andalso Bits rem 8 =/= 0 of
         true ->
-            fail(Span, What ++ " is " ++ integer_to_list(Bits) ++ " bits, not a multiple of 8");
+            fail(Span, 'unaligned-bitstring',
+                 What ++ " is " ++ integer_to_list(Bits) ++ " bits, not a multiple of 8");
         false ->
             ok
     end.
@@ -9764,8 +9869,9 @@ last_sizeless([_]) -> ok;
 last_sizeless([#bit_segment{span = Span, specs = Specs} | Rest]) ->
     case ern_bitspec:spec(Specs) of
         {ok, #{kind := bytes, size := none}} ->
-            fail(Span, "a `bytes` segment without a size takes the rest, so it is the last"
-                       " segment");
+            fail(Span, 'rest-segment-not-last',
+                 "a `bytes` segment without a size takes the rest, so it is the last"
+                 " segment");
         _ -> last_sizeless(Rest)
     end.
 
@@ -9805,8 +9911,9 @@ irrefutable(_, _) -> false.
 no_member_written(Expr, Use, Env) ->
     case written_member(Expr, Env) of
         {ok, Written, Member} ->
-            fail(ern_ast:span(Expr), "`" ++ Written ++ "` names a member, which an expression"
-                                     " reaches through " ++ reaching(Member), [],
+            fail(ern_ast:span(Expr), 'named-member',
+                 "`" ++ Written ++ "` names a member, which an expression"
+                 " reaches through " ++ reaching(Member), [],
                  member_help(Member, Use));
         {aliased, Alias, Member} ->
             no_namespace(ern_ast:span(Expr), Alias, member_help(Member, Use));
@@ -9960,7 +10067,8 @@ lookup_value(Span, Namespace, Name,
 ernest_qualified(_Span, _What, ['Ernest' | _], _Name, #env{namespace = ['Ernest' | _]}) ->
     ok;
 ernest_qualified(Span, What, ['Ernest' | _] = Namespace, Name, _Env) ->
-    fail(Span, ["unknown ", What, " ", ern_namespace:text(Namespace ++ [Name]),
+    fail(Span, 'toolchain-namespace',
+         ["unknown ", What, " ", ern_namespace:text(Namespace ++ [Name]),
                 ": a name under Ernest is the toolchain's own, and no program's"]);
 ernest_qualified(_Span, _What, _Namespace, _Name, _Env) ->
     ok.
@@ -9974,8 +10082,9 @@ own_qualified(Span, Namespace, Name, #env{locals = Locals}) ->
             ok;
         false ->
             Plain = atom_to_list(Name),
-            fail(Span, ern_namespace:text(Namespace ++ [Name])
-                       ++ " is written only where a binding hides " ++ Plain, [],
+            fail(Span, 'overqualified-name',
+                 ern_namespace:text(Namespace ++ [Name])
+                 ++ " is written only where a binding hides " ++ Plain, [],
                  "write `" ++ Plain ++ "`")
     end.
 
@@ -10009,7 +10118,7 @@ hidden(Span, QualifiedName, false) ->
     Plain = ern_namespace:text(QualifiedName),
     Written = "Prelude." ++ Plain,
     {Line, Column, _} = ern_diagnostic:span(Span),
-    fail({Line, Column, {Line, Column + length(Written)}},
+    fail({Line, Column, {Line, Column + length(Written)}}, 'overqualified-name',
          Written ++ " is written only where the module hides the prelude's " ++ Plain, [],
          "write `" ++ Plain ++ "`").
 
@@ -10019,7 +10128,7 @@ hidden(Span, QualifiedName, false) ->
 -spec prelude_one(ern_diagnostic:span(), [atom()], atom()) -> no_return().
 prelude_one(Span, Namespace, Name) ->
     {Message, Help} = prelude_one_text(Namespace, Name),
-    fail(Span, Message, [], Help).
+    fail(Span, 'prelude-namespace', Message, [], Help).
 
 %% The refusal's message and help, which the shell's `:doc` writes too
 %% (report §11.2).
@@ -10038,9 +10147,10 @@ session_constructor(Span, QualifiedName, #env{constructors = Constructors, types
         #{TypeQualifiedName := #type_info{abstract = true}} ->
             %% report §11.2: the session writes its names unqualified, and
             %% an input, not a module, is what the constructor belongs to
-            fail(Span, atom_to_list(lists:last(QualifiedName))
-                       ++ " is the constructor of an abstract type and is not visible outside"
-                       " the input that declared it");
+            fail(Span, 'abstract-constructor',
+                 atom_to_list(lists:last(QualifiedName))
+                 ++ " is the constructor of an abstract type and is not visible outside"
+                 " the input that declared it");
         _ ->
             ConstructorInfo
     end.
@@ -10202,7 +10312,7 @@ unknown_value(Span, QualifiedName, #env{private_values = PrivateValues} = Env) -
                                   {_, foreign} -> {"foreign fn", "function"};
                                   _ -> {"fn", "function"}
                               end,
-            fail(Span, [ern_namespace:text(QualifiedName), " is a ", Word, " ",
+            fail(Span, 'private-name', [ern_namespace:text(QualifiedName), " is a ", Word, " ",
                         ern_namespace:text(Module), " keeps private"], [],
                  export_help(Keyword, QualifiedName, Module));
         _ ->
@@ -10270,9 +10380,10 @@ lookup_constructor(Span, Namespace, Name, _Site,
             IsLocal = Local =:= TypeQualifiedName,
             case Types of
                 #{TypeQualifiedName := #type_info{abstract = true}} when not IsLocal ->
-                    fail(Span, ern_namespace:text(QualifiedName)
-                               ++ " is the constructor of an abstract type and is not visible"
-                               " outside its module");
+                    fail(Span, 'abstract-constructor',
+                         ern_namespace:text(QualifiedName)
+                         ++ " is the constructor of an abstract type and is not visible"
+                         " outside its module");
                 _ -> ConstructorInfo
             end;
         _ -> unknown_constructor(Span, QualifiedName, Env)
@@ -10295,9 +10406,10 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes,
                                       Constructors)] of
         [TypeQualifiedName | _] ->
             Module = lists:droplast(TypeQualifiedName),
-            fail(Span, ern_namespace:text(QualifiedName) ++ " is a constructor of "
-                       ++ ern_namespace:text(TypeQualifiedName) ++ ", a type "
-                       ++ ern_namespace:text(Module) ++ " keeps private", [],
+            fail(Span, 'private-name',
+                 ern_namespace:text(QualifiedName) ++ " is a constructor of "
+                 ++ ern_namespace:text(TypeQualifiedName) ++ ", a type "
+                 ++ ern_namespace:text(Module) ++ " keeps private", [],
                  export_help("type", TypeQualifiedName, Module));
         [] ->
             Namespace = lists:droplast(QualifiedName),
@@ -10317,7 +10429,8 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes,
                    end,
             case Help of
                 undefined -> unknown(Span, "constructor", QualifiedName, Env);
-                Help -> fail(Span, "unknown constructor " ++ ern_namespace:text(QualifiedName), [],
+                Help -> fail(Span, 'unknown-name',
+                             "unknown constructor " ++ ern_namespace:text(QualifiedName), [],
                              Help)
             end
     end.
@@ -10384,7 +10497,6 @@ named_type(Name, #env{local_types = LocalTypes, types = Types} = Env) ->
                                 whole | {expression, term()} | pattern, env()) -> no_return().
 unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, types = Types,
                                                  locals = Locals} = Env) ->
-    Message = "unknown constructor " ++ atom_to_list(Name),
     Writable = [QualifiedName
                 || [_, _ | _] = QualifiedName := #constructor_info{type_qualified_name = Type}
                        <- Constructors,
@@ -10423,7 +10535,7 @@ unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, ty
                {Named, _} ->
                    Named
            end,
-    fail(Span, Message, [], Help).
+    fail(Span, 'unknown-name', "unknown constructor " ++ atom_to_list(Name), [], Help).
 
 %% Report §3.12, §11.5: an alias's name is no constructor, and the help of
 %% one written as a value or a pattern, Written as the message writes it,
@@ -10539,7 +10651,7 @@ constructor_info(QualifiedName, #env{constructors = Constructors}) ->
 %% An abstract type hides its constructors from every other module, so one
 %% the module keeps private hides nothing.
 check_abstract(Declarations) ->
-    [#diagnostic{span = abstract_word(ern_diagnostic:span(Span)),
+    [#diagnostic{span = abstract_word(ern_diagnostic:span(Span)), code = 'private-abstract-type',
                  message = atom_to_list(Name) ++ " is an abstract type the module keeps"
                            " private, which hides its constructors from no module",
                  help = "export it, or declare it `type`"}
@@ -10763,6 +10875,7 @@ private_type_diagnostic(Declaration, QualifiedName, Types) ->
                                ++ Text ++ "` so that its constructors stay private"
            end,
     #diagnostic{span = ern_diagnostic:span(ern_ast:span(Declaration)),
+                code = 'exposed-private-type',
                 message = declared_text(Declaration) ++ " is exported and its type names "
                           ++ Text ++ ", which this module keeps private",
                 help = Help}.
@@ -10888,9 +11001,10 @@ unify_at(Span, Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = E
                                undefined -> RuleHelp;
                                Written -> Written
                            end,
-                    fail(Span, unify_message(RuleText, Reason, Expected, Actual, Taken,
-                                             ern_types:named_as_declared(Named, TypeState)),
-                         labels(Origin), Help);
+                    {ErrorCode, Message} =
+                        unify_message(RuleText, Reason, Expected, Actual, Taken,
+                                      ern_types:named_as_declared(Named, TypeState)),
+                    fail(Span, ErrorCode, Message, labels(Origin), Help);
                 _ ->
                     settle(Span, TypeState, Env#env{type_state = TypeState1})
             end;
@@ -10902,8 +11016,9 @@ unify_at(Span, Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = E
                        undefined -> RuleHelp;
                        Written -> Written
                    end,
-            fail(Span, unify_message(RuleText, Reason, Expected, Actual, Taken, Printing),
-                 labels(Origin), Help)
+            {ErrorCode, Message} =
+                unify_message(RuleText, Reason, Expected, Actual, Taken, Printing),
+            fail(Span, ErrorCode, Message, labels(Origin), Help)
     end.
 
 rule_parts({annotated, Rule, _Annotated}) ->
@@ -11439,17 +11554,23 @@ is_wrapped(Scheme, Expected, Actual, Rigid, TypeState) ->
             false
     end.
 
+%% Report §11.5: a failed unification's error code and message; a type that
+%% would contain itself is the one that does not say what was expected.
 unify_message(Rule, {mismatch, _, _}, Expected, Actual, Taken, TypeState) ->
     {ExpectedText, ActualText} = ern_types:format_pair(Expected, Actual, Taken, TypeState),
-    lists:flatten([Rule, ": expected ", ExpectedText, ", found ", ActualText]);
+    {'type-mismatch', lists:flatten([Rule, ": expected ", ExpectedText, ", found ", ActualText])};
 unify_message(Rule, {rigid_mailbox, Id}, Expected, Actual, Taken, TypeState) ->
-    none_vs_mailbox(Rule, Expected, Actual, Taken, [Id], TypeState);
+    {'type-mismatch', none_vs_mailbox(Rule, Expected, Actual, Taken, [Id], TypeState)};
 unify_message(Rule, {none_vs_mailbox, _}, Expected, Actual, Taken, TypeState) ->
-    none_vs_mailbox(Rule, Expected, Actual, Taken, [], TypeState);
+    {'type-mismatch', none_vs_mailbox(Rule, Expected, Actual, Taken, [], TypeState)};
 unify_message(Rule, Reason, Expected, Actual, _Taken, TypeState) ->
-    lists:flatten([Rule, ": ", ern_types:format_error(Reason), " (",
-                   ern_types:format(Expected, TypeState), " against ",
-                   ern_types:format(Actual, TypeState), ")"]).
+    ErrorCode = case Reason of
+                    {occurs, _, _} -> 'infinite-type';
+                    {arity, _, _} -> 'type-mismatch'
+                end,
+    {ErrorCode, lists:flatten([Rule, ": ", ern_types:format_error(Reason), " (",
+                               ern_types:format(Expected, TypeState), " against ",
+                               ern_types:format(Actual, TypeState), ")"])}.
 
 %% Report §11.5: both types printed, an annotation's effect variable whose
 %% binding the mismatch is printed though lone.
@@ -11466,16 +11587,18 @@ plural(_) -> "s".
 %% A refusal, and a name that names nothing (report §4.2, §11.2, §11.5)
 %%
 
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars()) -> no_return().
-fail(Span, Message) ->
-    fail(Span, Message, [], undefined).
+%% Report §11.5: each refusal with its error code, one of Appendix I's.
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), io_lib:chars()) ->
+          no_return().
+fail(Span, ErrorCode, Message) ->
+    fail(Span, ErrorCode, Message, [], undefined).
 
 %% Report §11.2: an unqualified name that names nothing, kept for the
 %% shell, which says when a reload forgot it.
 -spec unknown_name(ern_diagnostic:position() | ern_diagnostic:span(), atom(),
                    string() | undefined) -> no_return().
 unknown_name(Span, Name, Help) ->
-    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = 'unknown-name',
                                    message = "unknown name " ++ atom_to_list(Name),
                                    help = Help, unknown_name = Name}}).
 
@@ -11500,7 +11623,7 @@ unknown(Span, What, QualifiedName, Env) ->
                _ -> named_help(What, QualifiedName)
            end,
     throw({type_error,
-           #diagnostic{span = ern_diagnostic:span(Span),
+           #diagnostic{span = ern_diagnostic:span(Span), code = 'unknown-name',
                        message = "unknown " ++ What ++ " " ++ ern_namespace:text(QualifiedName),
                        help = Help, unknown_namespace = Namespace,
                        nearest_help = nearest_help(What, Namespace, Name, Env)}}).
@@ -11651,9 +11774,16 @@ code_name(What, ['Prelude'] = Namespace, Name, Env) ->
 code_name(_What, Namespace, Name, #env{type_state = TypeState}) ->
     ern_types:code_namespace(Namespace, TypeState) ++ [Name].
 
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars(),
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), io_lib:chars(),
            [{ern_diagnostic:span(), string()}], string() | undefined) -> no_return().
-fail(Span, Message, Labels, Help) ->
-    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+fail(Span, ErrorCode, Message, Labels, Help) ->
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
                                    message = lists:flatten(Message),
                                    labels = Labels, help = Help}}).
+
+%% A program the checks before would have refused: a defect of the
+%% toolchain, not of the program, raised as the emitter raises its own for
+%% `ern` to report as its own failure, with no error code.
+-spec defect(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars()) -> no_return().
+defect(Span, Message) ->
+    erlang:error({checker_defect, ern_diagnostic:span(Span), lists:flatten(Message)}).

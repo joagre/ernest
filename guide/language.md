@@ -61,14 +61,14 @@ export fn main() : Unit = {
 
 ```console
 $ ern build message.ern
-message.ern:15:19: the argument does not fit send: expected CounterMsg, found String
+message.ern:15:19: [type-mismatch] the argument does not fit send: expected CounterMsg, found String
 14 |     let counter = spawn(fn() = count(0));
 15 |     send(counter, "increment")
    |     ---- send : (Address(a), a) -> Unit
    |                   ^^^^^^^^^^^
 ```
 
-An error in a module's source has this form: the position as `file:line:column`, the message, and the source with the error's span underlined with `^`. A span the error depends on is underlined with `-` and labeled. Here the label is the type of `send`, whose two arguments must agree. `spawn`, `send`, `receive`, `Reply`, `answer` and `receiving` are taught in §1 to §4; here only the errors matter.
+An error in a module's source has this form: the position as `file:line:column`, the error code in brackets, the message, and the source with the error's span underlined with `^`. The error code names what the program did wrong, and report Appendix I lists the codes. A span the error depends on is underlined with `-` and labeled. Here the label is the type of `send`, whose two arguments must agree. `spawn`, `send`, `receive`, `Reply`, `answer` and `receiving` are taught in §1 to §4; here only the errors matter.
 
 **A failure dropped.** `Fs.write` returns `Either(Io.Error, Unit)`, a value that is `Right(Unit)` or `Left(error)` (§2.7): the file was written, or the reason it was not. Its last argument, `1000`, is how many milliseconds the write may take. After that, `Fs.write` answers `Left(Io.Timeout)`. A statement in a block must be `Unit`, so a statement cannot drop the failure. `let _ = ...` discards the failure on purpose. A failure bound to a name the code never reads is not reported, since the compiler says nothing of what is merely unused.
 
@@ -81,7 +81,7 @@ export fn main() : Unit = {
 
 ```console
 $ ern build notes.ern
-notes.ern:2:5: this statement's value is discarded: expected Unit, found Either(Io.Error, Unit)
+notes.ern:2:5: [discarded-value] this statement's value is discarded: expected Unit, found Either(Io.Error, Unit)
 1 | export fn main() : Unit = {
 2 |     Fs.write(Path("notes.txt"), String.toUtf8("buy milk"), 1000);
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -509,7 +509,7 @@ Ernest 0.15.0, session 1. :help for help.
 x : Int
 y : Int
 > let #(Some(a), b) = #(Some(1), 2)
-input 2:1:1: a `let` pattern must be irrefutable
+input 2:1:1: [refutable-let] a `let` pattern must be irrefutable
 1 | let #(Some(a), b) = #(Some(1), 2)
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   | = help: use `match` for a pattern that can fail
@@ -695,7 +695,7 @@ fn twice(value) =
 
 ```console
 $ ern build twice.ern
-twice.ern:2:5: the operand type of `+` is not determined
+twice.ern:2:5: [undetermined-type] the operand type of `+` is not determined
 1 | fn twice(value) =
 2 |     value + value
   |     ^^^^^^^^^^^^^
@@ -718,7 +718,7 @@ Ernest 0.15.0, session 1. :help for help.
 > { let pair = fn(x) = #(x, x); #(pair(1), pair("a")) }
 #(#(1, 1), #("a", "a")) : #(#(Int, Int), #(String, String))
 > { let one = List.take; #(one([1, 2], 1), one(["a"], 1)) }
-input 2:1:46: the argument does not fit one: expected List(Int), found List(String)
+input 2:1:46: [type-mismatch] the argument does not fit one: expected List(Int), found List(String)
 1 | { let one = List.take; #(one([1, 2], 1), one(["a"], 1)) }
   |                                          --- one : (List(Int), Int) -> List(Int)
   |                                              ^^^^^
@@ -735,7 +735,7 @@ A top-level `let` that is not polymorphic, and a `let` at the prompt, must have 
 $ ern shell
 Ernest 0.15.0, session 1. :help for help.
 > let xs = []
-input 1:1:1: the type of xs is not determined by this input; it is List(a)
+input 1:1:1: [unsettled-binding] the type of xs is not determined by this input; it is List(a)
 1 | let xs = []
   | ^^^^^^^^^^^
   | = help: bind it with an annotation that settles the variable, as in `let xs : List(Int) = []`, or declare a function with `fn`
@@ -2187,7 +2187,7 @@ abstract type Stack(a) = Stack(List(a))
 
 ```console
 $ ern build hidden.ern
-hidden.ern:1:1: Stack is an abstract type the module keeps private, which hides its constructors from no module
+hidden.ern:1:1: [private-abstract-type] Stack is an abstract type the module keeps private, which hides its constructors from no module
 1 | abstract type Stack(a) = Stack(List(a))
   | ^^^^^^^^
   | = help: export it, or declare it `type`
@@ -2201,7 +2201,7 @@ export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equalit
 
 ```console
 $ ern build ticket.ern
-ticket.ern:1:55: Ticket cannot derive equality: () -> Int has no equality
+ticket.ern:1:55: [underivable-member] Ticket cannot derive equality: () -> Int has no equality
 1 | export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equality
   |                                                       ^^^^^^^^^
   | = help: remove `derives equality`; no other module can compare a Ticket
@@ -2292,7 +2292,7 @@ fn largestOf(list : List(a)) : Option(a) =
 
 ```console
 $ ern build generic.ern
-generic.ern:7:31: largest needs a.compare, which largestOf does not declare
+generic.ern:7:31: [undeclared-requirement] largest needs a.compare, which largestOf does not declare
 6 |         [] -> None
 7 |       | first :: rest -> Some(largest(first, rest))
   |                               ^^^^^^^
@@ -2387,7 +2387,7 @@ export fn main() : Unit = {
 
 ```console
 $ ern build mixed.ern
-mixed.ern:9:66: the argument does not fit OrderedSet.union: expected OrderedSet.Set(Int), found OrderedSet.Set(Descending)
+mixed.ern:9:66: [type-mismatch] the argument does not fit OrderedSet.union: expected OrderedSet.Set(Int), found OrderedSet.Set(Descending)
 8 |     let down = OrderedSet.fromList([Descending(1)]);
 9 |     Io.println(Int.toString(OrderedSet.size(OrderedSet.union(up, down))))
   |                                             ---------------- OrderedSet.union : (OrderedSet.Set(a), OrderedSet.Set(a)) -> OrderedSet.Set(a) needs a.compare
@@ -3005,7 +3005,7 @@ fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =
 
 ```console
 $ ern build bound.ern
-bound.ern:4:54: the function Peer.spawn starts captures listener, whose type Address(Tcp.ListenerMsg) is bound to its node, since it holds the address of a listener
+bound.ern:4:54: [node-bound-value] the function Peer.spawn starts captures listener, whose type Address(Tcp.ListenerMsg) is bound to its node, since it holds the address of a listener
 3 |         Right(listener) -> {
 4 |             let _ = Peer.spawn("alice", fn() = serve(listener), 5000);
   |                                                      ^^^^^^^^

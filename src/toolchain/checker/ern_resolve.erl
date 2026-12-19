@@ -298,7 +298,7 @@ held_to_shortest(_Span, _Written, _Name, {Namespace, _}, Acc) ->
 %% form; the message names it whole.
 written_plain(Span, Written, OwnNamespace, Plain) ->
     PlainText = ern_namespace:text(Plain),
-    #diagnostic{span = name_span(Span, Written ++ Plain),
+    #diagnostic{span = name_span(Span, Written ++ Plain), code = 'overqualified-name',
                 message = ern_namespace:text(OwnNamespace ++ Plain) ++ " is the module's own "
                           ++ PlainText ++ ", which no binding hides",
                 help = "write `" ++ PlainText ++ "`"}.
@@ -309,7 +309,7 @@ written_plain(Span, Written, OwnNamespace, Plain) ->
 -spec too_long(ern_diagnostic:position() | ern_diagnostic:span(), [atom()], [atom()],
                [atom()]) -> ern_diagnostic:diagnostic().
 too_long(Span, Written, Whole, Short) ->
-    #diagnostic{span = name_span(Span, Written),
+    #diagnostic{span = name_span(Span, Written), code = 'overqualified-name',
                 message = ern_namespace:text(Whole)
                           ++ " is written longer than its shortest resolving form",
                 help = "write `" ++ ern_namespace:text(Short) ++ "`"}.

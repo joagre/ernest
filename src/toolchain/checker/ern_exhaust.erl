@@ -46,7 +46,7 @@ exhaustive(Span, Scrutinee, Clauses, Env) ->
             Type = ern_typecheck:resolve_type(ern_typecheck:node_type(Scrutinee), Env),
             Shown = ern_types:format(Type, ern_typecheck:type_state(Env)),
             throw({type_error,
-                   #diagnostic{span = ern_diagnostic:span(Span),
+                   #diagnostic{span = ern_diagnostic:span(Span), code = 'non-exhaustive-match',
                                message = lists:flatten(["match on ", Shown,
                                                         " is not exhaustive; missing ",
                                                         listed([show(Witness, Env)
@@ -115,6 +115,7 @@ judge(Alternative, IsAlternative, {Entries, Grouped}, Env) ->
                     end,
             throw({type_error,
                    #diagnostic{span = ern_diagnostic:span(ern_ast:span(Alternative)),
+                               code = 'unreachable-clause',
                                message = "this " ++ What ++ " can never match",
                                labels = [{ern_diagnostic:span(ern_ast:span(Covering)), Label}],
                                help = "remove it, or move it above the patterns that cover it"}})

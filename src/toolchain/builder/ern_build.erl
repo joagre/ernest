@@ -2233,7 +2233,8 @@ found_nowhere(#diagnostic{unknown_namespace = [First | _], help = Help} = Diagno
                           undefined -> ern_typecheck:plain_nearest_help(First, Beginnings());
                           _ -> Help
                       end,
-            Diagnostic#diagnostic{message = "no module " ++ ern_namespace:text([First])
+            Diagnostic#diagnostic{code = 'unknown-module',
+                                  message = "no module " ++ ern_namespace:text([First])
                                             ++ " under the source root or on the load path"
                                             ++ not_built(ern_namespace:module_path([First]),
                                                          LoadPath),

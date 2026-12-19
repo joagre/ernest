@@ -11,9 +11,10 @@
 %% {const, Count}, or {expr, Expr}, Count counted in units), unit, endian,
 %% sign, with the defaults,
 %% or the error of a conflict, a sign or byte order the kind does not
-%% take, or an impossible width. The unit is what a size counts, 8 bits
-%% for `bytes` and 1 otherwise; no specifier sets it.
--spec spec([term()]) -> {ok, map()} | {error, string()}.
+%% take, or an impossible width, with its error code (§11.5). The unit is
+%% what a size counts, 8 bits for `bytes` and 1 otherwise; no specifier
+%% sets it.
+-spec spec([term()]) -> {ok, map()} | {error, atom(), string()}.
 spec(Specs) ->
     try
         Spec = lists:foldl(fun spec_fold/2, #{}, Specs),
@@ -27,28 +28,31 @@ spec(Specs) ->
         case {Kind, Spec} of
             {int, _} -> ok;
             {_, #{sign := Sign}} ->
-                throw("`" ++ atom_to_list(Sign) ++ "` applies to an `int` segment only, not a `"
-                      ++ atom_to_list(Kind) ++ "` one");
+                throw({'misplaced-specifier',
+                       "`" ++ atom_to_list(Sign) ++ "` applies to an `int` segment only, not a `"
+                       ++ atom_to_list(Kind) ++ "` one"});
             _ -> ok
         end,
         case {Kind, Spec} of
             {_, #{endian := Endian}} when Kind =:= bytes; Kind =:= utf8 ->
-                throw("`" ++ atom_to_list(Endian) ++ "` applies to an `int`, `float`, `utf16`"
-                      " or `utf32` segment, not a `" ++ atom_to_list(Kind) ++ "` one");
+                throw({'misplaced-specifier',
+                       "`" ++ atom_to_list(Endian) ++ "` applies to an `int`, `float`, `utf16`"
+                       " or `utf32` segment, not a `" ++ atom_to_list(Kind) ++ "` one"});
             _ -> ok
         end,
         IsUtf = lists:member(Kind, [utf8, utf16, utf32]),
-        not (IsUtf andalso maps:is_key(size, Spec)) orelse throw("a utf segment has no size"),
+        not (IsUtf andalso maps:is_key(size, Spec))
+            orelse throw({'misplaced-specifier', "a utf segment has no size"}),
         case {Kind, Size} of
             %% a float's unit is a bit
             {float, {const, Count}} when Count =/= 16, Count =/= 32, Count =/= 64 ->
-                throw("a float segment is 16, 32, or 64 bits");
+                throw({'float-segment-size', "a float segment is 16, 32, or 64 bits"});
             _ -> ok
         end,
         {ok, Spec#{kind => Kind, size => Size, unit => Unit,
                    endian => maps:get(endian, Spec, big), sign => maps:get(sign, Spec, unsigned)}}
     catch
-        throw:Message -> {error, Message}
+        throw:{ErrorCode, Message} -> {error, ErrorCode, Message}
     end.
 
 spec_fold({size, #e_literal{kind = int, value = Count}}, Spec) -> once(size, {const, Count}, Spec);
@@ -62,8 +66,9 @@ spec_fold(Sign, Spec) when Sign =:= signed; Sign =:= unsigned -> once(sign, Sign
 once(Key, Value, Spec) ->
     case Spec of
         #{Key := Other} ->
-            throw("conflicting bitstring specifiers " ++ spec_text(Key, Other) ++ " and "
-                  ++ spec_text(Key, Value));
+            throw({'conflicting-specifiers',
+                   "conflicting bitstring specifiers " ++ spec_text(Key, Other) ++ " and "
+                   ++ spec_text(Key, Value)});
         _ ->
             Spec#{Key => Value}
     end.

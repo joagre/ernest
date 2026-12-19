@@ -73,12 +73,12 @@ prompt_let_depends_on_itself() ->
     {0, Output} = line_session("let f = fn(n : Int) = f(n)\n"
                                "let g <- Some(fn() = g)\n"
                                "let x = 1\nlet x = x + 1\nx\n"),
-    has(Output, <<"input 1:1:1: the initializer of f depends on"
+    has(Output, <<"input 1:1:1: [cyclic-initializer] the initializer of f depends on"
                   " itself\n1 | let f = fn(n : Int) = f(n)\n"
                   "  | ^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
                   "  | = help: a recursive function is declared"
                   " with `fn f(...) = ...`">>),
-    has(Output, <<"input 2:1:1: the initializer of g depends on"
+    has(Output, <<"input 2:1:1: [cyclic-initializer] the initializer of g depends on"
                   " itself">>),
     has(Output, <<"> x : Int\n> x : Int\n> 2 : Int\n">>).
 
@@ -152,13 +152,13 @@ alias_at_the_prompt() ->
     has(Output, <<"> g : (String) -> String\n"
                   "> f : (#(String, String)) -> Int\n">>),
     has(Output, <<"> h : ($Input9.T) -> $Input9.T\n">>),
-    has(Output, <<"input 13:1:1: Q is an alias, which has no constructor for `abstract` to"
-                  " hide\n">>),
+    has(Output, <<"input 13:1:1: [abstract-hides-nothing] Q is an alias, which has no constructor"
+                  " for `abstract` to hide\n">>),
     has(Output, <<"  | = help: a type that hides what it holds has a constructor,"
                   " `abstract type Q = Q(...)`\n">>),
-    has(Output, <<"input 14:1:1: unknown constructor P\n">>),
+    has(Output, <<"input 14:1:1: [unknown-name] unknown constructor P\n">>),
     has(Output, <<"  | = help: P is an alias of String, and has no constructor\n">>),
-    has(Output, <<"input 15:1:4: Pair is an alias, and takes no member\n">>),
+    has(Output, <<"input 15:1:4: [alias-member] Pair is an alias, and takes no member\n">>),
     has(Output, <<"\n    type alias Two(a) = #(a, a)\n\nTwo of one.\n">>).
 
 %% report §11.2: completion offers an alias where a type stands, and lists
@@ -202,12 +202,12 @@ private_alias_at_the_prompt() ->
                                             "Plain.Secret(1)\n",
                                             "let ms : Plain.Msgs = [Plain.Inc]\n",
                                             ":type Plain.size\n"]),
-    has(Output, <<":1:10: Plain.Mat3 is an alias Plain keeps private\n">>),
+    has(Output, <<":1:10: [private-name] Plain.Mat3 is an alias Plain keeps private\n">>),
     has(Output, <<"  | = help: `export type alias Mat3` in Plain exports it\n">>),
-    has(Output, <<":1:10: Plain.Secret is a type Plain keeps private\n">>),
+    has(Output, <<":1:10: [private-name] Plain.Secret is a type Plain keeps private\n">>),
     has(Output, <<"  | = help: `export type Secret` in Plain exports it\n">>),
-    has(Output, <<":1:1: Plain.Secret is a constructor of Plain.Secret, a type Plain keeps"
-                  " private\n">>),
+    has(Output, <<":1:1: [private-name] Plain.Secret is a constructor of Plain.Secret, a type Plain"
+                  " keeps private\n">>),
     has(Output, <<"> ms : List(Plain.Msg)\n">>),
     has(Output, <<"> Plain.size : (List(Int)) -> Int\n">>).
 
@@ -234,11 +234,11 @@ private_foreign_type_at_the_prompt() ->
                                             "foreign type Own\n",
                                             "type Box = Box(own : Own)\n",
                                             Computes("g", "Box")]),
-    has(Output, <<":1:78: the function Peer.compute runs captures m, whose type Plain.Matrix is"
-                  " bound to its node, since it holds a value of the foreign type"
+    has(Output, <<":1:78: [node-bound-value] the function Peer.compute runs captures m, whose type"
+                  " Plain.Matrix is bound to its node, since it holds a value of the foreign type"
                   " Plain.HostMatrix, which Plain keeps private\n">>),
-    has(Output, <<":1:69: the function Peer.compute runs captures m, whose type Box is bound to"
-                  " its node, since it holds a value of the foreign type Own\n">>).
+    has(Output, <<":1:69: [node-bound-value] the function Peer.compute runs captures m, whose type"
+                  " Box is bound to its node, since it holds a value of the foreign type Own\n">>).
 
 %% report §3.12, §11.2: `:reload` compiles again an alias of the session
 %% whose expansion names a type the reload changes, a declaration that
@@ -619,7 +619,7 @@ startup() ->
     %% a failing input names its own line of the file, quoted from the file
     %% with the line before it; a regression test for a finding of the
     %% shell's review, where every one said line 1 and `:set` was refused
-    has(Output, <<"startup:2:4: expected an expression">>),
+    has(Output, <<"startup:2:4: [unexpected-token] expected an expression">>),
     has(Output, <<"1 | let shared = 2\n2 | 1 +">>),
     has(Output, <<"[...] : List(List(Int))">>),
     %% what a startup input answered was not printed
@@ -641,15 +641,16 @@ an_input_ends_with_its_line() ->
     {0, Output} = line_session(Home, "", "type T\n= A | B\nT\nU\nabstract type Q\n:doc T\n"),
     Help = <<"  | = help: an input ends with its line; write the `=` at the end of the line"
              " before it\n">>,
-    has(Output, <<"startup:2:1: expected an expression instead of `=`\n">>),
-    has(Output, <<"> input 2:1:1: expected an expression instead of `=`\n">>),
+    has(Output, <<"startup:2:1: [unexpected-token] expected an expression instead of `=`\n">>),
+    has(Output, <<"> input 2:1:1: [unexpected-token] expected an expression instead of `=`\n">>),
     ?assertEqual(2, ern_pty:count(Output, Help)),
-    has(Output, <<"> input 3:1:1: unknown constructor T\n">>),
+    has(Output, <<"> input 3:1:1: [unknown-name] unknown constructor T\n">>),
     has(Output, <<"  | = help: T is a type with no constructor; a type of one value is declared"
                   " `type T = T`\n">>),
     has(Output, <<"  | = help: U is a type with no constructor; a type of one value is declared"
                   " `type U = U`\n">>),
-    has(Output, <<"> input 5:1:1: Q has no constructor for `abstract` to hide\n">>),
+    has(Output, <<"> input 5:1:1: [abstract-hides-nothing] Q has no constructor for `abstract` to"
+                  " hide\n">>),
     has(Output, <<"  | = help: write `type Q`\n">>),
     has(Output, <<"\n    type T\n">>).
 
@@ -677,10 +678,10 @@ startup_failures_named() ->
     {0, Output} = Session(),
     [has(Output, list_to_binary(Startup ++ Line))
      || Line <- [":1: :set depth takes a number", ":2: no command :bogus",
-                 ":3: fault: division by zero", ":5:12: both operands of `+`",
+                 ":3: fault: division by zero", ":5:12: [type-mismatch] both operands of `+`",
                  %% an indented command's argument is placed in the file's
                  %% columns
-                 ":8:15: both operands of `+`",
+                 ":8:15: [type-mismatch] both operands of `+`",
                  ":6: no module Nope under the source root . or on the load path"]],
     has(Output, <<"5 | :type  1 + \"a\"\n  |        -">>),
     has(Output, <<"2 : Int">>),
@@ -743,7 +744,7 @@ reload_sources_named() ->
     has(Output, <<"no source has changed\nthe source root . holds no"
                   " source of Main">>),
     {0, Load} = line_session_in(Dir, " build/main.erc", ":load Bad\n"),
-    has(Load, <<"bad.ern:2:5: the body">>),
+    has(Load, <<"bad.ern:2:5: [type-mismatch] the body">>),
     lacks(Load, list_to_binary(Dir)).
 
 %% report §11: `ern` starts the host without the flags, the installation
@@ -1489,9 +1490,12 @@ line_mode_continues() ->
                                "fn f(x : Int) : Int =\n    x + 1\nf(2)\n1 +\n\ny\n1 +\n"),
     [has(Output, Said)
      || Said <- [<<"... f : (Int) -> Int">>, <<"3 : Int">>, <<"8 : Int">>,
-                 <<"input 3:1:4: expected an expression instead of the end of input">>,
-                 <<"input 5:1:4: expected an expression instead of the end of input">>,
-                 <<"startup:6:4: expected an expression instead of the end of input">>]].
+                 <<"input 3:1:4: [unexpected-token] expected an expression instead of the end of"
+                   " input">>,
+                 <<"input 5:1:4: [unexpected-token] expected an expression instead of the end of"
+                   " input">>,
+                 <<"startup:6:4: [unexpected-token] expected an expression instead of the end of"
+                   " input">>]].
 
 %% report §11.2, Appendix E.16: with standard output a pipe the shell is in
 %% line mode, though standard input is a terminal: it paints no region. A
@@ -1580,7 +1584,7 @@ startup_of_the_working_directory() ->
                           "cd " ++ Home ++ " && HOME=" ++ Home ++ " " ++ Ern
                           ++ " shell" ++ Option ++ " < " ++ Empty),
                       ?assertEqual(1, ern_pty:count(
-                          Output, <<"startup:1:4: expected an expression">>))
+                          Output, <<"startup:1:4: [unexpected-token] expected an expression">>))
                   end, ["", " --config-dir " ++ filename:join(Home, ".ernest")]).
 
 %% report §11.2: the shell writes a fault's cause as `ern run` does, each
@@ -2206,11 +2210,11 @@ load_and_output_control_written() ->
                              ++ " shell --source-root 's\es' --load-path 'l\el' < " ++ InputFile),
     Refused = <<"l\\x1Bl/lib.erc: not a compiled module\n">>,
     has(Output, <<"> Ok, compiled from s\\x1Bs/ok.ern\n"
-                  "> s\\x1Bs/bad.ern:1:16: expected an expression instead"
+                  "> s\\x1Bs/bad.ern:1:16: [unexpected-token] expected an expression instead"
                   " of `=`\n1 | export let x = = 1\n  |                ^\n"
                   "> ", Refused/binary,
                   "M is not loaded, since it uses Lib, which failed\n"
-                  "> input 4:1:1: unknown name M.f\n"
+                  "> input 4:1:1: [unknown-name] unknown name M.f\n"
                   "1 | M.f()\n  | ^^^\n  | = help: :load M was refused: ",
                   Refused/binary,
                   "> output goes to s\\x1Bs/o.txt\n"
@@ -2252,7 +2256,7 @@ startup_control_written() ->
                   File/binary, ":2: fault: division by zero\n"
                   "    erlang:'div'/2\n"
                   "    $Session1.", File/binary, ":2\n">>),
-    has(Output, <<File/binary, ":4:4: expected an expression"
+    has(Output, <<File/binary, ":4:4: [unexpected-token] expected an expression"
                   " instead of the end of input\n">>),
     has(Output, <<"$Session1.", File/binary, ":3 faulted: bang\n"
                   "    $Session1.", File/binary, ":3\n">>),
@@ -3412,8 +3416,8 @@ load_unreadable() ->
     ok = file:change_mode(Closed, 8#000),
     {0, Output} = source_root_session(Dir, ":load Bad\n:load Garbled\n:load Closed\n1\n"),
     ok = file:change_mode(Closed, 8#600),
-    has(Output, <<"bad.ern:1:25: illegal character">>),
-    has(Output, <<"garbled.ern:1:22: input is not valid UTF-8">>),
+    has(Output, <<"bad.ern:1:25: [illegal-character] illegal character">>),
+    has(Output, <<"garbled.ern:1:22: [invalid-utf8] input is not valid UTF-8">>),
     has(Output, <<"closed.ern: permission denied">>),
     has(Output, <<"1 : Int">>).
 
@@ -3908,9 +3912,9 @@ private_mailbox_type() ->
     has(Output, <<"> p : Address(Plain.Msg)\n">>),
     ?assertMatch({match, _}, re:run(Output, "^> <address\\.[0-9]+> : Address\\(Plain\\.Msg\\)$",
                                     [multiline])),
-    has(Output, <<":1:1: Plain.Add is a constructor of Plain.Msg,"
+    has(Output, <<":1:1: [private-name] Plain.Add is a constructor of Plain.Msg,"
                   " a type Plain keeps private\n">>),
-    has(Output, <<":1:17: Plain.Msg is a type Plain keeps private\n"
+    has(Output, <<":1:17: [private-name] Plain.Msg is a type Plain keeps private\n"
                   "1 | let q : Address(Plain.Msg) = p\n"
                   "  |                 ^^^^^^^^^\n">>).
 
@@ -3941,7 +3945,8 @@ private_fields_at_the_prompt() ->
                                   "type H = H(t : T)\n", "let h = H(=t)\n", "H(..h, t.x = 2)\n",
                                   "type T = T(x : Int, y : Int)\n", "t.x + 1\n",
                                   "H(..h, t.x = 3)\n"]),
-    Refused = <<" Epx.Msg is a type Epx keeps private, and its fields are its module's alone\n">>,
+    Refused = <<" [private-name] Epx.Msg is a type Epx keeps private, and its fields are its"
+                " module's alone\n">>,
     ?assertEqual([<<"3:1:3:">>, <<"4:1:3:">>, <<"5:1:3:">>, <<"6:1:6:">>, <<"7:1:25:">>,
                   <<"10:1:11:">>, <<"11:1:12:">>],
                  [lists:last(binary:split(binary:part(Output, 0, Start), <<"input ">>, [global]))
@@ -3975,9 +3980,9 @@ private_value_at_the_prompt() ->
                          "export fn main() : Unit = Io.println(Int.toString(Plain.used()))\n"),
     {0, _} = ern_pty:sh("../bin/ern build --source-root " ++ Dir ++ " --build-root " ++ Dir
                         ++ " " ++ Dir),
-    Refusals = [<<":1:1: Plain.start is a function Plain keeps private\n">>,
-                <<":1:1: Plain.house is a binding Plain keeps private\n">>,
-                <<":1:1: unknown name Plain.absent\n">>],
+    Refusals = [<<":1:1: [private-name] Plain.start is a function Plain keeps private\n">>,
+                <<":1:1: [private-name] Plain.house is a binding Plain keeps private\n">>,
+                <<":1:1: [unknown-name] unknown name Plain.absent\n">>],
     {0, Loaded} = line_session(" " ++ filename:join(Dir, "main.erc"),
                                ["Plain.start()\n", "Plain.house\n", "Plain.absent\n"]),
     [has(Loaded, Refusal) || Refusal <- Refusals],
@@ -4005,13 +4010,13 @@ private_member_at_the_prompt() ->
                                             "Bank.Money(1) < Bank.Money(2)\n", "-Bank.Money(1)\n",
                                             "type W = W(Bank.Money) derives compare\n"]),
     [has(Output, Said)
-     || Said <- [<<":1:1: Bank.Money.+ is a member Bank keeps private\n">>,
+     || Said <- [<<":1:1: [private-name] Bank.Money.+ is a member Bank keeps private\n">>,
                  <<"  | = help: `export fn Money.+` in Bank exports it\n">>,
-                 <<":1:1: Bank.Money.compare is a member Bank keeps private\n">>,
+                 <<":1:1: [private-name] Bank.Money.compare is a member Bank keeps private\n">>,
                  <<"  | = help: `export fn Money.compare` in Bank exports it\n">>,
-                 <<":1:1: Bank.Money.negate is a member Bank keeps private\n">>,
+                 <<":1:1: [private-name] Bank.Money.negate is a member Bank keeps private\n">>,
                  <<"  | = help: `export fn Money.negate` in Bank exports it\n">>,
-                 <<":1:12: Bank.Money.compare is a member Bank keeps private\n"
+                 <<":1:12: [private-name] Bank.Money.compare is a member Bank keeps private\n"
                    "1 | type W = W(Bank.Money) derives compare\n"
                    "  |            ^^^^^^^^^^\n"
                    "  | = help: `export fn Money.compare` in Bank exports it\n">>]].
@@ -4264,8 +4269,8 @@ reload_keeps_redeclared_flags() ->
                                             "U(Shapes.Get)\n"]),
     has(Output, <<"Shapes, compiled again\ninput 2, compiled again\ninput 4, compiled again\n"
                   "input 6, compiled again\ninput 8, compiled again\n> ">>),
-    has(Output, <<"> input 11:1:1: A is the constructor of an abstract type and is not visible"
-                  " outside the input that declared it\n">>),
+    has(Output, <<"> input 11:1:1: [abstract-constructor] A is the constructor of an abstract type"
+                  " and is not visible outside the input that declared it\n">>),
     has(Output, <<"> U(Shapes.Get) : U\n">>),
     lacks(Output, <<"went:">>).
 
@@ -4466,7 +4471,8 @@ diagnostic_color() ->
     {match, Red} = re:run(Raw, "\e\\[31m(.*?)\e\\[39m",
                           [global, {capture, all_but_first, binary}]),
     First = fun(File, At, Name) ->
-                [<<(shown(Dir, File))/binary, At/binary, ": unknown name List.", Name/binary>>]
+                [<<(shown(Dir, File))/binary, At/binary, ": [unknown-name] unknown name List.",
+                   Name/binary>>]
             end,
     ?assertEqual([First("two.ern", <<":1:23">>, <<"zz1">>),
                   First("two.ern", <<":3:23">>, <<"zz2">>),
@@ -4556,19 +4562,20 @@ words_read_by_position_at_the_prompt() ->
                                "export\nabstract\nforeign\ntype point = P\nexport 1\n"
                                "foreign 1\ntype.size\n"),
     [has(Output, Said)
-     || Said <- [<<"> input 1:1:1: unknown name type\n">>, <<"> type : Int\n">>,
+     || Said <- [<<"> input 1:1:1: [unknown-name] unknown name type\n">>, <<"> type : Int\n">>,
                  <<"> 1 : Int\n">>, <<"> type Point\n">>, <<"> f : () -> Int\n">>,
                  <<"> abstract type Q\n">>, <<"> foreign type Pid\n">>,
-                 <<"> h : () -> Pid\n">>, <<"> input 9:1:1: unknown name export\n">>,
-                 <<"> input 10:1:1: unknown name abstract\n">>,
-                 <<"> input 11:1:1: unknown name foreign\n">>,
-                 <<"> input 12:1:6: expected a type name instead of the name `point`\n">>,
+                 <<"> h : () -> Pid\n">>, <<"> input 9:1:1: [unknown-name] unknown name export\n">>,
+                 <<"> input 10:1:1: [unknown-name] unknown name abstract\n">>,
+                 <<"> input 11:1:1: [unknown-name] unknown name foreign\n">>,
+                 <<"> input 12:1:6: [unexpected-token] expected a type name instead of the name"
+                   " `point`\n">>,
                  <<"= help: a type name begins with an uppercase letter: `Point`\n">>,
-                 <<"> input 13:1:8: expected a declaration (`type`, `abstract`, `fn`, `let`,"
-                   " `foreign`) instead of the integer `1`\n">>,
-                 <<"> input 14:1:9: expected `type` or `fn` after `foreign` instead of the"
-                   " integer `1`\n">>,
-                 <<"> input 15:1:6: Int has no field size\n">>]],
+                 <<"> input 13:1:8: [unexpected-token] expected a declaration (`type`, `abstract`,"
+                   " `fn`, `let`, `foreign`) instead of the integer `1`\n">>,
+                 <<"> input 14:1:9: [unexpected-token] expected `type` or `fn` after `foreign`"
+                   " instead of the integer `1`\n">>,
+                 <<"> input 15:1:6: [unknown-field] Int has no field size\n">>]],
     lacks(Output, <<"cannot follow an expression">>).
 
 %% report §11.2's **Inputs**, §11.5: a word read as a declaration's start
@@ -4582,14 +4589,17 @@ words_read_by_position_operator_help() ->
     {0, Output} = line_session("type = 1\ntype ! 5\nexport = 1\nforeign = 2\n"),
     Assignment = <<"  | = help: there is no assignment: `let` binds a name, and equality is"
                    " written `==`\n">>,
-    has(Output, <<"> input 1:1:6: expected a type name instead of `=`\n1 | type = 1\n"
+    has(Output, <<"> input 1:1:6: [unexpected-token] expected a type name instead of `=`\n"
+                  "1 | type = 1\n"
                   "  |      ^\n", Assignment/binary>>),
-    has(Output, <<"> input 2:1:6: expected a type name instead of `!`\n1 | type ! 5\n"
+    has(Output, <<"> input 2:1:6: [unexpected-token] expected a type name instead of `!`\n"
+                  "1 | type ! 5\n"
                   "  |      ^\n  | = help: a send is written `send(address, message)`\n">>),
-    has(Output, <<"> input 3:1:8: expected a declaration (`type`, `abstract`, `fn`, `let`,"
-                  " `foreign`) instead of `=`\n1 | export = 1\n  |        ^\n",
+    has(Output, <<"> input 3:1:8: [unexpected-token] expected a declaration (`type`, `abstract`,"
+                  " `fn`, `let`, `foreign`) instead of `=`\n1 | export = 1\n  |        ^\n",
                   Assignment/binary>>),
-    has(Output, <<"> input 4:1:9: expected `type` or `fn` after `foreign` instead of `=`\n"
+    has(Output, <<"> input 4:1:9: [unexpected-token] expected `type` or `fn` after `foreign`"
+                  " instead of `=`\n"
                   "1 | foreign = 2\n  |         ^\n", Assignment/binary>>).
 
 %% report §8.4, §11.2: a foreign function declared at the prompt whose
@@ -5840,7 +5850,8 @@ installation_package_load() ->
      || Line <- [<<"no module SiEpx under the source root . or on the load path">>,
                  <<"no module SiEpx, which SiUser uses, under the source root . or on the load"
                    " path">>,
-                 <<"si_caller.ern:1:29: ", Built/binary>>, <<"input 4:1:1: ", Built/binary>>]],
+                 <<"si_caller.ern:1:29: [unknown-module] ", Built/binary>>,
+                 <<"input 4:1:1: [unknown-module] ", Built/binary>>]],
     ?assertEqual(4, ern_pty:count(Refused, Ending)).
 
 %% report §11.2, §11.9: a shell given a file compiled in a root package,
@@ -6219,7 +6230,7 @@ load_hiding_through_a_form() ->
     ok = file:write_file(filename:join(Library, "ansi.ern"), Mine),
     {0, LibraryOutput} = source_root_session(Library, ":load Markdown\nMarkdown.parse(\"x\")\n"),
     has(LibraryOutput, <<"> ", (hides_ansi(Library, "ansi.ern"))/binary,
-                         "\n> input 2:1:1: unknown name Markdown.parse\n">>),
+                         "\n> input 2:1:1: [unknown-name] unknown name Markdown.parse\n">>),
     Markdown = ern_helpers:tmp("ern_load_hiding_markdown_"),
     ok = file:write_file(filename:join(Markdown, "ansi.ern"), Mine),
     ok = file:write_file(filename:join(Markdown, "main.ern"),
@@ -6227,7 +6238,7 @@ load_hiding_through_a_form() ->
                          "    List.size(Markdown.parse(text))\n"),
     {0, MarkdownOutput} = source_root_session(Markdown, ":load Main\nMain.count(\"x\")\n"),
     has(MarkdownOutput, <<"> ", (hides_ansi(Markdown, "ansi.ern"))/binary, "\n"
-                          "> input 2:1:1: unknown name Main.count\n">>).
+                          "> input 2:1:1: [unknown-name] unknown name Main.count\n">>).
 
 %% report §11.2, §11.5: a source that `:load` finds through a compiled form
 %% and that does not compile fails the load with the texts it fails its
@@ -6293,7 +6304,7 @@ load_forms_sources_to_any_depth() ->
                          [Util, "\nexport fn again() : String = Main.greet()\n"]),
     {0, CycleOutput} = source_root_session(Cycle, ":load Main\nMain.greet()\n"),
     has(CycleOutput, <<"> module cycle: Main, Util\n"
-                       "> input 2:1:1: unknown name Main.greet\n">>).
+                       "> input 2:1:1: [unknown-name] unknown name Main.greet\n">>).
 
 %% report §11.2, §11.1: a module a reload loads for the first time through
 %% a compiled form is loaded as `:load` loads it, its source first: A's
@@ -6449,7 +6460,7 @@ load_a_source_naming_a_module_found_nowhere() ->
     ok = file:write_file(filename:join(Dir, "a.ern"), "export fn a() : String = Zed.z()\n"),
     {0, Output} = source_root_session(Dir, ":load A\n"),
     has(Output, <<"> ", (shown(Dir, "a.ern"))/binary,
-                  ":1:26: no module Zed under the source root or"
+                  ":1:26: [unknown-module] no module Zed under the source root or"
                   " on the load path\n">>),
     lacks(Output, <<"no module Zed, which A uses">>),
     lacks(Output, <<"is not loaded">>).
@@ -6573,7 +6584,7 @@ load_names_users_of_a_cycle() ->
     {0, Output} = source_root_session(Dir, ":load Top\nTop.top()\n"),
     has(Output, <<"> module cycle: Main, Util\n"
                   "Top is not loaded, since it uses Util, which"
-                  " failed\n> input 2:1:1: unknown name"
+                  " failed\n> input 2:1:1: [unknown-name] unknown name"
                   " Top.top\n">>).
 
 %% report §11.2: a reload reports a module that fails, and one that uses a
@@ -7264,7 +7275,7 @@ load_help() ->
     has(Output, <<"no documentation for Greet.hello; ",
                   Help/binary>>),
     has(Output, <<"unknown type Greet.T">>),
-    has(Output, <<":1:1: no module Zz under the source root or on"
+    has(Output, <<":1:1: [unknown-module] no module Zz under the source root or on"
                   " the load path\n1 | Zz.f()\n  | ^^^^\n">>),
     ?assertEqual(4, length(binary:matches(Output, Help))).
 
@@ -7285,8 +7296,8 @@ found_nowhere_once_at_the_prompt() ->
                                  " Io.println(Lsit.size([1])); Io.println(Lsit.size([2])) }\n"
                                  ":load User\n"),
     Zz = <<" no module Zz under the source root or on the load path\n">>,
-    has(Output, <<"input 1:1:30:", Zz/binary>>),
-    has(Output, <<"user.ern:2:16:", Zz/binary>>),
+    has(Output, <<"input 1:1:30: [unknown-module]", Zz/binary>>),
+    has(Output, <<"user.ern:2:16: [unknown-module]", Zz/binary>>),
     ?assertEqual([2, 2, 2],
                  [ern_pty:count(Output, Zz),
                   ern_pty:count(Output, <<"no module Lsit under the source root or on the load"
@@ -7310,11 +7321,13 @@ fill_namespace_at_the_prompt() ->
         source_root_session(Dir, "type R = R(reverse : (List(Int)) -> List(Int))\n"
                                  "R(..Lst)\nR(..Greet)\n:load Greet\nR(..Greet)\n"),
     [has(Output, Said)
-     || Said <- [<<"input 2:1:5: no module Lst under the source root or on the load path\n"
+     || Said <- [<<"input 2:1:5: [unknown-module] no module Lst under the source root or on the"
+                   " load path\n"
                    "1 | R(..Lst)\n  |     ^^^\n  | = help: the nearest name is `List`\n">>,
-                 <<"input 3:1:5: unknown type Greet\n1 | R(..Greet)\n  |     ^^^^^\n"
+                 <<"input 3:1:5: [unknown-name] unknown type Greet\n1 | R(..Greet)\n  |     ^^^^^\n"
                    "  | = help: :load Greet puts it in scope\n">>,
-                 <<"input 5:1:5: `R(..Greet)` lacks reverse: Greet has no reverse\n">>]].
+                 <<"input 5:1:5: [fill-lacks-field] `R(..Greet)` lacks reverse: Greet has no"
+                   " reverse\n">>]].
 
 %% report §11.5, §11.2: at the prompt an unknown qualified name is helped
 %% with the nearest name its namespace exports, where no name is near
@@ -7381,11 +7394,13 @@ nearest_name_in_a_reload() ->
                                                "export fn helloo() : String = \"hello\"\n"),
                                   ":reload\n"]),
     [has(Output, Said)
-     || Said <- [<<"input 2:1:19: unknown name Greet.hello\n1 | fn f() : String = Greet.hello()\n"
+     || Said <- [<<"input 2:1:19: [unknown-name] unknown name Greet.hello\n"
+                   "1 | fn f() : String = Greet.hello()\n"
                    "  |                   ^^^^^^^^^^^\n"
                    "  | = help: the nearest name Greet exports is `Greet.helloo`\n"
                    "f went: input 2 no longer compiles\n">>,
-                 <<"input 3:1:19: unknown name Greet.bye\n1 | fn g() : String = Greet.bye()\n"
+                 <<"input 3:1:19: [unknown-name] unknown name Greet.bye\n"
+                   "1 | fn g() : String = Greet.bye()\n"
                    "  |                   ^^^^^^^^^\n"
                    "  | = help: :browse Greet lists Greet's names\n"
                    "g went: input 3 no longer compiles\n">>]].
@@ -7441,12 +7456,12 @@ no_browse_in_a_loaded_source() ->
     {0, Output} = source_root_session(Dir, ":load Bad\n"),
     Source = shown(Dir, "bad.ern"),
     [has(Output, Said)
-     || Said <- [<<Source/binary, ":1:24: unknown name List.foreach\n"
+     || Said <- [<<Source/binary, ":1:24: [unknown-name] unknown name List.foreach\n"
                    "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
                    "  |                        ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
                  %% the next prompt follows the excerpt, which no help line ends
-                 <<Source/binary, ":2:23: unknown name List.zz\n"
+                 <<Source/binary, ":2:23: [unknown-name] unknown name List.zz\n"
                    "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
                    "2 | export fn b() : Int = List.zz([1])\n"
                    "  |                       ^^^^^^^\n> ">>]],
@@ -7464,10 +7479,10 @@ nearest_name_in_a_startup_file() ->
     startup_file(Startup, "List.foreach\nList.zz([1])\n"),
     {0, Output} = line_session(Home, "", "1\n"),
     [has(Output, Said)
-     || Said <- [<<"startup:1:1: unknown name List.foreach\n1 | List.foreach\n"
+     || Said <- [<<"startup:1:1: [unknown-name] unknown name List.foreach\n1 | List.foreach\n"
                    "  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
-                 <<"startup:2:1: unknown name List.zz\n1 | List.foreach\n"
+                 <<"startup:2:1: [unknown-name] unknown name List.zz\n1 | List.foreach\n"
                    "2 | List.zz([1])\n  | ^^^^^^^\n"
                    "  | = help: :browse List lists List's names\n">>]].
 
@@ -7495,23 +7510,25 @@ errors_of_one_input() ->
                                 write_source(Dir, "uno.ern", "export fn c() : Int = List.zz3()\n"),
                                 ":reload\n"]),
     Input = fun(Name) ->
-                <<Name/binary, ":1:16: unknown name List.zz1\n1 | ", Declared/binary, "\n"
+                <<Name/binary, ":1:16: [unknown-name] unknown name List.zz1\n1 | ",
+                  Declared/binary, "\n"
                   "  |                ^^^^^^^^\n"
                   "  | = help: :browse List lists List's names\n\n",
-                  Name/binary, ":1:42: unknown name List.zz2\n1 | ", Declared/binary, "\n"
+                  Name/binary, ":1:42: [unknown-name] unknown name List.zz2\n1 | ",
+                  Declared/binary, "\n"
                   "  |                                          ^^^^^^^^\n"
                   "  | = help: :browse List lists List's names\n> ">>
             end,
     Module = fun(File, After) ->
                  Source = shown(Dir, File),
-                 <<"> ", Source/binary, ":1:23: unknown name List.zz1\n"
+                 <<"> ", Source/binary, ":1:23: [unknown-name] unknown name List.zz1\n"
                    "1 | export fn a() : Int = List.zz1()\n"
                    "  |                       ^^^^^^^^\n\n",
-                   Source/binary, ":3:23: unknown name List.zz2\n2 |\n"
+                   Source/binary, ":3:23: [unknown-name] unknown name List.zz2\n2 |\n"
                    "3 | export fn b() : Int = List.zz2()\n"
                    "  |                       ^^^^^^^^\n", After/binary>>
              end,
-    Uno = <<"\n", (shown(Dir, "uno.ern"))/binary, ":1:23: unknown name List.zz3\n"
+    Uno = <<"\n", (shown(Dir, "uno.ern"))/binary, ":1:23: [unknown-name] unknown name List.zz3\n"
             "1 | export fn c() : Int = List.zz3()\n"
             "  |                       ^^^^^^^^\nnothing was reloaded\n> ">>,
     [has(Output, Said)
@@ -7592,11 +7609,14 @@ closing_dot_in_line_mode() ->
                                 "3\n"]),
     Help = <<"  | = help: nothing ends with `.`, and statements are separated by `;`\n">>,
     [has(Output, Said)
-     || Said <- [<<"input 2:1:3: expected a field's name instead of the end of input\n1 | x.\n"
+     || Said <- [<<"input 2:1:3: [unexpected-token] expected a field's name instead of the end of"
+                   " input\n1 | x.\n"
                    "  |   ^\n", Help/binary, "> 2 : Int\n">>,
-                 <<"input 4:1:7: expected a field's name instead of the end of input\n"
+                 <<"input 4:1:7: [unexpected-token] expected a field's name instead of the end of"
+                   " input\n"
                    "1 | 1 + 2.\n  |       ^\n", Help/binary>>,
-                 <<"input 5:1:5: expected a field's name instead of the end of input\n"
+                 <<"input 5:1:5: [unexpected-token] expected a field's name instead of the end of"
+                   " input\n"
                    "1 | { x.\n  |     ^\n", Help/binary>>,
                  <<"> ... 4 : Int\n">>]],
     ?assertEqual(1, ern_pty:count(Output, <<"... ">>)).
@@ -7641,10 +7661,13 @@ lowercase_module_at_the_prompt() ->
     {0, Output} = source_root_session(Dir, ["shapes.area()\n", "shapes.zz()\n", ":load User\n"]),
     Help = <<"  | = help: a module's name begins with an uppercase letter, `Shapes.area`\n">>,
     [has(Output, Said)
-     || Said <- [<<"input 1:1:1: unknown name shapes\n1 | shapes.area()\n  | ^^^^^^\n",
+     || Said <- [<<"input 1:1:1: [unknown-name] unknown name shapes\n1 | shapes.area()\n"
+                   "  | ^^^^^^\n",
                    Help/binary>>,
-                 <<"input 2:1:1: unknown name shapes\n1 | shapes.zz()\n  | ^^^^^^\n> ">>,
-                 <<(shown(Dir, "user.ern"))/binary, ":1:27: unknown name shapes\n">>]],
+                 <<"input 2:1:1: [unknown-name] unknown name shapes\n1 | shapes.zz()\n  | ^^^^^^\n"
+                   "> ">>,
+                 <<(shown(Dir, "user.ern"))/binary,
+                   ":1:27: [unknown-name] unknown name shapes\n">>]],
     ?assertEqual(2, ern_pty:count(Output, Help)).
 
 %% report §11.5, §4.2, §11.2: at the prompt a first segment found nowhere

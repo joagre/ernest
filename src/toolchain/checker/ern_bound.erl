@@ -178,13 +178,15 @@ walk(#e_var{span = Span, referent = Referent}, _Scope, _Env) ->
         {none, false} ->
             ok;
         {none, true} ->
-            fail(Span, "Code.running is called where it is named, so that the compiler sees the"
-                       " declaration it names",
+            fail(Span, 'uncalled-primitive',
+                 "Code.running is called where it is named, so that the compiler sees the"
+                 " declaration it names",
                  "call it: `Code.running(f)`, `f` a top-level `fn`");
         {Name, _} ->
             Operation = operation_text(Name),
-            fail(Span, Operation ++ " is called where it is named, so that the compiler sees the"
-                       " function it starts",
+            fail(Span, 'uncalled-primitive',
+                 Operation ++ " is called where it is named, so that the compiler sees the"
+                 " function it starts",
                  "call it: `" ++ Operation ++ "(" ++ peer_argument(Name) ++ "fn() = ..., ms)`")
     end;
 walk(#e_lambda{params = Params, body = Body}, Scope, Env) ->
@@ -281,16 +283,20 @@ running([#e_var{span = Span, namespace = Namespace, name = Name, referent = Refe
                             ++ Written ++ Text end,
     case Referent of
         var ->
-            fail(Span, What(" is a local, whose function is no declaration"), Help);
+            fail(Span, 'running-non-declaration',
+                 What(" is a local, whose function is no declaration"), Help);
         {prelude, _} ->
-            fail(Span, What(" is the prelude's, which no module declares"), Help);
+            fail(Span, 'running-non-declaration',
+                 What(" is the prelude's, which no module declares"), Help);
         _ ->
             ern_typecheck:is_top_let(Referent, Env)
-                andalso fail(Span, What(" is a top-level `let`, whose value is no declaration"),
+                andalso fail(Span, 'running-non-declaration',
+                             What(" is a top-level `let`, whose value is no declaration"),
                              "declare " ++ Written ++ " with `fn` and name it,"
                              " `Code.running(" ++ Written ++ ")`"),
             ern_typecheck:is_foreign(Referent, Env)
-                andalso fail(Span, What(" is a foreign declaration, which has no hash"),
+                andalso fail(Span, 'running-non-declaration',
+                             What(" is a foreign declaration, which has no hash"),
                              "declare a top-level `fn` that calls " ++ Written ++ ", and name"
                              " it"),
             Scheme = ern_typecheck:declaration_scheme(Referent, Env),
@@ -298,7 +304,7 @@ running([#e_var{span = Span, namespace = Namespace, name = Name, referent = Refe
                              ern_typecheck:is_running_never(Referent, Env), Env)
     end;
 running([Function], _Env) ->
-    fail(ern_ast:span(Function),
+    fail(ern_ast:span(Function), 'running-non-declaration',
          "Code.running lists the processes that run a declaration, and "
          ++ running_argument(Function) ++ " is no declaration",
          "declare the function with `fn` at the top level and name it").
@@ -335,13 +341,15 @@ declared_running(Span, {Written, Declared}, Scheme, Never, Env) ->
             end,
     Help = "name the function the processes run, a top-level `fn` whose result type is Unit"
            " or a variable that stands nowhere else in its type",
-    Wrong =:= none orelse fail(Span, Listed ++ ", whose result type is " ++ Wrong, Help),
+    Wrong =:= none orelse fail(Span, 'running-result-type',
+                               Listed ++ ", whose result type is " ++ Wrong, Help),
     case Never orelse ern_types:free_variables(Effect, ern_types:new()) =:= [] of
         true ->
             ok;
         false ->
-            fail(Span, Listed ++ ", whose mailbox type " ++ Shown(Effect)
-                       ++ " holds a type variable",
+            fail(Span, 'running-mailbox-variable',
+                 Listed ++ ", whose mailbox type " ++ Shown(Effect)
+                 ++ " holds a type variable",
                  "give " ++ Written ++ " its mailbox type, `fn " ++ Declared
                  ++ "(...) : Unit receiving Msg = ...`: every process listed has it")
     end.
@@ -381,8 +389,9 @@ captures(Name, #e_var{span = Span, namespace = [], name = Local, referent = var}
         #{Local := {local_fn, #fn_declaration{params = Params, body = Body} = Fn}} ->
             body_captures(Name, Fn, ern_ast:free_uses(Body, [Local | param_names(Params)]), Env);
         _ ->
-            fail(Span, does(Name) ++ atom_to_list(Local) ++ ", a function that came as"
-                       " a value, whose captures the compiler does not see",
+            fail(Span, 'unseen-captures',
+                 does(Name) ++ atom_to_list(Local) ++ ", a function that came as"
+                 " a value, whose captures the compiler does not see",
                  "write the lambda at " ++ act(Name) ++ ", bind it with `let`, or declare it"
                  " with `fn`, in this definition")
     end;
@@ -391,12 +400,13 @@ captures(Name, #e_var{span = Span, name = Declared, referent = Referent}, _Scope
         false ->
             [];
         true ->
-            fail(Span, does(Name) ++ atom_to_list(Declared) ++ ", a top-level `let`,"
-                       " whose value may hold captures the compiler does not see",
+            fail(Span, 'unseen-captures',
+                 does(Name) ++ atom_to_list(Declared) ++ ", a top-level `let`,"
+                 " whose value may hold captures the compiler does not see",
                  "declare it with `fn`, or write a lambda at " ++ act(Name))
     end;
 captures(Name, Function, _Scope, _Env) ->
-    fail(ern_ast:span(Function),
+    fail(ern_ast:span(Function), 'unseen-captures',
          does(Name) ++ what_function(Function) ++ ", whose captures the compiler does"
                  " not see",
          "write the lambda at " ++ act(Name) ++ ", bind it with `let`, or declare it with"
@@ -440,7 +450,7 @@ body_captures(Name, Function, Uses, Env) ->
         [] ->
             first_uses(Uses);
         [{Variable, Member} | _] ->
-            fail(ern_ast:span(Function),
+            fail(ern_ast:span(Function), 'node-bound-value',
                  %% the variable as an error names it, without a printed type's marks
                  does(Name) ++ "a function that uses "
                      ++ string:trim(ern_types:format(Variable, TypeState), trailing, "=+")
@@ -468,8 +478,9 @@ capture_crosses(Name, #e_var{span = Span, name = Local, type = Type}, Env) ->
         crosses ->
             ok;
         variable ->
-            fail(Span, "the function " ++ does(Name) ++ "captures " ++ atom_to_list(Local)
-                       ++ ", whose type " ++ Text ++ " holds a type variable",
+            fail(Span, 'crossing-type-variable',
+                 "the function " ++ does(Name) ++ "captures " ++ atom_to_list(Local)
+                 ++ ", whose type " ++ Text ++ " holds a type variable",
                  "capture a value whose type is known whole: compute what the process needs of "
                  ++ atom_to_list(Local) ++ " before " ++ act(Name) ++ " and capture that");
         {bound, Why} ->
@@ -487,8 +498,9 @@ capture_crosses(Name, #e_var{span = Span, name = Local, type = Type}, Env) ->
                                    " holds " ++ Why
                            end
                    end,
-            fail(Span, "the function " ++ does(Name) ++ "captures " ++ atom_to_list(Local)
-                       ++ What,
+            fail(Span, 'node-bound-value',
+                 "the function " ++ does(Name) ++ "captures " ++ atom_to_list(Local)
+                 ++ What,
                  "compute what the process needs of " ++ atom_to_list(Local) ++ " before "
                  ++ act(Name) ++ " and capture that, or " ++ here(Name))
     end.
@@ -512,15 +524,17 @@ result_crosses(Name, Span, {tfn, [], _, Result}, Env) ->
         crosses ->
             ok;
         variable ->
-            fail(Span, operation_text(Name) ++ " answers a value of type " ++ Text
-                       ++ ", which holds a type variable, so whether it crosses is not known here",
+            fail(Span, 'crossing-type-variable',
+                 operation_text(Name) ++ " answers a value of type " ++ Text
+                 ++ ", which holds a type variable, so whether it crosses is not known here",
                  "give the function its result type, `fn() : "
                  ++ ern_types:format_annotation(Substituted, TypeState)
                  ++ " = ...`: the value crosses back to this node, and its type is"
                  " known whole by the end of the definition the compute is written in");
         {bound, Why} ->
-            fail(Span, operation_text(Name) ++ " answers a value of type "
-                       ++ bound_text(Substituted, Text, Why),
+            fail(Span, 'node-bound-value',
+                 operation_text(Name) ++ " answers a value of type "
+                 ++ bound_text(Substituted, Text, Why),
                  "answer a value that crosses, from which this node builds what it needs")
     end.
 
@@ -537,19 +551,22 @@ mailbox_crosses(Name, Span, Mailbox, Scope, Env) ->
         {crosses, _, _} ->
             ok;
         {variable, {tvar, _}, {ok, Written}} when is_map_key({annotation, Written}, Scope) ->
-            fail(Span, operation_text(Name) ++ " starts a process whose mailbox type " ++ Text
-                       ++ " is not known whole here",
+            fail(Span, 'crossing-type-variable',
+                 operation_text(Name) ++ " starts a process whose mailbox type " ++ Text
+                 ++ " is not known whole here",
                  [{ern_diagnostic:span(maps:get({annotation, Written}, Scope)),
                    "the signature writes " ++ atom_to_list(Written) ++ " here"}],
                  "write the mailbox type in place of " ++ atom_to_list(Written));
         {variable, {tvar, _}, _} ->
-            fail(Span, operation_text(Name) ++ " starts a process whose mailbox type " ++ Text
-                       ++ " is not known whole here",
+            fail(Span, 'crossing-type-variable',
+                 operation_text(Name) ++ " starts a process whose mailbox type " ++ Text
+                 ++ " is not known whole here",
                  "give the function its mailbox type, " ++ annotated(Name) ++ ": an instance of"
                  " this definition could make the variable a type bound to its node");
         {variable, _, _} ->
-            fail(Span, operation_text(Name) ++ " starts a process whose mailbox type " ++ Text
-                       ++ " is not known whole here",
+            fail(Span, 'crossing-type-variable',
+                 operation_text(Name) ++ " starts a process whose mailbox type " ++ Text
+                 ++ " is not known whole here",
                  "give the function its mailbox type, " ++ annotated(Name) ++ ": a type"
                  " variable in it could stand for a type bound to its node");
         {{bound, Why}, Resolved, _} ->
@@ -557,16 +574,18 @@ mailbox_crosses(Name, Span, Mailbox, Scope, Env) ->
                 %% report §3.11: a process that takes a resource's messages
                 %% is the runtime's, and the program's own stands in its place
                 {Phrase, Held} ->
-                    fail(Span, operation_text(Name) ++ " starts a process at " ++ Text ++ ", "
-                               ++ Phrase ++ ", which is bound to its node",
+                    fail(Span, 'node-bound-value',
+                         operation_text(Name) ++ " starts a process at " ++ Text ++ ", "
+                         ++ Phrase ++ ", which is bound to its node",
                          "start a process of the program's own, which holds the " ++ Held
                          ++ " and takes values that cross");
                 %% report §6.5, §8.7: the process is started on the peer at
                 %% its own mailbox type, and an adapted address of a type
                 %% that crosses reaches it from elsewhere
                 none ->
-                    fail(Span, operation_text(Name) ++ " starts a process whose mailbox type "
-                               ++ Text ++ " is bound to its node, since it holds " ++ Why,
+                    fail(Span, 'node-bound-value',
+                         operation_text(Name) ++ " starts a process whose mailbox type "
+                         ++ Text ++ " is bound to its node, since it holds " ++ Why,
                          started_there(Name) ++ ", or keep " ++ binds(Mailbox, help, Env)
                          ++ " on this node and send the process values that cross")
             end
@@ -633,12 +652,14 @@ param_names(Params) ->
 pattern_names(Pattern) ->
     [Name || {Name, _} <- ern_ast:pattern_bindings(Pattern)].
 
--spec fail(term(), string(), string()) -> no_return().
-fail(Span, Message, Help) ->
-    fail(Span, Message, [], Help).
+%% Report §11.5: each refusal with its error code, one of Appendix I's.
+-spec fail(term(), atom(), string(), string()) -> no_return().
+fail(Span, ErrorCode, Message, Help) ->
+    fail(Span, ErrorCode, Message, [], Help).
 
--spec fail(term(), string(), [{ern_diagnostic:span(), string()}], string()) -> no_return().
-fail(Span, Message, Labels, Help) ->
-    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+-spec fail(term(), atom(), string(), [{ern_diagnostic:span(), string()}], string()) ->
+          no_return().
+fail(Span, ErrorCode, Message, Labels, Help) ->
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
                                    message = lists:flatten(Message), labels = Labels,
                                    help = Help}}).
