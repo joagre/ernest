@@ -1,7 +1,8 @@
 # Error codes
 
-Status: ready, 2026-12-19, the plan's item 320 of Milestone 0.15.0, decided with the user
-that day (the log's *An Example That Expects a Refusal* and *Error Codes, Decided*).
+Status: built, 2026-12-20, the plan's item 320 of Milestone 0.15.0, decided with the user
+on 2026-12-19 (the log's *An Example That Expects a Refusal* and *Error Codes, Decided*).
+Report §11.2, §11.5 and Appendix I hold its rules.
 
 ## The question
 

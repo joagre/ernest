@@ -2487,7 +2487,8 @@ tests_entry(ErlangModule, HasExamples, Caller, Running) ->
 %% beneath its line the trace of the first fault its `Test.faults` met that
 %% was not the one asked for. A trace is written by Frames, which names a
 %% doc example's frames as its case is (ern_examples); whether it passed,
-%% or, for an example that only compiles, compiled, is returned.
+%% its line saying `passed`, `compiled` or `refused` (report §11.2), is
+%% returned.
 run_test({'Case', Name, Run}, Running, Frames) ->
     Self = erlang:self(),
     Ref = make_ref(),
@@ -2505,6 +2506,7 @@ run_test({'Case', Name, Run}, Running, Frames) ->
     Outcome = receive
                   {Ref, 'Passed'} -> returned(Ref, <<"passed">>);
                   {Ref, 'Compiled'} -> returned(Ref, <<"compiled">>);
+                  {Ref, 'Refused'} -> returned(Ref, <<"refused">>);
                   {Ref, {'Failed', Text}} ->
                       returned(Ref, <<"failed: ", (ern_show:controls(Text, line))/binary>>);
                   {Ref, down, {'Down', _, Reason, _}} -> ended(Reason)
@@ -2527,7 +2529,7 @@ run_test({'Case', Name, Run}, Running, Frames) ->
     ern_rt:send(ern_rt:system_process(stdout),
                 iolist_to_binary([case_line(Name, [Outcome, Carried], Frames(Trace)),
                                   left_waiting(Pid)])),
-    lists:member(Outcome, [<<"passed">>, <<"compiled">>]).
+    lists:member(Outcome, [<<"passed">>, <<"compiled">>, <<"refused">>]).
 
 %% Report §11.2: a case's line, its name written as a cause is, its
 %% controls escaped, then what it came to, and beneath the line of a case

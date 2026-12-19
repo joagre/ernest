@@ -63,7 +63,8 @@
 
 %% A doc example as `ern test` runs it (report §11.2, ern_examples): its
 %% case, `{'Case', Name, Run}`, as a test's is, its run answering `'Passed'`,
-%% `{'Failed', Text}` or, for one that only compiles, `'Compiled'`; the
-%% units its program initializes, the top first (§8.5); and what writes a
-%% trace of its fault with its frames named as its case is (Appendix E.21).
+%% `{'Failed', Text}`, for one that only compiles `'Compiled'`, or for one
+%% refused as its last line promises `'Refused'`; the units its program
+%% initializes, the top first (§8.5); and what writes a trace of its fault
+%% with its frames named as its case is (Appendix E.21).
 -record(example, {test_case, initialized = [], frames}).

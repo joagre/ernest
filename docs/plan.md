@@ -55,13 +55,8 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
 
 - **319. A call to oneself faults**, built (the log's *A Call to Oneself Faults*).
 
-- **320. Error codes, and an example that expects a refusal** (issue 96; the log's *An
-  Example That Expects a Refusal* and *Error Codes, Decided*; `docs/proposals/error_codes/`).
-  Every diagnostic gets an error code, a name in brackets after its place, listed in a new
-  appendix of the report. An example whose last line is `// refused: c` passes where it is
-  refused with the code `c`. The 156 codes stand, in the proposal's `codes.md`, and the report
-  states them (§11.2, §11.5, §11.9, Appendix I). The codes are built (the log's *Error Codes,
-  Decided*). To build: `// refused: c`.
+- **320. Error codes, and an example that expects a refusal**, built (the log's *Error Codes,
+  Decided*); issue 96 closes with 0.15.0.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect

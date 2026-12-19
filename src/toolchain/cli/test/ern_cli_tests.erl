@@ -4269,6 +4269,105 @@ doc_example_failure_says_where_test() ->
                    "4 cases, 4 failed\n">>,
                  captured()).
 
+%% report §11.2: a doc example whose last line is `// refused: c` is
+%% compiled and not run, and its case's line says `refused` where its
+%% first diagnostic has the error code `c`; the case counts as passed, so
+%% the status is 0. Written before the code, for an abstract type that
+%% promises no equality outside its module
+doc_example_refused_passes_test() ->
+    Dir = tmp(),
+    write(Dir, "src/secret.ern", secret_module("Secret.make(<<1>>) == Secret.make(<<1>>)\n"
+                                               "/// // refused: no-equality\n")),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["test", Dir ++ "/build/secret.erc"])),
+    ?assertEqual(<<"Secret.make example 1: refused\n"
+                   "1 case, 0 failed\n">>,
+                 captured()).
+
+%% report §11.2: a doc example whose last line is `// refused: c` fails
+%% where it compiles, and where its first diagnostic has another error
+%% code, with that diagnostic's place, code and message as an example
+%% that does not compile writes them, the help that qualifies a name the
+%% module exports among them. Written before the code
+doc_example_refusal_fails_otherwise_test() ->
+    Dir = tmp(),
+    write(Dir, "src/secret.ern", secret_module("Secret.make(<<1>>)\n"
+                                               "/// // refused: no-equality\n"
+                                               "/// ```\n"
+                                               "///\n"
+                                               "/// ```ernest\n"
+                                               "/// Secret.mak(<<1>>) == Secret.make(<<1>>)\n"
+                                               "/// // refused: no-equality\n"
+                                               "/// ```\n"
+                                               "///\n"
+                                               "/// ```ernest\n"
+                                               "/// make(<<1>>)\n"
+                                               "/// // refused: no-equality\n")),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/secret.erc"])),
+    ?assertEqual(<<"Secret.make example 1: failed: expected the refusal no-equality, and it"
+                   " compiled\n"
+                   "Secret.make example 2: failed: expected the refusal no-equality, got 11:1:"
+                   " [unknown-name] unknown name Secret.mak\n"
+                   "Secret.make example 3: failed: expected the refusal no-equality, got 16:1:"
+                   " [unknown-name] unknown name make; write `Secret.make`\n"
+                   "3 cases, 3 failed\n">>,
+                 captured()).
+
+%% report §11.2, §11.5: a doc example whose `// refused: c` names no error
+%% code of Appendix I fails before it is compiled, naming the nearest code
+%% by the measure for a near name where one is near, and ending at `is no
+%% error code` where none is; each example names a function the module
+%% does not export, which it would fail with were it compiled. Written
+%% before the code
+doc_example_unknown_error_code_test() ->
+    Dir = tmp(),
+    write(Dir, "src/secret.ern", secret_module("Secret.mak(<<1>>)\n"
+                                               "/// // refused: no-equalty\n"
+                                               "/// ```\n"
+                                               "///\n"
+                                               "/// ```ernest\n"
+                                               "/// Secret.mak(<<1>>)\n"
+                                               "/// // refused: no-equal-secrets\n")),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/secret.erc"])),
+    ?assertEqual(<<"Secret.make example 1: failed: no-equalty is no error code; the nearest is"
+                   " no-equality\n"
+                   "Secret.make example 2: failed: no-equal-secrets is no error code\n"
+                   "2 cases, 2 failed\n">>,
+                 captured()).
+
+%% report §11.2: a doc example refused in one of its own declarations,
+%% before its body, is refused with that declaration's diagnostic, and
+%% passes where its `// refused: c` names that diagnostic's error code.
+%% Written before the code
+doc_example_refused_in_declaration_test() ->
+    Dir = tmp(),
+    write(Dir, "src/secret.ern",
+          secret_module("fn same(a : Secret.Secret, b : Secret.Secret) : Bool =\n"
+                        "///     a == b\n"
+                        "///\n"
+                        "/// same(Secret.make(<<1>>), Secret.make(<<1>>))\n"
+                        "/// // refused: no-equality\n")),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["test", Dir ++ "/build/secret.erc"])),
+    ?assertEqual(<<"Secret.make example 1: refused\n"
+                   "1 case, 0 failed\n">>,
+                 captured()).
+
+%% A module that exports an abstract type, `Secret`, which derives no
+%% equality, and `make`, whose doc block holds one example, Example, its
+%% lines after the first written with their `/// `.
+secret_module(Example) ->
+    "export abstract type Secret = Secret(Bytes)\n"
+    "\n"
+    "/// A secret of `bytes`.\n"
+    "///\n"
+    "/// ```ernest\n"
+    "/// " ++ Example ++
+    "/// ```\n"
+    "export fn make(bytes : Bytes) : Secret = Secret(bytes)\n".
+
 %% report §11.2, Appendix E.24: a failed `Test.equal` and a failed doc
 %% example say where the two texts part after a beginning they share, the
 %% first grapheme that differs or the one past the shorter's end, and say

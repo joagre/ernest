@@ -14,6 +14,7 @@ What changed:
 ### The toolchain and the shell
 
 - Every diagnostic's first line naming its error code in brackets after its place, `main.ern:4:5: [no-equality] ...`, at the prompt as in a build, and a doc example that does not compile failing with the code, `Stock.changed example 1: failed: 4:5: [reserved-word] ...`, where the line named the place and the message alone; the report's new Appendix I lists the codes: §11.5, §11.2, Appendix I.
+- A doc example whose last line is `// refused: c` passing as `refused` where its first diagnostic has the error code `c`, and failing where it compiles, `expected the refusal no-equality, and it compiled`, or where it is refused with another code, so that an example can show a refusal a type promises, where every example that did not compile failed: §11.2.
 - `ern build` and `ern doc` of a directory under which no `.ern` stands saying so, `ern build: src holds no .ern; nothing is compiled`, with status 0, and `ern doc` making no `_index.md` and no doc root there, where both said nothing and `ern doc` wrote an empty `_index.md`; a build's cleanup still removes the `.erc` of a source that is gone, after the line: §11.1, §11.4.
 
 ### The library

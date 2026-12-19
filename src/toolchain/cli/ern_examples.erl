@@ -55,9 +55,9 @@
 
 %% The doc examples of the module Namespace, which the run has loaded with
 %% the modules it uses, Loaded, its own first: each a case as a test is,
-%% `{'Case', Name, Run}`, its run answering `'Passed'`, `{'Failed', Text}`
-%% or `'Compiled'`, with the units its program initializes (report §8.5),
-%% the top first: its own, those of the modules it names and those it
+%% `{'Case', Name, Run}`, its run answering `'Passed'`, `{'Failed', Text}`,
+%% `'Compiled'` or `'Refused'`, with the units its program initializes
+%% (report §8.5), the top first: its own, those of the modules it names and those it
 %% uses, the documented module's among them or, inside it, the example's
 %% unit in its place, so that each is initialized once; none for an
 %% example that does not run. Beside them the units their compiling loaded,
@@ -363,44 +363,92 @@ taken(_Line) ->
 %% module's source its first line stands on, or none.
 %%
 %% Report §11.2, Appendix E.0 shape rule 6: an example that does not
-%% compile fails with the first of its errors, where it stands in the
-%% example (placed/4), its error code, its message and the help that
-%% qualifies a name the documented module exports (qualifying/2), or with
-%% the refusal of a module it names that the run would refuse; one whose
-%% last line is `// => v`, standing alone, runs, and fails where `Io.show`
-%% of its value is not `v`; any other is `compiled` where it compiles, and
-%% runs nothing (module_text/3).
-example(Name, Block, Start, #example_module{namespace = Namespace, before = Before,
-                                            build = Build, unit = Unit} = Module, Naming, Held) ->
-    {Text, Value, Lead} = laid_out(Namespace, Before, Block),
-    {Checked, Held1} = checked(iolist_to_binary(Text), Module, Naming, Held),
-    {case {Checked, Value} of
-         {{error, [#diagnostic{code = ErrorCode, message = Message} = Diagnostic | _]}, _} ->
-             {failed(Name, [placed(Diagnostic, Lead, lines(Before), Start),
-                            "[", atom_to_list(ErrorCode), "] ", Message
-                            | qualifying(Diagnostic, Module)]),
-              none};
-         {{refused, Refusal}, _} ->
-             {failed(Name, Refusal), none};
-         {{ok, _, _, _, _}, none} ->
-             {#example{test_case = {'Case', Name, fun() -> 'Compiled' end},
-                       frames = fun(Trace) -> Trace end},
-              none};
-         {{ok, Typed, Interface, Env, Uses}, Expected} ->
-             case unit_built(Namespace, Unit, Build) of
-                 {ok, Built} ->
-                     {Case, Loaded} = loaded(Name, Namespace, Typed, Interface, Env, Built,
-                                             Expected),
-                     Named = #framing{name = Name, namespace = Namespace,
-                                      before_lines = lines(Before), start = Start},
-                     {#example{test_case = Case, initialized = [Loaded | Uses],
-                               frames = fun(Trace) -> frames(Trace, Named) end},
-                      Loaded};
-                 {error, Refusal} ->
-                     {failed(Name, Refusal), none}
-             end
-     end,
-     Held1}.
+%% compile fails with the first of its errors (diagnosed/3), or with the
+%% refusal of a module it names that the run would refuse; one whose last
+%% line is `// => v`, standing alone, runs, and fails where `Io.show` of
+%% its value is not `v`; one whose last line is `// refused: c`, standing
+%% alone, is `refused` where its first error has the error code `c`, and
+%% fails otherwise, and before it is compiled where `c` is no error code
+%% (promised/1); any other is `compiled` where it compiles. Neither of the
+%% last two runs anything (module_text/3).
+example(Name, Block, Start, #example_module{namespace = Namespace, before = Before} = Module,
+        Naming, Held) ->
+    {Text, Last, Lead} = laid_out(Namespace, Before, Block),
+    case promised(Last) of
+        {unknown, Unknown} ->
+            {{failed(Name, Unknown), none}, Held};
+        Promised ->
+            {Checked, Held1} = checked(iolist_to_binary(Text), Module, Naming, Held),
+            {judged(Name, Checked, Promised, {Lead, Start}, Module), Held1}
+    end.
+
+%% Report §11.2, §11.5: what an example's last line, Last, promises, its
+%% value, the refusal of an error code of Appendix I, or none; or the
+%% failure of an error code the appendix does not list, which names the
+%% nearest code by the measure for a near name (ern_typecheck:nearest/2)
+%% where one is near.
+promised({refusal, Written}) ->
+    ErrorCodes = ern_error_code:all(),
+    case [ErrorCode || ErrorCode <- ErrorCodes, atom_to_binary(ErrorCode) =:= Written] of
+        [ErrorCode] ->
+            {refusal, ErrorCode};
+        [] ->
+            Nearest = case ern_typecheck:nearest(Written, ErrorCodes) of
+                          none -> [];
+                          Near -> ["; the nearest is ", atom_to_list(Near)]
+                      end,
+            {unknown, [Written, " is no error code" | Nearest]}
+    end;
+promised(Last) ->
+    Last.
+
+%% An example's case and the unit its compiling loaded, or none, from what
+%% its check came to, Checked, and what its last line promised, Promised;
+%% Placing is the columns the head of `docExample` takes before the
+%% example's first line and the line of the source that line stands on, or
+%% none (placed/4).
+judged(Name, {error, [#diagnostic{code = ErrorCode} | _]}, {refusal, ErrorCode}, _Placing,
+       _Module) ->
+    {unrun(Name, 'Refused'), none};
+judged(Name, {error, [Diagnostic | _]}, {refusal, ErrorCode}, Placing, Module) ->
+    {failed(Name, ["expected the refusal ", atom_to_list(ErrorCode), ", got "
+                   | diagnosed(Diagnostic, Placing, Module)]),
+     none};
+judged(Name, {error, [Diagnostic | _]}, _Promised, Placing, Module) ->
+    {failed(Name, diagnosed(Diagnostic, Placing, Module)), none};
+judged(Name, {refused, Refusal}, _Promised, _Placing, _Module) ->
+    {failed(Name, Refusal), none};
+judged(Name, {ok, _, _, _, _}, {refusal, ErrorCode}, _Placing, _Module) ->
+    {failed(Name, ["expected the refusal ", atom_to_list(ErrorCode), ", and it compiled"]), none};
+judged(Name, {ok, _, _, _, _}, none, _Placing, _Module) ->
+    {unrun(Name, 'Compiled'), none};
+judged(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Lead, Start},
+       #example_module{namespace = Namespace, before = Before, build = Build, unit = Unit}) ->
+    case unit_built(Namespace, Unit, Build) of
+        {ok, Built} ->
+            {Case, Loaded} = loaded(Name, Namespace, Typed, Interface, Env, Built, Expected),
+            Named = #framing{name = Name, namespace = Namespace, before_lines = lines(Before),
+                             start = Start},
+            {#example{test_case = Case, initialized = [Loaded | Uses],
+                      frames = fun(Trace) -> frames(Trace, Named) end},
+             Loaded};
+        {error, Refusal} ->
+            {failed(Name, Refusal), none}
+    end.
+
+%% An example that runs nothing, its case answering Outcome, its program
+%% initializing nothing.
+unrun(Name, Outcome) ->
+    #example{test_case = {'Case', Name, fun() -> Outcome end}, frames = fun(Trace) -> Trace end}.
+
+%% Report §11.2, §11.5: an error of an example as its case's line writes
+%% it: where it stands in the example (placed/4), its error code, its
+%% message and the help that qualifies a name the documented module
+%% exports (qualifying/2).
+diagnosed(#diagnostic{code = ErrorCode, message = Message} = Diagnostic, {Lead, Start},
+          #example_module{before = Before} = Module) ->
+    [placed(Diagnostic, Lead, lines(Before), Start), "[", atom_to_list(ErrorCode), "] ", Message
+     | qualifying(Diagnostic, Module)].
 
 %% Report §11.2: where a diagnostic stands in its example, `2:14: `, the
 %% line of the module's source that holds it, counted as a frame's line is
@@ -486,7 +534,8 @@ source_line(Number, BeforeLines, Start) ->
 
 %% Report §11.2, Appendix E.0 shape rule 6: the text of the module, of the
 %% namespace Namespace, that an example, Block, is compiled in, after
-%% Before, and the value its last line `// => v` promises, or none. The
+%% Before, and the value its last line `// => v` promises, or none, a
+%% refused example's among them (split_result/1). The
 %% example is the body of `docExample`, its declarations before it, each
 %% of its lines on the line after Before's that is its line in the doc
 %% block: `docExample`'s head stands on the blank line after the
@@ -495,30 +544,34 @@ source_line(Number, BeforeLines, Start) ->
 %%
 %% An example with a value runs: `docExample` gives its value to `Io.show`
 %% as the module writes it (shown/1), so that the example's last call
-%% leaves its frame, and `docShown` calls it. One without a value is called
-%% by nothing. Neither function is annotated, so `docShown` receives what
-%% the example receives, and the case's process, spawned as a test's is
-%% (ern_cli:run_test/3), has that mailbox type, an open one being Never.
+%% leaves its frame, and `docShown` calls it. One without a value, a
+%% refused one among them, is called by nothing. Neither function is
+%% annotated, so `docShown` receives what the example receives, and the
+%% case's process, spawned as a test's is (ern_cli:run_test/3), has that
+%% mailbox type, an open one being Never.
 -spec module_text([atom()], binary(), binary()) -> {iodata(), binary() | none}.
 module_text(Namespace, Before, Block) ->
-    {Text, Value, _Lead} = laid_out(Namespace, Before, Block),
-    {Text, Value}.
+    case laid_out(Namespace, Before, Block) of
+        {Text, {value, Value}, _Lead} -> {Text, Value};
+        {Text, _Last, _Lead} -> {Text, none}
+    end.
 
-%% The text and the value module_text/3 gives, and the columns the head of
-%% `docExample` takes before the example's first line: none where
-%% declarations stand before the head, which then has a line of its own.
+%% The text module_text/3 gives, what the example's last line promises
+%% (split_result/1), and the columns the head of `docExample` takes before
+%% the example's first line: none where declarations stand before the
+%% head, which then has a line of its own.
 laid_out(Namespace, Before, Block) ->
-    {Body, Value} = split_result(Block),
-    {Head, Close} = case Value of
-                        none -> {"fn docExample() = {", "\n}\n"};
-                        _ -> {["fn docExample() = ", shown(Namespace), "({"], "\n})\n\n"
-                              "export fn docShown() = docExample()\n"}
+    {Body, Last} = split_result(Block),
+    {Head, Close} = case Last of
+                        {value, _} -> {["fn docExample() = ", shown(Namespace), "({"],
+                                       "\n})\n\n" "export fn docShown() = docExample()\n"};
+                        _ -> {"fn docExample() = {", "\n}\n"}
                     end,
     {Opened, Lead} = case declared(Body) of
                          {none, Expression} -> {[Head, " ", Expression], iolist_size(Head) + 1};
                          {Declared, Expression} -> {[Declared, "\n", Head, "\n", Expression], 0}
                      end,
-    {[Before, Opened, Close], Value, Lead}.
+    {[Before, Opened, Close], Last, Lead}.
 
 %% Report §4.2: `Io.show` as the example's module writes it, plain within
 %% Io itself, which writes its own declaration qualified only where a
@@ -624,13 +677,16 @@ named(Declarations, #example_module{namespace = Namespace, uses = Uses, waiting 
         throw:{cli_error, Refusal} -> {{error, Refusal}, Held}
     end.
 
-%% An example's body and the value its last line `// => v` promises, the
-%% line standing alone, or none.
+%% Report §11.2: an example's body and what its last line promises, the
+%% line standing alone: `// => v` the value v, `{value, V}`, and
+%% `// refused: c` the refusal with the error code c, as written,
+%% `{refusal, Written}`; none where the last line is neither.
 split_result(Block) ->
     Lines = binary:split(Block, <<"\n">>, [global]),
+    Body = iolist_to_binary(lists:join(<<"\n">>, lists:droplast(Lines))),
     case lists:last(Lines) of
-        <<"// => ", Value/binary>> ->
-            {iolist_to_binary(lists:join(<<"\n">>, lists:droplast(Lines))), Value};
+        <<"// => ", Value/binary>> -> {Body, {value, Value}};
+        <<"// refused: ", Written/binary>> -> {Body, {refusal, Written}};
         _ -> {Block, none}
     end.
 

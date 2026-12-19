@@ -34,7 +34,7 @@
          declared_fields/3,
          found_in/3, is_member_name/3, prelude_one_text/2, session_member/3, lookup_constructor/4,
          constructor_info/2, param_names/1, is_value/2, resolve_type/2, node_type/1,
-         plain_nearest_help/2]).
+         plain_nearest_help/2, nearest/2]).
 
 -export_type([env/0, session_scope/0]).
 
@@ -11688,6 +11688,11 @@ plain_nearest_help(Written, Names) ->
 %% host compiler's 0.66, over the library's exports, the nearest name was
 %% more often a wrong function than the one meant, and at 0.85 it is a
 %% name misspelled or spelled another way.
+%%
+%% Report §11.2: Written is a text where it is no name, an error code a
+%% doc example's `// refused: c` writes that Appendix I does not list,
+%% which no atom is made of (ern_examples).
+-spec nearest(atom() | unicode:unicode_binary(), [atom()]) -> atom() | none.
 nearest(Written, Names) ->
     case [{Similarity, atom_to_list(Name), Name}
           || Name <- Names, Name =/= Written,
@@ -11699,8 +11704,10 @@ nearest(Written, Names) ->
 
 %% A name as the measure compares it, in lower case with each `_` left out
 %% (report §11.5).
+compared(Name) when is_atom(Name) ->
+    compared(atom_to_binary(Name));
 compared(Name) ->
-    string:lowercase([Char || Char <- atom_to_list(Name), Char =/= $_]).
+    string:lowercase([Char || Char <- unicode:characters_to_list(Name), Char =/= $_]).
 
 %% Report §11.5, §4.2, §11.2: the names a type, for `types`, or a
 %% constructor, for `constructors`, written unqualified is looked for
