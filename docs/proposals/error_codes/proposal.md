@@ -1,7 +1,7 @@
 # Error codes
 
-Status: proposed, 2026-12-19, the plan's item 320 of Milestone 0.15.0 (the log's *An Example
-That Expects a Refusal*). Its six decisions are taken, and it is read against its owners.
+Status: ready, 2026-12-19, the plan's item 320 of Milestone 0.15.0, decided with the user
+that day (the log's *An Example That Expects a Refusal* and *Error Codes, Decided*).
 
 ## The question
 
@@ -56,7 +56,7 @@ Secret.Secret example 1: failed: expected the refusal no-equality, and it compil
 
 ## The design
 
-1. **Every diagnostic has a code**: the lexer's, the parser's, the checker's and the
+1. **Every diagnostic has an error code**: the lexer's, the parser's, the checker's and the
    build's, at the prompt as in a build. Which refusals a test may name is then no judgment
    made at each site. A refusal of a job, such as `ern run: main.erc: compiled by ern
    0.14.0, ...`, is no diagnostic and has no code, and `// refused: c` never meets one.
@@ -106,13 +106,14 @@ Secret.Secret example 1: failed: expected the refusal no-equality, and it compil
 | Erlang | a term for each error, `{unbound_var, 'X'}`, which `format_error/1` words | not shown |
 | OCaml | none for errors; a number and a name for each warning | `Warning 26 [unused-var]: ...` |
 | Rust | numbers, with an `--explain` page each | `error[E0308]: ...`; a `compile_fail` doc example may name its code |
+| GHC, since 9.6 | numbers | after the place, before the message, `error: [GHC-88464]` |
 | TypeScript | numbers | `error TS2322: ...` |
 | GCC, Clang | the option that turns a warning on | at the end, `[-Wunused-variable]` |
 | LSP | a `code` field on each diagnostic, a number or a string | the editor's |
 
 The reader of principle 1 knows Erlang and OCaml, whose errors show no code, so the code is
 a departure that §11.5 states. That reader meets a name in brackets before the message in
-OCaml's warnings, as Rust writes its number.
+OCaml's warnings, as Rust and GHC write their numbers.
 
 ## Weighed and not taken
 
@@ -174,12 +175,19 @@ OCaml's warnings, as Rust writes its number.
 - **§2.2 and §11.4** are unchanged: an example is still a fenced `ernest` block.
 - **The guide.** Its paragraph on doc examples gains a sentence for `// refused: c`, and
   its printed errors gain their codes, as does the README's one.
-- **The catalog does not hold every diagnostic.** §11.4's refusal of a heading shallower
-  than its doc block allows is not in it, and the draft finds the rest. Each code is held to an entry, so the
-  catalog gains one for each code it lacks.
-- **The code glossary.** "Code" already names a unit's code, `ern_code` and the `Code`
-  module. A diagnostic's code gets an entry of its own beside **Diagnostic**, the `code` of
-  `#diagnostic{}`, with the others named as not it.
+- **The catalog does not hold every diagnostic.** Of the places that build a diagnostic's
+  message from a literal, 199 have it in the catalog and 20 do not: 9 of the parser's, 6 of
+  the checker's, 4 of the lexer's and 1 of `ern_bound`'s, three of them a message another
+  place also makes. §11.4's refusal of a heading
+  shallower than its doc block allows is not in it either, and the draft finds the rest.
+  Each code is held to an entry, so the catalog gains one for each code it lacks.
+- **A diagnostic that no program can give** guards against a defect of the toolchain's own.
+  It is raised as the emitter raises its defects, and has no code.
+- **The word.** In the report "code" means a program's code: the glossary's *code frame*,
+  *code replacement* and *code table*, and §11.5's "Code that a diagnostic writes". So the
+  report and the documents say "error code", and the report's glossary gains it. In the
+  toolchain the field is `#diagnostic{}`'s `code`, and a variable that holds one is
+  `ErrorCode`, never `Code`, which names loaded code; the code glossary gains the entry.
 - **The shell** prints a refusal at the prompt as a build does, with its code. A startup
   input's file and line still stand before it (`docs/design/shell.md`).
 - **The Emacs mode's** pattern reads up to the column and is unchanged, and its
