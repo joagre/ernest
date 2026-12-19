@@ -678,13 +678,14 @@ named(Declarations, #example_module{namespace = Namespace, uses = Uses, waiting 
     end.
 
 %% Report §11.2: an example's body and what its last line promises, the
-%% line standing alone: `// => v` the value v, `{value, V}`, and
-%% `// refused: c` the refusal with the error code c, as written,
-%% `{refusal, Written}`; none where the last line is neither.
+%% line standing alone and read without the spaces and tabs it ends with,
+%% which `ern format` keeps in a doc comment: `// => v` the value v,
+%% `{value, V}`, and `// refused: c` the refusal with the error code c,
+%% as written, `{refusal, Written}`; none where the last line is neither.
 split_result(Block) ->
     Lines = binary:split(Block, <<"\n">>, [global]),
     Body = iolist_to_binary(lists:join(<<"\n">>, lists:droplast(Lines))),
-    case lists:last(Lines) of
+    case string:trim(lists:last(Lines), trailing, " \t") of
         <<"// => ", Value/binary>> -> {Body, {value, Value}};
         <<"// refused: ", Written/binary>> -> {Body, {refusal, Written}};
         _ -> {Block, none}

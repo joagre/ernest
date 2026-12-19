@@ -4284,6 +4284,39 @@ doc_example_refused_passes_test() ->
                    "1 case, 0 failed\n">>,
                  captured()).
 
+%% report §11.2: a doc example's last line is read without the spaces and
+%% tabs it ends with, so that `// refused: c` followed by a space and a
+%% tab expects the refusal `c`. Written before the code, which took the
+%% blanks as part of the code
+doc_example_refused_trailing_blanks_test() ->
+    Dir = tmp(),
+    write(Dir, "src/secret.ern", secret_module("Secret.make(<<1>>) == Secret.make(<<1>>)\n"
+                                               "/// // refused: no-equality\s\t\n")),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["test", Dir ++ "/build/secret.erc"])),
+    ?assertEqual(<<"Secret.make example 1: refused\n"
+                   "1 case, 0 failed\n">>,
+                 captured()).
+
+%% report §11.2: a doc example's last line is read without the spaces and
+%% tabs it ends with, so that `// => v` followed by spaces expects `v`.
+%% Written before the code, which took the blanks as part of the value
+doc_example_value_trailing_blanks_test() ->
+    Dir = tmp(),
+    write(Dir, "src/adds.ern",
+          "/// One more than `n`.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Adds.f(1)\n"
+          "/// // => 2\s\s\n"
+          "/// ```\n"
+          "export fn f(n : Int) : Int = n + 1\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["test", Dir ++ "/build/adds.erc"])),
+    ?assertEqual(<<"Adds.f example 1: passed\n"
+                   "1 case, 0 failed\n">>,
+                 captured()).
+
 %% report §11.2: a doc example whose last line is `// refused: c` fails
 %% where it compiles, and where its first diagnostic has another error
 %% code, with that diagnostic's place, code and message as an example
