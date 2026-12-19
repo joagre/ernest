@@ -6,7 +6,7 @@ The definition of Ernest, in five files, and the only normative document: where 
 |---|---|
 | [`language.md`](language.md) | §0, the five principles that decide what goes in; §1 to §9, the language, from its lexical elements through types, declarations, expressions, processes, errors and programs to the prelude; Appendix A, the grammar; Appendix B, examples; Appendix F, the glossary of the report's terms |
 | [`runtime.md`](runtime.md) | §10, what every runtime must give; §12, the runtime, how this one gives it: its system processes, the host binding, the causes it raises, termination, the carrier, the frames, the exchange, the utilization measure and the processes that pay; Appendix C, the configuration file; Appendix H, the canonical form by which code is known across nodes |
-| [`toolchain.md`](toolchain.md) | §11, the toolchain: `ern`'s jobs, what a node holds, the configuration directory, documentation, diagnostics, the formatter, options, exit status and packages |
+| [`toolchain.md`](toolchain.md) | §11, the toolchain: `ern`'s jobs, what a node holds, the configuration directory, documentation, diagnostics, the formatter, options, exit status and packages; Appendix I, the error codes |
 | [`shell.md`](shell.md) | §11.2's parts on the shell: the shell at its prompt, its inputs, commands, printing and color, its scope and faults, loading and reloading, its editing, completion, documentation, rendering and signatures, its startup and history, and the attached shell |
 | [`library.md`](library.md) | Appendix D, a foreign library; Appendix E, the standard library, module by module, with E.0's rules of admission and shape; Appendix G, the libraries beside it |
 

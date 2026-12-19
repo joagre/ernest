@@ -2,11 +2,12 @@
 
 For Ernest 0.15.0.
 
-This file holds the report's §11, but for §11.2's parts from **The shell** to **Signatures**, **Startup and history** and **The attached shell**, which are in [`shell.md`](shell.md). §0 to §9 and Appendices A, B and F are in [`language.md`](language.md), §10, §12 and Appendices C and H in [`runtime.md`](runtime.md), and Appendices D, E and G in [`library.md`](library.md). The five files are one report. It is normative, but Appendix G is informative apart from its list of libraries, and where a gloss of Appendix F and the section it names differ, the section holds. Where the prose and Appendix A differ, Appendix A holds; where Appendix A is ambiguous, §0 decides.
+This file holds the report's §11 and Appendix I, but for §11.2's parts from **The shell** to **Signatures**, **Startup and history** and **The attached shell**, which are in [`shell.md`](shell.md). §0 to §9 and Appendices A, B and F are in [`language.md`](language.md), §10, §12 and Appendices C and H in [`runtime.md`](runtime.md), and Appendices D, E and G in [`library.md`](library.md). The five files are one report. It is normative, but Appendix G is informative apart from its list of libraries, and where a gloss of Appendix F and the section it names differ, the section holds. Where the prose and Appendix A differ, Appendix A holds; where Appendix A is ambiguous, §0 decides.
 
 **Contents**
 <!-- contents -->
 - [11. Toolchain](#11-toolchain)
+- [Appendix I. Error Codes](#appendix-i-error-codes)
 <!-- /contents -->
 
 ## 11. Toolchain
@@ -199,11 +200,13 @@ The module's initializers (§8.5) run first, in the entry process, which then ru
 
 An example's declarations are the longest run of its first paragraphs, its lines between empty lines, short of its last paragraph, that parses as a module's declarations, and the paragraphs after them are its body; where no run parses so, the whole example is its body.
 
-An example is compiled as those declarations and a function whose body is the rest, in a module of its own that uses the module, a private declaration's inside its module, and fails with the diagnostic's place and its message where it does not compile, the line the module's source's, as a frame's is (below), and the column the example's own, ``Stock.changed example 1: failed: 4:5: `after` is a reserved word, and names nothing``. The example's module may name any module the module's build root or the load path holds, as a module may (§11.1). A private declaration's example is compiled with its module's source, the one its `.erc` records. A module of its own stands directly under the root and holds no module, so a qualified name in the example resolves at the root, and one compiled inside its module resolves from the module's namespace (§4.2).
+An example is compiled as those declarations and a function whose body is the rest, in a module of its own that uses the module, a private declaration's inside its module, and fails with the diagnostic's place, error code and message where it does not compile, the line the module's source's, as a frame's is (below), and the column the example's own, ``Stock.changed example 1: failed: 4:5: [reserved-word] `after` is a reserved word, and names nothing``. The example's module may name any module the module's build root or the load path holds, as a module may (§11.1). A private declaration's example is compiled with its module's source, the one its `.erc` records. A module of its own stands directly under the root and holds no module, so a qualified name in the example resolves at the root, and one compiled inside its module resolves from the module's namespace (§4.2).
 
-An example whose last line is `// => v`, on a line of its own, runs in a process whose mailbox type is that of the function it is compiled into, an open one being `Never`, as a test runs, and fails where `Io.show` of its value is not `v`, `expected v, got w`, which says where the two differ as `Test.equal`'s failure does (Appendix E.24). One without that line is compiled and not run, and its case's line says `compiled` where it compiles.
+An example whose last line is `// => v`, on a line of its own, runs in a process whose mailbox type is that of the function it is compiled into, an open one being `Never`, as a test runs, and fails where `Io.show` of its value is not `v`, `expected v, got w`, which says where the two differ as `Test.equal`'s failure does (Appendix E.24). One whose last line is neither that line nor `// refused: c` is compiled and not run, and its case's line says `compiled` where it compiles.
 
-A case passes where its line says `passed` or `compiled`. A job that ran a case, and that no refusal or signal ended, writes last on standard output one line that counts its cases and those that did not pass, `14 cases, 2 failed` or `1 case, 0 failed`, and the faults §11.8 counts that stand in no case's line, `14 cases, 0 failed, 1 fault outside a case`.
+An example whose last line is `// refused: c`, on a line of its own, is compiled and not run, and its case's line says `refused` where the first diagnostic it is refused with has the error code `c` (§11.5). It fails where it compiles, `expected the refusal no-equality, and it compiled`, and where that diagnostic has another error code, with its place, its error code and its message as above, `expected the refusal no-equality, got 7:1: [unknown-name] unknown name Secret.mak`. One whose `c` is no error code of Appendix I fails before it is compiled, naming the nearest by §11.5's measure for a near name, `no-equalty is no error code; the nearest is no-equality`, and where none is near, `no-equalty is no error code`.
+
+A case passes where its line says `passed`, `compiled` or `refused`. A job that ran a case, and that no refusal or signal ended, writes last on standard output one line that counts its cases and those that did not pass, `14 cases, 2 failed` or `1 case, 0 failed`, and the faults §11.8 counts that stand in no case's line, `14 cases, 0 failed, 1 fault outside a case`.
 
 A trace names a frame of an example's own code by its case and the line of the module's source the frame stands at, `Ex.f example 1:5`, and holds no frame of the function it is compiled into.
 
@@ -358,9 +361,9 @@ Where `ern doc src-dir` finds no `.ern` under `src-dir`, it says so on standard 
 
 ### 11.5 Diagnostics
 
-An error is reported as `file:line:column: message`, then the source. Lines and columns count from 1. A line ends at a line feed, and a column is a code point: a tab is one column, and a letter written as two code points is two. The file is the source's path from the working directory, or its absolute path when it lies outside that directory or that directory is the root. A path is written as the job reached it, no link in it followed and in the job's own escape (§11).
+An error is reported as `file:line:column: [code] message`, then the source. Each diagnostic has an error code, one of Appendix I's, which `code` writes. Lines and columns count from 1. A line ends at a line feed, and a column is a code point: a tab is one column, and a letter written as two code points is two. The file is the source's path from the working directory, or its absolute path when it lies outside that directory or that directory is the root. A path is written as the job reached it, no link in it followed and in the job's own escape (§11).
 
-A diagnostic's first line, `file:line:column: message`, is the one a tool reads, and no line after it begins with a path. The source shows a gutter of line numbers, the line before the earliest line any of its spans covers, the erroneous span underlined with `^`, any second span the message depends on, underlined with `-` and labeled, and at most one `help:` line naming the fix. Where the lines shown are not one after another, a line `...` stands for those passed over. The source shows a tab as a space, a control character below U+0080 as its picture, `␛` for U+001B, and any other character §2.1 refuses as U+FFFD. A byte that begins no character is shown as U+FFFD, one column. Each error is followed by an empty line, but the last that an input or a command writes at the prompt.
+A diagnostic's first line, `file:line:column: [code] message`, is the one a tool reads, and no line after it begins with a path. The source shows a gutter of line numbers, the line before the earliest line any of its spans covers, the erroneous span underlined with `^`, any second span the message depends on, underlined with `-` and labeled, and at most one `help:` line naming the fix. Where the lines shown are not one after another, a line `...` stands for those passed over. The source shows a tab as a space, a control character below U+0080 as its picture, `␛` for U+001B, and any other character §2.1 refuses as U+FFFD. A byte that begins no character is shown as U+FFFD, one column. Each error is followed by an empty line, but the last that an input or a command writes at the prompt.
 
 A type a module keeps private, named by a dependent or at the shell's prompt, is refused as `Plain.Msg is a type Plain keeps private`, an alias as `Plain.Mat3 is an alias Plain keeps private`, a private function or binding as `Plain.start is a function Plain keeps private`, `a binding` for a binding, and a constructor of a private type as `Plain.Add is a constructor of Plain.Msg, a type Plain keeps private` (§4.2, §11.2). A refusal of a value bound to its node (§3.11) that names a foreign type another module keeps private says so: `the function Peer.compute runs captures m, whose type Matrix.Matrix is bound to its node, since it holds a value of the foreign type Matrix.HostMatrix, which Matrix keeps private`.
 
@@ -671,7 +674,7 @@ In directory mode (§11.1), a directory named `lib` that stands beside a `packag
 
 A job that takes the installation's package as its root package, started where there is no manifest (**The root package**), builds no named package and holds none of the build's rules (**The build**): it reads the named packages' builds as they stand, as `ern doc` reads a project's. Its refusal of a named package not under `lib` ends `; ern install puts it there`, `ern run: /usr/local/lib/ernest/build/package/package.conf: epx 0.3.0 is not under /usr/local/lib/ernest/build/package/lib; ern install puts it there`, and its refusal of a path given under `lib` ends `which ern install builds`.
 
-Where the root package is the installation's, and a refusal of a module found nowhere, §11.5's, the shell's or a run's (§11.2), names one at the namespace of a named package whose `build` is not there, the refusal gains an ending: `main.ern:2:16: no module Epx under the source root or on the load path; epx 0.3.0 is installed and not built; ern install builds it`.
+Where the root package is the installation's, and a refusal of a module found nowhere, §11.5's, the shell's or a run's (§11.2), names one at the namespace of a named package whose `build` is not there, the refusal gains an ending: `main.ern:2:16: [unknown-module] no module Epx under the source root or on the load path; epx 0.3.0 is installed and not built; ern install builds it`.
 
 **The load path.** The build of each named package, `lib/epx/build`, stands on the job's load path, in the manifest's order (§11.1, §11.2). Under `ern run`, `ern test` and `ern shell` its `ebin` stands there too, `lib/epx/ebin`, as an application's does (§11.2). The host takes the package's name for the application's, and finds the package's `priv` beside that `ebin`. A named package's `build` or `ebin` that is not there adds nothing. A directory that an option names too, by a path that resolves to the same one (§11), stands on the load path once, at the option's place.
 
@@ -795,3 +798,166 @@ Once its build has passed, each job writes the manual page of each module of the
 Under `--verbose` each page written or removed is a line, `wrote /usr/local/share/man/man3/Ernest.Epx.3ern` or `removed /usr/local/share/man/man3/Ernest.Epx.Gone.3ern`, before the package's. A page the job cannot write or remove is refused with the host's reason, and what the build left stands: before the refusal the job removes the pages it is to remove and, under `--verbose`, says the package's line, and after the refusal it says that the package is installed, `ern install: epx 0.3.0 is installed; ern install writes its pages`, or of `ern uninstall` that it is uninstalled, `ern uninstall: epx 0.3.0 is uninstalled; ern install writes the pages`.
 
 An install or an uninstall that runs to its end leaves the installation's package whole, as it stood where it put its change back. Two started at once run one after the other. While one runs, a job that reads the installation's package may be refused for a moment, between a package standing in `lib` and the packages that use it being compiled again. One that is ended as it works leaves what it had written, and the entry and the directory may then say two versions, which an install of that package puts right. A node that runs meanwhile keeps the modules it read at its start: where it spawns on a peer a definition of a package replaced since, the spawn fails with `Other` (§11.1).
+
+## Appendix I. Error Codes
+
+The error codes of §11.5, each with the sections whose rules it names, ordered by its first section and then by code.
+
+| Error code | Section |
+|---|---|
+| `control-character` | §2.1 |
+| `illegal-character` | §2.1 |
+| `invalid-utf8` | §2.1 |
+| `detached-doc-block` | §2.2 |
+| `trailing-doc-comment` | §2.2 |
+| `unclosed-delimiter` | §2.2, §2.5 |
+| `name-too-long` | §2.3 |
+| `reserved-word` | §2.4 |
+| `digit-outside-base` | §2.5 |
+| `empty-base-prefix` | §2.5 |
+| `empty-character` | §2.5 |
+| `float-too-large` | §2.5 |
+| `hole-type` | §2.5 |
+| `letter-after-number` | §2.5 |
+| `line-break-in-literal` | §2.5 |
+| `malformed-hole` | §2.5 |
+| `malformed-unicode-escape` | §2.5 |
+| `misplaced-underscore` | §2.5 |
+| `multi-character-literal` | §2.5 |
+| `surrogate-escape` | §2.5 |
+| `unknown-escape` | §2.5 |
+| `uppercase-base-prefix` | §2.5 |
+| `constructor-named-as-type` | §3.1 |
+| `one-component-tuple` | §3.2 |
+| `second-receiving` | §3.4, Appendix A |
+| `derived-and-declared` | §3.5 |
+| `derives-both` | §3.5 |
+| `derives-without-constructors` | §3.5, §3.12 |
+| `duplicate-declaration` | §3.5, §4.3, §4.6, §5.4 |
+| `inconsistent-field-type` | §3.5 |
+| `partial-field` | §3.5 |
+| `several-positional-fields` | §3.5 |
+| `underivable-member` | §3.5, §4.4 |
+| `unknown-derivation` | §3.5 |
+| `unknown-field` | §3.5 |
+| `infinite-type` | §3.9 |
+| `nonuniform-recursion` | §3.9 |
+| `rigid-type-variable` | §3.9 |
+| `type-argument-count` | §3.9, §3.12 |
+| `type-mismatch` | §3.9 |
+| `unbound-type-variable` | §3.9, §3.12 |
+| `ungeneralized-type-variable` | §3.9 |
+| `missing-member` | §3.10, §4.9 |
+| `no-equality` | §3.10 |
+| `crossing-type-variable` | §3.11 |
+| `node-bound-value` | §3.11 |
+| `uncalled-primitive` | §3.11, Appendix E.28 |
+| `unseen-captures` | §3.11 |
+| `alias-member` | §3.12, §4.5 |
+| `alias-namespace` | §3.12 |
+| `recursive-alias` | §3.12 |
+| `unused-alias-parameter` | §3.12 |
+| `exposed-private-type` | §4.2 |
+| `member-of-undeclared-type` | §4.2, §4.5 |
+| `overqualified-name` | §4.2 |
+| `prelude-as-name` | §4.2 |
+| `prelude-namespace` | §4.2 |
+| `private-name` | §4.2 |
+| `toolchain-namespace` | §4.2 |
+| `unknown-module` | §4.2 |
+| `unknown-name` | §4.2 |
+| `duplicate-variable` | §4.3, §4.5, §5.10 |
+| `abstract-constructor` | §4.4 |
+| `abstract-fields` | §4.4 |
+| `abstract-hides-nothing` | §4.4 |
+| `non-abstract-equality` | §4.4 |
+| `private-abstract-type` | §4.4 |
+| `arrow-result-type` | §4.5, §5.3 |
+| `invalid-member` | §4.5, §4.9 |
+| `let-member` | §4.5 |
+| `multiple-clauses` | §4.5 |
+| `named-member` | §4.5 |
+| `refutable-parameter` | §4.5 |
+| `unused-receiving` | §4.5 |
+| `bind-outside-block` | §4.6, §5.5 |
+| `refutable-let` | §4.6 |
+| `ungeneralized-let` | §4.6 |
+| `duplicate-mark` | §4.7 |
+| `misplaced-equality-mark` | §4.7 |
+| `process-only-mark` | §4.7 |
+| `member-signature` | §4.8 |
+| `undefined-operator` | §4.8, §5.1 |
+| `undetermined-type` | §4.8, §5.5 |
+| `duplicate-requirement` | §4.9 |
+| `effect-variable-requirement` | §4.9 |
+| `field-of-type-variable` | §4.9 |
+| `lambda-requirement` | §4.9 |
+| `member-misfit` | §4.9 |
+| `requirement-in-let` | §4.9 |
+| `undeclared-requirement` | §4.9 |
+| `unknown-requirement-variable` | §4.9 |
+| `unnameable-requirement` | §4.9 |
+| `reserved-word-operand` | §5 |
+| `argument-count` | §5.2 |
+| `never-returns` | §5.2 |
+| `not-a-function` | §5.2 |
+| `discarded-value` | §5.4 |
+| `empty-block` | §5.4 |
+| `local-function-shadows` | §5.4 |
+| `local-member` | §5.4 |
+| `missing-block-value` | §5.4 |
+| `used-before-let` | §5.4 |
+| `not-either-or-option` | §5.5 |
+| `duplicate-field` | §5.6, §5.10 |
+| `empty-parentheses` | §5.6 |
+| `empty-update` | §5.6 |
+| `fieldless-path` | §5.6 |
+| `fill-lacks-field` | §5.6 |
+| `misplaced-path` | §5.6 |
+| `missing-field` | §5.6 |
+| `named-fields` | §5.6, §5.10 |
+| `no-fields` | §5.6, §5.10 |
+| `one-positional-field` | §5.6, §5.10 |
+| `overlapping-paths` | §5.6 |
+| `piped-construction` | §5.6, §5.7 |
+| `several-constructors` | §5.6 |
+| `missing-else` | §5.8 |
+| `non-exhaustive-match` | §5.9 |
+| `unreachable-clause` | §5.9 |
+| `mismatched-alternatives` | §5.10 |
+| `nested-or` | §5.10 |
+| `pattern-hole` | §5.10 |
+| `wildcard-expression` | §5.10 |
+| `complex-segment-pattern` | §5.11 |
+| `conflicting-specifiers` | §5.11 |
+| `float-segment-size` | §5.11 |
+| `literal-overflows-segment` | §5.11 |
+| `misplaced-specifier` | §5.11 |
+| `rest-segment-not-last` | §5.11 |
+| `size-before-binding` | §5.11 |
+| `unaligned-bitstring` | §5.11 |
+| `uncomputable-size` | §5.11 |
+| `unit-specifier` | §5.11 |
+| `unknown-specifier` | §5.11 |
+| `no-mailbox` | §6.1 |
+| `wrong-mailbox` | §6.1 |
+| `after-only-receive` | §6.3 |
+| `misplaced-after` | §6.3 |
+| `receive-guard-call` | §6.3 |
+| `receive-guard-operand` | §6.3 |
+| `receive-guard-order` | §6.3 |
+| `cannot-receive` | §6.8 |
+| `foreign-without-result` | §8.4 |
+| `implementation-arity` | §8.4 |
+| `implementation-names-unit` | §8.4, §11.1 |
+| `malformed-implementation` | §8.4 |
+| `cyclic-initializer` | §8.5 |
+| `host-name-too-long` | §11.1 |
+| `let-beside-declaration` | §11.2 |
+| `unsettled-binding` | §11.2 |
+| `shallow-heading` | §11.4 |
+| `unexpected-token` | Appendix A |
+| `type-not-known-whole` | Appendix E.1, E.12 |
+| `running-mailbox-variable` | Appendix E.28 |
+| `running-non-declaration` | Appendix E.28 |
+| `running-result-type` | Appendix E.28 |

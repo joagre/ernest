@@ -59,8 +59,9 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
   Example That Expects a Refusal* and *Error Codes, Decided*; `docs/proposals/error_codes/`).
   Every diagnostic gets an error code, a name in brackets after its place, listed in a new
   appendix of the report. An example whose last line is `// refused: c` passes where it is
-  refused with the code `c`. The 156 codes stand, in the proposal's `codes.md`. To build, in
-  order: the report, the code, and `// refused: c` last.
+  refused with the code `c`. The 156 codes stand, in the proposal's `codes.md`, and the report
+  states them (§11.2, §11.5, §11.9, Appendix I). To build, in order: the code, and
+  `// refused: c` last.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect

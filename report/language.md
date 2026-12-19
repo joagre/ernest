@@ -8,7 +8,7 @@ For Ernest 0.15.0.
 >
 > — Joe Armstrong, on erlang-questions, 23 January 2003
 
-This file holds the report's §0 to §9 and Appendices A, B and F. §10, §12 and Appendices C and H are in [`runtime.md`](runtime.md), and Appendices D, E and G in [`library.md`](library.md). §11 is in [`toolchain.md`](toolchain.md), but for §11.2's parts from **The shell** to **Signatures**, **Startup and history** and **The attached shell**, which are in [`shell.md`](shell.md). The five files are one report. It is normative, but Appendix G is informative apart from its list of libraries, and where a gloss of Appendix F and the section it names differ, the section holds. Where the prose and Appendix A differ, Appendix A holds; where Appendix A is ambiguous, §0 decides. A section headed *Unused* is empty: its number was a section's that was removed, and is kept.
+This file holds the report's §0 to §9 and Appendices A, B and F. §10, §12 and Appendices C and H are in [`runtime.md`](runtime.md), and Appendices D, E and G in [`library.md`](library.md). §11 and Appendix I are in [`toolchain.md`](toolchain.md), but for §11.2's parts from **The shell** to **Signatures**, **Startup and history** and **The attached shell**, which are in [`shell.md`](shell.md). The five files are one report. It is normative, but Appendix G is informative apart from its list of libraries, and where a gloss of Appendix F and the section it names differ, the section holds. Where the prose and Appendix A differ, Appendix A holds; where Appendix A is ambiguous, §0 decides. A section headed *Unused* is empty: its number was a section's that was removed, and is kept.
 
 **Contents**
 <!-- contents -->
@@ -1676,7 +1676,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **demonitor** — `demonitor(p)`; ends every monitor the caller holds on the process `p`, whichever function asked for it; a `Down` already delivered stays. §6.9, §9.5.
 - **derives** — `derives compare` at the end of a type declaration, which gives the type the member `compare` over its constructors and fields, or `derives equality` at the end of an abstract type's, which gives the type its equality in other modules. §3.5, §4.4.
 - **detector** — the host's watch on a connection, which finds a silent peer by its ticks. §8.7, §12.6.
-- **diagnostic** — an error the toolchain reports at a place in the source: its message, the source with the span underlined, its labels, and at most one help line. §11.5.
+- **diagnostic** — an error the toolchain reports at a place in the source: its error code, its message, the source with the span underlined, its labels, and at most one help line. §11.5.
 - **dial** — a node's opening of a connection to a peer, at the address its configuration lists. §8.7.
 - **doc block** — consecutive `///` lines, read as CommonMark. §2.2.
 - **doc comment** — `///`, not followed by a fourth `/`, to end of line; attached to the following declaration. §2.2.
@@ -1686,6 +1686,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **entry point** — the function run in the entry process: the module's `export fn main`, or the function `--main` names. §8.1, §11.2.
 - **entry process** — the process that runs the entry point. §8.1, §8.6.
 - **equality constraint** — the restriction on a type variable compared with `==`, or marked `=` on a foreign type's parameter or in a foreign function's parameters. §3.10, §4.7.
+- **error code** — the name a diagnostic has from Appendix I, written in brackets after its place, `[no-equality]`. §11.5, Appendix I.
 - **evaluator** — the process of the runtime's own in which a load evaluates a module's bindings, which ends with them unless it owns what a binding opened. §11.2, Appendix E.28.
 - **exchange** — the frames by which a spawn or a compute carries to a peer the definitions of its function's reach that the peer lacks: the request for a reach, the reach, the lacks and the code frames. §8.7, §12.7.
 - **expansion** — the type a type alias names at its arguments. §3.12.

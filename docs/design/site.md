@@ -26,7 +26,7 @@ The site's files as served.
     /report/                        contents of the report's files
     /report/language.html           §0 to §9, Appendices A, B and F
     /report/runtime.html            §10, §12, Appendices C and H
-    /report/toolchain.html          §11 but the shell's parts of §11.2
+    /report/toolchain.html          §11 but the shell's parts of §11.2, Appendix I
     /report/shell.html              the shell's parts of §11.2
     /report/library.html            Appendices D, E and G
     /man/                           contents
