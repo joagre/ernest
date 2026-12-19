@@ -436,6 +436,11 @@ values() ->
       time, and `ms` bounds only the wait for the answer, which ends at once
       where the time has already passed (report §6.6).
 
+      ### Errors
+
+      Faults with `callee is the caller` where `address` names the caller's
+      own process, before `request` is made (report §6.6).
+
       ### Examples
 
       ```ernest
@@ -453,9 +458,12 @@ values() ->
 
       ### Errors
 
-      Faults where the process asked has ended, or ends or restarts before it
-      answers, or its node goes out of reach (report §6.6):
+      Faults where `address` names the caller's own process, and where the
+      process asked has ended, or ends or restarts before it answers, or its
+      node goes out of reach (report §6.6):
 
+      - `callee is the caller`, where `address` names the caller's own
+        process, before `request` is made;
       - with that process's own cause, where it faulted;
       - `callee was killed`, where `kill` or its owner's death ended it;
       - `callee returned without answering`, where its function returned;

@@ -27,6 +27,10 @@
 %% (ask_before/0, §6.9), and waits by direct calls, every clause on the
 %% reply, a wait the host marks (§10, §12.9).
 %%
+%% Before its monitor, call/4 compares the callee with the caller, the
+%% process Process.current answers, one more read of the dictionary, so
+%% that a call of the caller's own faults (callee_of/1, §6.6).
+%%
 %% Measured, in call.txt: for each of the shapes, the host's call, the
 %% model of `Address.call` a piece added on each row until it is call/4's
 %% code, then `Address.call` and `Address.callForever` of an Ernest
@@ -134,6 +138,8 @@ rows(Unit, Callers, Callees) ->
               fun waited/2},
              {"+ the read of a restart asked for once the call is noted, as call/4's",
               Ernest, fun noted/2},
+             {"+ the callee compared with the caller, a call of its own faulted, as call/4's",
+              Ernest, fun checked/2},
              {"Address.call of an Ernest counter", Counter,
               fun(Callee, _) -> Get(Callee) end},
              {"Address.callForever of it", Counter,
@@ -352,11 +358,37 @@ waited(Address, Request) ->
 
 %% + the read of the asks counted once the call is noted, which a
 %% process that runs no restarting function makes of its dictionary:
-%% call/4 whole.
+%% call/4 but its comparison of the callee with the caller.
 noted(Address, Request) ->
     Since = ern_rt:monotonic(),
     Deadline = ern_rt:deadline(Since, ?MS),
     Callee = ern_rt:process_of(Address),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
+    Answer = try
+                 Message = Request({Reply, self()}),
+                 pending(Callee, Reply, Since),
+                 ern_rt:send(Address, Message),
+                 ern_rt:ask_before(),
+                 ern_rt:timed(),
+                 waited_answer(Reply, Deadline)
+             after
+                 ern_rt:untimed(),
+                 uncalled(),
+                 flushed(Reply)
+             end,
+    case Answer of
+        '$ern_restart' -> ern_rt:restart_now();
+        _ -> valued(Answer)
+    end.
+
+%% + the callee compared with the caller, the process Process.current
+%% answers, before the monitor, which faults a call of the caller's own
+%% (§6.6): call/4 whole.
+checked(Address, Request) ->
+    Since = ern_rt:monotonic(),
+    Deadline = ern_rt:deadline(Since, ?MS),
+    Callee = ern_rt:process_of(Address),
+    Callee =/= ern_rt:current() orelse ern_rt:fault(<<"callee is the caller">>),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Answer = try
                  Message = Request({Reply, self()}),

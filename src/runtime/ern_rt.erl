@@ -62,7 +62,7 @@
          source_dropped/1, end_source/2,
          opened/3, opened_file/2, opened_listener/3, opened_now/1, given_owner/1,
          forget_opened/1, spent/1, timed/0, untimed/0,
-         at_receive/0, peer_wait/1,
+         at_receive/0, wait_forever/0, peer_wait/1,
          peer_waited/0,
          deadline/1, deadline/2, remaining/1, sleep/1,
          now/0, monotonic/0, monotonic_micros/0, entered_foreign/0, left_foreign/0,
@@ -99,7 +99,7 @@
                           say/2, waited_settler/2]}).
 -receives({ernest_wait, [waited_answer/3, forever_answer/2, until_ended/2, finisher_ended/1,
                          waited_end/4, evaluated_lives/1, slept/1, sleep_until/2,
-                         tracer_answer/2, waited_down/3, reaper_deliveries/1]}).
+                         tracer_answer/2, waited_down/3, reaper_deliveries/1, wait_forever/0]}).
 -receives({answered_at_once, [spawn_with_monitors/4, faults/1, ask_monitor/2, demonitor/1,
                               spawned/7, kill_all/1, opened/3, asked_of_run/1, unwatched/2,
                               evaluator_ended/2, checker_for/3, ask_before/0]}).
@@ -935,7 +935,7 @@ call(Address, Request, Ms, Check) ->
     %% E.21)
     Since = monotonic(),
     Deadline = deadline(Since, Ms),
-    Callee = process_of(Address),
+    Callee = callee_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = true},
     Answer = try
@@ -951,6 +951,19 @@ call(Address, Request, Ms, Check) ->
         {ended, _} -> 'None';
         _ -> Answer
     end.
+
+%% Report §6.6: the process a call's Address names (process_of/1), where it
+%% is not the caller's own, the process Process.current answers, a wrap's
+%% recipient among them (current/0); a call of the caller's own faults
+%% before its request is made. The caller could not answer it while it
+%% waits, and the host makes no monitor of a process by itself, and so no
+%% alias by which a restart's ask could reach the wait. The library's calls
+%% of a resource check here too: an adapted address can make one of the
+%% caller's own at a resource's abstract message type.
+callee_of(Address) ->
+    Callee = process_of(Address),
+    Callee =/= current() orelse fault(<<"callee is the caller">>),
+    Callee.
 
 %% Report Appendix E.17, E.21: a call private to Fs, which `readAt` and
 %% `statOpen` make of an open file, with a time of its own, Ms, above 0,
@@ -969,7 +982,7 @@ call(Address, Request, Ms, Check) ->
 call_timed(Address, Request, Ms) ->
     Since = monotonic(),
     Deadline = deadline(Since, Ms),
-    Callee = process_of(Address),
+    Callee = callee_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = true},
     Answer = try
@@ -1031,7 +1044,7 @@ call_forever(Address, Request) ->
 -spec call_forever(address(), fun((reply()) -> term()), check()) -> term().
 call_forever(Address, Request, Check) ->
     Since = monotonic(),
-    Callee = process_of(Address),
+    Callee = callee_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Site = callee_site(Callee),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
@@ -1093,7 +1106,7 @@ take_unlimited(Address, Request) ->
 %% callee (left/3).
 until_answered(Address, Request, Limited, Taking) ->
     Since = monotonic(),
-    Callee = process_of(Address),
+    Callee = callee_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = Limited},
     Answer = try
@@ -1148,7 +1161,7 @@ left(_Callee, _Reply, false) ->
 -spec call_until_ended(address(), fun((reply()) -> term())) -> 'Unit'.
 call_until_ended(Address, Request) ->
     Since = monotonic(),
-    Callee = process_of(Address),
+    Callee = callee_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
     Answer = try
@@ -4595,6 +4608,17 @@ untimed() ->
 -spec at_receive() -> ok.
 at_receive() ->
     ok.
+
+%% Report §8.6, §6.9: a wait for ever with nothing in flight, which the
+%% look reads as a wait of Ernest's and a restart asked for reaches, as
+%% each reads and reaches a receive no message matches; a fault that stands
+%% in the mailbox reaches it no more than it reaches a call's wait (§6.3).
+%% The runtime's tests wait so in a process of the program's
+%% (ern_waits:forever/0), since a test's own receive is in a module of the
+%% host's, foreign code's to the look.
+-spec wait_forever() -> no_return().
+wait_forever() ->
+    receive '$ern_restart' -> restart_now() end.
 
 %% Appendix E.21, E.27: a wait for a peer's answer that is no call, a
 %% find's, a spawn's or a utilization's, or a restart's for its watchers

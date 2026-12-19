@@ -461,13 +461,14 @@ timers_traced(Pid, Armed, Canceled) ->
             From ! {timers, erlang:self(), lists:reverse(Armed), lists:reverse(Canceled)}
     end.
 
-%% Report §8.6, §6.6: waits for ever as an Ernest process waits with
-%% nothing in flight, in a callForever nothing answers, its own, which the
-%% look reads as a wait of Ernest's. A test's own receive is a wait in a
-%% module of the host's, foreign code's to the look, and never a deadlock.
+%% Report §8.6, §6.9: waits for ever as an Ernest process waits with
+%% nothing in flight, in the runtime's wait that no message ends, which the
+%% look reads as a wait of Ernest's and a restart asked for reaches. A
+%% test's own receive is a wait in a module of the host's, foreign code's
+%% to the look, and never a deadlock.
 -spec forever() -> no_return().
 forever() ->
-    ern_rt:call_forever(ern_rt:self(), fun(Reply) -> {forever, Reply} end).
+    ern_rt:wait_forever().
 
 %% The value of the next `{Tag, Value}` the calling process is sent, or
 %% `timeout` where none has come in five seconds, a limit that only a

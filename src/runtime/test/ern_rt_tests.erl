@@ -4461,10 +4461,10 @@ delivery_ends_its_call_test() ->
 %% leaves no record of the call: the callee's row goes before the caller's
 %% Down is told, whether the prelude's kill ends it or a peer's frame does,
 %% which this node carries out as its own kill (ern_peer:frame/2), and the
-%% callee lives on, waiting for ever in a call of its own on itself, whose
-%% row stays. A regression test, written after the code; the second
-%% note a kill sends for a callee of another node is compute_caller_test's
-%% and kill_frame_test's (ern_peer_tests), with a gateway of this host's
+%% callee lives on, and so does a third caller's call on it, whose row
+%% stays. A regression test, written after the code; the second note a
+%% kill sends for a callee of another node is compute_caller_test's and
+%% kill_frame_test's (ern_peer_tests), with a gateway of this host's
 %% standing in for the peer's
 killed_caller_leaves_no_call_test() ->
     Self = self(),
@@ -4475,23 +4475,27 @@ killed_caller_leaves_no_call_test() ->
                ern_rt:timed(),
                Callee = ern_rt:spawn(fun ern_waits:forever/0, <<"Main.main:2">>),
                Calling = fun() -> ern_rt:call_forever(Callee, fun(Reply) -> {never, Reply} end) end,
-               [Killed, Framed] = Callers = [ern_rt:spawn(Calling, <<"Main.main:3">>)
-                                             || _ <- [1, 2]],
+               [Killed, Framed, Kept] = Callers = [ern_rt:spawn(Calling, <<"Main.main:3">>)
+                                                   || _ <- [1, 2, 3]],
                lists:foreach(fun(Caller) -> ok = ern_waits:calling(Caller) end, Callers),
-               Listed = [Caller || {{Called, Caller}, _} <- ets:tab2list(ern_callees),
-                                   Called =:= ern_rt:process_of(Callee), Caller =/= Called],
-               MonitorRefs = [erlang:monitor(process, Caller) || Caller <- Callers],
+               Listed = fun() ->
+                            Rows = ets:tab2list(ern_callees),
+                            lists:sort([Caller || {{Called, Caller}, _} <- Rows,
+                                                  Called =:= ern_rt:process_of(Callee)])
+                        end,
+               Before = Listed(),
+               MonitorRefs = [erlang:monitor(process, Caller) || Caller <- [Killed, Framed]],
                'Unit' = ern_rt:kill(Killed),
                ok = ern_peer:frame(self(), {kill, Framed}),
                ExitReasons = [receive {'DOWN', MonitorRef, process, _, ExitReason} -> ExitReason end
                               || MonitorRef <- MonitorRefs],
-               Self ! {left, {lists:sort(Listed) =:= lists:sort(Callers), ExitReasons,
+               Self ! {left, {Before =:= lists:sort(Callers), ExitReasons,
                               [Called || {{Called, _}, _} <- ets:tab2list(ern_callees),
                                          Called =/= ern_rt:process_of(Callee),
                                          Called =/= erlang:self()],
-                              ets:member(ern_callees, {Callee, Callee})}},
+                              Listed() =:= [Kept]}},
                ern_rt:untimed(),
-               ern_rt:kill(Callee)
+               lists:foreach(fun ern_rt:kill/1, [Kept, Callee])
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual({true, [{ern, killed}, {ern, killed}], [], true}, ern_waits:wait(left)).
 
@@ -4499,9 +4503,9 @@ killed_caller_leaves_no_call_test() ->
 %% the process that runs from outside it, as `ern test` gives a test's,
 %% ends the call that process waits in: the callee's row is gone when its
 %% Down is told, so that the launch goes on with no row of it. Here the
-%% program's other processes wait on, each in a call of its own on itself,
-%% so the next look faults the entry process. A regression test, written
-%% after the code
+%% program's other processes wait on as Ernest waits, with nothing in
+%% flight, so the next look faults the entry process. A regression test,
+%% written after the code
 deadlock_fault_ends_its_call_test() ->
     Self = self(),
     Outcome = ern_rt:run_main(
@@ -4524,6 +4528,65 @@ deadlock_fault_ends_its_call_test() ->
     ?assertMatch({fault, <<"deadlock">>, _}, Outcome),
     ?assertMatch({{'Down', _, {'Fault', <<"deadlock">>}, <<"Main.main:3">>}, []},
                  ern_waits:wait(down)).
+
+%% report §6.6, §6.5, §6.9: an adapted address's function that the process
+%% kept for the address applies on arrival acts for the address's target,
+%% so a call there to `self()` names the target, the process
+%% `Process.current()` answers, and faults with `callee is the caller`
+%% before its request is made: the fault is the target's, as a fault in the
+%% function is, and the request's function never runs. The kept process is
+%% the host's own there, which a comparison with the host's self would
+%% take for another. Written with the rule
+adapted_call_to_its_target_faults_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Ask = fun(Reply) -> Self ! applied, {ask, Reply} end,
+               Calling = fun(Message) -> _ = ern_rt:call_forever(ern_rt:self(), Ask), Message end,
+               Kept = ern_rt:kept(ern_rt:adapted(erlang:self(), Calling)),
+               Kept ! {apply, arrived},
+               Self ! {met, receive {'$ern_fault', Thrown} -> Thrown end}
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertMatch({ern, #fault{cause = <<"callee is the caller">>, callee = none}},
+                 ern_waits:wait(met)),
+    ?assertEqual(none, receive applied -> applied after 0 -> none end).
+
+%% report §6.6, §6.9, Appendix E.22, §11.2: a child of a supervisor's group
+%% that calls its own address faults with `callee is the caller`, before
+%% its request is made, and its group restarts it and, under `OneForAll`,
+%% its sibling, which waits as Ernest waits (ern_waits:forever/0); the
+%% fault's report names its cause and no callee's site. A regression test:
+%% the call waited for ever on the child's own mailbox, and a restart its
+%% group asked for at a sibling's fault never reached it, the host making
+%% no monitor of a process by itself, and so no alias for the ask
+supervised_call_to_itself_restarts_test_() ->
+    {timeout, 30, fun supervised_call_to_itself_restarts/0}.
+
+supervised_call_to_itself_restarts() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Told = fun(Tag, Then) -> fun() -> EntryProcess ! {Tag, erlang:self()}, Then() end
+                      end,
+               Group = (ern_named:function('ern@supervisor', group))('OneForAll', 'Unlimited'),
+               Supervisor = ern_rt:spawn(Group, <<"supervisor">>),
+               Joined = ern_named:function('ern@supervisor', child),
+               _ = ern_rt:spawn(Joined(Supervisor, Told(sibling, fun ern_waits:forever/0)),
+                                <<"sibling">>),
+               _ = ern_rt:spawn(Joined(Supervisor,
+                                       Told(child, fun() -> receive {go, Go} -> Go() end end)),
+                                <<"child">>),
+               Runs = fun() -> {receive {child, C} -> C end, receive {sibling, S} -> S end} end,
+               {Pid, _} = First = Runs(),
+               Ask = fun(Reply) -> Self ! applied, {ask, Reply} end,
+               Pid ! {go, fun() -> ern_rt:call_forever(ern_rt:self(), Ask) end},
+               Self ! {restarted, Runs() =:= First}
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    ?assert(ern_waits:wait(restarted)),
+    ?assertMatch([{'FaultReport', _, <<"child">>, <<"callee is the caller">>, true, _, _, 'None',
+                   'None', _}], ern_helpers:reported()),
+    ?assertEqual(none, receive applied -> applied after 0 -> none end).
 
 %% report §6.9, §8.6: two processes that kill each other at once both end,
 %% killed or returned, and so does each kill of one that has ended, or that
@@ -6501,6 +6564,88 @@ call_ends_with_callee() ->
                                    "    Unit\n"
                                    "}\n"),
     ?assertEqual(<<"None\nNone\n">>, Output).
+
+%% report §6.6, §11.2: a call whose address names the caller's own process,
+%% `self()` or an address adapted onto it, faults the caller with `callee
+%% is the caller` before its request is made, `Address.call` as
+%% `Address.callForever` does: neither the request's function nor the
+%% address's runs, and the fault's line names the call's own frame and no
+%% callee's site. A regression test: `callForever` waited for ever, and
+%% `call` for its time, the request left in the caller's own mailbox
+call_to_the_caller_faults_test_() ->
+    {timeout, 30, fun call_to_the_caller_faults/0}.
+
+call_to_the_caller_faults() ->
+    Run = fun(Address, Call) ->
+              ern_program:run(
+                "type Msg = Ask(reply : Reply(Int)) | Wrapped(Msg)\n"
+                "fn ask(r : Reply(Int)) : Msg = { Io.println(\"asked\"); Ask(reply = r) }\n"
+                "fn wrapped(m : Msg) : Msg = { Io.println(\"adapted\"); Wrapped(m) }\n"
+                "export fn main() : Unit receiving Msg = {\n"
+                "    let a = " ++ Address ++ ";\n"
+                "    let _ = Io.debug(" ++ Call ++ ");\n"
+                "    Unit\n"
+                "}\n")
+          end,
+    Faulted = {{fault, <<"callee is the caller">>, <<"M.main:6\n">>}, <<>>},
+    ?assertEqual([Faulted, Faulted, Faulted, Faulted],
+                 [Run(Address, Call) || Address <- ["self()", "adapted(self(), wrapped)"],
+                                        Call <- ["Address.callForever(a, ask)",
+                                                 "Address.call(a, ask, 60000)"]]).
+
+%% report §6.6, Appendix E.17, E.18: the library's calls of a resource, a
+%% read of a socket or of an open file and a socket's close, given an
+%% address adapted onto the caller's own process at the resource's message
+%% type, fault the caller with `callee is the caller` as a call of it does,
+%% before the request is made. A regression test, written with the rule:
+%% each waited for ever for an answer the caller could not give, a read
+%% past its own time among them
+resource_call_to_the_caller_faults_test_() ->
+    {timeout, 30, fun resource_call_to_the_caller_faults/0}.
+
+resource_call_to_the_caller_faults() ->
+    Run = fun(Call) ->
+              ern_program:run(
+                "type Msg = Socket(Tcp.SocketMsg) | File(Fs.FileMsg)\n"
+                "export fn main() : Unit receiving Msg = {\n"
+                "    let socket = adapted(self(), Socket);\n"
+                "    let file = adapted(self(), File);\n"
+                "    let _ = Io.debug(" ++ Call ++ ");\n"
+                "    Unit\n"
+                "}\n")
+          end,
+    ?assertMatch([{{fault, <<"callee is the caller">>, _}, <<>>},
+                  {{fault, <<"callee is the caller">>, _}, <<>>},
+                  {{fault, <<"callee is the caller">>, _}, <<>>}],
+                 [Run(Call) || Call <- ["Tcp.read(socket, 60000)",
+                                        "Fs.readAt(file, 0, 1, 60000)",
+                                        "Tcp.close(socket)"]]).
+
+%% report §6.6, §6.9: a call in a monitor's wrap to the address of the
+%% process the wrap delivers to, the one `Process.current()` answers
+%% there, faults that process as a fault in the wrap does, met at its
+%% receive, before the request is made; a wrap receives nothing, so it
+%% holds the address as captured. The wrap runs in a process of the
+%% runtime's own, which a comparison with the host's self would take for
+%% another, and the recipient would then take the request. Written with the
+%% rule
+wrap_call_to_its_recipient_faults_test() ->
+    ?assertMatch({{fault, <<"callee is the caller">>, _}, <<>>},
+                 ern_program:run(
+                   "type Msg = Ended(Down) | Ask(reply : Reply(Int))\n"
+                   "fn ask(r : Reply(Int)) : Msg = { Io.println(\"asked\"); Ask(reply = r) }\n"
+                   "export fn main() : Unit receiving Msg = {\n"
+                   "    let me = self();\n"
+                   "    let w = spawn(fn() = Unit);\n"
+                   "    monitor(Process.fromAddress(w), fn(d) = {\n"
+                   "        let _ = Address.callForever(me, ask);\n"
+                   "        Ended(d)\n"
+                   "    });\n"
+                   "    receive {\n"
+                   "        Ended(_) -> Io.println(\"ended\")\n"
+                   "      | Ask(reply = _) -> Io.println(\"asked of main\")\n"
+                   "    }\n"
+                   "}\n")).
 
 %% report §6.6, §6.9, §12.2: a callForever on a listener and on an open
 %% file that the program closes while the call waits faults its caller

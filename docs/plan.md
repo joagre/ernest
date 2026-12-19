@@ -56,6 +56,8 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
 - **271. A block's local functions, inferred as a module's**, built (the log's *A Block's
   Functions Inferred as a Module's*).
 
+- **319. A call to oneself faults**, built (the log's *A Call to Oneself Faults*).
+
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
   (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000 texts that `String.toInt`

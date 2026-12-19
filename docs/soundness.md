@@ -141,8 +141,9 @@ In a process of the program's of mailbox type `M`, and in a wrap or an adapted a
                                          a restart at a wait)
 (sleep)    a: E[Clock.sleep(t)]          a goes on with Unit once t has passed; a restart asked of it
                                          reaches it first (section 5, a fault met at a receive or a return, a restart at a wait)
-(call)     a: E[Address.call(b, v, t)]   a fresh r; v(r) is sent to b; a waits for r, for t at most; a
-                                         restart asked of it reaches it, as at (sleep)
+(call)     a: E[Address.call(b, v, t)]   where b names a, a faults (fault); otherwise a fresh r; v(r) is
+                                         sent to b; a waits for r, for t at most; a restart asked of it
+                                         reaches it, as at (sleep)
 (answer)   c: E[answer(r, w)]            c goes on with Unit; the process that waits for r goes on with
                                          Some(w), and r is answered; nothing where none waits
 (fault)    a: E[a faulting step]         a ends with Fault(cause), or runs its restarting function again;
@@ -193,7 +194,7 @@ No coverage is asked: a message no clause matches stays, and the process waits.
 
 **`self`.** `self` has the effect `m` and answers `Address(m)`. By claim 3 it runs in a process of mailbox type `m`, so I2 holds of what it answers.
 
-**`Address.call` and `answer`.** The call makes a fresh `r : Reply(τ)` and sends `request(r)`, of the callee's mailbox type, so I1 holds, and `r` has the call's type, so I3 holds. From there `r` is a value: copied into a list or a map, stored in a process's state, sent on in a message, captured by a lambda, or dropped. Every copy has the type `Reply(τ)`, since a copy has its value's type, so I3 holds of each.
+**`Address.call` and `answer`.** A call whose address names the caller faults it before `request(r)` is evaluated (§6.6), so it makes no reply and sends nothing. Any other call makes a fresh `r : Reply(τ)` and sends `request(r)`, of the callee's mailbox type, so I1 holds, and `r` has the call's type, so I3 holds. From there `r` is a value: copied into a list or a map, stored in a process's state, sent on in a message, captured by a lambda, or dropped. Every copy has the type `Reply(τ)`, since a copy has its value's type, so I3 holds of each.
 
 `answer(r, w)` is typed with `w : τ`, so the caller goes on with a value of the type its step expects; a second `answer` finds a call that has ended and does nothing (§6.6), as does one after the deadline. A reply every holder drops is never answered, and the call ends by its deadline or by the callee's end, which the runtime watches at the process the request was sent to (§6.6). An answer travels by `r` and not through the caller's mailbox (§6.6), so it cannot break I1.
 

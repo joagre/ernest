@@ -23,6 +23,8 @@ this is for seeing what is in it.
 
 **Standing sections.** [Starting Point](README.md#starting-point); [Kept from Unison](README.md#kept-from-unison); [Dropped from Unison](README.md#dropped-from-unison); [Tried and Rejected](README.md#tried-and-rejected); [Reasons Lifted Out of the Report](README.md#reasons-lifted-out-of-the-report).
 
+**2026-12-19.** [A Call to Oneself Faults](2026-12-19.md#a-call-to-oneself-faults-2026-12-19).
+
 **2026-12-18.** [`Json.errorText`](2026-12-18.md#jsonerrortext-2026-12-18), [A Build of Nothing Says So](2026-12-18.md#a-build-of-nothing-says-so-2026-12-18), [OTP Is Sent Only What a Program Meets](2026-12-18.md#otp-is-sent-only-what-a-program-meets-2026-12-18), [`:trace f` Leaves the Plan](2026-12-18.md#trace-f-leaves-the-plan-2026-12-18), [What a Purge Needs Leaves the Plan](2026-12-18.md#what-a-purge-needs-leaves-the-plan-2026-12-18), [A Block's Functions Inferred as a Module's](2026-12-18.md#a-blocks-functions-inferred-as-a-modules-2026-12-18), [`Os.run`'s Keeper Goes](2026-12-18.md#osruns-keeper-goes-2026-12-18).
 
 **2026-12-16.** [C Is Reached Through Erlang](2026-12-16.md#c-is-reached-through-erlang-2026-12-16).

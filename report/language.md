@@ -975,6 +975,8 @@ A request carries a `Reply(a)`, a one-shot address for its answer. `Address.call
 
 `Address.call(address, request, ms)` allocates a fresh `r : Reply(a)`, sends `request(r)` to `address`, and returns `Some(v)` when the recipient answers or `None` after `ms` milliseconds, `ms` corrected as §7.4 says. `Process.fromReply(r)`, Appendix E.21, is the caller's `Process` (§6.9), with which the callee may monitor its caller; it gives no address, so nothing is sent through it. The clock starts at the call. `request(r)` is evaluated in the caller and sent from there as `send` sends it (§6.5). `ms` bounds the wait for the answer and nothing before it: the request is evaluated and sent though the `ms` milliseconds have passed, and a wait that begins after they have passed ends at once. A reply that arrives together with the timeout may be delivered or discarded. `Address.callForever(address, request)` waits without limit and returns `a`. A callee that lives on without answering holds a `callForever` caller for as long as it lives.
 
+Where `address` names the caller's own process, the one `Process.current()` answers (§6.9), either call faults the caller with `Fault("callee is the caller")` before `request(r)` is evaluated.
+
 Where more waits to be sent to the callee's node than §8.7 states, either call waits as a `send` waits there, before its wait for the answer begins and after that wait has ended, and returns or faults only once it waits so no longer.
 
 When the process `address` names has ended, or ends or restarts before it answers, the wait ends at once, and so it does when the process's node goes out of reach (§8.7). `Address.call` then returns `None`, which says that no answer came, and nothing of whether the request was received or ran. Where the callee is on another node, its death ends the wait when a `Down` to the caller would be sent, which may wait on a third node (§8.7).
@@ -1114,7 +1116,7 @@ A failed read of standard input faults the process that asked for the line or th
 
 A count or a duration below 0 is 0, but for a terminal's rows and columns (Appendix E.23), and a window below 1 is 1 (§6.9); a duration has no upper bound, and a moment already past is now; no other value is corrected unsaid.
 
-A cause's text stands with its rule: an operator's in §3.1, a bitstring's in §5.11, a `callForever`'s in §6.6, a restart's in §6.9, the boundary's in §8.4 and §12.3, a deadlock's in §8.6, a load's and a shell's in §11.2, the terminal's and standard input's in §12.1, and a standard library function's in its section. `fault(c)` faults with `Fault(c)`.
+A cause's text stands with its rule: an operator's in §3.1, a bitstring's in §5.11, a call's in §6.6, a restart's in §6.9, the boundary's in §8.4 and §12.3, a deadlock's in §8.6, a load's and a shell's in §11.2, the terminal's and standard input's in §12.1, and a standard library function's in its section. `fault(c)` faults with `Fault(c)`.
 
 A failure in the runtime faults the process that meets it with the host's class and reason, as a spawn beyond the host's limit of processes does with `Fault("error:system_limit")`. A message or a delivery the runtime has no room to make, through an adapted address, a wrap or the end's telling of a subscriber, faults the process it is for with `Fault("error:system_limit")`, where that process meets it (§6.3) or as §6.5 says of the process kept for an adapted address and of one with no wait of Ernest's, as a fault in a function adapting an address faults its target with its own cause.
 
@@ -1649,7 +1651,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **bound type** — a type whose values are never used on another node: one that holds a function type, a foreign type, a resource, a socket's, a listener's, a program's or an open file's message type, or an address or a reply of a bound type. §3.11.
 - **build root** — the directory a build writes its `.erc` files under, `--build-root`, mirroring the source root. §11.1.
 - **`Bytes`** — the type of an octet sequence. §3.1.
-- **callee** — the function a call applies (§5.1); of a request-reply call (§6.6), the process the request is sent to. §5.1, §6.6, §11.2, §12.4, Appendix E.21.
+- **callee** — the function a call applies (§5.1); of a request-reply call (§6.6), the process its address names. §5.1, §6.6, §11.2, §12.4, Appendix E.21.
 - **canonical form** — the term a definition's hash is taken of: its typed tree after checking, its locals numbered, its names resolved, each reference the identity of what it names. §11.1, Appendix H.
 - **carrier** — the host's distribution, over which nodes connect, as a node runs it. §12.5, §10.
 - **cause** — the text a fault carries, `Fault(cause)`, which `Down` and a fault report give; §7.4 names the sections that state one. §7.3, §7.4.

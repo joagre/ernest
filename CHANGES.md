@@ -9,6 +9,7 @@ What changed:
 ### The language and the report
 
 - A block's local `fn`s inferred a group at a time, as a module's definitions are, each group before the first `let` or expression that names one of its `fn`s, at any depth, where each was inferred where it stood with the `fn`s it names below it of one type: `fn both() = #(same(1), same("x")); fn same(x) = x` builds, and so does a starter written above the loop it spawns, where each was refused; a local `fn` whose uses alone gave its parameter a type, `let a = twice(1); fn twice(x) = x + x`, is refused as at the top level, `` annotate the parameter, `x : ...` ``; and a block of 2,000 local `fn`s each naming the next is checked in 63 ms, where one of 400 took 4.4 s: §5.4, §3.9.
+- `Address.call` and `Address.callForever` to the caller's own process, by `self()` or an address adapted onto it, faulting the caller with `callee is the caller` before the request is made, and a wrap's call to the process it delivers to faulting that process, where `callForever` waited for ever, past any restart a supervisor asked for, and `call` waited out its time and answered `None`, the request left in the caller's mailbox: §6.6.
 
 ### The toolchain and the shell
 

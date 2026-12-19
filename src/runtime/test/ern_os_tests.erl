@@ -240,7 +240,7 @@ unread_exit_is_no_deadlock() ->
                              %% run ends
                              try
                                  ok = unread_exited(Program),
-                                 ok = ern_waits:calling(EntryProcess),
+                                 ok = ern_waits:waiting(EntryProcess),
                                  Self ! {looked, next_look()}
                              after
                                  ern_rt:kill(Program)

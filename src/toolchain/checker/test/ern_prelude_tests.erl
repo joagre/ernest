@@ -97,17 +97,19 @@ prelude_documented_test() ->
     ?assertEqual(length(ern_prelude:builtin_types()) + length(Declarations) + length(Own),
                  length(Entries)).
 
-%% report §6.6: `Address.callForever`'s page names the six causes §6.6
+%% report §6.6: `Address.callForever`'s page names the seven causes §6.6
 %% gives its fault and no other, and `Address.call`'s says that a call
-%% answers `None` where the callee's node goes out of reach. A regression
-%% test: the pages named six of the eight causes and left the node out of
-%% reach out; and the page named `callee was closed` after §6.6 lost it
+%% answers `None` where the callee's node goes out of reach, and names the
+%% one cause its fault has, a call of the caller's own process. A
+%% regression test: the pages named six of the eight causes and left the
+%% node out of reach out; and the page named `callee was closed` after §6.6
+%% lost it
 call_pages_test() ->
     Section = lists:append(section("### 6.6", "### 6.7")),
     Causes = [Cause || [Cause] <- element(2, re:run(Section, "`Fault\\(\"([^\"]*)\"\\)`",
                                                      [global, {capture, all_but_first, list},
                                                       unicode]))],
-    ?assertEqual(6, length(Causes)),
+    ?assertEqual(7, length(Causes)),
     Doc = fun(QualifiedName) ->
                   {_, _, _, Text} = lists:keyfind(QualifiedName, 1, ern_prelude:values()),
                   unicode:characters_to_list(Text)
@@ -119,7 +121,9 @@ call_pages_test() ->
     ?assertEqual(lists:sort(Causes), lists:sort(Named)),
     ?assertNotEqual(nomatch, string:find(Doc(['Address', call]),
                                          "and so it does when the process's node goes out of"
-                                         " reach")).
+                                         " reach")),
+    ?assertNotEqual(nomatch, string:find(Doc(['Address', call]),
+                                         "Faults with `callee is the caller`")).
 
 in_module_docs(Namespace, Name) ->
     File = filename:join(ern_prelude:stdlib_directory(),
