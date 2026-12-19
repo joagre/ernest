@@ -1999,21 +1999,23 @@ OTP 29.1.3, erts 17.1.2, ssl 11.7.9, on Linux x86_64.
 
 Not filed. Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. On 2026-12-18 `gather_stacktrace` read the same in OTP-29.2 and on `maint`, a second search found no earlier issue, and the report was written around a reader of JSON Lines, since `json:decode` has no form that answers a bad line without a raise (the log's *OTP Is Sent Only What a Program Meets*). Ernest meets it wherever a primitive takes the host's raise beneath a recursion: `Json.parse` in `List.map` or in a program's own recursion, and `String.toInt` in `List.map`, which item 167 weighs.
 
-**Title:** Catching an error in a list comprehension is quadratic: the raise walks every frame of the recursion below it
+On 2026-12-20 a reader who knows the BEAM well judged it worth fixing, a wart more than a bug, whose reason OTP's maintainers should give, so the report opens with one raise's cost by the stack's shape and asks why the walk reads the run whole.
+
+**Title:** A caught error's cost grows with the depth of a body recursion below it
 
 **Describe the bug**
 
-`json:decode/1` raises on input that isn't JSON, and there is no form of it that returns an error instead. So reading JSON Lines, where a line may be cut short or otherwise broken, looks like this:
+A caught error costs time in proportion to the frames of a body recursion below it, with the default `backtrace_depth` of 8 and a catch that never asks for the stack trace. One raise beneath a million frames that return to one call site costs 631 µs. Beneath a million frames that alternate between two call sites it costs 0.05 µs, as it does with no frames at all.
+
+The time goes to the stack trace that is saved when the error is raised, through `save_stacktrace` and `gather_stacktrace` ([beam_common.c#L782](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L782)). `gather_stacktrace` stops once it has `backtrace_depth` entries, but it only records an entry when the return address differs from the previous one ([L817](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L817)). Frames that return to one place count as one entry, so the loop goes on to the bottom of the run, a little over half a nanosecond per frame here.
+
+A program meets this wherever it catches an error inside a body recursion. `json:decode/1` raises on input that isn't JSON, and there is no form of it that returns an error instead. So reading JSON Lines, where a line may be cut short, looks like this:
 
 ```erlang
 [try json:decode(Line) catch error:_ -> invalid end || Line <- Lines]
 ```
 
-This is quadratic in the number of lines. With one line in a hundred broken, 320,000 lines take 0.5 s against 62 ms when none is, and with one in ten they take 4.5 s.
-
-The time goes to the stack trace that is saved when the error is raised, through `save_stacktrace` and `gather_stacktrace` ([beam_common.c#L782](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L782)), even though the catch never asks for it. `gather_stacktrace` stops once it has `backtrace_depth` entries, but it only records an entry when the return address differs from the previous one ([L817](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_common.c#L817)). A list comprehension is a body recursion, so every frame returns to the same place, the whole run counts as one entry, and the loop goes on to the bottom of it. Line K is decoded on top of K frames, so a broken line costs time in proportion to the lines before it, a little over half a nanosecond per frame here.
-
-`lists:map/2` and any other body recursion behave the same, and so does `process_info(Pid, current_stacktrace)`, which uses the same walk (`erts_save_stacktrace`).
+A list comprehension is a body recursion, so line K is decoded on top of K frames, and the time grows with the square of the lines. With one line in a hundred broken, 320,000 lines take 0.5 s against 62 ms when none is, and with one in ten they take 4.5 s. `lists:map/2` behaves the same, and so does `process_info(Pid, current_stacktrace)`, which uses the same walk (`erts_save_stacktrace`).
 
 **To Reproduce**
 
@@ -2100,9 +2102,9 @@ one caught error, microseconds
 
 **Expected behavior**
 
-I'd expect a caught error to cost about the same however deep the stack below it is. That is already the case when the frames alternate between two return addresses, as the "two call sites" column shows. Decoding a file of JSON lines with a few bad ones in it shouldn't be quadratic.
+I'd expect a caught error to cost about the same however deep the stack below it is, as it already does when the frames alternate between two return addresses.
 
-One fix could be to also limit how many frames the loop looks at, not only how many entries it keeps. The trace would then stop partway through a very long run instead of showing what lies below it. That seems an acceptable trade to me, but there may be a better way.
+Is there a reason the walk reads a run of one return address to its bottom, when `backtrace_depth` already bounds what it keeps? If not, a bound on the frames it looks at would keep the cost flat, and the trace would stop partway through a very long run instead of showing what lies below it. There may be a better way.
 
 **Affected versions**
 
