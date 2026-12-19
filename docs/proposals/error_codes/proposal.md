@@ -143,10 +143,11 @@ OCaml's warnings, as Rust and GHC write their numbers.
   `// refused: c`, and its line `refused` among the lines that pass. The appendix is new, a
   row for each code.
 - **The record.** `#diagnostic{}` gains `code`, and `ern_diagnostic:short/2` writes it.
-- **Each place that makes a diagnostic names its code**, about 370 of them. The checker's
-  `fail` has 156 calls, the parser's 72, the lexer's `error_at` 30, `ern_bound`'s `fail` 27
-  and the build's 18. Records made in place, the shell's, the resolver's and `ern_scope`'s
-  hold the rest.
+- **Each place that makes a diagnostic names its code**, 331 of them, which
+  [`places.txt`](places.txt) maps: 165 in the checker, 102 in the parser, 28 in the lexer,
+  22 in `ern_bound`, and the rest in `ern_bitspec`, `ern_exhaust`, `ern_scope`,
+  `ern_resolve`, the shell and the build. The build's other refusals are a job's, with no
+  code.
 - **A module lists the codes**, which a test holds to the appendix, as `ern_prelude` is
   held to §9.3. The test also fails a code the compiler makes that the appendix lacks, and a row
   that no entry of the catalog gives.
