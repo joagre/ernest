@@ -1,7 +1,8 @@
 # Lines from a socket
 
-Status: the plan's item 311 of Milestone 0.15.0, to be decided with the user. Not yet read
-against its owners.
+Status: the plan's item 311 of Milestone 0.15.0, decided with the user on 2026-12-19 as
+recommended below, and read against its owners (the log's *A Socket Reads Lines*). To be
+built.
 
 ## The question
 
@@ -44,9 +45,9 @@ Tcp.readLineForever : (Address(SocketMsg), Int) -> Either(Io.Error, Bytes) // re
 
 1. **A line is the bytes through the next line feed**, byte 10, as they arrived. A carriage
    return before the line feed stays.
-2. **The limit is an argument.** Where `limit` bytes arrive before a line feed, the read
-   answers those bytes, and the rest of the line is the next read's. A limit below 1
-   answers `Left(Invalid)`.
+2. **The limit is an argument.** A read answers at most `limit` bytes, the line feed
+   counted. Where `limit` bytes arrive before a line feed, the read answers those bytes, and
+   the rest of the line is the next read's. A limit below 1 answers `Left(Invalid)`.
 3. **The last bytes before a close are a line.** Where the connection closes after bytes
    with no line feed, the read answers them, and the next read answers `Left(Closed)`.
    E.18 already promises that what arrived before a close is read before `Left(Closed)`.
@@ -115,7 +116,10 @@ order.
   name the line read. The listing gains two lines.
 - **`tcp.ern`'s page** says the same.
 - **Guide §8.8.** The server reads lines, and the paragraph on splitting them by hand goes.
+  The guide's list of what does not deliver names `Tcp.readLine` beside `Tcp.read`.
 - **`examples/shout.ern`** reads lines.
+- **`docs/design/runtime.md`**: one piece taken for each read, and for a line read as many
+  as its line needs.
 - No rule of §3 to §9 changes, so `docs/soundness.md` does not.
 
 ## The cost
@@ -124,10 +128,11 @@ A line read is one call to the socket's process for each line. The host's line m
 the socket's owner one message for each line, so the build measures the call against
 `{packet, line}` on lines of 50 bytes, 100 to a piece, and on a line of 10 MB.
 
-## Decisions for the user
+## Decided
 
-1. **Whether a socket gets a line form**, which reverses feedback 254's verdict.
-   Recommended: yes, by the design above.
-2. **The design**: the limit an argument and a cut line answered as a piece, the line feed
-   and the carriage return kept, the last bytes before a close answered as a line, the
-   forever twin, and no line form for a started program.
+Both on 2026-12-19, with the user, as recommended:
+
+1. **A socket gets a line form**, which reverses feedback 254's verdict.
+2. **The design above**: the limit an argument and a cut line answered as a piece, the line
+   feed and the carriage return kept, the last bytes before a close answered as a line,
+   the forever twin, and no line form for a started program.

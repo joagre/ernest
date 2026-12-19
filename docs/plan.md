@@ -46,10 +46,9 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
 - **318. A build of nothing says so**, built (the log's *A Build of Nothing Says So*); issue 95
   closes with 0.15.0.
 
-- **311. Lines from a socket**: nothing in `Tcp` reads a line, so a program splits lines by
-  hand, as guide §8.8 does (feedback 366). The host splits them for a socket, `{packet,
-  line}`. To decide with the user from its proposal, `docs/proposals/tcp_lines/`: a way of
-  `Tcp`'s to read lines. It adds to `Tcp`'s listing, so it waits for this milestone.
+- **311. Lines from a socket**, decided (the log's *A Socket Reads Lines*):
+  `Tcp.readLine` and `Tcp.readLineForever`, as `docs/proposals/tcp_lines/` says. Left: the
+  report's E.0 and E.18, then the code, the guide's §8.8 and `examples/shout.ern`.
 
 - **270. `Os.run`'s keeper goes**, built (the log's *`Os.run`'s Keeper Goes*).
 
