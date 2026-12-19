@@ -1,8 +1,9 @@
 # The error codes, drafted
 
-Status: a draft for the user to read once, 2026-12-19, the plan's item 320. An agent drafted
-the names from the catalog and the places that make a diagnostic, and the session read them
-against the scheme in [`proposal.md`](proposal.md)'s points 1 to 3. Nothing here is decided.
+Status: decided, 2026-12-19, the plan's item 320: the user read the codes, and they stand
+(the log's *The Error Codes' Names, Read*). An agent drafted the names from the catalog and
+the places that make a diagnostic, and the session read them against the scheme in
+[`proposal.md`](proposal.md)'s points 1 to 3.
 
 Each row is one code: the section whose rule it names, as the new appendix will list it, and
 the catalog's entries it covers, in the catalog's order. [`places.txt`](places.txt) maps
