@@ -55,6 +55,12 @@ Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
 
 - **319. A call to oneself faults**, built (the log's *A Call to Oneself Faults*).
 
+- **320. An example that expects a refusal** (issue 96; the log's *An Example That Expects a
+  Refusal*). An example whose last line is `// refused: c` passes where it is refused with
+  the code `c`. It waits for error codes, which Ernest's diagnostics lack. To decide with the
+  user from its proposal, `docs/proposals/error_codes/`: each refusal named by a code, how a
+  code is written, where a diagnostic shows it, and whether the report lists every code.
+
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
   (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000 texts that `String.toInt`
