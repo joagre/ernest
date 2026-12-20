@@ -1,7 +1,7 @@
 # A module named by its last segment
 
-Status: proposed, 2026-12-20. Not in the plan. The word and the hiding are decided, and
-two decisions wait for the user (*To decide*). Nothing here is in the report.
+Status: proposed, 2026-12-20. Not in the plan. Three decisions are made, and one waits
+for the user (*To decide*). Nothing here is in the report.
 
 ## The question
 
@@ -190,9 +190,16 @@ the code starts.
    file alone (principle 1). Its one silent case takes the writer's own edit: a file that
    names its own `Box.f` gains `use Libsodium.Box`, and both modules hold an `f` of one
    type.
+3. **The help for `import` and `open` writes the `use`** where a qualified name of two
+   segments or more follows the word, as *What changes* says, decided with the user on
+   2026-12-20, as recommended. A refusal names what to write (§0), and one who writes
+   `import Libsodium.SecretBox` wants what `use` gives. The help stays, since a first
+   reader meets `import` in the first minute (the log's *Erlang's Spellings in the Guide,
+   and Import at the Prompt*, 2026-11-29). The parser cannot tell a module from a type, so
+   `import Libsodium.SecretBox.Key` is told to write a `use` that point 3 then refuses, a
+   second step that names its own fix.
 
 ## To decide
 
-3. **The help for `import` and `open`** writes the `use`, as *What changes* says.
 4. **The style rule**: a file writes a `use` for a nested module, `Libsodium.SecretBox`,
    that it names more than once.
