@@ -71,12 +71,8 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
 - **324. An install of a directory keeps the package's notices**, built (the log's *An
   Install of a Directory Keeps the Package's Notices, Built*); issue 103 closes with 0.15.0.
 
-- **Issues 98, 99, 100, 102 and 105, answered.** ernest-libsodium's review filed them with
-  101, 103 and 104. 100 is answered in §12 (the log's *A Kill Waits for Native Code*), and
-  98, 99, 102 and 105 are dropped (the log's *Modules Are Not Written Over Their
-  Variants*, *`Option.expect` Stays Out*, *A Foreign Raise Keeps the Host's Words* and *A
-  Return's Cause Keeps the Host's Term*). The four dropped close with a comment once their
-  entries are pushed, and 100 closes with 0.15.0.
+- **Issue 100**, answered in §12 (the log's *A Kill Waits for Native Code*); it closes with
+  0.15.0.
 
 ## Milestone 0.16.0 (the map's square)
 
