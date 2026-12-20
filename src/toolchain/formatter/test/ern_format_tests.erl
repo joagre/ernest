@@ -1313,3 +1313,65 @@ format_reductions(Text) ->
     {ok, _} = ern_format:format(Text),
     {reductions, After} = erlang:process_info(self(), reductions),
     After - Before.
+
+%% report §11.6: a module's `use`s stand each on a line of its own, in the
+%% order written, with no blank line between two of them and one between
+%% the last and the first declaration; the blank line after the module's
+%% doc block stays
+uses_test() ->
+    laid_as(["/// The module.",
+             "",
+             "use Libsodium.SecretBox",
+             "use A.B.C",
+             "use Io",
+             "",
+             "fn f() =",
+             "    1"],
+            ["/// The module.", "", "", "use Libsodium.SecretBox", "", "", "use A.B.C",
+             "use Io", "fn f() = 1"]),
+    laid_as(["use A", "use B", "", "fn f() =", "    1"], ["use A use B fn f() = 1"]),
+    laid_as(["use A.B"], ["use A", "", ".B"]),
+    fixed(["use A.B", "use C"]).
+
+%% report §11.6: every comment among the `use`s stays beside the token it
+%% was beside, and no blank line stands between two `use`s around it; a
+%% comment directly under the last with a blank line after it stays with
+%% the `use`s, and one directly above the first declaration with it
+uses_comments_test() ->
+    laid_as(["// first",
+             "use A.B // trailing",
+             "// note",
+             "use C.D",
+             "/* last */",
+             "",
+             "// about f",
+             "fn f() =",
+             "    1"],
+            ["// first", "use A.B // trailing", "", "// note", "", "use C.D", "/* last */", "",
+             "// about f", "fn f() = 1"]).
+
+%% report §11.6: an Ernest example in a doc block that parses as a module,
+%% its `use`s among it, is laid out as one
+doc_example_uses_test() ->
+    laid_as(["/// Seals.",
+             "///",
+             "/// ```ernest",
+             "/// use Libsodium.SecretBox",
+             "/// use A.B",
+             "///",
+             "/// fn f() =",
+             "///     SecretBox.seal(1)",
+             "/// ```",
+             "fn g() =",
+             "    1"],
+            ["/// Seals.",
+             "///",
+             "/// ```ernest",
+             "/// use Libsodium.SecretBox",
+             "///",
+             "/// use A.B",
+             "/// fn f() = SecretBox.seal(1)",
+             "/// ```",
+             "fn g() = 1"]),
+    ?assertEqual(<<"```ernest\nuse A.B\n\nfn f() =\n    B.x\n```">>,
+                 ern_format:markdown(<<"```ernest\nuse   A.B\nfn f() = B.x\n```">>)).

@@ -26,7 +26,7 @@ parse(Tokens) ->
     try
         {ModuleDoc, Tokens1} = module_doc(Tokens),
         ok = check_placed_docs(Tokens1),
-        Declarations = program(Tokens1, []),
+        Declarations = program(Tokens1),
         doc_headings(ModuleDoc, Tokens1),
         {ok, case ModuleDoc of undefined -> Declarations; _ -> [ModuleDoc | Declarations] end}
     catch
@@ -111,11 +111,19 @@ parse_one(Text, Options, Parse, EndsIn) ->
 
 %% Report §11.5, §4.2: an input at the prompt, an expression or a statement,
 %% that begins with the name `import` or `open` and does not parse has the
-%% help that says there is none, whatever follows the name. One that
-%% parses, a use of such a name the session binds, is not refused.
-prompt_helped(expression, [{ident, _, Name} | _], Diagnostic)
+%% help that says there is none, whatever follows the name, and writes the
+%% `use` of the type names after it where two or more follow; one that
+%% begins with the name `alias` before such type names has the help that
+%% writes their `use`. One that parses, a use of such a name the session
+%% binds, is not refused.
+prompt_helped(expression, [{ident, _, Name} | Rest], Diagnostic)
   when Name =:= import; Name =:= open ->
-    Diagnostic#diagnostic{help = no_module_word_help(Name)};
+    Diagnostic#diagnostic{help = module_word_help(Name, Rest)};
+prompt_helped(expression, [{ident, _, alias} | Rest], Diagnostic) ->
+    case alias_help(Rest) of
+        undefined -> Diagnostic;
+        Help -> Diagnostic#diagnostic{help = Help}
+    end;
 %% Report §11.2: an input ends with its line where the parser can finish
 %% it, so one that opens with `=` was meant as the end of the line before
 %% it, `type T` among them, whatever input stood before it.
@@ -344,7 +352,7 @@ check_placed_docs(Tokens) ->
     end.
 
 earlier_error(Tokens, {AboveLine, AboveColumn, _}, DocDiagnostic) ->
-    try program([Token || Token <- Tokens, ern_lexer:symbol(Token) =/= doc], []) of
+    try program([Token || Token <- Tokens, ern_lexer:symbol(Token) =/= doc]) of
         _ -> DocDiagnostic
     catch
         throw:{parse_error, #diagnostic{span = {Line, Column, _}} = Diagnostic}
@@ -397,11 +405,59 @@ is_type_head(_) -> false.
 %% Program and declarations
 %%
 
-program([{eof, _}], Acc) ->
+%% Appendix A's Program: the module's `use`s, then its declarations.
+program(Tokens) ->
+    {Uses, Tokens1} = uses(Tokens, []),
+    Uses ++ declarations(Tokens1, []).
+
+declarations([{eof, _}], Acc) ->
     lists:reverse(Acc);
-program(Tokens, Acc) ->
+declarations(Tokens, Acc) ->
     {Declaration, Tokens1} = declaration(Tokens, expression_ended(Acc)),
-    program(Tokens1, [Declaration | Acc]).
+    declarations(Tokens1, [Declaration | Acc]).
+
+%% Report §2.4, §4.2: `use` is a word where a module's first declaration
+%% may begin, so every `use` before it begins a `use`.
+uses([{ident, Position, use} | Rest], Acc) ->
+    {Use, Rest1} = use(Position, Rest),
+    uses(Rest1, [Use | Acc]);
+uses(Tokens, Acc) ->
+    {lists:reverse(Acc), Tokens}.
+
+%% Appendix A's Use: `use` and type names joined by `.`, each after its
+%% `.` on the `.`'s line. Report §11.5: a name after `use` writes Gleam's
+%% `use`, which a lambda or `<-` gives, and a name after the type names
+%% names what they hold, which a `use` of them reaches.
+use(_Position, [{ident, _, _} = Token | _]) ->
+    expected_instead("a type name", Token, callback_help());
+use(Position, Tokens) ->
+    {First, FirstPosition, Rest} = expect_typename_position(Tokens),
+    {Target, Rest1} = use_target(Rest, [First]),
+    spanned({#use{span = Position, target = Target,
+                  target_span = ern_diagnostic:span(span_through(FirstPosition, Tokens, Rest1))},
+             Rest1}).
+
+use_target([{'.', _}, Token | Rest], Acc) ->
+    on_dot_line(Token, "expected a type name after `.`"),
+    case Token of
+        {typename, _, Name} ->
+            use_target(Rest, [Name | Acc]);
+        {ident, _, Name} ->
+            expected_instead("a type name", Token, used_name_help(lists:reverse(Acc), Name));
+        _ ->
+            expect_typename_position([Token | Rest])
+    end;
+use_target(Rest, Acc) ->
+    {lists:reverse(Acc), Rest}.
+
+%% Report §11.5, §4.2: the help of a name after a `use`'s type names,
+%% `Target.name`, which names it without a `use` after one type name and
+%% after the `use` of them after more.
+used_name_help([Only], Name) ->
+    "`" ++ atom_to_list(Only) ++ "." ++ atom_to_list(Name) ++ "` names it without a `use`";
+used_name_help(Target, Name) ->
+    "write `use " ++ dotted(Target) ++ "`, and `" ++ atom_to_list(lists:last(Target)) ++ "."
+    ++ atom_to_list(Name) ++ "` then names it".
 
 %% The expression the declaration before ends in, a function's or a
 %% `let`'s body, or none (report §11.5).
@@ -427,7 +483,7 @@ declaration(Tokens, Ended) ->
     case Tokens2 of
         [{ident, _, type} | _] -> type_declaration(Tokens2, Doc, Export);
         [{ident, _, abstract} | _] -> abstract_declaration(Tokens2, Doc, Export);
-        [{fn, _} | _] -> fn_declaration(Tokens2, Doc, Export);
+        [{fn, _} | _] -> fn_declaration(Tokens2, Doc, Export, declaration);
         [{'let', _} | _] -> let_declaration(Tokens2, Doc, Export);
         [{ident, _, foreign} | _] -> foreign_declaration(Tokens2, Doc, Export);
         [{'<-', _} = Token | _] ->
@@ -442,23 +498,41 @@ declaration(Tokens, Ended) ->
                         true -> Ended;
                         false -> none
                     end,
+            %% report §11.5, §4.2: a `use` takes no `export`
+            Help = case {Export, Token} of
+                       {true, {ident, _, use}} -> "a `use` takes no `export`";
+                       _ -> declaration_help(Tokens2, After)
+                   end,
             wanted(declaration, ern_lexer:position(Token), 'unexpected-token',
                    "expected a declaration (" ++ Starts ++ ") instead of " ++ describe(Token),
-                   declaration_help(Tokens2, After))
+                   Help)
     end.
 
 %% Report §11.5, §4.2, §4.1, §2.2: the name `import` or `open` where a
-%% declaration stands has the help that says there is none, and a `-`
-%% before the name `import` too; a `-` before any other name or a reserved
-%% word writes a module's attribute as Erlang does, and a `%` its comment.
-%% A token directly after a declaration's body, the expression After, has
-%% the help it has after any expression.
-declaration_help([{ident, _, Name} | _], _After) when Name =:= import; Name =:= open ->
-    no_module_word_help(Name);
+%% declaration stands has the help that says there is none, and writes the
+%% `use` of two or more type names after it, and a `-` before the name
+%% `import` too; the name `alias` before such type names writes their
+%% `use`, and the name `use` first on its line before a type name says
+%% where a `use` stands; a `-` before any other name or a reserved word
+%% writes a module's attribute as Erlang does, and a `%` its comment. A
+%% token directly after a declaration's body, the expression After, has the
+%% help it has after any expression.
+declaration_help([{ident, _, Name} | Rest], _After) when Name =:= import; Name =:= open ->
+    module_word_help(Name, Rest);
+declaration_help([{ident, _, alias} | Rest] = Tokens, After) ->
+    case alias_help(Rest) of
+        undefined -> declaration_help_after(Tokens, After);
+        Help -> Help
+    end;
+declaration_help([{ident, _, use} = Token, {typename, _, _} | _] = Tokens, After) ->
+    case is_first_of_line(Token) of
+        true -> use_placed_help();
+        false -> declaration_help_after(Tokens, After)
+    end;
 declaration_help([{'%', _} | _], _After) ->
     comment_help();
-declaration_help([{'-', _}, {ident, _, import} | _], _After) ->
-    import_help();
+declaration_help([{'-', _}, {ident, _, import} | Rest], _After) ->
+    module_word_help(import, Rest);
 declaration_help([{'-', _}, {ident, _, _} | _], _After) ->
     attribute_help();
 declaration_help([{'-', _}, Next | _], _After) ->
@@ -466,18 +540,56 @@ declaration_help([{'-', _}, Next | _], _After) ->
         {ok, _} -> attribute_help();
         none -> undefined
     end;
-declaration_help(_, none) ->
-    undefined;
 declaration_help(Tokens, After) ->
+    declaration_help_after(Tokens, After).
+
+declaration_help_after(_, none) ->
+    undefined;
+declaration_help_after(Tokens, After) ->
     after_expression_help({other, After}, Tokens).
 
-import_help() ->
-    no_module_word_help(import).
+%% Report §11.5, §4.2: there is no `import`, and no `open`; where two or
+%% more type names joined by `.` follow the word, Tokens, the help writes
+%% their `use`, as typed.
+module_word_help(Word, Tokens) ->
+    case joined_typenames(Tokens) of
+        [_, _ | _] = Target ->
+            "there is no `" ++ atom_to_list(Word) ++ "`: " ++ use_written_help(Target);
+        _ ->
+            no_module_word_help(Word)
+    end.
 
-%% Report §11.5, §4.2: there is no `import`, and no `open`.
 no_module_word_help(Word) ->
     "there is no `" ++ atom_to_list(Word) ++ "`: a module is named where it is used, as"
     " `List.map`".
+
+%% Report §11.5, §4.2: the name `alias` before two or more type names
+%% joined by `.`, Tokens, writes OCaml's or Elixir's alias of a module,
+%% which their `use` gives; undefined before anything else.
+alias_help(Tokens) ->
+    case joined_typenames(Tokens) of
+        [_, _ | _] = Target -> use_written_help(Target);
+        _ -> undefined
+    end.
+
+use_written_help(Target) ->
+    "write `use " ++ dotted(Target) ++ "`, and `" ++ atom_to_list(lists:last(Target))
+    ++ "` then names it".
+
+%% Report §11.5, §4.2: a `use` after the module's first declaration.
+use_placed_help() ->
+    "a `use` stands before its module's first declaration".
+
+%% The type names joined by `.` that Tokens begin with, as written.
+joined_typenames([{typename, _, Name}, {'.', _} | [{typename, _, _} | _] = Rest]) ->
+    [Name | joined_typenames(Rest)];
+joined_typenames([{typename, _, Name} | _]) ->
+    [Name];
+joined_typenames(_) ->
+    [].
+
+dotted(Names) ->
+    lists:append(lists:join(".", [atom_to_list(Name) || Name <- Names])).
 
 attribute_help() ->
     "a module has no attributes: its name is its file's, and `export` stands before what it"
@@ -660,13 +772,15 @@ abstract_declaration([{ident, Position, abstract} | Rest], Doc, Export) ->
     spanned({#abstract_declaration{span = Position, doc = Doc, export = Export,
                                    declaration = TypeDeclaration}, Rest1}).
 
-fn_declaration([{fn, Position} | Rest], Doc, Export) ->
+%% Place is where the body stands (expr/2): a top-level declaration's, or
+%% a local function's in a block.
+fn_declaration([{fn, Position} | Rest], Doc, Export, Place) ->
     {MemberOf, Name, Rest1} = declaration_name(Rest),
     NameSpan = ern_diagnostic:span(span_through(ern_lexer:position(hd(Rest)), Rest, Rest1)),
     {Params, Rest2} = params(Rest1),
     {ResultType, Effect, Rest3} = optional_result_type(Rest2, plain),
     {Requirement, Rest4} = optional_requirement(Rest3),
-    {Body, Rest5} = expr(expect(Rest4, '=')),
+    {Body, Rest5} = expr(expect(Rest4, '='), Place),
     Declaration = #fn_declaration{span = Position, doc = Doc, export = Export,
                                   member_of = MemberOf, name = Name, params = Params,
                                   result_type = ResultType, effect = Effect,
@@ -910,7 +1024,7 @@ let_declaration([{'let', Position} | Rest], Doc, Export) ->
                     expected_instead("`=`", Token, assert_help(Name, Token));
                 _ -> expect(Rest2, '=')
             end,
-    {Body, Rest4} = expr(Rest3),
+    {Body, Rest4} = expr(Rest3, declaration),
     spanned({#let_declaration{span = Position, doc = Doc, export = Export, name = Name,
                               annotation = Annotation, body = Body},
              Rest4}).
@@ -1179,9 +1293,10 @@ expr(Tokens) ->
     expr(Tokens, other).
 
 %% Report §11.5: an expression that stands where Place says, `clause_body`
-%% as a clause's body or `other`, for the help of an operand directly
-%% after it. An `if`'s `else` branch and a lambda's body end the expression
-%% they are part of, and stand where it does.
+%% as a clause's body, `declaration` as a top-level declaration's body, or
+%% `other`, for the help of an operand directly after it. An `if`'s `else`
+%% branch and a lambda's body end the expression they are part of, and
+%% stand where it does.
 expr(Tokens, Place) ->
     {Expr, Rest} = case Tokens of
                        [{fn, Position} | AfterKeyword] -> lambda(AfterKeyword, Position, Place);
@@ -1939,7 +2054,7 @@ statement([{'let', Position} | Rest]) ->
 statement([{fn, _}, {'(', _} | _] = Tokens) ->
     expr(Tokens, statement);
 statement([{fn, _} | _] = Tokens) ->
-    fn_declaration(Tokens, undefined, false);
+    fn_declaration(Tokens, undefined, false, other);
 statement(Tokens) ->
     expr(Tokens, statement).
 
@@ -2564,10 +2679,16 @@ close_parenthesized(Tokens, pattern) ->
     expect_after_pattern(Tokens, ')').
 
 %% What the parser expected instead of the first of Tokens after an
-%% expression, with the help it has there.
+%% expression, with the help it has there. Report Appendix A, §2.4:
+%% `export`, `type`, `abstract` or `foreign` that begins its line ended the
+%% expression (refuse_juxtaposition/2), and where no declaration may begin,
+%% inside a bracket or a clause, is a name, refused as `f count` is.
 -spec instead_after_expression(string(), [tuple()], {atom(), tuple() | none}) -> no_return().
 instead_after_expression(Expected, [Token | _] = Tokens, After) ->
-    expected_instead(Expected, Token, after_expression_help(After, Tokens)).
+    case is_declaration_word(Token) of
+        true -> refuse_operand(After, Tokens);
+        false -> expected_instead(Expected, Token, after_expression_help(After, Tokens))
+    end.
 
 %% Report §11.5: the help of the first of Tokens, which the parser refuses
 %% directly after an expression, by the first row of the table of §11.5's
@@ -2576,7 +2697,8 @@ instead_after_expression(Expected, [Token | _] = Tokens, After) ->
 %% `named_field` as a named field's value or an update's base,
 %% `clause_arrow` where a clause's `->` is expected, `then` where an `if`'s
 %% `then` is, `argument` as a call's argument, `statement` as a statement
-%% of a block, `clause_body` as a clause's body, and `other` anywhere else.
+%% of a block, `clause_body` as a clause's body, `declaration` as a
+%% top-level declaration's body, and `other` anywhere else.
 %% Report §6.3: an `after` has the help that gives its clause's place, a
 %% `receive`'s last, which another sentence of §11.5 gives it.
 after_expression_help(_, [{'after', _} | _]) ->
@@ -2610,12 +2732,20 @@ after_expression_help({clause_body, _}, [{';', _} | _]) ->
     clauses_help();
 after_expression_help(_, [{'!', _} | _]) ->
     "a send is written `send(address, message)`";
+after_expression_help({statement, #e_var{namespace = [], name = use}}, [{typename, _, _} | _]) ->
+    %% report §11.5, §4.2: `use` and a type name begin a statement
+    use_placed_help();
 after_expression_help({Place, Expr}, Tokens) ->
     named_help(Place, Expr, Tokens).
 
 clauses_help() ->
     "clauses are separated by `|`, and a clause of several statements is a block,"
     " `p -> { a; b }`".
+
+%% Report §11.5, §5.3, §5.5: Gleam's `use`, `use x <- f()`.
+callback_help() ->
+    "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an Either"
+    " or an Option".
 
 %% Report §11.5: a name, a type name, a literal, a `_`, a `#(` or a `[`.
 is_pattern_start(Token) ->
@@ -2687,15 +2817,17 @@ last_operand(Expr) -> Expr.
 %% Report §11.5, §5.3, §5.5, §4.8, §3.1, §5.4, §4.2, §5.2: another
 %% language's operator or word, a name after the name `use`, the name
 %% `import` or `open` before a type name, which the expression's last
-%% operand before it is or the token is; then, after a clause's body, a
-%% token that may begin a pattern, first on its line, which begins the next
-%% clause without its `|` (§5.9); in a block, a token after a word that
-%% begins a declaration there, which the module's top level declares (§2.4);
-%% and any other name or literal after an expression, a call written
-%% without its parentheses.
+%% operand before it is or the token is; after a top-level declaration's
+%% body, where a declaration may follow, the name `import`, `open` or
+%% `alias` before type names joined by `.`, and the name `use` first on its
+%% line before a type name, a `use` after the module's first declaration;
+%% then, after a clause's body, a token that may begin a pattern, first on
+%% its line, which begins the next clause without its `|` (§5.9); in a
+%% block, a token after a word that begins a declaration there, which the
+%% module's top level declares (§2.4); and any other name or literal after
+%% an expression, a call written without its parentheses.
 token_help(_Place, #e_var{namespace = [], name = use}, {ident, _, _}, _Rest) ->
-    "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an Either"
-    " or an Option";
+    callback_help();
 token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'andalso'; Name =:= 'orelse' ->
     "they are written `&&` and `||`";
 token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'div'; Name =:= 'rem' ->
@@ -2705,9 +2837,22 @@ token_help(_Place, _Expr, {ident, _, 'end'}, _Rest) ->
 token_help(_Place, #e_var{namespace = [], name = Name}, {typename, _, _}, _Rest)
   when Name =:= import; Name =:= open ->
     no_module_word_help(Name);
+token_help(declaration, _Expr, {ident, _, Name}, [{typename, _, _} | _] = Rest)
+  when Name =:= import; Name =:= open ->
+    module_word_help(Name, Rest);
 token_help(_Place, _Expr, {ident, _, Name}, [{typename, _, _} | _])
   when Name =:= import; Name =:= open ->
     no_module_word_help(Name);
+token_help(declaration, _Expr, {ident, _, alias} = Token, Rest) ->
+    case alias_help(Rest) of
+        undefined -> operand_help(declaration, Token);
+        Help -> Help
+    end;
+token_help(declaration, _Expr, {ident, _, use} = Token, [{typename, _, _} | _]) ->
+    case is_first_of_line(Token) of
+        true -> use_placed_help();
+        false -> operand_help(declaration, Token)
+    end;
 token_help(statement, #e_var{namespace = [], name = Word}, Token, Rest) ->
     case lists:member(Word, ?DECLARATION_WORDS) andalso is_declaration_head(Word, [Token | Rest]) of
         true -> "a block declares a `fn` or a `let`, and `" ++ atom_to_list(Word)

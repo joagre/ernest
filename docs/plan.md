@@ -32,6 +32,9 @@ A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
 before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10fbde`.
 
+The tracker's issues 106 to 117, filed 2026-12-20, are read once item 325 closes, the user's
+word, as `docs/clean_room.md`'s *The reading here* says.
+
 ---
 
 ## Milestone 0.16.0 (the map's square)
@@ -56,22 +59,22 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   a file makes `SecretBox.seal` name `Libsodium.SecretBox.seal`. The report states it, read
   cold: §2.2, §2.4, §4.2's **`use`**, §5.6, Appendices A and F, §11.1, §11.2, §11.5, §11.6
   and the shell's parts. What each owner gains stands in
-  `docs/proposals/module_use/proposal.md`, under *What changes*. Left are six builds, an
-  agent each, in this order, each committed on `make test`:
+  `docs/proposals/module_use/proposal.md`, under *What changes*. The parser and the
+  formatter are built (the log's *`use` in the Parser and the Formatter, Built*). Left are
+  five builds, an agent each, in this order, each committed on `make test`:
 
-  1. The parser and the formatter: Appendix A's `Use`, §2.2's doc block, §2.4's word, the
-     rows of §11.5's table that name `use`, `import`, `open` and `alias`, and §11.6's
-     layout.
-  2. The resolver, the checker and the build: §4.2's **`use`**, §5.6's fill, §11.1's
+  1. The resolver, the checker and the build: §4.2's **`use`**, §5.6's fill, §11.1's
      dependency, what the `.erc` records and when a module is recompiled, and §11.5's
      refusals. The build writes Appendix I's rows `duplicate-use`, `use-of-declaration` and
-     `use-shortens-nothing`, each with its entry of `docs/diagnostics.md`.
-  3. The examples of `ern test` and `ern doc`: §11.2.
-  4. The shell: **Inputs**, **Commands**, **Printing**, **Scope**, **Loading and
+     `use-shortens-nothing`, each with its entry of `docs/diagnostics.md`. The fixture
+     `test/fixtures/programs/modules/main.ern` writes `use Net.Http`, and
+     `ern_parser_tests:ast_coverage_test` no longer leaves `use` out.
+  2. The examples of `ern test` and `ern doc`: §11.2.
+  3. The shell: **Inputs**, **Commands**, **Printing**, **Scope**, **Loading and
      reloading** and **Completion**.
-  5. The Emacs mode, the site's highlighter, the guide and the documents that *What
+  4. The Emacs mode, the site's highlighter, the guide and the documents that *What
      changes* names, and `CHANGES.md`'s line.
-  6. The sweep, on the user's word: every Ernest file of the repository, and every Ernest
+  5. The sweep, on the user's word: every Ernest file of the repository, and every Ernest
      example in a document, writes a `use` for a nested module that it names at more than
      one site, as `guide/style.md` then says.
 

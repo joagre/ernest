@@ -22,6 +22,11 @@
 %%
 
 -record(module_doc, {span, text}). % the module's doc block, first in the list, report §2.2
+-record(use, {span, target, target_span}).
+%% A `use`, after the module's doc block and before its first declaration
+%% (report §4.2, Appendix A's Use): target, its type names as atoms in the
+%% order written, `[Libsodium, SecretBox]`; target_span, from its first
+%% type name to its last, where a refusal of the target stands (§11.5)
 -record(type_declaration, {span, doc, export = false, name, params = [], constructors,
                            derives, param_spans = [], name_span}).
 %% derives: undefined, or {Word, Span}, `compare` or `equality` and the span

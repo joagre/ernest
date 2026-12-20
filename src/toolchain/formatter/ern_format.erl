@@ -26,9 +26,10 @@
 
 %% The cursor of the second pass: the next code token, the comments not
 %% yet written, the last line written from the source, the symbol of what
-%% was written last, a code token or a comment's kind, and whether a blank
-%% line must come before what comes next.
--record(cursor, {index = 1, trivia = [], last_line = 0, previous = none, force_blank = false}).
+%% was written last, a code token or a comment's kind, whether a blank
+%% line must come before what comes next, and whether none may.
+-record(cursor, {index = 1, trivia = [], last_line = 0, previous = none, force_blank = false,
+                 tight = false}).
 
 %% A comment or a doc block, which the second pass writes between the code
 %% tokens: its kind, which is line, block or doc; the line and the column
@@ -336,9 +337,27 @@ token(Symbol) -> {token, Symbol}.
 token() -> {token, any}.
 space() -> <<" ">>.
 
+%% Report §11.6: a module's `use`s each on a line of its own, in the order
+%% written, with no blank line between two of them or inside one, and one
+%% blank line after the last, as between two declarations.
 module(Declarations, Code) ->
-    lists:join([hardline, force_blank], [declaration(Declaration, Code)
-                                         || Declaration <- Declarations]).
+    {Uses, Rest} = lists:splitwith(fun(Node) -> is_record(Node, use) end, Declarations),
+    UsesTemplate = case Uses of
+                       [] -> [];
+                       [First | Later] ->
+                           [lists:join(hardline, [[token(ident), {tight, target(First)}]
+                                                  | [{tight, use(Use)} || Use <- Later]])]
+                   end,
+    lists:join([hardline, force_blank],
+               UsesTemplate ++ [declaration(Declaration, Code) || Declaration <- Rest]).
+
+use(Use) ->
+    [token(ident), target(Use)].
+
+%% A `use`'s target, its type names joined by `.`, after the space after
+%% `use`.
+target(#use{target = Target}) ->
+    [space(), lists:join(token('.'), [token(typename) || _ <- Target])].
 
 declaration(#fn_declaration{export = Export, member_of = MemberOf, params = Params,
                             result_type = ResultType, effect = Effect, requirement = Requirement,
@@ -828,6 +847,9 @@ resolve(Template, _Code, Cursor)
     {Template, Cursor};
 resolve(force_blank, _Code, Cursor) ->
     {[], Cursor#cursor{force_blank = true}};
+resolve({tight, Template}, Code, Cursor) ->
+    {Layout, Cursor1} = resolve(Template, Code, Cursor#cursor{tight = true}),
+    {Layout, Cursor1#cursor{tight = false}};
 resolve(lead_trivia, Code, Cursor) ->
     lead_trivia(Cursor, Code);
 resolve({nest, More, Template}, Code, Cursor) ->
@@ -1117,6 +1139,8 @@ trailing(Cursor, _Code, _TokenLine) ->
 
 blank_before(#cursor{force_blank = true}, _Line, _Symbol) ->
     blank;
+blank_before(#cursor{tight = true}, _Line, _Symbol) ->
+    [];
 blank_before(#cursor{last_line = Last, previous = Previous}, Line, Symbol) ->
     case Last > 0 andalso Line - Last >= 2 andalso not is_opening(Previous)
         andalso not is_closing(Symbol) of

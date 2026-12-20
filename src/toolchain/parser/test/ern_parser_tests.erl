@@ -1876,7 +1876,9 @@ error_span_test() ->
 %%
 
 %% report Appendix A: the examples, the standard library and the
-%% libraries exercise every AST record the emitter must handle
+%% libraries exercise every AST record the emitter must handle; a `use`
+%% names a namespace for the module's names to resolve through (§4.2), and
+%% no emitter reads one
 ast_coverage_test() ->
     {ok, Header} = file:read_file("src/toolchain/parser/include/ern_ast.hrl"),
     {match, Matches} = re:run(Header, "-record\\(([a-z_]+),",
@@ -1887,7 +1889,7 @@ ast_coverage_test() ->
                                        {ok, Declarations} = ern_parser:parse_string(Source),
                                        tags(Declarations, Acc)
                                    end, [], ernest_files())),
-    ?assertEqual([], Declared -- Used).
+    ?assertEqual([], Declared -- [use | Used]).
 
 tags(Node, Acc) when is_tuple(Node), is_atom(element(1, Node)) ->
     lists:foldl(fun tags/2, [element(1, Node) | Acc], tl(tuple_to_list(Node)));
@@ -3140,3 +3142,184 @@ an_arrow_after_the_parameters_test() ->
     ?assertEqual(Refusal, expression_refusal_and_help("fn(x) -> x + 1")),
     ?assertEqual(Refusal, expression_refusal_and_help("fn(x) -> { x }")),
     ?assertEqual(Refusal, expression_refusal_and_help("fn(x) -> Int = x")).
+
+%% report Appendix A's Program and Use, §4.2: a module's `use`s stand after
+%% its doc block and before its first declaration, each its type names as
+%% written, its span `use` and the names, its target's the names alone
+uses_test() ->
+    ?assertMatch([#use{span = {1, 1, {1, 24}}, target = ['Libsodium', 'SecretBox'],
+                       target_span = {1, 5, {1, 24}}}],
+                 declarations("use Libsodium.SecretBox")),
+    ?assertMatch([#module_doc{text = <<"The module.">>},
+                  #use{target = ['A', 'B', 'C']},
+                  #use{target = ['Io']},
+                  #fn_declaration{name = f}],
+                 declarations("/// The module.\n\nuse A.B.C\nuse Io\n\nfn f() = 1")),
+    ?assertMatch([#use{target = ['A']}, #use{target = ['B']}, #fn_declaration{}],
+                 declarations("use A use B fn f() = 1")),
+    ?assertMatch([#use{target = ['A', 'B']}, #type_declaration{name = 'T'}],
+                 declarations("use A\n.B\ntype T = T")),
+    ?assert(is_incomplete_program("use A.")),
+    ?assert(is_incomplete_program("use")).
+
+%% report §2.4: `use` is a word only where a module's first declaration may
+%% begin, and an identifier everywhere else: a binding, a function, a
+%% parameter and a field
+use_is_an_identifier_elsewhere_test() ->
+    ?assertMatch([#let_declaration{name = use}, #fn_declaration{name = use},
+                  #type_declaration{}, #fn_declaration{body = #e_selection{field = use}}],
+                 declarations("let use = 1\n\nfn use(use : Int) = use\n\n"
+                              "type R = R(use : Int)\n\nfn g(r : R) = r.use")),
+    ?assertMatch(#e_block{statements = [#binding{pattern = #p_var{name = use}}, _]},
+                 expression("{ let use = 1; use + 1 }")),
+    ?assertMatch(#e_call{callee = #e_var{name = use}}, expression("use(1)")).
+
+%% report §11.5, §5.3, §5.5: a name after the name `use`, at a module's
+%% head as in an expression, writes Gleam's `use`, and has the help that
+%% gives its callback
+gleam_use_at_the_head_test() ->
+    Use = "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an"
+          " Either or an Option",
+    ?assertMatch({error, #diagnostic{span = {1, 5, _},
+                                     message = "expected a type name instead of the name `x`",
+                                     help = Use}},
+                 ern_parser:parse_string("use x <- f()\nfn g() = x")),
+    ?assertEqual({"expected a type name instead of the name `x`", Use},
+                 refusal_and_help("/// The module.\n\nuse A.B\nuse x <- f()")),
+    ?assertEqual({"expected a type name instead of `(`", undefined},
+                 refusal_and_help("use (A)")).
+
+%% report §11.5, §4.2: a `.` and a name after the type names of a `use`
+%% name what the type names hold, and the help writes the `use` of them,
+%% or after one type name says that the name needs none; the names as typed
+a_name_after_a_use_test() ->
+    ?assertMatch({error, #diagnostic{span = {1, 25, _},
+                                     message = "expected a type name instead of the name `seal`",
+                                     help = "write `use Libsodium.SecretBox`, and"
+                                            " `SecretBox.seal` then names it"}},
+                 ern_parser:parse_string("use Libsodium.SecretBox.seal")),
+    ?assertEqual({"expected a type name instead of the name `println`",
+                  "`Io.println` names it without a `use`"},
+                 refusal_and_help("use Io.println\n\nfn f() = 1")),
+    ?assertEqual({"expected a type name instead of `+`", undefined},
+                 refusal_and_help("use Int.+")),
+    %% the token after a `.` stands on the `.`'s line (Appendix A)
+    ?assertEqual({"expected a type name after `.` instead of the type name `B`",
+                  "nothing ends with `.`, and statements are separated by `;`"},
+                 refusal_and_help("use A.\nB")).
+
+%% report §11.5, §4.2: the name `use` before a type name, the first token of
+%% its line at the top level after the module's first declaration, or the
+%% first token of a statement in a block, has the help that says where a
+%% `use` stands; after `export`, the help that a `use` takes none; anywhere
+%% else, the help it has as any name
+a_use_out_of_place_test() ->
+    Placed = "a `use` stands before its module's first declaration",
+    Declaration = "expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the name `use`",
+    ?assertMatch({error, #diagnostic{span = {3, 1, _}, help = Placed}},
+                 ern_parser:parse_string("fn f() = 1\n\nuse A.B")),
+    ?assertEqual({"the name `use` cannot follow an expression", Placed},
+                 refusal_and_help("let x = 1\nuse A")),
+    ?assertEqual({"the name `use` cannot follow an expression", Placed},
+                 refusal_and_help("fn f() = if a then b else c\nuse A.B")),
+    ?assertEqual({Declaration, Placed}, refusal_and_help("type T = A\nuse A.B")),
+    ?assertEqual({Declaration, Placed},
+                 refusal_and_help("use A.B\n\ntype alias T = Int\n\nuse C.D")),
+    ?assertEqual({"the type name `A` cannot follow an expression", Placed},
+                 refusal_and_help("fn f() = {\n    use A.B;\n    1\n}")),
+    ?assertEqual({"the type name `A` cannot follow an expression", Placed},
+                 expression_refusal_and_help("{ 1; use A; 2 }")),
+    ?assertEqual({"expected a declaration (`type`, `abstract`, `fn`, `let`, `foreign`) instead"
+                  " of the name `use`", "a `use` takes no `export`"},
+                 refusal_and_help("export use A.B")),
+    ?assertEqual("a `use` takes no `export`", help("fn f() = 1\n\nexport use A.B")),
+    %% not first on its line, in a lambda's body, inside brackets, or
+    %% before what is no type name, the name has the help any name has
+    Call = "a call is written `f(x)`, and statements are separated by `;`",
+    ?assertEqual({"the name `use` cannot follow an expression", Call},
+                 refusal_and_help("fn f() = 1 use A.B")),
+    ?assertEqual({Declaration, undefined}, refusal_and_help("type T = A use A.B")),
+    ?assertEqual({"the name `use` cannot follow an expression", Call},
+                 refusal_and_help("fn f() = g(1\nuse A.B)")),
+    ?assertEqual({"the name `use` cannot follow an expression", Call},
+                 refusal_and_help("fn f() = {\n    1\n    use A.B\n}")),
+    ?assertEqual({"the type name `A` cannot follow an expression", Call},
+                 expression_refusal_and_help("1 + use A")).
+
+%% report §11.5, §4.2: the name `import` or `open` before two or more type
+%% names joined by `.`, where a declaration stands or at the start of an
+%% input at the prompt, has the help that there is none and writes the
+%% `use` of the type names as typed; before one, the help that there is
+%% none alone, and in a block too
+import_before_a_namespace_test() ->
+    Import = "there is no `import`: write `use Libsodium.SecretBox`, and `SecretBox` then names it",
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the name `import`", Import},
+                 refusal_and_help("import Libsodium.SecretBox\n\nfn f() = 1")),
+    ?assertEqual(Import, help("use A.B\nimport Libsodium.SecretBox.{seal}")),
+    ?assertEqual(Import, help("fn f() = 1\nimport Libsodium.SecretBox")),
+    ?assertEqual(Import, help("-import Libsodium.SecretBox")),
+    ?assertEqual("there is no `open`: write `use A.B.C`, and `C` then names it",
+                 help("open A.B.C")),
+    ?assertEqual({"the type name `Libsodium` cannot follow an expression", Import},
+                 expression_refusal_and_help("import Libsodium.SecretBox")),
+    {error, #diagnostic{help = StatementHelp}} =
+        ern_parser:parse_statement("open Libsodium.SecretBox"),
+    ?assertEqual("there is no `open`: write `use Libsodium.SecretBox`, and `SecretBox` then"
+                 " names it", StatementHelp),
+    NoImport = "there is no `import`: a module is named where it is used, as `List.map`",
+    ?assertEqual(NoImport, help("import List")),
+    ?assertEqual(NoImport, help("fn f() = { import A.B; 1 }")).
+
+%% report §11.5, §4.2: the name `alias` before two or more type names
+%% joined by `.`, where a declaration stands or at the start of an input at
+%% the prompt, has the help that writes their `use`, as typed; before one,
+%% none
+alias_before_a_namespace_test() ->
+    Alias = "write `use Libsodium.SecretBox`, and `SecretBox` then names it",
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the name `alias`", Alias},
+                 refusal_and_help("alias Libsodium.SecretBox\n\nfn f() = 1")),
+    ?assertEqual(Alias, help("fn f() = 1\nalias Libsodium.SecretBox")),
+    ?assertEqual({"the type name `Libsodium` cannot follow an expression", Alias},
+                 expression_refusal_and_help("alias Libsodium.SecretBox")),
+    {error, #diagnostic{help = StatementHelp}} =
+        ern_parser:parse_statement("alias Libsodium.SecretBox"),
+    ?assertEqual(Alias, StatementHelp),
+    ?assertEqual(undefined, help("alias SecretBox")),
+    ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
+                 help("fn f() = { alias A.B; 1 }")).
+
+%% report §2.2: the module's doc block stands before its first `use`; a doc
+%% block directly before a `use`, or below the `use`s with a blank line
+%% after it, documents nothing and is an error
+doc_blocks_beside_uses_test() ->
+    Nothing = "a doc block documents nothing here",
+    ?assertMatch([#use{}, #fn_declaration{doc = <<"f">>}],
+                 declarations("use A.B\n\n/// f\nfn f() = 1")),
+    ?assertEqual(Nothing, refusal("/// directly before\nuse A.B\n\nfn f() = 1")),
+    ?assertEqual(Nothing, refusal("/// The module.\n\n/// directly before\nuse A.B")),
+    ?assertEqual(Nothing, refusal("use A.B\n/// below\n\nfn f() = 1")),
+    ?assertEqual(Nothing, refusal("use A.B\n\n/// below\n\nfn f() = 1")),
+    ?assertEqual(Nothing, refusal("use A.B\nuse C.D\n\n/// below\n")),
+    ?assertEqual(Nothing, refusal("use A.B\n/// between\nuse C.D")).
+
+%% report Appendix A, §2.4, §11.5: `type`, `export`, `abstract` or
+%% `foreign` that begins its line after an expression inside a bracket or
+%% a clause, where no declaration may begin, is a name, refused as `count`
+%% is there, with the help a name has there. A regression test: it was
+%% refused by the closing token's message, `expected `,` or `)``
+a_declaration_word_inside_brackets_test() ->
+    Call = "a call is written `f(x)`, and statements are separated by `;`",
+    ?assertEqual({"the name `type` cannot follow an expression", Call},
+                 refusal_and_help("fn f() = g(x\ntype)")),
+    ?assertEqual({"the name `export` cannot follow an expression", Call},
+                 refusal_and_help("fn f() = [x\nexport]")),
+    ?assertEqual({"the name `abstract` cannot follow an expression", Call},
+                 refusal_and_help("fn f() = #(x\nabstract, 1)")),
+    ?assertEqual({"the name `foreign` cannot follow an expression",
+                  "clauses are separated by `|`, and a clause of several statements is a block,"
+                  " `p -> { a; b }`"},
+                 refusal_and_help("fn f() = match x { 1 -> a\nforeign }")),
+    ?assertMatch([#fn_declaration{}, #type_declaration{}], declarations("fn f() = 1\ntype T = A")).

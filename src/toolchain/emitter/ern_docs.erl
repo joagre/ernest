@@ -203,8 +203,9 @@ named_fields(_) -> [].
 text(IoList) -> unicode:characters_to_binary(IoList).
 
 %% Report §11.4: every exported declaration, and every declaration with a
-%% doc block.
+%% doc block; a `use` is none (§4.2).
 documented(#module_doc{}) -> false;
+documented(#use{}) -> false;
 documented(Declaration) -> doc_exported(Declaration) orelse doc_of(Declaration) =/= undefined.
 
 doc_exported(#type_declaration{export = Export}) -> Export;
