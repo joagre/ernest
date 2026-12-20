@@ -1876,9 +1876,7 @@ error_span_test() ->
 %%
 
 %% report Appendix A: the examples, the standard library and the
-%% libraries exercise every AST record the emitter must handle; a `use`
-%% names a namespace for the module's names to resolve through (§4.2), and
-%% no emitter reads one
+%% libraries exercise every AST record the emitter must handle
 ast_coverage_test() ->
     {ok, Header} = file:read_file("src/toolchain/parser/include/ern_ast.hrl"),
     {match, Matches} = re:run(Header, "-record\\(([a-z_]+),",
@@ -1889,7 +1887,7 @@ ast_coverage_test() ->
                                        {ok, Declarations} = ern_parser:parse_string(Source),
                                        tags(Declarations, Acc)
                                    end, [], ernest_files())),
-    ?assertEqual([], Declared -- [use | Used]).
+    ?assertEqual([], Declared -- Used).
 
 tags(Node, Acc) when is_tuple(Node), is_atom(element(1, Node)) ->
     lists:foldl(fun tags/2, [element(1, Node) | Acc], tl(tuple_to_list(Node)));

@@ -440,6 +440,34 @@ local_names_and_layout_test() ->
     ?assertNotEqual(hash("fn f(x : Int) : Int = { let y = x + 1; y }", f),
                     hash("fn f(x : Int) : Int = { let y = x + 1; x }", f)).
 
+%% report §4.2, §8.7, Appendix H: a `use` is gone once the module's names
+%% resolve, so a module that writes `Box.seal` under `use Lib.Box` has the
+%% forms and the hashes of one that writes `Lib.Box.seal`, a type, a
+%% constructor in an expression and in a pattern, and a fill alike
+use_left_out_test() ->
+    {_, Box} = canonical(['Lib', 'Box'],
+                         "export type Key = Key(Int)\n"
+                         "export fn seal(key : Key) : Int = match key {\n"
+                         "    Key(n) -> n\n"
+                         "}\n", []),
+    Written = fun(Prefix) ->
+                      "type Ops = Ops(seal : (" ++ Prefix ++ ".Key) -> Int)\n"
+                      "fn f(key : " ++ Prefix ++ ".Key) : Int = match key {\n"
+                      "    " ++ Prefix ++ ".Key(n) -> n + " ++ Prefix ++ ".seal("
+                      ++ Prefix ++ ".Key(1))\n"
+                      "}\n"
+                      "fn g() : Ops = Ops(.." ++ Prefix ++ ")\n"
+              end,
+    {#{definitions := Whole}, _} = canonical(['User'], Written("Lib.Box"), [Box]),
+    {#{definitions := Used}, _} = canonical(['User'], "use Lib.Box\n\n" ++ Written("Box"), [Box]),
+    ?assertEqual([{QualifiedName, Form, Hash}
+                  || #definition{qualified_name = QualifiedName, form = Form, hash = Hash}
+                         <- Whole],
+                 [{QualifiedName, Form, Hash}
+                  || #definition{qualified_name = QualifiedName, form = Form, hash = Hash}
+                         <- Used]),
+    ?assertEqual(3, length(Whole)).
+
 %% report Appendix H, §5.10: Appendix H has no term for parentheses, so a
 %% pattern in parentheses hashes as the pattern inside, a parameter, a
 %% `let`, a clause and their parts alike

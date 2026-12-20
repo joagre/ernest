@@ -44,7 +44,7 @@
 %% each declared type with a parameter no field holds, whether each of its
 %% arguments is held (report §3.10)
 %% forms: while a module is checked, the shortest resolving form of a
-%% namespace from it (ern_resolve:shortest/3), or undefined; code: whether
+%% namespace from it (ern_resolve:shortest/4), or undefined; code: whether
 %% a type prints as code a diagnostic writes, another module's type in
 %% that form (report §11.5)
 %%

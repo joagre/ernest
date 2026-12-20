@@ -1361,45 +1361,63 @@ with_dependencies(#build_module{namespace = Namespace} = Module, Naming, SourceR
                   {DependencyRoots, Declared}) ->
     Reached = fun(Named, Read) -> names_in(Named, SourceRoot, DependencyRoots, Read) end,
     IsModule = fun(Relative) -> is_module(Relative, SourceRoot, DependencyRoots) end,
-    {Dependencies, Declared1} = named_modules(Namespace, Naming, IsModule, {Reached, Declared}),
+    IsNamespace = fun(Target) ->
+                      (namespace_test(hd(Target), SourceRoot, DependencyRoots))(Target)
+                  end,
+    {Dependencies, Declared1} = named_modules(Namespace, Naming, {IsModule, IsNamespace},
+                                              {Reached, Declared}),
     {Module#build_module{dependencies = Dependencies}, Declared1}.
 
-%% Report §4.2, §11.1: Module with Parsed, its declarations, each qualified
-%% name resolved from its namespace where IsNamespace says which namespaces
-%% below the root hold a module, with what the `.erc` records of each, the
-%% shortest form of its own namespace and the error of each name written
-%% longer than its shortest form, which checked/2 reports.
+%% Report §4.2, §11.1: Module with Parsed, its declarations, each `use`'s
+%% target and each qualified name resolved from its namespace where
+%% IsNamespace says which namespaces hold a module, with what the `.erc`
+%% records of them, the shortest form of its own namespace under its
+%% `use`s and the error of each name written longer than its shortest
+%% form, which checked/2 reports.
 -spec resolved_module(#build_module{}, [tuple()], ern_resolve:is_namespace()) ->
           #build_module{}.
 resolved_module(#build_module{namespace = Namespace} = Module, Parsed, IsNamespace) ->
     {Declarations, Resolved, TooLong} = ern_resolve:resolved(Parsed, Namespace, IsNamespace),
+    Shortest = ern_resolve:shortest(Namespace, Namespace, ern_resolve:uses(Declarations),
+                                    IsNamespace),
     Module#build_module{declarations = Declarations, resolved = Resolved, too_long = TooLong,
-                        shortest = ern_resolve:shortest(Namespace, Namespace, IsNamespace)}.
+                        shortest = Shortest}.
 
 %% Report §4.2: the function that answers whether a namespace below the
-%% root, which begins with First, holds a module: a source at its path
-%% under the source root, or a compiled module at its path under a root of
-%% the load path, LoadPath, or one in its directory there, at any depth,
-%% each looked for where §11.9 says (looked_in/3); a doc example's module
-%% has no source root, `none` (§11.2). A taken namespace stands at the root
-%% alone, so none at depth holds one; and only the roots that hold First's
-%% directory are looked in, none where a module at the root stands among no
-%% directories of its name.
+%% root holds a module: a source at its path under the source root, or a
+%% compiled module at its path under a root of the load path, LoadPath, or
+%% one in its directory there, at any depth, each looked for where §11.9
+%% says (looked_in/3); a doc example's module has no source root, `none`
+%% (§11.2). A taken namespace stands at the root alone, so none at depth
+%% holds one; and only the roots that hold the directory of the namespace's
+%% first segment are looked in, none where a module at the root stands
+%% among no directories of its name. They are found once for First, the
+%% writer's, whose tree the lookup outward asks of, and for another first
+%% segment, a `use`'s target's, at each ask.
 -spec namespace_test(atom(), file:filename() | none, load_path()) ->
           ern_resolve:is_namespace().
 namespace_test(First, GivenRoot, LoadPath) ->
-    Top = ern_namespace:module_path([First]),
-    {SourceRoot, DependencyRoots} = looked_in(Top, GivenRoot, LoadPath),
-    Roots = [{SourceRoot, source} || SourceRoot =/= none,
-                                     ern_job:is_source_directory(filename:join(SourceRoot, Top))]
-        ++ [{Root, compiled} || Root <- DependencyRoots, filelib:is_dir(filename:join(Root, Top))],
+    Own = top_roots(First, GivenRoot, LoadPath),
     Taken = ['Ernest' | given_namespaces()],
-    fun(Namespace) ->
+    fun([Top | _] = Namespace) ->
+        Roots = case Top of
+                    First -> Own;
+                    _ -> top_roots(Top, GivenRoot, LoadPath)
+                end,
         Path = ern_namespace:module_path(Namespace),
         not lists:member(lists:last(Namespace), Taken)
             andalso lists:any(fun({Root, Kind}) -> holds_module(filename:join(Root, Path), Kind)
                               end, Roots)
     end.
+
+%% The roots that hold the directory of the first segment First, each with
+%% the kind of module it holds.
+top_roots(First, GivenRoot, LoadPath) ->
+    Top = ern_namespace:module_path([First]),
+    {SourceRoot, DependencyRoots} = looked_in(Top, GivenRoot, LoadPath),
+    [{SourceRoot, source} || SourceRoot =/= none,
+                             ern_job:is_source_directory(filename:join(SourceRoot, Top))]
+        ++ [{Root, compiled} || Root <- DependencyRoots, filelib:is_dir(filename:join(Root, Top))].
 
 %% Whether a module's file stands at Path, or in the directory at Path at
 %% any depth: a source, read through a shell's access where one is given
@@ -1615,26 +1633,32 @@ compiled_dependencies(LoadPath) ->
     Skip = ['Ernest' | given_namespaces()],
     IsModule = fun(Relative) -> is_module(Relative, none, LoadPath) end,
     Reached = fun(Named, Read) -> {interface_names_in(Named, LoadPath, none), Read} end,
+    IsNamespace = fun(Target) -> (namespace_test(hd(Target), none, LoadPath))(Target) end,
     fun(Namespace, Declarations) ->
-        {Dependencies, _} = named_modules(Namespace, naming(Declarations, Skip), IsModule,
-                                          {Reached, none}),
+        {Dependencies, _} = named_modules(Namespace, naming(Declarations, Skip),
+                                          {IsModule, IsNamespace}, {Reached, none}),
         Dependencies
     end.
 
 %% What finding a module's dependencies reads of its declarations: every
-%% member they declare (members/1), and each qualified reference, its
-%% namespace and its last name, whose first segment Skip does not hold.
+%% member they declare (members/1), each qualified reference, its
+%% namespace and its last name, and each namespace a `use`'s target
+%% resolved to, whose first segment Skip does not hold.
 naming(Declarations, Skip) ->
     {members(Declarations),
      lists:usort([{Path, Name} || {Path, Name} <- references(Declarations),
-                                  Path =/= [], not lists:member(hd(Path), Skip)])}.
+                                  Path =/= [], not lists:member(hd(Path), Skip)]),
+     lists:usort([Target || #use{namespace = Target} <- Declarations,
+                            not lists:member(hd(Target), Skip)])}.
 
 %% The modules a source refers to, the module Namespace whose declarations
 %% name Naming (naming/2): each the longest prefix of a qualified name
 %% whose path IsModule answers is a module's, a source under the source
 %% root, or a compiled module under the build root or a --load-path root,
-%% each looked for where §11.9 says (looked_in/3); a module naming itself
-%% qualified (report §4.2) depends on nothing by it.
+%% each looked for where §11.9 says (looked_in/3), and each module a `use`
+%% names (use_dependency/3), which IsNamespace tells from a directory's
+%% namespace; a module naming itself qualified (report §4.2) depends on
+%% nothing by it.
 %%
 %% Report §4.2, §4.5: `M.T.f`, where the module M.T stands and f is a name
 %% a member may have that an expression writes, `compare` or `negate`, is
@@ -1648,7 +1672,8 @@ naming(Declarations, Skip) ->
 %% Reached answers a module's names with Read, what it has read, which it
 %% is given and gives again (names_in/4); beside the modules, Read as the
 %% last ask gave it.
-named_modules(Namespace, {Members, References}, IsModule, {Reached, Read}) ->
+named_modules(Namespace, {Members, References, Targets}, {IsModule, IsNamespace},
+              {Reached, Read}) ->
     OwnMembers = [{Path, Name} || {Type, Name} <- Members, Path <- [[Type], Namespace ++ [Type]]],
     Found = maps:from_list([{Path, Module}
                             || Path <- lists:usort([Path || {Path, _} <- References]),
@@ -1664,9 +1689,30 @@ named_modules(Namespace, {Members, References}, IsModule, {Reached, Read}) ->
     {lists:usort([case lists:member({Path, Name}, Shared) of
                       true -> named_module(Path, Name, Names, OwnMembers);
                       false -> Module
-                  end || {Path, Name} <- References, #{Path := Module} <- [Found]])
+                  end || {Path, Name} <- References, #{Path := Module} <- [Found]]
+                 ++ [use_dependency(Target, IsModule, IsNamespace) || Target <- Targets])
      -- [none, Namespace],
      Read1}.
+
+%% Report §11.1, §4.2: the module a `use` names, whether or not a name is
+%% written under it: its target, Target, where a module stands at its path;
+%% none where only modules under its directory stand, since a directory's
+%% namespace is no module; and otherwise the module before its last
+%% segment, where one stands, whose interface tells the checker the
+%% target names a type, an alias or a constructor of it, which no `use`
+%% names.
+use_dependency(Target, IsModule, IsNamespace) ->
+    Declaring = lists:droplast(Target),
+    case IsModule(ern_namespace:module_path(Target)) of
+        true ->
+            Target;
+        false ->
+            case Declaring =/= [] andalso not IsNamespace(Target)
+                 andalso IsModule(ern_namespace:module_path(Declaring)) of
+                true -> Declaring;
+                false -> none
+            end
+    end.
 
 %% The module `M.T.f` names where the module M.T stands (named_modules/4),
 %% none where it is a member of the module's own type.
@@ -1956,15 +2002,15 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 %% Interfaces, its names resolved as its parse resolved them, and each name
 %% written longer than its shortest form an error beside the checker's,
 %% which checks it as resolved all the same. A name unknown where a nearer
-%% namespace hid one at the root, under SourceRoot or a root of LoadPath,
-%% is helped so (ern_resolve:out_of_reach/4), a refusal that needs another
+%% namespace or a `use` hid one, under SourceRoot or a root of LoadPath,
+%% is helped so (ern_resolve:out_of_reach/5), a refusal that needs another
 %% module's type to have an order or equality with the help that names its
 %% source (compare_hinted/2, equality_hinted/2), and then as any job helps
 %% an unknown name (unknown_hinted/5, lowercase_hinted/4), a module found
-%% nowhere with none near refused once (refused_once/1). The code a
-%% diagnostic writes names another module's name in its shortest form from
-%% the module, which the namespaces looked for as the parse's resolution
-%% looked for them say, asked only where a diagnostic is made.
+%% nowhere with none near refused once (refused_once/1). The namespaces
+%% looked for as the parse's resolution looked for them say the shortest
+%% form of a name a diagnostic writes, and whether a `use`'s target that no
+%% given interface holds names a namespace, asked only then.
 -spec checked(#build_module{}, [#interface{}], file:filename() | none, load_path()) ->
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
@@ -1993,7 +2039,7 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
             Beginnings = fun() -> beginnings(Namespace, SourceRoot, LoadPath) end,
             Hinted = fun(Diagnostic) ->
                          OutOfReach = ern_resolve:out_of_reach(Diagnostic, Namespace, Resolved,
-                                                               AtRoot),
+                                                               IsNamespace, AtRoot),
                          Helped = equality_hinted(compare_hinted(OutOfReach, Took), Took),
                          lowercase_hinted(unknown_hinted(Helped, Took, AtRoot, Beginnings,
                                                          LoadPath),
@@ -2217,14 +2263,15 @@ library_hidden(Diagnostic, _Took) ->
     Diagnostic.
 
 %% Report §11.5, §4.2: Diagnostic, a qualified name unknown under a
-%% namespace whose first segment is found nowhere, neither one of the
-%% prelude's or the standard library's nor a module's at the root, which
-%% IsFound answers, refused by naming the module, and report §11.9: with
-%% the ending of an installed package not built, where the load path
-%% LoadPath names one at its namespace (not_built/2); any other as it is. A
-%% namespace the climb found nearer than the root begins with the writer's
-%% own first segment, which is found, so the first segment of the namespace
-%% a name resolved to is the one written wherever it is found nowhere.
+%% namespace whose first segment is found nowhere, neither the prelude's
+%% or the standard library's nor a module's at the root, which IsFound
+%% answers, refused by naming the module, a `use`'s target whole
+%% (ern_resolve:refused_use/4), and §11.9: with the ending of an installed
+%% package not built, where the load path LoadPath names one at its
+%% namespace (not_built/2); any other as it is. A namespace the climb found
+%% nearer than the root begins with the writer's own first segment, which
+%% is found, so the first segment of the namespace a name resolved to is
+%% the one written wherever it is found nowhere.
 %% Report §11.5: where no help stands, the help names the nearest of the
 %% first segments Beginnings lists, where one is near
 %% (ern_typecheck:plain_nearest_help/2); where none is, the refusal is
@@ -2233,8 +2280,8 @@ library_hidden(Diagnostic, _Took) ->
 -spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean()),
                     fun(() -> [atom()]), load_path()) ->
           ern_diagnostic:diagnostic().
-found_nowhere(#diagnostic{unknown_namespace = [First | _], help = Help} = Diagnostic, IsFound,
-              Beginnings, LoadPath) ->
+found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespace,
+                          help = Help} = Diagnostic, IsFound, Beginnings, LoadPath) ->
     case lists:member(First, given_namespaces()) orelse IsFound(First) of
         true ->
             Diagnostic;
@@ -2243,8 +2290,13 @@ found_nowhere(#diagnostic{unknown_namespace = [First | _], help = Help} = Diagno
                           undefined -> ern_typecheck:plain_nearest_help(First, Beginnings());
                           _ -> Help
                       end,
+            %% report §11.5: the refusal of a `use`'s target names it whole
+            Named = case Code of
+                        'unknown-module' -> Namespace;
+                        _ -> [First]
+                    end,
             Diagnostic#diagnostic{code = 'unknown-module',
-                                  message = "no module " ++ ern_namespace:text([First])
+                                  message = "no module " ++ ern_namespace:text(Named)
                                             ++ " under the source root or on the load path"
                                             ++ not_built(ern_namespace:module_path([First]),
                                                          LoadPath),

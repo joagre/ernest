@@ -393,7 +393,7 @@ An unknown name before a field's selection, `io.println`, where that name with i
 
 A `use` that §4.2 refuses is reported at its target. A target that names no namespace is refused as a first segment found nowhere is, by a message that names the target whole: `no module Libsodium.Nope under the source root or on the load path`. A target that names a type is ``Libsodium.SecretBox.Key is a type, which no `use` names``, an alias and a constructor alike, with the help ``write `use Libsodium.SecretBox`, and `SecretBox.Key` then names it``. Where the `use` which that help would write shortens nothing, the help is `` `Stack.Item` names it without a `use` ``. A `use` that shortens nothing is ``a `use` of Top.Shell.Command shortens nothing``, with the help `` `Command` names it already``.
 
-Each `use` after the first of one last segment is reported, the first labeled: ``the `use`s of A.B.C.D and X.Y.Z.D both give the name D``, and for one target twice ``A.B.C.D has two `use`s``. Where the targets differ, the help names each by the fewest of its last segments, two or more, that tell it from the other, and by its whole name where fewer do not. The help writes each `use` those names need: ``write `use A.B.C` and `use X.Y.Z`, and name them `C.D` and `Z.D` ``. Where the names need no `use`, the help is ``name them `A.D` and `X.D` ``.
+The second `use` of one last segment is reported, the first labeled: ``the `use`s of A.B.C.D and X.Y.Z.D both give the name D``, and for one target twice ``A.B.C.D has two `use`s``. Where the targets differ, the help names each by the fewest of its last segments, two or more, that tell it from the other, and by its whole name where fewer do not. The help writes each `use` those names need: ``write `use A.B.C` and `use X.Y.Z`, and name them `C.D` and `Z.D` ``. Where the names need no `use`, the help is ``name them `A.D` and `X.D` ``.
 
 A parse error names:
 
@@ -882,6 +882,7 @@ The error codes of §11.5, each with the sections whose rules it names, ordered 
 | `alias-namespace` | §3.12 |
 | `recursive-alias` | §3.12 |
 | `unused-alias-parameter` | §3.12 |
+| `duplicate-use` | §4.2 |
 | `exposed-private-type` | §4.2 |
 | `member-of-undeclared-type` | §4.2, §4.5 |
 | `overqualified-name` | §4.2 |
@@ -891,6 +892,8 @@ The error codes of §11.5, each with the sections whose rules it names, ordered 
 | `toolchain-namespace` | §4.2 |
 | `unknown-module` | §4.2 |
 | `unknown-name` | §4.2, §5.4 |
+| `use-of-declaration` | §4.2 |
+| `use-shortens-nothing` | §4.2 |
 | `duplicate-variable` | §4.3, §4.5, §5.10 |
 | `abstract-constructor` | §4.4 |
 | `abstract-fields` | §4.4 |

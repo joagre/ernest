@@ -2361,6 +2361,48 @@ qualifiers_resolve_in_the_tree_as_it_is_test() ->
     ?assertEqual([{['Util'], ['Util']}],
                  ern_resolve:qualifiers([['Util']], Namespace, Tree([['App']]))).
 
+%% report §4.2, §11.1: under `use Lib.Box` in Top.App, `Box` names the
+%% target, before a name and a module under it, and the `.erc` records the
+%% target with the namespace it resolved to in place of each qualifier the
+%% `use` routes, beside `Top.Box`, which reaches the module the `use`
+%% hides; the shell's reload, resolving what is recorded in the tree as it
+%% is, finds what the build found. The shortest resolving form of a name
+%% under the target is the `use`'s, and of the hidden module the one with
+%% another first segment
+use_resolution_test() ->
+    Namespace = ['Top', 'App'],
+    Tree = [['Top'], Namespace, ['Top', 'Box'], ['Lib'], ['Lib', 'Box'], ['Lib', 'Box', 'Inner']],
+    IsNamespace = fun(Candidate) -> lists:member(Candidate, Tree) end,
+    {ok, Parsed} = ern_parser:parse_string("use Lib.Box\n\n"
+                                           "fn f() : Int = Box.seal() + Box.Inner.one"
+                                           " + Top.Box.open()\n"),
+    {Declarations, Resolved, []} = ern_resolve:resolved(Parsed, Namespace, IsNamespace),
+    ?assertEqual([['Lib', 'Box'], ['Lib', 'Box', 'Inner'], ['Top', 'Box']],
+                 lists:sort(names_namespaces(Declarations))),
+    ?assertMatch([#use{namespace = ['Lib', 'Box']} | _], Declarations),
+    Recorded = [{{use, ['Lib', 'Box']}, ['Lib', 'Box']}, {['Top', 'Box'], ['Top', 'Box']}],
+    ?assertEqual(Recorded, Resolved),
+    ?assertEqual(Recorded, ern_resolve:qualifiers([Key || {Key, _} <- Recorded], Namespace,
+                                                  IsNamespace)),
+    Uses = ern_resolve:uses(Declarations),
+    ?assertEqual([['Box'], ['Box', 'Inner'], ['Top', 'Box'], ['Box']],
+                 [ern_resolve:shortest(Name, Namespace, Uses, IsNamespace)
+                  || Name <- [['Lib', 'Box'], ['Lib', 'Box', 'Inner'], ['Top', 'Box']]]
+                 ++ [ern_resolve:shortest(['Top', 'Box'], Namespace, #{}, IsNamespace)]).
+
+%% The namespaces of the qualified values a module's declarations name.
+names_namespaces(Declarations) ->
+    names_namespaces(Declarations, []).
+
+names_namespaces(#e_var{namespace = [_ | _] = Namespace}, Acc) ->
+    [Namespace | Acc];
+names_namespaces(Node, Acc) when is_tuple(Node) ->
+    names_namespaces(tuple_to_list(Node), Acc);
+names_namespaces(Nodes, Acc) when is_list(Nodes) ->
+    lists:foldl(fun names_namespaces/2, Acc, Nodes);
+names_namespaces(_, Acc) ->
+    Acc.
+
 %% report §11.5, §4.2, §5.6: a diagnostic prints another module's type and
 %% constructor whole, from the root, and the code it writes, in its message
 %% or its help, in its shortest resolving form where the error stands: an
@@ -2472,7 +2514,8 @@ nested_diagnostics(Exporter, Importer) ->
                   end,
     {ok, Parsed} = ern_parser:parse_string(Importer),
     {Declarations, _, TooLong} = ern_resolve:resolved(Parsed, Namespace, IsNamespace),
-    Shortest = ern_resolve:shortest(Namespace, Namespace, IsNamespace),
+    Shortest = ern_resolve:shortest(Namespace, Namespace, ern_resolve:uses(Declarations),
+                                    IsNamespace),
     {error, Diagnostics} =
         ern_typecheck:check_resolved(Namespace, Declarations, [ern_interface:written(Interface)],
                                      Shortest, TooLong, IsNamespace),
@@ -2488,7 +2531,8 @@ nested_refusal(Exporter, Importer) ->
                   end,
     {ok, Parsed} = ern_parser:parse_string(Importer),
     {Declarations, _, TooLong} = ern_resolve:resolved(Parsed, Namespace, IsNamespace),
-    Shortest = ern_resolve:shortest(Namespace, Namespace, IsNamespace),
+    Shortest = ern_resolve:shortest(Namespace, Namespace, ern_resolve:uses(Declarations),
+                                    IsNamespace),
     {error, [#diagnostic{message = Message, help = Help} | _]} =
         ern_typecheck:check_resolved(Namespace, Declarations, [ern_interface:written(Interface)],
                                      Shortest, TooLong, IsNamespace),

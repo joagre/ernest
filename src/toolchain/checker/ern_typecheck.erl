@@ -361,17 +361,19 @@
 check(Namespace, Parsed, Interfaces) ->
     IsNamespace = fun(Candidate) -> lists:prefix(Candidate, Namespace) end,
     {Declarations, _, TooLong} = ern_resolve:resolved(Parsed, Namespace, IsNamespace),
-    Shortest = ern_resolve:shortest(Namespace, Namespace, IsNamespace),
+    Shortest = ern_resolve:shortest(Namespace, Namespace, ern_resolve:uses(Declarations),
+                                    IsNamespace),
     check_resolved(Namespace, Declarations, Interfaces, Shortest, TooLong, IsNamespace).
 
 %% Report §4.2, §11.5: a module whose names the build resolved
 %% (ern_resolve), Shortest the shortest form of its own namespace; the
 %% errors of the names written longer than their shortest form, TooLong,
 %% stand beside the checker's, which checks the module as resolved; and
-%% IsNamespace, by which the code a diagnostic writes names a name of
-%% another module in its shortest resolving form. Report §11.1: every
-%% module is checked against the one prelude's environment the host holds
-%% (held_prelude_env/0), and none is built for it.
+%% IsNamespace, by which a `use`'s target names a namespace and the code a
+%% diagnostic writes names a name of another module in its shortest
+%% resolving form. Report §11.1: every module is checked against the one
+%% prelude's environment the host holds (held_prelude_env/0), and none is
+%% built for it.
 -spec check_resolved([atom()], [tuple()], [#interface{}], [atom()],
                      [ern_diagnostic:diagnostic()], ern_resolve:is_namespace()) ->
           {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
@@ -384,16 +386,94 @@ check_resolved(Namespace, Declarations, Interfaces, Shortest, TooLong, IsNamespa
 %% Interfaces added: `ern test` seeds one for a module's doc examples, and
 %% gives each example's check the interfaces of the modules it names
 %% beyond them, as the shell keeps one between its inputs.
+%%
+%% Report §4.2, §11.5: a `use` that §4.2 refuses is an error in what the
+%% module declares, which ends its check and stands alone, the first in
+%% source order, before every declaration's; one that stands is gone once
+%% its names resolved, but in the forms the code a diagnostic writes takes
+%% (ern_resolve:shortest/4).
 -spec check_resolved([atom()], [tuple()], [#interface{}], env(), [atom()],
                      [ern_diagnostic:diagnostic()], ern_resolve:is_namespace()) ->
           {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
 check_resolved(Namespace, Declarations, Interfaces, Env, Shortest, TooLong, IsNamespace) ->
-    Forms = fun(Written) -> ern_resolve:shortest(Written, Namespace, IsNamespace) end,
-    case {checked(Namespace, Declarations, Interfaces, #{}, Env, Shortest, Forms), TooLong} of
-        {{ok, _, _, _} = Checked, []} -> Checked;
-        {{ok, _, _, _}, _} -> {error, TooLong};
-        {{error, Diagnostics}, _} -> {error, lists:sort(TooLong ++ Diagnostics)}
+    Named = fun(Target) ->
+                use_target(Target, Namespace, Declarations, Interfaces, Env, IsNamespace)
+            end,
+    case ern_resolve:refused_use(Declarations, Namespace, IsNamespace, Named) of
+        none ->
+            Uses = ern_resolve:uses(Declarations),
+            Forms = fun(Written) -> ern_resolve:shortest(Written, Namespace, Uses, IsNamespace)
+                    end,
+            Declared = [Declaration || Declaration <- Declarations,
+                                       not is_record(Declaration, use)],
+            case {checked(Namespace, Declared, Interfaces, #{}, Env, Shortest, Forms), TooLong} of
+                {{ok, _, _, _} = Checked, []} -> Checked;
+                {{ok, _, _, _}, _} -> {error, TooLong};
+                {{error, Diagnostics}, _} -> {error, lists:sort(TooLong ++ Diagnostics)}
+            end;
+        Refused ->
+            {error, [Refused]}
     end.
+
+%% Report §4.2: what a `use`'s target, Target, names, for the refusal of
+%% one that names no namespace (ern_resolve:refused_use/4): a namespace
+%% where a module stands at it or under it, the module's own, one whose
+%% interface is given or the prelude's, or where IsNamespace finds one,
+%% at its path or under its directory; else the type, the alias or the
+%% constructor its last segment names in the namespace before it, the
+%% module's own, an interface's, kept private or not, or the prelude's;
+%% none otherwise.
+use_target(Target, Namespace, Declarations, Interfaces, #env{modules = Modules} = Env,
+           IsNamespace) ->
+    Standing = [Namespace | [Module || #interface{namespace = Module} <- Interfaces]]
+        ++ maps:keys(Modules),
+    case lists:any(fun(Module) -> lists:prefix(Target, Module) end, Standing)
+         orelse is_prelude_namespace(Target) orelse IsNamespace(Target) of
+        true -> namespace;
+        false -> declared_kind(Target, Namespace, Declarations, with_interfaces(Interfaces, Env))
+    end.
+
+%% Report §4.2, §4.8: `Prelude`, and a prelude type's name, which names the
+%% namespace of its members.
+is_prelude_namespace(['Prelude']) -> true;
+is_prelude_namespace([Name]) -> lists:member(Name, ern_prelude:member_types());
+is_prelude_namespace(_Namespace) -> false.
+
+%% What a qualified name declares, a type, an alias or a constructor, or
+%% none: the module's own by its Declarations, the prelude's by its plain
+%% name, and any other in Env, which holds the interfaces given.
+declared_kind(QualifiedName, Namespace, Declarations, Env) ->
+    Name = lists:last(QualifiedName),
+    case lists:droplast(QualifiedName) of
+        Namespace ->
+            Types = own_type_names(Declarations),
+            Aliases = [Alias || #alias_declaration{name = Alias} <- Declarations],
+            Constructors = [Constructor || #type_declaration{constructors = TypeConstructors}
+                                               <- declared_types(Declarations),
+                                           #constructor{name = Constructor} <- TypeConstructors],
+            kind_of([lists:member(Name, Types) andalso not lists:member(Name, Aliases),
+                     lists:member(Name, Aliases), lists:member(Name, Constructors)]);
+        Declaring when Declaring =:= []; Declaring =:= ['Prelude'] ->
+            env_kind([Name], Env);
+        _ ->
+            env_kind(QualifiedName, Env)
+    end.
+
+%% What QualifiedName declares in Env, a type first, then an alias, then a
+%% constructor, a private one among them.
+env_kind(QualifiedName, #env{types = Types, private_types = PrivateTypes, aliases = Aliases,
+                             constructors = Constructors, private_names = PrivateNames}) ->
+    Private = maps:get({type, QualifiedName}, PrivateNames, none),
+    kind_of([is_map_key(QualifiedName, Types) orelse is_map_key(QualifiedName, PrivateTypes)
+             orelse Private =:= type orelse Private =:= foreign,
+             is_map_key(QualifiedName, Aliases) orelse Private =:= alias,
+             is_map_key(QualifiedName, Constructors)
+             orelse is_map_key({constructor, QualifiedName}, PrivateNames)]).
+
+kind_of([true, _, _]) -> type;
+kind_of([false, true, _]) -> alias;
+kind_of([false, false, true]) -> constructor;
+kind_of([false, false, false]) -> none.
 
 %% Report §11.2: the shell's session is a scope of its own, looked in after
 %% the input's own declarations and before the prelude. Its three maps take
@@ -5376,7 +5456,8 @@ named_type_namespace(Span, Namespace, Env) ->
         _ -> true
     catch
         throw:{type_error, #diagnostic{unknown_namespace = [_ | _]} = Diagnostic} ->
-            throw({type_error, Diagnostic#diagnostic{unknown_namespace = Namespace}})
+            throw({type_error, Diagnostic#diagnostic{unknown_namespace = Namespace,
+                                                     unknown_qualified_name = Namespace}})
     end.
 
 %% A field filled from the namespace, which must declare its name; one
@@ -11720,6 +11801,7 @@ unknown(Span, What, QualifiedName, Env) ->
            #diagnostic{span = ern_diagnostic:span(Span), code = 'unknown-name',
                        message = "unknown " ++ What ++ " " ++ ern_namespace:text(QualifiedName),
                        help = Help, unknown_namespace = Namespace,
+                       unknown_qualified_name = QualifiedName,
                        nearest_help = nearest_help(What, Namespace, Name, Env)}}).
 
 %% Report §11.5: the help that names the name of What's kind Namespace

@@ -2778,6 +2778,69 @@ shop/cart.ern:4:46: [overqualified-name] Shop.Cart.count is written longer than 
   | = help: write `Cart.count`
 ```
 
+### `use-shortens-nothing`: A `use` that shortens nothing (§4.2, §11.5)
+
+```ernest-rejected
+use Io
+
+export fn main() : Unit = Io.println("hi")
+```
+
+```console
+$ ern build example.ern
+example.ern:1:5: [use-shortens-nothing] a `use` of Io shortens nothing
+1 | use Io
+  |     ^^
+  | = help: `Io` names it already
+```
+
+### `use-of-declaration`: A `use` of a type (§4.2, §11.5)
+
+```ernest-rejected
+use OrderedSet.Set
+
+fn empty() : Set(Int) = OrderedSet.empty()
+```
+
+```console
+$ ern build example.ern
+example.ern:1:5: [use-of-declaration] OrderedSet.Set is a type, which no `use` names
+1 | use OrderedSet.Set
+  |     ^^^^^^^^^^^^^^
+  | = help: `OrderedSet.Set` names it without a `use`
+```
+
+### `duplicate-use`: Two `use`s of one last segment (§4.2, §11.5)
+
+```ernest
+// shop/order/line.ern
+export fn total() : Int = 1
+```
+
+```ernest
+// billing/order/line.ern
+export fn total() : Int = 2
+```
+
+```ernest-rejected
+// main.ern
+use Shop.Order
+use Billing.Order
+
+export fn main() : Unit = Unit
+```
+
+```console
+$ ern build main.ern
+main.ern:3:5: [duplicate-use] the `use`s of Shop.Order and Billing.Order both give the name Order
+1 | // main.ern
+2 | use Shop.Order
+  |     ---------- first written here
+3 | use Billing.Order
+  |     ^^^^^^^^^^^^^
+  | = help: name them `Shop.Order` and `Billing.Order`
+```
+
 ## Fields and construction (report §3.5, §5.6)
 
 ### `empty-parentheses`: Empty parentheses after a nullary constructor (§5.6)

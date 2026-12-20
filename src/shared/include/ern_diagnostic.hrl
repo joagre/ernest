@@ -5,7 +5,8 @@
 -record(diagnostic, {span, code :: ern_error_code:code(), message, labels = [], help,
                      incomplete = false,
                      expected = undefined, within = undefined, unknown_namespace = undefined,
-                     unknown_name = undefined, nearest_help = undefined,
+                     unknown_qualified_name = undefined, unknown_name = undefined,
+                     nearest_help = undefined,
                      uncompared = undefined, lowercase_module = undefined,
                      found_nowhere = undefined, unequal = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
@@ -28,13 +29,19 @@
 %% within: the innermost call or constructor the input stops inside, an
 %%   #enclosing{}, for `Shift-Tab` (§11.2); `undefined` outside both.
 %% unknown_namespace: the namespace of a qualified name that names nothing
-%%   in scope, for the helps that answer one: the module nearer than the
-%%   root that hides the root's (ern_resolve:out_of_reach/4), the module
-%%   that hides a library's (ern_build:library_hidden/2), the refusal of a
-%%   first segment found nowhere (ern_build:found_nowhere/4), and at the
-%%   shell the `:load` that would put it in scope (§11.2) and the `:browse`
-%%   that lists the namespace's names (ern_shell's load_hinted/2 and
-%%   browse_hinted/2); `undefined` for every other failure.
+%%   in scope, or that a `use`'s target names and that is none, for the
+%%   helps that answer one: the module nearer than the root that hides the
+%%   root's, and the namespace a `use` hides (ern_resolve:out_of_reach/5),
+%%   the module that hides a library's (ern_build:library_hidden/2), the
+%%   refusal of a first segment found nowhere (ern_build:found_nowhere/4),
+%%   and at the shell the `:load` that would put it in scope (§11.2) and the
+%%   `:browse` that lists the namespace's names (ern_shell's load_hinted/2
+%%   and browse_hinted/2); `undefined` for every other failure.
+%% unknown_qualified_name: the qualified name that names nothing, its
+%%   namespace unknown_namespace, a fill's namespace whole, for the help
+%%   that writes the name that reaches a namespace a `use` hides
+%%   (ern_resolve:out_of_reach/5); `undefined` for every other failure, the
+%%   refusal of a `use`'s target among them.
 %% unknown_name: an unqualified name that names nothing, a block `let`'s own
 %%   name in its initializer among them (§5), for a doc example's help to
 %%   write a name its module exports qualified (ern_examples:qualifying/2);

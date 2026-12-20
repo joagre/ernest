@@ -17,7 +17,7 @@
 -type chunk() :: #{format := pos_integer(), interface := #interface{}, source_hash := binary(),
                    deps := [{[atom()], binary()}], references => [{[atom()], binary()}],
                    compiler => binary(), stdlib => binary() | none,
-                   source_path => binary(), resolved => [{[atom()], [atom()]}],
+                   source_path => binary(), resolved => [ern_resolve:resolution()],
                    builds_functions => boolean()}.
 
 -spec chunk_name() -> binary().

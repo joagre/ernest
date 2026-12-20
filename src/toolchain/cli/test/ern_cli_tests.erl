@@ -3057,6 +3057,227 @@ fill_namespace_found_nowhere_filled_test() ->
                           " width\n">>),
                   Count(<<"lacks reverse">>)]).
 
+%% report §4.2, §5.6: under a `use`, its target's last segment names the
+%% target throughout the module, a module's and a directory's: before a
+%% function, a value, a type, an alias, a constructor in an expression and
+%% in a pattern, as a fill's namespace and before a module under the
+%% target. The `use` stands beside a type of that name, on which a member
+%% is declared; one under which no name is written is accepted, and its
+%% module is a dependency all the same, which a directory's namespace is not
+use_names_its_target_test() ->
+    Dir = tmp(),
+    write(Dir, "src/lib/secret_box.ern",
+          "export type Key = Key(Int)\n"
+          "export type alias Bytes = List(Int)\n"
+          "export fn seal(text : String, key : Key) : String = text <> Int.toString(size(key))\n"
+          "export fn size(key : Key) : Int = match key {\n"
+          "    Key(n) -> n\n"
+          "}\n"
+          "export fn count(bytes : Bytes) : Int = List.size(bytes)\n"),
+    write(Dir, "src/lib/secret_box/nonce.ern", "export let length : Int = 24\n"),
+    write(Dir, "src/lib/dir/inner.ern", "export fn inner() : Int = 7\n"),
+    write(Dir, "src/lib/unused.ern", "export let one : Int = 1\n"),
+    write(Dir, "src/main.ern",
+          "use Lib.SecretBox\n"
+          "use Lib.Dir\n"
+          "use Lib.Unused\n"
+          "\n"
+          "type SecretBox = SecretBox(Int)\n"
+          "\n"
+          "fn SecretBox.+(a : SecretBox, b : SecretBox) : SecretBox = match #(a, b) {\n"
+          "    #(SecretBox(x), SecretBox(y)) -> SecretBox(x + y)\n"
+          "}\n"
+          "\n"
+          "type Sizes = Sizes(size : (SecretBox.Key) -> Int)\n"
+          "\n"
+          "fn unwrap(key : SecretBox.Key) : Int = match key {\n"
+          "    SecretBox.Key(n) -> n\n"
+          "}\n"
+          "\n"
+          "export fn main() : Unit = {\n"
+          "    let sizes = Sizes(..SecretBox);\n"
+          "    let SecretBox(sum) = SecretBox(1) + SecretBox(2);\n"
+          "    let bytes : SecretBox.Bytes = [1, 2];\n"
+          "    Io.println(SecretBox.seal(\"sealed \", SecretBox.Key(4)));\n"
+          "    Io.println(Int.toString(sizes.size(SecretBox.Key(3)) + unwrap(SecretBox.Key(5))\n"
+          "                            + sum + SecretBox.count(bytes) + Dir.Inner.inner()\n"
+          "                            + SecretBox.Nonce.length))\n"
+          "}\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    {ok, Main} = file:read_file(Dir ++ "/build/main.erc"),
+    {ok, #{deps := Dependencies}} = ern_interface:read(Main),
+    ?assertEqual([['Lib', 'Dir', 'Inner'], ['Lib', 'SecretBox'], ['Lib', 'SecretBox', 'Nonce'],
+                  ['Lib', 'Unused']],
+                 lists:sort([Dependency || {Dependency, _} <- Dependencies])),
+    ?assertEqual(0, ern(["run", Dir ++ "/build/main.erc"])),
+    ?assertMatch({_, _}, said_text(<<"sealed 4\n44\n">>)).
+
+%% report §4.2, §11.5: a `use` that §4.2 refuses is reported at its target
+%% and alone: a target that names no namespace by its whole name; one that
+%% names a type, an alias or a constructor, with the help that writes the
+%% `use` of its module, or that names it where that `use` would shorten
+%% nothing; one whose shortest resolving form is one segment, however it
+%% is written; and a second `use` of one last segment, the first labeled,
+%% with the help that tells two targets apart
+use_refused_test() ->
+    [begin
+         Dir = tmp(),
+         write(Dir, "src/lib/secret_box.ern", "export type Key = Key(Int)\n"
+                                              "export type alias Bytes = List(Int)\n"
+                                              "export type Shape = Circle | Dot\n"),
+         write(Dir, "src/stack.ern", "export type Item = Item(Int)\n"),
+         write(Dir, "src/top/shell/command.ern", "export let one : Int = 1\n"),
+         write(Dir, "src/other/secret_box.ern", "export let two : Int = 2\n"),
+         write(Dir, "src/" ++ File, Uses ++ "\nexport fn main() : Unit = Unit\n"
+                                             "fn wrong() : Int = \"s\"\n"),
+         {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+         ?assertEqual({Uses, [Error | Lines]},
+                      {Uses, [Line || Line <- [Error | Lines],
+                                      binary:match(Said, Line) =/= nomatch]}),
+         ?assertEqual({Uses, 1}, {Uses, length(binary:matches(Said, <<": [">>))})
+     end
+     || {File, Uses, Error, Lines} <-
+            [{"main.ern", "use Lib.Nope\nuse Io\n",
+              <<"main.ern:1:5: [unknown-module] no module Lib.Nope under the source root or on the"
+                " load path\n1 | use Lib.Nope\n  |     ^^^^^^^^\n">>, []},
+             {"main.ern", "use Lib.SecretBox.Key\n",
+              <<"main.ern:1:5: [use-of-declaration] Lib.SecretBox.Key is a type, which no `use`"
+                " names\n">>,
+              [<<"help: write `use Lib.SecretBox`, and `SecretBox.Key` then names it\n">>]},
+             {"main.ern", "use Lib.SecretBox.Bytes\n",
+              <<"main.ern:1:5: [use-of-declaration] Lib.SecretBox.Bytes is an alias, which no"
+                " `use` names\n">>,
+              [<<"help: write `use Lib.SecretBox`, and `SecretBox.Bytes` then names it\n">>]},
+             {"main.ern", "use Lib.SecretBox.Circle\n",
+              <<"main.ern:1:5: [use-of-declaration] Lib.SecretBox.Circle is a constructor, which"
+                " no `use` names\n">>,
+              [<<"help: write `use Lib.SecretBox`, and `SecretBox.Circle` then names it\n">>]},
+             {"main.ern", "use Stack.Item\n",
+              <<"main.ern:1:5: [use-of-declaration] Stack.Item is a type, which no `use`"
+                " names\n">>,
+              [<<"help: `Stack.Item` names it without a `use`\n">>]},
+             {"main.ern", "use Io\n",
+              <<"main.ern:1:5: [use-shortens-nothing] a `use` of Io shortens nothing\n">>,
+              [<<"help: `Io` names it already\n">>]},
+             {"top/shell.ern", "use Top.Shell.Command\n",
+              <<"top/shell.ern:1:5: [use-shortens-nothing] a `use` of Top.Shell.Command shortens"
+                " nothing\n">>,
+              [<<"help: `Command` names it already\n">>]},
+             {"top/shell.ern", "use Command\n",
+              <<"top/shell.ern:1:5: [use-shortens-nothing] a `use` of Top.Shell.Command shortens"
+                " nothing\n">>,
+              [<<"help: `Command` names it already\n">>]},
+             {"main.ern", "use Lib.SecretBox\nuse Lib.SecretBox\n",
+              <<"main.ern:2:5: [duplicate-use] Lib.SecretBox has two `use`s\n">>,
+              [<<"1 | use Lib.SecretBox\n  |     ------------- first written here\n">>]},
+             {"main.ern", "use Lib.SecretBox\nuse Other.SecretBox\n",
+              <<"main.ern:2:5: [duplicate-use] the `use`s of Lib.SecretBox and Other.SecretBox"
+                " both give the name SecretBox\n">>,
+              [<<"  |     ------------- first written here\n">>,
+               <<"help: name them `Lib.SecretBox` and `Other.SecretBox`\n">>]}]].
+
+%% report §4.2, §11.5: a `use`'s target is written in its shortest
+%% resolving form, and one written longer is a `use` §4.2 refuses, reported
+%% alone at its target, as any name so written is, the first refused `use`
+%% in source order the one reported, whichever refusal it is
+use_target_written_longer_test() ->
+    [begin
+         Dir = tmp(),
+         write(Dir, "src/top/lib/d.ern", "export fn f() : Int = 1\n"),
+         write(Dir, "src/top/app.ern", Uses ++ "\n"
+                                       "export fn g() : Int = D.f()\n"
+                                       "fn h() : Int = \"s\"\n"),
+         {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+         ?assertEqual({Uses, Lines},
+                      {Uses, [Line || Line <- Lines, binary:match(Said, Line) =/= nomatch]}),
+         ?assertEqual({Uses, 1}, {Uses, length(binary:matches(Said, <<": [">>))})
+     end
+     || {Uses, Lines} <-
+            [{"use Top.Lib.D\n",
+              [<<"app.ern:1:5: [overqualified-name] Top.Lib.D is written longer than its"
+                 " shortest resolving form\n">>,
+               <<"help: write `Lib.D`\n">>]},
+             {"use Top.Lib.D\nuse Io\n",
+              [<<"app.ern:1:5: [overqualified-name] Top.Lib.D is written longer than its"
+                 " shortest resolving form\n">>]},
+             {"use Io\nuse Top.Lib.D\n",
+              [<<"app.ern:1:5: [use-shortens-nothing] a `use` of Io shortens nothing\n">>]}]].
+
+%% report §11.5, §4.2: the help for two `use`s of one last segment names
+%% each target by the fewest of its last segments, two or more, that tell
+%% it from the other, one segment before the last, two, or every one, and
+%% by its whole name where fewer do not, with each `use` those names need,
+%% written in its shortest resolving form from Top.App; where the names
+%% need no `use`, whole names or names its namespace reaches, it names them
+%% alone
+use_two_of_one_segment_help_test() ->
+    Modules = ["a/b/c/d", "a/b/x/d", "x/y/z/d", "a/q/c/d", "a/d", "x/d", "a/b/d", "top/lib/d",
+               "top/c/d"],
+    [begin
+         Dir = tmp(),
+         [write(Dir, "src/" ++ Module ++ ".ern", "export let one : Int = 1\n")
+          || Module <- Modules],
+         write(Dir, "src/top/app.ern", Uses ++ "\nexport fn main() : Unit = Unit\n"),
+         {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+         ?assertMatch({Uses, {_, _}}, {Uses, binary:match(Said, <<"help: ", Help/binary, "\n">>)})
+     end
+     || {Uses, Help} <-
+            [{"use A.B.C.D\nuse A.B.X.D\n",
+              <<"write `use A.B.C` and `use A.B.X`, and name them `C.D` and `X.D`">>},
+             {"use A.B.C.D\nuse X.Y.Z.D\n",
+              <<"write `use A.B.C` and `use X.Y.Z`, and name them `C.D` and `Z.D`">>},
+             {"use A.B.C.D\nuse A.Q.C.D\n",
+              <<"write `use A.B` and `use A.Q`, and name them `B.C.D` and `Q.C.D`">>},
+             {"use A.D\nuse X.D\n", <<"name them `A.D` and `X.D`">>},
+             {"use A.B.D\nuse X.D\n", <<"write `use A.B`, and name them `B.D` and `X.D`">>},
+             {"use Lib.D\nuse C.D\n", <<"name them `Lib.D` and `C.D`">>},
+             {"use Lib.D\nuse X.Y.Z.D\n",
+              <<"write `use X.Y.Z`, and name them `Lib.D` and `Z.D`">>}]].
+
+%% report §4.2, §11.5: a `use` hides the namespace the lookup outward
+%% would find by its last segment. A name unknown under the target has the
+%% help that names the two: where the hidden module stands at the root, it
+%% drops the `use`; where it stands nearer, it writes the name with another
+%% first segment that reaches it, after `..` for a fill's namespace, which
+%% the build takes. The target's name written whole under the `use` is
+%% longer than its shortest resolving form, the `use`'s, and a help that
+%% writes code writes it so
+use_hides_test() ->
+    [begin
+         Dir = tmp(),
+         write(Dir, "src/box.ern", "export fn open() : Int = 1\n"),
+         write(Dir, "src/lib/box.ern", "export type Key = Key(Int)\n"
+                                       "export fn seal() : Int = 2\n"),
+         write(Dir, "src/top/box.ern", "export fn open() : Int = 3\n"),
+         write(Dir, "src/" ++ File, "use Lib.Box\n\n" ++ Body),
+         {Status, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+         ?assertEqual({Body, Expected},
+                      {Body, {Status, [Line || Line <- Lines,
+                                               binary:match(Said, Line) =/= nomatch]}})
+     end
+     || {File, Body, {_, Lines} = Expected} <-
+            [{"main.ern", "export fn main() : Int = Box.open()\n",
+              {1, [<<"main.ern:3:26: [unknown-name] unknown name Lib.Box.open\n">>,
+                   <<"help: Box here is Lib.Box, which this module's `use` names; drop the `use`"
+                     " to reach the root's Box\n">>]}},
+             {"top/app.ern", "export fn main() : Int = Box.open()\n",
+              {1, [<<"app.ern:3:26: [unknown-name] unknown name Lib.Box.open\n">>,
+                   <<"help: Box here is Lib.Box, which this module's `use` names; write"
+                     " `Top.Box.open` to reach Top.Box\n">>]}},
+             {"top/app.ern",
+              "type Ops = Ops(open : () -> Int)\n\nfn ops() : Ops = Ops(..Box.Nope)\n",
+              {1, [<<"app.ern:5:24: [unknown-name] unknown type Lib.Box.Nope\n">>,
+                   <<"help: Box here is Lib.Box, which this module's `use` names; write"
+                     " `..Top.Box.Nope` to reach Top.Box\n">>]}},
+             {"top/app.ern", "export fn main() : Int = Box.seal() + Top.Box.open()\n", {0, []}},
+             {"top/app.ern", "export fn main() : Int = Lib.Box.seal()\n",
+              {1, [<<"app.ern:3:26: [overqualified-name] Lib.Box.seal is written longer than its"
+                     " shortest resolving form\n">>,
+                   <<"help: write `Box.seal`\n">>]}},
+             {"top/app.ern", "export fn key(x : Int) : Box.Key = Box.Key(=x)\n",
+              {1, [<<"[one-positional-field] Lib.Box.Key has one positional field\n">>,
+                   <<"help: write `Box.Key(x)`\n">>]}}]].
+
 %% report §11.5, §4.2: a first segment found nowhere is helped with the
 %% nearest of the namespaces a qualified name may begin with there, the
 %% standard library's and the modules beside the writer's, `Address` for
@@ -3430,6 +3651,35 @@ recompiled_on_resolution_test() ->
                  ern_interface:read(After)),
     ?assertEqual(0, ern(["run", User])),
     ?assertMatch({_, _}, said_text(<<"shell\n">>)).
+
+%% report §11.1, §4.2: a `.erc` records each `use`'s target with the
+%% namespace it resolves to, in place of the qualifiers the `use` routes,
+%% and a module whose targets resolve as they did is not compiled again;
+%% one is recompiled when a target would now resolve to another:
+%% `Top.Util.Deep` added takes `use Util.Deep` in `Top.Shell.User` from the
+%% root's `Util.Deep`, though neither the source nor that module changed
+recompiled_on_use_resolution_test() ->
+    Dir = tmp(),
+    write(Dir, "src/util/deep.ern", "export fn name() : String = \"root\"\n"),
+    write(Dir, "src/top/shell/user.ern",
+          "use Util.Deep\n\nexport fn main() : Unit = Io.println(Deep.name())\n"),
+    Args = ["--build-root", Dir ++ "/build", Dir ++ "/src"],
+    ?assertEqual(0, ern(["build" | Args])),
+    User = Dir ++ "/build/top/shell/user.erc",
+    {ok, Before} = file:read_file(User),
+    ?assertMatch({ok, #{resolved := [{{use, ['Util', 'Deep']}, ['Util', 'Deep']},
+                                     {['Io'], ['Io']}]}},
+                 ern_interface:read(Before)),
+    ?assertEqual(0, ern(["build" | Args])),
+    ?assertEqual({ok, Before}, file:read_file(User)),
+    write(Dir, "src/top/util/deep.ern", "export fn name() : String = \"top\"\n"),
+    ?assertEqual(0, ern(["build" | Args])),
+    {ok, After} = file:read_file(User),
+    ?assertMatch({ok, #{resolved := [{{use, ['Util', 'Deep']}, ['Top', 'Util', 'Deep']},
+                                     {['Io'], ['Io']}]}},
+                 ern_interface:read(After)),
+    ?assertEqual(0, ern(["run", User])),
+    ?assertMatch({_, _}, said_text(<<"top\n">>)).
 
 %% report §4.4, §3.5: an abstract type's constructor is not visible
 %% outside its module, and its fields have no selector there

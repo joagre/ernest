@@ -4399,9 +4399,10 @@ reload_changed(#session{source_hashes = SourceHashes, source_expected = Expected
             end
     end.
 
-%% Report §11.1, §11.2: whether a qualified name of a loaded module would
-%% now resolve to another namespace than its compiled form records, a
-%% module added or gone beside it, where `ern build` recompiles it (§4.2).
+%% Report §11.1, §11.2: whether a qualified name of a loaded module, or a
+%% `use`'s target, would now resolve to another namespace than its compiled
+%% form records, a module added or gone beside it, where `ern build`
+%% recompiles it (§4.2); a name a `use` routes is recorded by its target.
 is_resolved_otherwise(#session{source_root = SourceRoot} = Session, Namespace) ->
     case recorded(Session, Namespace) of
         #{resolved := Resolved} ->

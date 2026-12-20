@@ -60,22 +60,19 @@ word, as `docs/clean_room.md`'s *The reading here* says.
   cold: §2.2, §2.4, §4.2's **`use`**, §5.6, Appendices A and F, §11.1, §11.2, §11.5, §11.6
   and the shell's parts. What each owner gains stands in
   `docs/proposals/module_use/proposal.md`, under *What changes*. The parser and the
-  formatter are built (the log's *`use` in the Parser and the Formatter, Built*). Left are
-  five builds, an agent each, in this order, each committed on `make test`:
+  formatter are built, and the resolver, the checker and the build (the log's *`use` in
+  the Parser and the Formatter, Built* and *`use` in the Resolver, the Checker and the
+  Build, Built*). Left are four builds, an agent each, in this order, each committed on
+  `make test`:
 
-  1. The resolver, the checker and the build: §4.2's **`use`**, §5.6's fill, §11.1's
-     dependency, what the `.erc` records and when a module is recompiled, and §11.5's
-     refusals. The build writes Appendix I's rows `duplicate-use`, `use-of-declaration` and
-     `use-shortens-nothing`, each with its entry of `docs/diagnostics.md`. The fixture
-     `test/fixtures/programs/modules/main.ern` writes `use Net.Http`, and
-     `ern_parser_tests:ast_coverage_test` no longer leaves `use` out.
-  2. The examples of `ern test` and `ern doc`: §11.2.
-  3. The shell: **Inputs**, **Commands**, **Printing**, **Scope**, **Loading and
+  1. The examples of `ern test` and `ern doc`: §11.2.
+  2. The shell: **Inputs**, **Commands**, **Printing**, **Scope**, **Loading and
      reloading** and **Completion**.
-  4. The Emacs mode, the site's highlighter, the guide and the documents that *What
+  3. The Emacs mode, the site's highlighter, the guide and the documents that *What
      changes* names, and `CHANGES.md`'s line.
-  5. The sweep, on the user's word: every Ernest file of the repository, and every Ernest
-     example in a document, writes a `use` for a nested module that it names at more than
-     one site, as `guide/style.md` then says.
+  4. The sweep, the user's word of 2026-12-20: every Ernest file of the repository, and
+     every Ernest example in a document, writes a `use` for a nested module that it names
+     at more than one site, as `guide/style.md` then says. The projects adopt it in their
+     own sessions once 0.16.0 is out.
 
   The item closes on `make test-full`. Waits for nothing.

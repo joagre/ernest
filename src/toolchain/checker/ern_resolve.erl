@@ -1,17 +1,22 @@
 %% Report §4.2: a qualified name resolves from the writer's namespace
-%% outward. Its first segment is looked up as a module namespace directly
-%% under the writer's own namespace, then under each enclosing namespace in
-%% turn, and last at the root; the segments after it descend from the
-%% namespace found. A name is written in its shortest resolving form, and
-%% one written longer is an error whose help writes the short one (§11.5).
+%% outward. Its first segment is looked up first among the last segments
+%% of the module's `use`s, then as a module namespace directly under the
+%% writer's own namespace, then under each enclosing namespace in turn, and
+%% last at the root; the segments after it descend from the namespace
+%% found. A `use`'s target resolves so without the `use`s. A name is
+%% written in its shortest resolving form, and one written longer is an
+%% error whose help writes the short one (§11.5).
 %%
 %% The build resolves a module's names here, once it is parsed and before
 %% its dependencies are found and it is checked, so that every later stage
-%% reads each name whole. The pass asks the build which namespaces below
-%% the root hold a module, IsNamespace, since only the build reads the
-%% roots; the root holds every first segment no nearer namespace does, and
-%% is asked of only for the help of a name unknown where a nearer namespace
-%% hid it (out_of_reach/4).
+%% reads each name whole. A `use` is gone then but for its node, which
+%% holds the namespace its target resolved to, by which the checker
+%% refuses it (refused_use/4) and the code a diagnostic writes takes its
+%% forms (shortest/4). The pass asks the build which namespaces hold a
+%% module, IsNamespace, since only the build reads the roots; the root
+%% holds every first segment no nearer namespace does, and is asked of only
+%% for the help of a name unknown where a nearer namespace or a `use` hid
+%% one (out_of_reach/5).
 %%
 %% A type or a constructor the module declares, written qualified by the
 %% module's own namespace, is refused here, since no binding hides one
@@ -20,31 +25,76 @@
 %% checker, whose rules for them read which binding hides a name.
 -module(ern_resolve).
 
--export([resolved/3, qualifiers/3, shortest/3, too_long/4, out_of_reach/4, name_span/2]).
+-export([resolved/3, uses/1, qualifiers/3, shortest/4, too_long/4, out_of_reach/5,
+         refused_use/4, name_span/2]).
 
--export_type([is_namespace/0]).
+-export_type([is_namespace/0, uses/0, resolution/0, named/0]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("shared/include/ern_diagnostic.hrl").
 
-%% Whether a namespace below the root, one segment under the writer's own
-%% namespace or under a namespace the writer stands in, holds a module.
+%% Whether a namespace holds a module, at its path or under its directory:
+%% asked of one below the root in the writer's tree, one segment under the
+%% writer's own namespace or under a namespace the writer stands in, and of
+%% one under a `use`'s target.
 -type is_namespace() :: fun(([atom(), ...]) -> boolean()).
 
-%% Report §4.2, §11.1: Declarations with each qualified name's namespace the
-%% one it resolves to from OwnNamespace, its `written` the namespace as the
-%% source writes it; each qualifier the source writes with the namespace it
-%% resolves to, which the `.erc` records; and the error of each name written
-%% longer than its shortest resolving form.
+%% Report §4.2: each `use`'s last segment with the namespace its target
+%% resolved to, the first `use`'s where two give one segment.
+-type uses() :: #{atom() => [atom(), ...]}.
+
+%% Report §11.1: what a `.erc` records of a name its source writes, a
+%% qualifier with the namespace it resolved to, or a `use`'s target,
+%% `{use, Target}`, with the namespace it did.
+-type resolution() :: {[atom(), ...] | {use, [atom(), ...]}, [atom(), ...]}.
+
+%% Report §4.2: what a `use`'s target names, as the checker finds it in the
+%% tree and the interfaces it was given (refused_use/4).
+-type named() :: fun(([atom(), ...]) -> namespace | type | alias | constructor | none).
+
+%% Report §4.2, §11.1: Parsed with each `use` holding the namespace its
+%% target resolves to and each qualified name's namespace the one it
+%% resolves to from OwnNamespace, its `written` the namespace as the source
+%% writes it; what the `.erc` records, each `use`'s target and each
+%% qualifier the source writes with the namespace it resolves to, but a
+%% qualifier a `use` routes, which its target decides; and the error of
+%% each name written longer than its shortest resolving form. A target so
+%% written is a `use` §4.2 refuses, and refused_use/4's.
 -spec resolved([tuple()], [atom()], is_namespace()) ->
-          {[tuple()], [{[atom()], [atom()]}], [ern_diagnostic:diagnostic()]}.
-resolved(Declarations, OwnNamespace, IsNamespace) ->
-    WithShortest = with_shortest(lists:usort(written(Declarations, [])), OwnNamespace,
-                                 IsNamespace),
-    Resolved = {OwnNamespace, maps:from_list(WithShortest), declared(Declarations)},
-    {Rewritten, Errors} = rewritten(Declarations, Resolved, []),
-    {Rewritten, [{Qualifier, Namespace} || {Qualifier, {Namespace, _}} <- WithShortest],
+          {[tuple()], [resolution()], [ern_diagnostic:diagnostic()]}.
+resolved(Parsed, OwnNamespace, IsNamespace) ->
+    Targets = [Target || #use{target = Target} <- Parsed],
+    {Found, Probed} = lists:mapfoldl(fun(Target, Acc) ->
+                                         looked_up(Target, OwnNamespace, IsNamespace, Acc)
+                                     end, #{}, Targets),
+    Targeted = targeted(Parsed, Found),
+    Uses = uses(Targeted),
+    {WithShortest, _} = with_shortest(lists:usort(written(Parsed, [])),
+                                      {OwnNamespace, Uses, IsNamespace}, Probed),
+    Resolved = {OwnNamespace, maps:from_list(WithShortest), declared(Parsed)},
+    {Rewritten, Errors} = rewritten(Targeted, Resolved, []),
+    {Rewritten,
+     [{{use, Target}, Namespace} || {Target, Namespace} <- lists:zip(Targets, Found)]
+     ++ [{Qualifier, Namespace} || {[First | _] = Qualifier, {Namespace, _}} <- WithShortest,
+                                   not is_map_key(First, Uses)],
      lists:sort(Errors)}.
+
+%% Each `use` of Declarations holding the namespace its target resolved
+%% to, the targets resolved in their order.
+targeted([#use{} = Use | Rest], [Namespace | Targets]) ->
+    [Use#use{namespace = Namespace} | targeted(Rest, Targets)];
+targeted([Declaration | Rest], Targets) ->
+    [Declaration | targeted(Rest, Targets)];
+targeted([], []) ->
+    [].
+
+%% Report §4.2: the `use`s among Declarations, once resolved/3 resolved
+%% them, each its target's last segment with the namespace the target
+%% resolved to, the first of two that give one segment.
+-spec uses([tuple()]) -> uses().
+uses(Declarations) ->
+    maps:from_list(lists:reverse([{lists:last(Namespace), Namespace}
+                                  || #use{namespace = [_ | _] = Namespace} <- Declarations])).
 
 %% Report §4.2: the module's own types, aliases and constructors, each by
 %% its kind and its name, which the module writes plain; an alias is named
@@ -64,21 +114,35 @@ declared_names(#alias_declaration{name = Name}) ->
 declared_names(_) ->
     [].
 
-%% Report §11.1, §11.2: each qualifier of Written, as a `.erc` records them,
-%% with the namespace it resolves to from OwnNamespace in the tree as it now
-%% is, by which the shell's reload finds a module `ern build` recompiles
-%% though its source is as it was.
--spec qualifiers([[atom(), ...]], [atom()], is_namespace()) -> [{[atom()], [atom()]}].
-qualifiers(Written, OwnNamespace, IsNamespace) ->
-    [{Qualifier, Namespace}
-     || {Qualifier, {Namespace, _}} <- with_shortest(Written, OwnNamespace, IsNamespace)].
+%% Report §11.1, §11.2: each of Recorded, a qualifier or a `use`'s target
+%% as a `.erc` records them (resolved/3), with the namespace it resolves to
+%% from OwnNamespace in the tree as it now is, by which the shell's reload
+%% finds a module `ern build` recompiles though its source is as it was. A
+%% qualifier recorded is one no `use` routes, and a target is looked up
+%% without the `use`s, so none is read.
+-spec qualifiers([[atom(), ...] | {use, [atom(), ...]}], [atom()], is_namespace()) ->
+          [resolution()].
+qualifiers(Recorded, OwnNamespace, IsNamespace) ->
+    {Resolved, _} = lists:mapfoldl(fun(Key, Probed) ->
+                                       {Namespace, Probed1} = looked_up(written_of(Key),
+                                                                        OwnNamespace, IsNamespace,
+                                                                        Probed),
+                                       {{Key, Namespace}, Probed1}
+                                   end, #{}, Recorded),
+    Resolved.
 
-%% Report §4.2: the shortest form of a namespace from OwnNamespace, which the
-%% checker asks of the module's own, a name of which a module writes
-%% qualified where a binding hides its plain name.
--spec shortest([atom(), ...], [atom()], is_namespace()) -> [atom(), ...].
-shortest(Namespace, OwnNamespace, IsNamespace) ->
-    {Shortest, _} = shortest_form(length(Namespace), Namespace, OwnNamespace, IsNamespace, #{}),
+written_of({use, Target}) -> Target;
+written_of(Qualifier) -> Qualifier.
+
+%% Report §4.2: the shortest form of a namespace from OwnNamespace under
+%% the module's `use`s, Uses, which the code a diagnostic writes takes
+%% (§11.5), and which the checker asks of the module's own, a name of which
+%% a module writes qualified where a binding hides its plain name; the
+%% whole namespace where no form reaches it.
+-spec shortest([atom(), ...], [atom()], uses(), is_namespace()) -> [atom(), ...].
+shortest(Namespace, OwnNamespace, Uses, IsNamespace) ->
+    {Shortest, _} = shortest_form(length(Namespace), Namespace,
+                                  {OwnNamespace, Uses, IsNamespace}, #{}),
     Shortest.
 
 %%
@@ -122,31 +186,39 @@ qualifier([], Acc) -> Acc.
 %%
 
 %% Each qualifier of Written with the namespace it resolves to and its
-%% shortest form (qualifier_resolved/4), Probed shared among them.
-with_shortest(Written, OwnNamespace, IsNamespace) ->
-    {Qualifiers, _} = lists:mapfoldl(fun(Qualifier, Probed) ->
-                                         qualifier_resolved(Qualifier, OwnNamespace, IsNamespace,
-                                                            Probed)
-                                     end, #{}, Written),
-    Qualifiers.
+%% shortest form from the writer's Place, its namespace, its `use`s and
+%% IsNamespace (qualifier_resolved/3), Probed shared among them and given
+%% back.
+with_shortest(Written, Place, Probed) ->
+    lists:mapfoldl(fun(Qualifier, Acc) -> qualifier_resolved(Qualifier, Place, Acc) end,
+                   Probed, Written).
 
-%% A written qualifier with the namespace it resolves to, and its shortest
-%% form where that is to be held to: none for the module's own namespace,
+%% A written qualifier with the namespace it resolves to, through the `use`
+%% its first segment names or else outward, and its shortest form where
+%% that is to be held to (held/3): none for the module's own namespace,
 %% which the checker holds (§4.2), and for a namespace that holds no
 %% module, which names nothing, as the checker says. Probed holds each
 %% namespace IsNamespace was asked of in the module's pass, asked once.
-qualifier_resolved([First | Rest] = Written, OwnNamespace, IsNamespace, Probed) ->
-    {Above, Probed1} = climbed(First, OwnNamespace, IsNamespace, Probed),
-    Namespace = Above ++ [First | Rest],
-    {Held, Probed2} = held(Namespace, OwnNamespace, IsNamespace, Probed1),
+qualifier_resolved([First | Rest] = Written, {OwnNamespace, Uses, IsNamespace} = Place,
+                   Probed) ->
+    {Namespace, Probed1} = case Uses of
+                               #{First := Target} -> {Target ++ Rest, Probed};
+                               #{} -> looked_up(Written, OwnNamespace, IsNamespace, Probed)
+                           end,
+    {Held, Probed2} = held(Namespace, Place, Probed1),
     case Held of
         true ->
-            {Shortest, Probed3} = shortest_form(length(Namespace), Namespace, OwnNamespace,
-                                                IsNamespace, Probed2),
+            {Shortest, Probed3} = shortest_form(length(Namespace), Namespace, Place, Probed2),
             {{Written, {Namespace, Shortest}}, Probed3};
         false ->
             {{Written, {Namespace, none}}, Probed2}
     end.
+
+%% The namespace Written resolves to outward from OwnNamespace, no `use`
+%% read.
+looked_up([First | _] = Written, OwnNamespace, IsNamespace, Probed) ->
+    {Above, Probed1} = climbed(First, OwnNamespace, IsNamespace, Probed),
+    {Above ++ Written, Probed1}.
 
 %% The namespace a first segment stands under: the nearest of OwnNamespace
 %% and the namespaces it stands in under which the segment is a namespace
@@ -164,32 +236,51 @@ climbed_from([_ | Outer] = Reversed, Segment, IsNamespace, Probed) ->
     end.
 
 %% Whether a resolved namespace is one to hold to its shortest form: not the
-%% module's own, and below the root in the writer's tree, holding a module;
-%% one at the root of another tree has no shorter form.
-held(OwnNamespace, OwnNamespace, _IsNamespace, Probed) ->
+%% module's own; a `use`'s target, which names a namespace or is refused
+%% alone (refused_use/4); and below the root in the writer's tree or under
+%% a `use`'s target, holding a module. One at the root of another tree,
+%% under no target, has no shorter form.
+held(OwnNamespace, {OwnNamespace, _Uses, _IsNamespace}, Probed) ->
     {false, Probed};
-held([First, _ | _] = Namespace, [First | _], IsNamespace, Probed) ->
-    probed(Namespace, IsNamespace, Probed);
-held(_Namespace, _OwnNamespace, _IsNamespace, Probed) ->
-    {false, Probed}.
+held(Namespace, {OwnNamespace, Uses, IsNamespace}, Probed) ->
+    Targets = maps:values(Uses),
+    case lists:member(Namespace, Targets) of
+        true ->
+            {true, Probed};
+        false ->
+            case is_in_tree(Namespace, OwnNamespace)
+                 orelse lists:any(fun(Target) -> lists:prefix(Target, Namespace) end, Targets) of
+                true -> probed(Namespace, IsNamespace, Probed);
+                false -> {false, Probed}
+            end
+    end.
+
+is_in_tree([First, _ | _], [First | _]) -> true;
+is_in_tree(_Namespace, _OwnNamespace) -> false.
 
 %% From the last segment back: the fewest last segments of Namespace whose
-%% first, looked up from OwnNamespace, is found under the segments before
-%% it, which OwnNamespace stands in; the whole name where none is.
-shortest_form(1, Namespace, _OwnNamespace, _IsNamespace, Probed) ->
+%% first, looked up from the writer's Place, names the segments before it
+%% with it, through the `use` it is the last segment of or else outward,
+%% where OwnNamespace stands in them; the whole name where none does, a
+%% name a `use` hides among them (§4.2).
+shortest_form(1, Namespace, _Place, Probed) ->
     {Namespace, Probed};
-shortest_form(Index, Namespace, OwnNamespace, IsNamespace, Probed) ->
+shortest_form(Index, Namespace, {OwnNamespace, Uses, IsNamespace} = Place, Probed) ->
     Above = lists:sublist(Namespace, Index - 1),
-    case lists:prefix(Above, OwnNamespace) of
-        true ->
-            case climbed(lists:nth(Index, Namespace), OwnNamespace, IsNamespace, Probed) of
-                {Above, Probed1} ->
-                    {lists:nthtail(Index - 1, Namespace), Probed1};
-                {_, Probed1} ->
-                    shortest_form(Index - 1, Namespace, OwnNamespace, IsNamespace, Probed1)
-            end;
-        false ->
-            shortest_form(Index - 1, Namespace, OwnNamespace, IsNamespace, Probed)
+    Segment = lists:nth(Index, Namespace),
+    {Reaches, Probed1} =
+        case {Uses, lists:prefix(Above, OwnNamespace)} of
+            {#{Segment := Target}, _} ->
+                {Target =:= Above ++ [Segment], Probed};
+            {#{}, true} ->
+                {Found, Probed2} = climbed(Segment, OwnNamespace, IsNamespace, Probed),
+                {Found =:= Above, Probed2};
+            {#{}, false} ->
+                {false, Probed}
+        end,
+    case Reaches of
+        true -> {lists:nthtail(Index - 1, Namespace), Probed1};
+        false -> shortest_form(Index - 1, Namespace, Place, Probed1)
     end.
 
 probed(Namespace, IsNamespace, Probed) ->
@@ -286,7 +377,7 @@ named(_Kind, Span, Written, Name, {_OwnNamespace, Qualifiers, _Declared}, Acc) -
     held_to_shortest(Span, Written, Name, maps:get(Written, Qualifiers), Acc).
 
 %% The namespace Written resolves to, held to its shortest form where it
-%% has one (held/4): an error beside it where Written is longer.
+%% has one (held/3): an error beside it where Written is longer.
 held_to_shortest(Span, Written, Name, {Namespace, [_ | _] = Shortest}, Acc)
   when length(Shortest) < length(Written) ->
     {Namespace, [too_long(Span, Written ++ Name, Namespace ++ Name, Shortest ++ Name) | Acc]};
@@ -315,39 +406,231 @@ too_long(Span, Written, Whole, Short) ->
                 help = "write `" ++ ern_namespace:text(Short) ++ "`"}.
 
 %% Report §4.2, §11.5: Diagnostic, a qualified name unknown in the namespace
-%% its qualifier resolved to, with a help naming the module that hides one
-%% at the root: where the qualifier's first segment was found nearer than
-%% the root, and AtRoot says a module of that segment stands there, out of
-%% reach from OwnNamespace. Resolved holds each qualifier the source writes
-%% with the namespace it resolved to; a name whose first segment was found
-%% at the root asks nothing more.
--spec out_of_reach(ern_diagnostic:diagnostic(), [atom()], [{[atom()], [atom()]}],
+%% it resolved to, with a help naming what hides the one it may have meant.
+%% Under a `use`'s target, where the lookup outward from OwnNamespace would
+%% find a namespace by the `use`'s last segment, IsNamespace asked nearer
+%% than the root and AtRoot at it, the help names the two (use_hidden/4);
+%% a target that names nothing has no unknown qualified name. Else, where
+%% the first segment of the qualifier, or of the target, was found nearer
+%% than the root and AtRoot says a module of that segment stands there,
+%% out of reach from OwnNamespace, it names the module that hides it.
+%% Resolved is what the `.erc` records (resolved/3); a name whose first
+%% segment was found at the root asks nothing more.
+-spec out_of_reach(ern_diagnostic:diagnostic(), [atom()], [resolution()], is_namespace(),
                    fun((atom()) -> boolean())) -> ern_diagnostic:diagnostic().
-out_of_reach(#diagnostic{unknown_namespace = [_ | _] = Namespace, help = undefined} = Diagnostic,
-             OwnNamespace, Resolved, AtRoot) ->
-    %% the shortest qualifier of the namespace, since a longer is an error
-    %% of its own
-    case lists:sort([{length(Written), Written} || {Written, Found} <- Resolved,
-                                                   Found =:= Namespace]) of
-        [{Length, [First | _]} | _] when Length < length(Namespace) ->
-            Hiding = lists:sublist(Namespace, length(Namespace) - Length + 1),
-            case AtRoot(First) of
+out_of_reach(#diagnostic{unknown_namespace = [_ | _] = Namespace, help = undefined,
+                         unknown_qualified_name = QualifiedName} = Diagnostic,
+             OwnNamespace, Resolved, IsNamespace, AtRoot) ->
+    Uses = maps:from_list(lists:reverse([{lists:last(Target), Target}
+                                         || {{use, _}, Target} <- Resolved])),
+    case [Target || QualifiedName =/= undefined, Target <- maps:values(Uses),
+                    lists:prefix(Target, Namespace)] of
+        [Target | _] ->
+            use_hidden(Diagnostic, Target, {OwnNamespace, Uses, IsNamespace}, AtRoot);
+        [] ->
+            %% the shortest qualifier of the namespace, since a longer is
+            %% an error of its own
+            case lists:sort([{length(Written), Written}
+                             || {Key, Found} <- Resolved, Found =:= Namespace,
+                                Written <- [written_of(Key)]]) of
+                [{Length, [First | _]} | _] when Length < length(Namespace) ->
+                    Hiding = lists:sublist(Namespace, length(Namespace) - Length + 1),
+                    case AtRoot(First) of
+                        true ->
+                            Segment = atom_to_list(First),
+                            Diagnostic#diagnostic{help = Segment ++ " here is "
+                                                         ++ ern_namespace:text(Hiding)
+                                                         ++ ", which hides the root's " ++ Segment
+                                                         ++ " from "
+                                                         ++ ern_namespace:text(OwnNamespace)
+                                                         ++ "; give it another name to reach"
+                                                         " the root's"};
+                        false ->
+                            Diagnostic
+                    end;
+                _ ->
+                    Diagnostic
+            end
+    end;
+out_of_reach(Diagnostic, _OwnNamespace, _Resolved, _IsNamespace, _AtRoot) ->
+    Diagnostic.
+
+%% Report §4.2, §11.5: Diagnostic, a qualified name unknown under Target, a
+%% `use`'s, with the help that names the namespace the `use` hides, which
+%% the lookup outward from the writer's Place finds by the target's last
+%% segment: nearer than the root, with the name that reaches it, written
+%% after `..` for a fill's namespace, whose qualified name is the namespace
+%% whole, and at the root, where AtRoot finds a module, out of reach.
+use_hidden(#diagnostic{unknown_namespace = Namespace,
+                       unknown_qualified_name = QualifiedName} = Diagnostic, Target,
+           {OwnNamespace, _Uses, IsNamespace} = Place, AtRoot) ->
+    Segment = lists:last(Target),
+    Head = atom_to_list(Segment) ++ " here is " ++ ern_namespace:text(Target)
+        ++ ", which this module's `use` names; ",
+    case climbed(Segment, OwnNamespace, IsNamespace, #{}) of
+        {[_ | _] = Above, _} ->
+            Hidden = Above ++ [Segment],
+            {Form, _} = shortest_form(length(Hidden), Hidden, Place, #{}),
+            Reaching = ern_namespace:text(Form ++ lists:nthtail(length(Target), QualifiedName)),
+            Written = case QualifiedName of
+                          Namespace -> ".." ++ Reaching;
+                          _ -> Reaching
+                      end,
+            Diagnostic#diagnostic{help = Head ++ "write `" ++ Written ++ "` to reach "
+                                         ++ ern_namespace:text(Hidden)};
+        {[], _} ->
+            case AtRoot(Segment) of
                 true ->
-                    Segment = atom_to_list(First),
-                    Diagnostic#diagnostic{help = Segment ++ " here is "
-                                                 ++ ern_namespace:text(Hiding)
-                                                 ++ ", which hides the root's " ++ Segment
-                                                 ++ " from " ++ ern_namespace:text(OwnNamespace)
-                                                 ++ "; give it another name to reach the"
-                                                 " root's"};
+                    Diagnostic#diagnostic{help = Head ++ "drop the `use` to reach the root's "
+                                                 ++ atom_to_list(Segment)};
                 false ->
                     Diagnostic
+            end
+    end.
+
+%%
+%% The `use`s a module writes
+%%
+
+%% Report §4.2, §11.5: the refusal of the first of Declarations' `use`s, in
+%% source order, that §4.2 refuses, at its target, or none: a target that
+%% names no namespace, as Named finds what it names, refused as a first
+%% segment found nowhere is, by its whole name, or as the type, the alias or
+%% the constructor it names, which no `use` names; a target whose shortest
+%% resolving form is one segment, which shortens nothing, however it is
+%% written; one written longer than that form, refused as any name so
+%% written is (too_long/4); and a `use` of the last segment an earlier one
+%% gives, the earlier labeled. Each help writes code in its shortest
+%% resolving form from OwnNamespace, a target looked up without the
+%% `use`s.
+-spec refused_use([tuple()], [atom()], is_namespace(), named()) ->
+          none | ern_diagnostic:diagnostic().
+refused_use(Declarations, OwnNamespace, IsNamespace, Named) ->
+    Uses = [Use || #use{} = Use <- Declarations],
+    first_refused(Uses, [], {OwnNamespace, uses(Uses), IsNamespace}, Named).
+
+first_refused([], _Earlier, _Place, _Named) ->
+    none;
+first_refused([#use{target = Written, target_span = Span, namespace = Namespace} = Use | Rest],
+              Earlier, Place, Named) ->
+    case Named(Namespace) of
+        namespace ->
+            Last = lists:last(Namespace),
+            Short = target_form(Namespace, Place),
+            case [Given || #use{namespace = GivenNamespace} = Given <- Earlier,
+                           lists:last(GivenNamespace) =:= Last] of
+                _ when length(Short) =:= 1 ->
+                    #diagnostic{span = Span, code = 'use-shortens-nothing',
+                                message = "a `use` of " ++ ern_namespace:text(Namespace)
+                                          ++ " shortens nothing",
+                                help = "`" ++ ern_namespace:text(Short) ++ "` names it already"};
+                _ when length(Short) < length(Written) ->
+                    too_long(Span, Written, Namespace, Short);
+                [First | _] ->
+                    given_twice(First, Use, Place);
+                [] ->
+                    first_refused(Rest, Earlier ++ [Use], Place, Named)
             end;
-        _ ->
-            Diagnostic
-    end;
-out_of_reach(Diagnostic, _OwnNamespace, _Resolved, _AtRoot) ->
-    Diagnostic.
+        none ->
+            #diagnostic{span = Span, code = 'unknown-module',
+                        message = "no module " ++ ern_namespace:text(Namespace)
+                                  ++ " under the source root or on the load path",
+                        unknown_namespace = Namespace};
+        Kind ->
+            names_declaration(Span, Namespace, Kind, Place)
+    end.
+
+%% Report §4.2: the shortest resolving form of a `use`'s target, Namespace,
+%% looked up without the `use`s.
+target_form(Namespace, {OwnNamespace, _Uses, IsNamespace}) ->
+    {Form, _} = shortest_form(length(Namespace), Namespace, {OwnNamespace, #{}, IsNamespace},
+                              #{}),
+    Form.
+
+%% Report §11.5: a target that names a type, an alias or a constructor, by
+%% its whole name, with the help that writes the `use` of the namespace
+%% that declares it and the name it then has; where that `use` would
+%% shorten nothing, the help names it in its shortest resolving form
+%% without one, plain where the module declares it.
+names_declaration(Span, Namespace, Kind, {OwnNamespace, Uses, IsNamespace} = Place) ->
+    Declaring = lists:droplast(Namespace),
+    Name = lists:last(Namespace),
+    Help = case Declaring =/= [] andalso Declaring =/= OwnNamespace
+               andalso target_form(Declaring, Place) of
+               [_, _ | _] = Form ->
+                   "write `use " ++ ern_namespace:text(Form) ++ "`, and `"
+                   ++ ern_namespace:text([lists:last(Form), Name]) ++ "` then names it";
+               [_] ->
+                   "`" ++ ern_namespace:text(shortest(Declaring, OwnNamespace, Uses, IsNamespace)
+                                             ++ [Name])
+                   ++ "` names it without a `use`";
+               false ->
+                   "`" ++ atom_to_list(Name) ++ "` names it without a `use`"
+           end,
+    Article = case Kind of
+                  alias -> "an ";
+                  _ -> "a "
+              end,
+    #diagnostic{span = Span, code = 'use-of-declaration',
+                message = ern_namespace:text(Namespace) ++ " is " ++ Article ++ atom_to_list(Kind)
+                          ++ ", which no `use` names",
+                help = Help}.
+
+%% Report §4.2, §11.5: a second `use` of one last segment, reported at
+%% Second's target, First's labeled; one target twice has no help, and two
+%% have the one that tells them apart (told_apart/3).
+given_twice(#use{target_span = FirstSpan, namespace = First},
+            #use{target_span = Span, namespace = Second}, Place) ->
+    Labels = [{ern_diagnostic:span(FirstSpan), "first written here"}],
+    case First =:= Second of
+        true ->
+            #diagnostic{span = Span, code = 'duplicate-use',
+                        message = ern_namespace:text(Second) ++ " has two `use`s",
+                        labels = Labels};
+        false ->
+            #diagnostic{span = Span, code = 'duplicate-use',
+                        message = "the `use`s of " ++ ern_namespace:text(First) ++ " and "
+                                  ++ ern_namespace:text(Second) ++ " both give the name "
+                                  ++ atom_to_list(lists:last(Second)),
+                        labels = Labels, help = told_apart(First, Second, Place)}
+    end.
+
+%% Report §11.5: the help that names each of two targets of one last
+%% segment by the fewest of its last segments, two or more, that tell it
+%% from the other, and by its whole name, in its shortest resolving form,
+%% where fewer do not, with each `use` those names need: the `use` of the
+%% namespace a name's first segment then names, where that `use` would
+%% shorten something. The module's other `use`s stand.
+told_apart(First, Second, {OwnNamespace, Uses, IsNamespace}) ->
+    Count = common_suffix(lists:reverse(First), lists:reverse(Second)) + 1,
+    Others = maps:remove(lists:last(First), Uses),
+    Told = [told_by(Target, Count, {OwnNamespace, Others, IsNamespace})
+            || Target <- [First, Second]],
+    [FirstName, SecondName] = [ern_namespace:text(Name) || {_, Name} <- Told],
+    Names = "name them `" ++ FirstName ++ "` and `" ++ SecondName ++ "`",
+    case [Form || {Form, _} <- Told, Form =/= none] of
+        [] ->
+            Names;
+        Forms ->
+            lists:flatten(["write ", lists:join(" and ", ["`use " ++ ern_namespace:text(Form) ++ "`"
+                                                          || Form <- Forms]),
+                           ", and ", Names])
+    end.
+
+common_suffix([Segment | First], [Segment | Second]) -> 1 + common_suffix(First, Second);
+common_suffix(_First, _Second) -> 0.
+
+%% A target named by its last Count segments, with the form of the `use`
+%% that name needs, or none: by its whole name, in its shortest resolving
+%% form from the writer's Place, where it has no more segments.
+told_by(Target, Count, {OwnNamespace, Uses, IsNamespace}) when Count >= length(Target) ->
+    {none, shortest(Target, OwnNamespace, Uses, IsNamespace)};
+told_by(Target, Count, Place) ->
+    Name = lists:nthtail(length(Target) - Count, Target),
+    case target_form(lists:sublist(Target, length(Target) - Count + 1), Place) of
+        [_] -> {none, Name};
+        Form -> {Form, Name}
+    end.
 
 %% The span of a name as the source writes it, Written, from where its
 %% node begins (report §11.5).
