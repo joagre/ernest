@@ -319,7 +319,7 @@ A visitor whose shell runs has a session, spawned in `ErnestHttpd.Sessions`, its
 
 ## A new site
 
-Step 5's site again, on the development machine and as `httpd`: the site written from the new tag, its archive copied, unpacked, its largest file checked and its files copied under `ernest-httpd/site/` by `rsync`, which removes the files the new site no longer holds. No restart and no `sudo`: the server serves a file at the next request. Step 11's smoke test then. Where a check fails, the way back is the last site's unpacked directory, which stays beside the new one, copied the same way.
+Step 5's site again, on the development machine and as `httpd`: the site written from the new tag, its archive copied, unpacked, its largest file checked and its files copied under `ernest-httpd/site/` by `rsync`, which removes the files the new site no longer holds. No restart and no `sudo`: the server serves a file at the next request. Step 11's smoke test then. Where a check fails, the way back is the last site's unpacked directory, which stays beside the new one, copied the same way. A project's new release is *A new site* from the tag the site stands on, once `main`'s `site/package.conf` names it.
 
 ## A new Ernest
 

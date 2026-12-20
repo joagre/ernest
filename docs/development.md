@@ -364,7 +364,7 @@ make release    # write the release archive, build/release/ern-VERSION.tar.gz, w
 make site TAG=v0.x.y
                 # write the website into build/site/ from the release TAG names: the tag
                 # exported into build/site-source/, the toolchain and its pages built
-                # there by make doc, the projects' archives site/package.conf names
+                # there by make doc, the projects' archives HEAD's site/package.conf names
                 # downloaded by curl, which reads the network, and unpacked, built and
                 # documented there, then the tag's generator run over it, every link of
                 # the site checked; it refuses a tag that holds no site/, and builds one

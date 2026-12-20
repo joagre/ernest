@@ -264,21 +264,24 @@ version:
 # exported by git archive into build/site-source/, the toolchain built there
 # and its pages written by make doc there, the checkout untouched, and the tag's own
 # generator run over the export, writing build/site/ whole and refusing a
-# site with a link that leads nowhere. Everything comes from the tag, so a
-# tag that holds no site/ is refused. The version the pages name is the
-# tag's VERSION; a page's date is its source's last commit at the tag,
-# which the checkout's history gives. TAG may name any commit, HEAD among
-# them, whose links to GitHub then name the commit itself.
+# site with a link that leads nowhere. Everything but the projects'
+# manifest comes from the tag, so a tag that holds no site/ is refused.
+# The version the pages name is the tag's VERSION; a page's date is its
+# source's last commit at the tag, which the checkout's history gives.
+# TAG may name any commit, HEAD among them, whose links to GitHub then
+# name the commit itself.
 #
-# Where the export holds site/package.conf, each project's release it
-# names is downloaded by curl before the generator runs, since ern unpack
-# reads no network (report §11.9), into the export's site/lib, where the
-# export's ern unpack unpacks it; in each package ern build compiles its
-# build anew, which ern doc reads as it stands, and ern doc writes its
-# pages into build/projects/<project>/. tools/downloads.ern writes a line
-# for each release: its url, its archive's file, its package's name and
-# its project. A tag whose site/ holds no package.conf is built without
-# the projects, whose pages its generator does not read.
+# Where the export holds site/package.conf, HEAD's is written over it, so
+# that a project's release reaches the site without a release of Ernest,
+# and each project's release HEAD's names is downloaded by curl before the
+# generator runs, since ern unpack reads no network (report §11.9), into
+# the export's site/lib, where the export's ern unpack unpacks it; in each
+# package ern build compiles its build anew, which ern doc reads as it
+# stands, and ern doc writes its pages into build/projects/<project>/.
+# tools/downloads.ern writes a line for each release: its url, its
+# archive's file, its package's name and its project. A tag whose site/
+# holds no package.conf is built without the projects, whose pages its
+# generator does not read.
 SITE_ERN = $(CURDIR)/build/site-source/bin/ern
 SITE_DOWNLOADS = build/site-source/build/downloads.txt
 site:
@@ -293,6 +296,7 @@ site:
 	@git archive "$(TAG)" | tar -x -C build/site-source
 	@$(MAKE) -s -C build/site-source doc
 	@if [ -f build/site-source/site/package.conf ]; then \
+	  git show HEAD:site/package.conf > build/site-source/site/package.conf || exit 1; \
 	  $(SITE_ERN) run build/site-source/build/tools/downloads.erc build/site-source \
 	    > $(SITE_DOWNLOADS) || exit 1; \
 	  mkdir -p build/site-source/site/lib || exit 1; \
