@@ -2445,10 +2445,12 @@ type_names(_, Acc) ->
 %% same effect (found_by/4), but a stale one, which a build removes.
 %% A stale .erc is no module. User is the module that uses it, which a
 %% refusal names.
+%%
 %% Reader is the job that reads it: a build's, `{build, IsRootGiven}`,
 %% refuses a .erc whose source the source root holds and has changed since
-%% it was compiled, and a .erc of another module with the advice of a
-%% build given no source root where it was given none; the shell's,
+%% it was compiled, one another build of `ern` wrote, as one it cannot
+%% read (another_build_of/2), and a .erc of another module with the advice
+%% of a build given no source root where it was given none; the shell's,
 %% `shell`, compiles such a source itself.
 -spec dependency_interface([atom()], [atom()], #{[atom()] => #interface{}}, load_path(),
                            file:filename(), reader()) ->
@@ -2467,34 +2469,52 @@ dependency_interface(User, Dependency, Interfaces,
                          end,
             Name = ern_namespace:text(Dependency),
             Missing = ["no module ", Name, ", which ", ern_namespace:text(User), " uses: "],
+            %% report §11.5: the refusal of a .erc not read, the path from
+            %% the working directory, and the module that uses the one not
+            %% compiled, with the build's advice alone, since the shell
+            %% compiles a source itself (§11.1, §11.2); report §4.1: or the
+            %% cycle compiling it first would meet
+            Unread = fun(Error) ->
+                         case source_cycle(User, Dependency, SourceRoot, DependencyRoots) of
+                             none -> [Missing, ern_job:shown(Erc), ": ", Error,
+                                      compile_advice(Reader, Name)];
+                             Cycle -> module_cycle(Cycle)
+                         end
+                     end,
             case read_erc(Erc) of
                 %% report §11.1: a .erc of another module is none of this
                 %% one's, stale or not
                 {ok, #{interface := #interface{namespace = Held}}} when Held =/= Dependency ->
                     ern_job:fail(held_another(Erc, Held, Dependency, held_advice(Reader)));
                 {ok, #{interface := Interface} = Chunk} ->
-                    case {gone(Chunk, Dir, SourceRoot), changed(Chunk, Dir, SourceRoot, Reader)} of
+                    case {gone(Chunk, Dir, SourceRoot), another_build_of(Chunk, Reader)} of
                         {false, false} ->
-                            {Dependency, Interface};
-                        {false, Source} ->
-                            ern_job:fail(changed_since(Erc, Source, Dependency));
+                            case changed(Chunk, Dir, SourceRoot, Reader) of
+                                false -> {Dependency, Interface};
+                                Source -> ern_job:fail(changed_since(Erc, Source, Dependency))
+                            end;
+                        {false, {another, Recorded}} ->
+                            ern_job:fail(Unread(compiled_by(Recorded)));
                         {Source, _} ->
                             ern_job:fail([Missing, gone_since(Erc, Source)])
                     end;
-                %% report §11.5: the path from the working directory, and
-                %% the module that uses the one not compiled, with the
-                %% build's advice alone, since the shell compiles a source
-                %% itself (§11.1, §11.2); report §4.1: or the cycle
-                %% compiling it first would meet
                 {error, Error} ->
-                    case source_cycle(User, Dependency, SourceRoot, DependencyRoots) of
-                        none ->
-                            ern_job:fail([Missing, ern_job:shown(Erc), ": ", Error,
-                                          compile_advice(Reader, Name)]);
-                        Cycle -> ern_job:fail(module_cycle(Cycle))
-                    end
+                    ern_job:fail(Unread(Error))
             end
     end.
+
+%% Report §11: the build of `ern` a dependency's .erc records, as its chunk
+%% has it, where another build wrote it and the job Reader refuses it for
+%% that, as a .erc whose interface it cannot read: a build's and `ern
+%% doc`'s, whose dependencies a run would refuse; false for one this build
+%% wrote, and for the shell's, which refuses such a form as it places it,
+%% in `ern run`'s words (§11.2). The field is read with the interface, and
+%% nothing more is read for it.
+another_build_of(_Chunk, shell) ->
+    false;
+another_build_of(Chunk, {build, _}) ->
+    Recorded = maps:get(compiler, Chunk, none),
+    Recorded =/= compiler_build() andalso {another, Recorded}.
 
 %% Report §11.9: the compiled form of a dependency, Namespace, as the job
 %% Reader finds it, one outside its named package's build refused
@@ -2523,8 +2543,9 @@ found_by(Reader, Namespace, LoadPath, SourceRoot) ->
             end
     end.
 
-%% The advice for a dependency's .erc that cannot be read, which a build
-%% gives and the shell does not (dependency_interface/6).
+%% The advice for a dependency's .erc that cannot be read, or that another
+%% build wrote, which a build gives and the shell does not
+%% (dependency_interface/6).
 compile_advice(shell, _Name) -> "";
 compile_advice({build, _}, Name) -> ["; compile ", Name, " first"].
 

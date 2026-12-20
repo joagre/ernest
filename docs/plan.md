@@ -61,9 +61,9 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
 - **321. A package's native code serves the machine that built it**, built (the log's *A
   Package's Native Code Serves the Machine That Built It*); issue 97 closes with 0.15.0.
 
-- **322. A dependency that another build wrote is refused at the build** (the log's *A
-  Dependency That Another Build Wrote Is Refused at the Build*), issue 101. §11 states it;
-  the code is left.
+- **322. A dependency that another build wrote is refused at the build**, built (the log's
+  *A Dependency That Another Build Wrote Is Refused at the Build, Built*); issue 101 closes
+  with 0.15.0.
 
 - **323. Two refusals gain their help** (the log's *Two Refusals Gain Their Help*), issue
   104. §11.5 states both; the code is left.

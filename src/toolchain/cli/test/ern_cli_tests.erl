@@ -385,7 +385,7 @@ cannot_load_named_test() ->
 
 %% report §11, §12.3: the host's report of a `.erc` whose code it refuses,
 %% one whose code is zeros, is not written, where a foreign function's
-%% module's is (foreign_unloadable_said_test): `ern test` and the shell's
+%% module's is (foreign_unloadable_said/0): `ern test` and the shell's
 %% `:load` refuse the file as no compiled module, `Code.load` answers
 %% `Invalid`, and `ern build` compiles again the source it is the `.erc`
 %% of. `ern run`'s refusal is cannot_load_named's. Each runs through
@@ -1068,6 +1068,53 @@ dependency_another_build_test() ->
     ok = file:write_file(Http, Beam),
     ?assertEqual(0, ern(Args)).
 
+%% report §11, §11.2: a dependency on the load path whose compiled form
+%% another build of `ern` wrote, in this format, is refused by `ern build`
+%% and `ern doc` as one they cannot read, naming the build it records,
+%% another version and the same version's code changed, with the build's
+%% advice; once the dependency is built again, both take it. A regression
+%% test: the build read its interface and said nothing, and the run then
+%% refused the dependency however often the program was built
+dependency_written_by_another_build_test() ->
+    Dir = tmp(),
+    write(Dir, "greet/src/greet.ern", "export fn hello() : String = \"hello\"\n"),
+    write(Dir, "app/main.ern", "export fn main() : Unit = Io.println(Greet.hello())\n"),
+    Library = ["--source-root", Dir ++ "/greet/src", "--build-root", Dir ++ "/greet/build",
+               Dir ++ "/greet/src"],
+    ?assertEqual(0, ern(["build" | Library])),
+    Greet = Dir ++ "/greet/build/greet.erc",
+    {ok, Beam} = file:read_file(Greet),
+    Refusal = fun(Job, Said) ->
+                  iolist_to_binary([Job, ": no module Greet, which Main uses: ", Greet, ": ",
+                                    Said, "; compile Greet first\n"])
+              end,
+    Forms = [{fun(Chunk) -> Chunk#{compiler => <<"0.14.0+0a1b">>} end,
+              "compiled by ern 0.14.0, and this is ern " ?VERSION},
+             {fun(Chunk) -> Chunk#{compiler => <<?VERSION "+another">>} end,
+              "compiled by another build of ern " ?VERSION}],
+    in_directory(
+      Dir ++ "/app",
+      fun() ->
+              lists:foreach(
+                fun({Forged, Said}) ->
+                        ok = file:write_file(Greet, ern_helpers:forge(Beam, Forged)),
+                        ?assertEqual({1, Refusal("ern build", Said)},
+                                     said(["build", "--load-path", "../greet/build",
+                                           "main.ern"])),
+                        ?assertNot(filelib:is_regular("main.erc")),
+                        ?assertEqual({1, Refusal("ern doc", Said)},
+                                     said(["doc", "--load-path", "../greet/build", "main.ern"]))
+                end, Forms)
+      end),
+    ?assertEqual(0, ern(["build" | Library])),
+    in_directory(Dir ++ "/app",
+                 fun() ->
+                         ?assertEqual(0, ern(["build", "--load-path", "../greet/build",
+                                              "main.ern"])),
+                         ?assertEqual(0, ern(["doc", "--load-path", "../greet/build",
+                                              "main.ern"]))
+                 end).
+
 %% report §11.1: path components below the root are words joined by single
 %% `_`, each a lowercase letter then lowercase letters and digits
 path_shape_test() ->
@@ -1447,7 +1494,10 @@ foreign_beam_on_load_path_test() ->
 %% is` that module. Each runs through bin/ern, its standard error the
 %% user's, each line's time, each report's and the host's line of its
 %% source left out
-foreign_unloadable_said_test() ->
+foreign_unloadable_said_test_() ->
+    {timeout, 60, fun foreign_unloadable_said/0}.
+
+foreign_unloadable_said() ->
     Dir = tmp(),
     Beams = Dir ++ "/beams",
     compiled_erlang(Beams, "ern_cli_on_load", "seven/0",
