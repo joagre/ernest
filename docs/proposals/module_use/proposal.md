@@ -1,6 +1,6 @@
 # A module named by its last segment
 
-Status: proposed, 2026-12-20, its five decisions made with the user that day (*Decided*).
+Status: proposed, 2026-12-20, its six decisions made with the user that day (*Decided*).
 Not in the plan. Read against its owners that day (*What changes*). Nothing here is in the
 report.
 
@@ -226,7 +226,8 @@ Read against each owner on 2026-12-20, by the session.
 - **The help for `import` and `open`.** It now says there is none (§11.5's table). Where a
   qualified name of two segments or more follows the word, the help writes the `use`:
   ``there is no `import`: write `use Libsodium.SecretBox`, and `SecretBox` then names it``.
-  Anywhere else it stays as it is.
+  Anywhere else it stays as it is. `alias` with such a name after it, at the start of a
+  declaration, has the same help, ``write `use Libsodium.SecretBox` ``.
 - **The code.** The parser (`ern_parser.erl`), the resolver (`ern_resolve.erl`), the
   formatter, the shell's input reader, its scope and its completion, the compiling of
   `ern doc`'s examples, the Emacs mode and the site's highlighter
@@ -296,3 +297,8 @@ the code starts.
    A longer suffix written beside the short name, `C.D.foo` beside `D.foo`, would give one
    name two spellings in a file. A `use` of a module alone, as an earlier draft had it, left
    a collision under directories with no answer but the whole name.
+6. **`alias` before a module's name has the help that writes the `use`**, as `import` and
+   `open` have, decided with the user on 2026-12-20, as recommended. `alias
+   Libsodium.SecretBox` is Elixir's spelling of this form, and Elixir's own `use` is a
+   macro. Of the readers this form surprises, the Elixir reader was the one left without a
+   help.
