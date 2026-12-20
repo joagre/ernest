@@ -4785,8 +4785,9 @@ first_qualified([{Root, Erc} | Candidates], Module, Digest, Against) ->
 %% that a form another build of `ern` wrote keeps no defect this one has
 %% fixed; and code the host will load as the module's unit, as the build's
 %% rule asks it too (§11). A file that cannot be read is none, one whose
-%% name reaches no regular file among them (ern_job:regular_bytes/1),
-%% and the module is compiled from its source.
+%% name reaches no regular file or whose records are not of their kinds
+%% among them (ern_job:regular_bytes/1, ern_build:interface_chunk/1), and
+%% the module is compiled from its source.
 qualified_form(Root, Erc, Module, Digest, Against) ->
     case ern_job:regular_bytes(Erc) of
         {ok, Beam} -> compiled_against(Root, Erc, Beam, Module, Digest, Against);
@@ -4797,7 +4798,7 @@ compiled_against(Root, Erc, Beam,
                  #build_module{namespace = Namespace, file = File, resolved = Resolved}, Digest,
                  {DependencyHashes, DependencyInterfaces,
                   #{stdlib := StdlibHash, compiler := CompilerBuild}}) ->
-    case ern_interface:read(Beam) of
+    case ern_build:interface_chunk(Beam) of
         {ok, #{interface := #interface{namespace = Namespace}, source_path := SourcePath,
                source_hash := Digest, resolved := Resolved, compiler := CompilerBuild} = Chunk} ->
             Source = filename:join(Root, unicode:characters_to_list(SourcePath)),
@@ -5588,7 +5589,8 @@ source_of(#session{source_root = SourceRoot} = Session, Namespace) ->
 %% cannot be read is refused with the file and its reason, as the build
 %% refuses a file it cannot read (ern_job:regular_bytes/1), one that holds
 %% another module as `ern run` refuses it, one whose interface is another
-%% build's as `ern run` refuses it (unread_form/2), and one that holds no
+%% build's, or whose records are not of their kinds, as `ern run` refuses
+%% it (ern_build:interface_chunk/1, unread_form/2), and one that holds no
 %% interface, or whose code the host will not load, as `ern run` refuses a
 %% dependency so (§11), the file named from the working directory
 %% (§11.5). Report §11.9: one at a named package's namespace under a root
@@ -5613,7 +5615,7 @@ compiled_of(Session, Namespace) ->
 compiled_read(Namespace, File) ->
     case ern_job:regular_bytes(File) of
         {ok, Beam} ->
-            case ern_interface:read(Beam) of
+            case ern_build:interface_chunk(Beam) of
                 {ok, #{interface := #interface{namespace = Namespace}, source_hash := _} = Chunk} ->
                     case ern_chunk:is_loadable(ern_namespace:erlang_module(Namespace), Beam) of
                         true -> {ok, File, Beam, Chunk};

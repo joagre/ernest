@@ -1120,10 +1120,10 @@ dependency_written_by_another_build_test() ->
 %% read only once the build that wrote it is tested: `ern build --verbose`
 %% says no `read` of a form another build wrote, which it refuses; and a
 %% form whose source's path is no text, or no UTF-8, or whose modules used
-%% are no list of pairs, is refused as a form the build cannot read, naming
-%% the build it records. A regression test: the build said `read Greet` and
-%% then refused Greet, and such a form ended the build with an internal
-%% error
+%% or definitions referenced are no list of pairs, is refused as a form the
+%% build cannot read, naming the build it records. A regression test: the
+%% build said `read Greet` and then refused Greet, and such a form ended
+%% the build with an internal error, or, its references no list, was read
 dependency_build_tested_first_test() ->
     Dir = tmp(),
     write(Dir, "greet/src/greet.ern", "export fn hello() : String = \"hello\"\n"),
@@ -1140,7 +1140,8 @@ dependency_build_tested_first_test() ->
              {#{source_path => 42}, Another},
              {#{source_path => <<255, 254>>}, Another},
              {#{deps => 42}, Another},
-             {#{deps => [x]}, Another}],
+             {#{deps => [x]}, Another},
+             {#{references => 42}, Another}],
     in_directory(
       Dir ++ "/app",
       fun() ->
@@ -10197,6 +10198,51 @@ another_build_refused_test() ->
       end, Forms),
     ?assertEqual(0, ern_err(["run", Main])),
     ?assertMatch({_, _}, said_text(<<"9\n">>)).
+
+%% report §11, §11.1, §11.2, §11.4: a compiled form this build of `ern`
+%% marks as its own whose records are not of the kinds a build writes, its
+%% namespace, its source's path, its modules used or the definitions of
+%% theirs it references, is taken for one another build wrote: `ern doc`,
+%% `ern run` and `ern test` refuse it, given or used, naming the build it
+%% records, and `ern build` compiles a source's own again. A regression
+%% test: such a form ended each job with an internal error
+records_not_of_kind_test() ->
+    Dir = tmp(),
+    write(Dir, "src/geo/shape.ern", "export fn area(n : Int) : Int = n * n\n"),
+    write(Dir, "src/main.ern", "export fn main() : Unit ="
+                               " Io.println(Int.toString(Geo.Shape.area(3)))\n"),
+    Build = ["build", Dir ++ "/src"],
+    ?assertEqual(0, ern(Build)),
+    Main = Dir ++ "/src/main.erc",
+    Shape = Dir ++ "/src/geo/shape.erc",
+    {ok, MainBeam} = file:read_file(Main),
+    {ok, ShapeBeam} = file:read_file(Shape),
+    Forms = [fun(Chunk) -> Chunk#{source_path => 42} end,
+             fun(Chunk) -> Chunk#{source_path => <<255, 254>>} end,
+             fun(Chunk) -> Chunk#{deps => 42} end,
+             fun(Chunk) -> Chunk#{deps => [x]} end,
+             fun(Chunk) -> Chunk#{references => 42} end,
+             fun(#{interface := Interface} = Chunk) ->
+                     Chunk#{interface => setelement(2, Interface, 42)}
+             end],
+    Refusal = fun(Job, Named) ->
+                  {1, iolist_to_binary([Job, ": ", Named, ": compiled by another build of ern "
+                                        ?VERSION "; ern build compiles it again\n"])}
+              end,
+    lists:foreach(
+      fun(Forged) ->
+              ok = file:write_file(Main, ern_helpers:forge(MainBeam, Forged)),
+              ?assertEqual(Refusal("ern doc", Main), said(["doc", Main])),
+              ?assertEqual(Refusal("ern run", ern_job:shown(Main)), said(["run", Main])),
+              ?assertEqual(Refusal("ern test", ern_job:shown(Main)), said(["test", Main])),
+              ?assertEqual(0, ern(Build)),
+              ?assertEqual({0, <<"9\n">>}, said(["run", Main])),
+              ok = file:write_file(Shape, ern_helpers:forge(ShapeBeam, Forged)),
+              ?assertEqual(Refusal("ern doc", Shape), said(["doc", Shape])),
+              ?assertEqual(Refusal("ern run", ern_job:shown(Shape)), said(["run", Main])),
+              ?assertEqual(Refusal("ern test", ern_job:shown(Shape)), said(["test", Main])),
+              ok = file:write_file(Shape, ShapeBeam)
+      end, Forms).
 
 %% report §11.1, §11.2: a single-file build from another source root does
 %% not write over a .erc of another namespace, naming --source-root where

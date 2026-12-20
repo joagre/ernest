@@ -187,7 +187,8 @@ compiled_file(Namespace, LoadPath) ->
     end.
 
 %% Appendix E.28: a compiled form read, of the namespace Expected or of
-%% any: a file of this `ern`, whose interface and forms it can read and
+%% any: a file of this `ern`, whose interface and forms it can read, the
+%% interface's records of their kinds (ern_build:interface_chunk/1), and
 %% which this build of `ern` wrote (§11.1), which holds that namespace,
 %% each of its definitions its hash, compiled against the standard
 %% library the node holds, and whose code the host will load as the
@@ -202,7 +203,7 @@ found(File, Expected) ->
                {error, eisdir} -> refuse('Invalid');
                {error, Error} -> refuse(ern_io:host_error(Error, fun file:format_error/1))
            end,
-    case {ern_interface:read(Beam), ern_canonical:read(Beam)} of
+    case {ern_build:interface_chunk(Beam), ern_canonical:read(Beam)} of
         {{ok, #{interface := #interface{namespace = Namespace}} = Chunk},
          {ok, #recorded{definitions = Definitions} = Recorded}}
           when Expected =:= any; Expected =:= Namespace ->

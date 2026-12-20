@@ -24,7 +24,8 @@
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
-         compiler_build/0, another_build/2, is_version/1, sweep_documents/5, compile_source/6]).
+         compiler_build/0, another_build/2, is_version/1, interface_chunk/1, sweep_documents/5,
+         compile_source/6]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -2946,12 +2947,13 @@ application_name(Directory) ->
 %% compiler, which Against holds with the standard library's hash, are
 %% those the .erc was built from, it was compiled against the dependencies'
 %% interfaces and the standard library as they are, and the host will
-%% load its code as the module's unit (§11).
+%% load its code as the module's unit (§11). One whose records are not of
+%% their kinds does not read (interface_chunk/1), and is not current.
 current(Namespace, Erc, {SourceHash, SourcePath, Resolved}, DependencyHashes,
         #{stdlib := StdlibHash, compiler := CompilerBuild}, DependencyInterfaces) ->
     case ern_job:regular_bytes(Erc) of
         {ok, Beam} ->
-            case ern_interface:read(Beam) of
+            case interface_chunk(Beam) of
                 {ok, #{interface := Interface, source_hash := SourceHash,
                        source_path := SourcePath, resolved := Resolved,
                        compiler := CompilerBuild} = Chunk} ->
@@ -3100,30 +3102,44 @@ code_md5(ErlangModule) ->
 read_erc(Erc) ->
     case ern_job:regular_bytes(Erc) of
         {ok, Bytes} ->
-            case ern_interface:read(Bytes) of
-                {error, Error} ->
-                    {error, unread_cause(Bytes, Error)};
-                {ok, Chunk} = Read ->
-                    case is_of_kind(Chunk) of
-                        true -> Read;
-                        false -> {error, compiled_by(maps:get(compiler, Chunk, none))}
-                    end
+            case interface_chunk(Bytes) of
+                {error, Error} -> {error, unread_cause(Bytes, Error)};
+                Read -> Read
             end;
         {error, Error} ->
             {error, ern_job:reason(Error)}
     end.
 
-%% Report §11: whether what a compiled form records, which the build reads,
-%% is of the kinds a build of `ern` writes: its module's namespace,
-%% segments; its source's path, a text; that source's hash, bytes; and the
-%% modules it uses, each a namespace and a hash. One whose records are not
-%% is a form the build cannot read, another build's, since a .erc may come
-%% from anywhere.
+%% Report §11, §11.2: the interface chunk of a compiled form as every job
+%% reads it, the build, `ern doc`, a run, a test and the shell's `:load`
+%% (ern_cli, ern_shell): one whose records are not of the kinds a build
+%% writes does not read, as one of another format does not, since it is
+%% another build's, and a job takes it as it takes such a form.
+-spec interface_chunk(binary()) -> {ok, ern_interface:chunk()} | {error, string()}.
+interface_chunk(Beam) ->
+    case ern_interface:read(Beam) of
+        {ok, Chunk} = Read ->
+            case is_of_kind(Chunk) of
+                true -> Read;
+                false -> {error, "compiled by another build of ern"}
+            end;
+        {error, _} = Unread ->
+            Unread
+    end.
+
+%% Report §11: whether what a compiled form records, which a job reads, is
+%% of the kinds a build of `ern` writes: its module's namespace, segments;
+%% its source's path, a text; that source's hash, bytes; the modules it
+%% uses, each a namespace and a hash; and the definitions of theirs its
+%% forms reference, each a qualified name and a hash. One whose records
+%% are not is a form no job can read, another build's, since a .erc may
+%% come from anywhere.
 is_of_kind(#{interface := #interface{namespace = Namespace}} = Chunk) ->
     is_segments(Namespace)
         andalso is_text(maps:get(source_path, Chunk, <<>>))
         andalso is_binary(maps:get(source_hash, Chunk, <<>>))
-        andalso is_dependency_hashes(maps:get(deps, Chunk, [])).
+        andalso is_named_hashes(maps:get(deps, Chunk, []))
+        andalso is_named_hashes(maps:get(references, Chunk, [])).
 
 is_segments([Segment | Rest]) -> is_atom(Segment) andalso is_segments(Rest);
 is_segments(Rest) -> Rest =:= [].
@@ -3131,9 +3147,10 @@ is_segments(Rest) -> Rest =:= [].
 is_text(Text) ->
     is_binary(Text) andalso is_list(unicode:characters_to_list(Text)).
 
-is_dependency_hashes([{Namespace, Hash} | Rest]) ->
-    is_segments(Namespace) andalso is_binary(Hash) andalso is_dependency_hashes(Rest);
-is_dependency_hashes(Rest) ->
+%% A list of pairs, each a name in segments and a hash.
+is_named_hashes([{Name, Hash} | Rest]) ->
+    is_segments(Name) andalso is_binary(Hash) andalso is_named_hashes(Rest);
+is_named_hashes(Rest) ->
     Rest =:= [].
 
 %% Report §11.2: why a compiled form's interface chunk does not read, a

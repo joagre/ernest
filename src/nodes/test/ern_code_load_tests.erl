@@ -994,6 +994,43 @@ another_build_test() ->
     ok = file:write_file(Base, BaseBeam),
     ?assertEqual([<<"Right(Unit)">>], ran(Program)).
 
+%% Appendix E.28, report §11.1: a compiled form this build of `ern` marks
+%% as its own whose records are not of the kinds a build writes, its
+%% namespace, its source's path, its modules used or the definitions of
+%% theirs it references, is one another build wrote, and Invalid, the
+%% module loaded and a module it uses alike. A regression test: such a
+%% form faulted the load's caller
+records_not_of_kind_test() ->
+    Dir = tmp(),
+    Lib = filename:join(Dir, "lib"),
+    write(Lib, "plug/base.ern", "export fn one() : Int = 1\n"),
+    write(Lib, "plug/user.ern", "export fn two() : Int = Base.one() + 1\n"),
+    built(Lib, "plug/base.ern"),
+    built(Lib, "plug/user.ern"),
+    [Base, User] = [filename:join(Lib, Leaf) || Leaf <- ["plug/base.erc", "plug/user.erc"]],
+    {ok, BaseBeam} = file:read_file(Base),
+    {ok, UserBeam} = file:read_file(User),
+    Main = write(Dir, "main.ern",
+                 "export fn main() : Unit =\n"
+                 "    Io.println(Io.show(Code.load(Path(\"" ++ User ++ "\"))))\n"),
+    built(Dir, "main.ern"),
+    Program = filename:rootname(Main) ++ ".erc",
+    Forms = [fun(Chunk) -> Chunk#{source_path => 42} end,
+             fun(Chunk) -> Chunk#{deps => 42} end,
+             fun(Chunk) -> Chunk#{references => 42} end,
+             fun(#{interface := Interface} = Chunk) ->
+                     Chunk#{interface => setelement(2, Interface, 42)}
+             end],
+    lists:foreach(fun(Forged) ->
+                          ok = file:write_file(User, ern_helpers:forge(UserBeam, Forged)),
+                          ?assertEqual([<<"Left(Io.Invalid)">>], ran(Program)),
+                          ok = file:write_file(User, UserBeam),
+                          ok = file:write_file(Base, ern_helpers:forge(BaseBeam, Forged)),
+                          ?assertEqual([<<"Left(Io.Invalid)">>], ran(Program)),
+                          ok = file:write_file(Base, BaseBeam)
+                  end, Forms),
+    ?assertEqual([<<"Right(Unit)">>], ran(Program)).
+
 %% Appendix E.28, report §4.1, §11.1: a module of a cycle through the load
 %% path is Invalid, whichever of its modules is loaded: Plug.A uses Plug.B,
 %% and B, compiled against an earlier A that used nothing, uses A. A

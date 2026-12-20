@@ -803,7 +803,7 @@ doc_path(Options, Path, ErrorDevice) ->
 %% records, from its build root, which lies as many directories up as its
 %% namespace is deep.
 source_named(Path, Beam) ->
-    case {filename:extension(Path), ern_interface:read(Beam)} of
+    case {filename:extension(Path), ern_build:interface_chunk(Beam)} of
         {".erc", {ok, #{interface := #interface{namespace = Namespace},
                         source_path := SourcePath}}} ->
             BuildRoot = ern_job:root_of(ern_job:absolute(Path), Namespace),
@@ -831,8 +831,9 @@ beam_of(Options, Path, ErrorDevice) ->
             %% both chunks a page is built from, so that a module whose
             %% chunks are not the compiler's is refused and no page begun;
             %% report §11.2: an interface chunk that does not read first,
-            %% naming the build it records as a run does (unread/3)
-            case {ern_interface:read(Compiled), ern_docs:read(Compiled)} of
+            %% one whose records are not of their kinds among them, naming
+            %% the build it records as a run does (unread/3)
+            case {ern_build:interface_chunk(Compiled), ern_docs:read(Compiled)} of
                 {{ok, #{interface := #interface{namespace = Namespace}}}, {ok, _}} ->
                     Say(["read ", ern_namespace:text(Namespace), " from ",
                          ern_job:shown(Path)]),
@@ -1358,7 +1359,7 @@ module_roots(Files) ->
 module_root(File) ->
     case ern_job:regular_bytes(File) of
         {ok, Beam} ->
-            case ern_interface:read(Beam) of
+            case ern_build:interface_chunk(Beam) of
                 {ok, #{interface := #interface{namespace = Namespace}}} ->
                     Root = ern_job:root_of(File, Namespace),
                     case ern_job:relative(File, Root) =:= ern_namespace:module_path(Namespace)
@@ -1677,7 +1678,7 @@ shell_source_root(Options, Path) ->
 recorded_root(".") ->
     ".";
 recorded_root(File) ->
-    case ern_interface:read(compiled(File)) of
+    case ern_build:interface_chunk(compiled(File)) of
         {ok, #{interface := #interface{namespace = Namespace}, source_path := SourcePath}} ->
             Root = ern_job:root_of(ern_job:absolute(File), Namespace),
             Source = ern_job:absolute(filename:join(Root,
@@ -1950,7 +1951,7 @@ program(File, Options, Say, Job, Holding) ->
     filename:extension(File) =:= ".erc" orelse ern_job:fail(not_compiled(File)),
     Absolute = ern_job:absolute(File),
     Beam = compiled(File),
-    Namespace = case ern_interface:read(Beam) of
+    Namespace = case ern_build:interface_chunk(Beam) of
                     {ok, #{interface := #interface{namespace = Found}}} -> Found;
                     {error, Error} -> unread(File, Beam, Error)
                 end,
@@ -2819,7 +2820,7 @@ whole_build(LoadPath, Say) ->
                   || {Root, File} <- ern_build:compiled_on(LoadPath),
                      Beam <- [ern_job:read(File)],
                      {ok, #{interface := #interface{namespace = Namespace}}}
-                         <- [ern_interface:read(Beam)]],
+                         <- [ern_build:interface_chunk(Beam)]],
     Loaded = [ErlangModule || {ErlangModule, _} <- code:all_loaded()],
     Reading = reading(config_dir, Say),
     lists:foldl(fun(Namespace, Acc) -> reach(Namespace, [], LoadPath, Acc, Reading) end,
@@ -3037,7 +3038,7 @@ held_chunk(Namespace, File, Beam, Reader) ->
                  program -> rebuild;
                  config_dir -> config_dir
              end,
-    case ern_interface:read(Beam) of
+    case ern_build:interface_chunk(Beam) of
         {ok, #{interface := #interface{namespace = Namespace}} = Chunk} ->
             Chunk;
         {ok, #{interface := #interface{namespace = Held}}} ->
@@ -3048,8 +3049,9 @@ held_chunk(Namespace, File, Beam, Reader) ->
 
 %% Report §11.2: a compiled form whose interface chunk does not read, named
 %% as Named, refused as another build's naming the build it records where
-%% it holds a chunk, of another format or of another shape
-%% (ern_interface:recorded_build/1), and with the reader's Error where it
+%% it holds a chunk, of another format, of another shape or whose records
+%% are not of their kinds (ern_build:interface_chunk/1,
+%% ern_interface:recorded_build/1), and with the reader's Error where it
 %% holds none.
 -spec unread(file:filename(), binary(), string()) -> no_return().
 unread(Named, Beam, Error) ->

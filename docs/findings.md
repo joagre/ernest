@@ -67,6 +67,14 @@ Each line is sorted as fixed, decided with the user, known, or dropped.
 - **C3 1, the other half**: the new help names a spawned function where the `Never` is none's, `let x = send(self(), 1)`; the cause of known issue 16, a `Never` that records no origin, so that line is widened.
 - **W 2**: the emitter's search for what a block's local `fn`s capture grows with the cube of `fn`s that name one another: 4,000 in a chain build in 22 s. Older than 0.14.2; only generated code meets it.
 
+### The round
+
+K read the fixes cold (Fable high). Fixed in the report: a group is generalized over no type variable of any variable its `fn`s read, a parameter's and a pattern's among them (1); §6.2's help sentence describes its call (2); a group stands before every use of its block, and a name in a nested block's `fn` is a use where that block stands (3, 4); the refusal names the latest of the `let`s the function references (5); §11.2's refused example in `ern run`'s words (6); §11.1's unreadable records taken for another build's (7); §11.5's specifier row (8); a started program leads a process group of its own (9); a field its constructor lacks is an error, `unknown-field` gains §5.10 (10); a read that times out before its turn has the host take nothing (12); and the clarity points.
+
+Fixed in the code: two adjacent `fn`s of one name and different counts are two declarations of one name (11), and `ern doc` refuses a `.erc` whose records are not of their kinds (13).
+
+Kept: `reserved-word` keeps §3.4, where the diagnostics' catalog places it; the specifier help may join two specifiers of one kind, `big-little`, which the next refusal names.
+
 ### Dropped
 
 - **S H2**: a program that opens in its caller's new run runs on, which E.23 says, and which item 270 decided.

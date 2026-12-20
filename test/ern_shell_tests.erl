@@ -3861,6 +3861,48 @@ load_another_build() ->
     lacks(Output, <<"fault">>),
     has(Output, <<"1 : Int">>).
 
+%% report §11.2's **Loading and reloading**, §11.1: a compiled form this
+%% build of `ern` marks as its own whose records are not of the kinds a
+%% build writes is taken for one another build wrote: with no source
+%% beside it `:load` refuses it as `ern run` does, in its words, whether
+%% `:load` names its module or a module `:load` compiles uses it, and with
+%% its source beside it the module is compiled from its source; a shell
+%% given it refuses it as `ern run` does. A regression test: each such
+%% form ended `:load` with a fault, and the shell given it with an
+%% internal error
+load_records_not_of_kind_test_() ->
+    ern_harness:counted_test({waits, 3}, fun load_records_not_of_kind/0).
+
+load_records_not_of_kind() ->
+    Dir = ern_helpers:tmp("ern_kind_"),
+    ok = file:write_file(filename:join(Dir, "greet.ern"), "export fn hi() : Int = 41\n"),
+    ok = file:write_file(filename:join(Dir, "kept.ern"), "export fn k() : Int = 43\n"),
+    {0, _} = ern_pty:sh("../bin/ern build --source-root " ++ Dir ++ " --build-root " ++ Dir
+                        ++ " " ++ Dir),
+    Forge = fun(Leaf, Change) ->
+                Erc = filename:join(Dir, Leaf),
+                {ok, Beam} = file:read_file(Erc),
+                ok = file:write_file(Erc, ern_helpers:forge(Beam, Change))
+            end,
+    Forge("greet.erc", fun(Chunk) -> Chunk#{source_path => 42} end),
+    ok = file:delete(filename:join(Dir, "greet.ern")),
+    Forge("kept.erc", fun(Chunk) -> Chunk#{deps => 42} end),
+    ok = file:write_file(filename:join(Dir, "top.ern"), "export fn f() : Int = Greet.hi()\n"),
+    {ok, Version} = file:read_file("../VERSION"),
+    Refused = <<(shown(Dir, "greet.erc"))/binary, ": compiled by another build of ern ",
+                (string:trim(Version))/binary, "; ern build compiles it again\n">>,
+    {0, Output} = source_root_session(Dir, ":load Greet\n:load Top\n:load Kept\nKept.k()\n"),
+    has(Output, <<"> ", Refused/binary, "> ">>),
+    has(Output, <<"> ", Refused/binary, "Top is not loaded, since it uses Greet, which failed\n">>),
+    has(Output, <<"Kept, compiled from ", (shown(Dir, "kept.ern"))/binary, "\n">>),
+    has(Output, <<"43 : Int">>),
+    lacks(Output, <<"fault">>),
+    Greet = filename:join(Dir, "greet.erc"),
+    ?assertEqual({1, <<"ern shell: ", (list_to_binary(Greet))/binary, ": compiled by another"
+                       " build of ern ", (string:trim(Version))/binary,
+                       "; ern build compiles it again\n">>},
+                 line_session(" " ++ Greet, "")).
+
 %% report §11.2: `:load` of a module whose dependency does not compile
 %% gives the dependency's diagnostic and says the module is not loaded, in
 %% the build's words (§11.1). A regression test: it gave the build's advice,

@@ -46,7 +46,7 @@ A word of the command line that is not UTF-8 is refused before the job begins, `
 
 A `.erc` a job is given that is no compiled module is refused, `x.erc is not a compiled module`. A `.erc` whose code the host will not load, its code chunk damaged or in a form the host's release does not read, a later major release's among them, is no compiled module to a job that loads it, `ern run`, `ern test` and the shell, nor to `ern build` where it is the `.erc` of one of its sources (§11.1).
 
-Any other job takes of a `.erc` only what it reads: `ern doc` its documentation, and `ern build` a dependency's interface. Where it cannot read that in a `.erc` it is given, which another build wrote, it names the build the form records as `ern run` does (§11.2). It refuses a dependency that another build wrote, whether it can read the interface or not, as a build refuses a module it cannot read: `no module Util, which Main uses: lp/util.erc: compiled by ern 0.13.0, and this is ern 0.14.1; compile Util first`. Where the dependency's namespace is a named package's (§11.9), the refusal ends `; ern build builds it`, and `; ern install builds it` where the root package is the installation's.
+Any other job takes of a `.erc` only what it reads: `ern doc` its documentation, and `ern build` a dependency's interface. Where it cannot read that in a `.erc` it is given, which another build wrote, it names the build the form records as `ern run` does (§11.2). It refuses a dependency that another build wrote, whether it can read the interface or not, as a build refuses a module it cannot read: `no module Util, which Main uses: lp/util.erc: compiled by ern 0.13.0, and this is ern 0.14.1; compile Util first`. Where the dependency's namespace is a named package's (§11.9), the refusal ends `; ern build builds it` in place of `; compile Util first`, and `; ern install builds it` where the root package is the installation's.
 
 What the host logs as a warning or worse, a job writes on standard error with the text the host gives it, the time first as §11.2 writes it where the job's lines are stamped, and no blank line after it, and a shell of its own where it writes what a program writes to standard error (§11.2). What a node's host logs is the node's, whichever process logged it, an attached session's among them (§12.1). What the host logged before a job's end is written before the job ends, but where the host ends the job (§10, §11.2, §12.5), where the job ends at once, as at the host's interrupt (§8.6), and where standard error can no longer be written. What the host logs, or a node says (§12.5), once the job's output is flushed at its end is not written.
 
@@ -110,7 +110,7 @@ A module whose source the source root holds is the source root's, compiled or no
 
 A `.erc` that holds another namespace than the build names is not written over. A build given no `--source-root` refuses it and names the source root that the `.erc`'s path and the namespace it holds give: `src/geo/shape.erc holds Geo.Shape, not Src.Geo.Shape; build with --source-root src, Geo.Shape's source root, or remove src/geo/shape.erc`. Where the path does not end in that namespace's segments, the advice is the removal alone. A build given `--source-root` refuses it and asks for its removal: `src/geo/shape.erc holds Src.Geo.Shape, not Geo.Shape; remove it to build Geo.Shape there`. A `.erc` found for a module the build uses that holds another module is refused as `ern run` refuses one (§11.2); a build given no `--source-root` gives it the advice above instead, the source root or the removal.
 
-The namespace a `.erc` holds is tested before its staleness, its staleness before the build that wrote it (§11), and that before a change of its source. A `.erc` whose records are not of the kinds a build writes is refused before these tests as one another build wrote, naming the build it records. A `.erc` is stale when the path it records, taken from the root it lies under, names a source under the source root that is not there. A stale `.erc` is not read: a module that uses it is an error, `no module Util, which Main uses: build/util.erc was compiled from src/util.ern, which is not there`.
+The namespace a `.erc` holds is tested before its staleness, its staleness before the build that wrote it (§11), and that before a change of its source. A `.erc` whose records are not of the kinds a build writes is taken, before these tests, for one another build wrote. A `.erc` is stale when the path it records, taken from the root it lies under, names a source under the source root that is not there. A stale `.erc` is not read: a module that uses it is an error, `no module Util, which Main uses: build/util.erc was compiled from src/util.ern, which is not there`.
 
 `--emit-erl` writes the module's Erlang source as `.erl` instead, for reading, each function under a comment that names its definition; it carries no interface. Its first line is a comment that names the module's source by its path, as §11.5 writes one, `%% Generated by ern build from src/net/http.ern`.
 
@@ -206,7 +206,7 @@ An example's last line is read without the spaces and tabs it ends with. An exam
 
 An example whose last line is `// refused: c`, on a line of its own, is compiled and not run, and its case's line says `refused` where the first diagnostic it is refused with has the error code `c` (§11.5). It fails where it compiles, `expected the refusal no-equality, and it compiled`, and where that diagnostic has another error code, with its place, its error code and its message as above, `expected the refusal no-equality, got 7:1: [unknown-name] unknown name Secret.mak`. One whose `c` is no error code of Appendix I fails before it is compiled, naming the nearest by §11.5's measure for a near name, `no-equalty is no error code; the nearest is no-equality`, and where none is near, `zzz is no error code`.
 
-An example refused otherwise than by a diagnostic, by a refusal of §11.1's that has no error code, fails with that refusal, whatever its last line.
+An example refused otherwise than by a diagnostic, as `ern run` refuses a module it uses, fails with `ern run`'s refusal, whatever its last line.
 
 A case passes where its line says `passed`, `compiled` or `refused`. A job that ran a case, and that no refusal or signal ended, writes last on standard output one line that counts its cases and those that did not pass, `14 cases, 2 failed` or `1 case, 0 failed`, and the faults §11.8 counts that stand in no case's line, `14 cases, 0 failed, 1 fault outside a case`.
 
@@ -491,7 +491,7 @@ A token the parser refuses has, where no other sentence of the report gives it o
 | a `:` after a name in an expression, where a name follows the `:` | ``a module's function is written with `.`, as `List.map`, and a function of Erlang's is declared as a `foreign fn` `` (§4.2, §4.7) |
 | a `:` after a type name or a qualified name in an expression, where a name follows the `:` | ``a module's function is written with `.`, as `List.map` `` (§4.2) |
 | an integer where the parser expects a bitstring segment's specifier | ``a size is written `size(31)` ``, the integer written (§5.11) |
-| a `:` after a bitstring segment's specifier, where each part after the `:` is a whole specifier | ``specifiers are joined by `-`, as `size(31)-bytes` ``, every specifier of the segment as it writes them (§5.11) |
+| a `:` after a bitstring segment's specifier, where what follows it to the segment's end is specifiers joined by `-` | ``specifiers are joined by `-`, as `size(31)-bytes` ``, every specifier of the segment as it writes them (§5.11) |
 | a `->` where the parser expects `then` | none |
 | a `->` after an expression | ``a lambda is written `fn(x) = x + 1` `` (§5.3) |
 | a `;` after a clause's body | ``clauses are separated by `\|`, and a clause of several statements is a block, `p -> { a; b }` `` (§5.9, §5.4) |
@@ -847,7 +847,7 @@ The error codes of §11.5, each with the sections whose rules it names, ordered 
 | `several-positional-fields` | §3.5 |
 | `underivable-member` | §3.5, §4.4 |
 | `unknown-derivation` | §3.5 |
-| `unknown-field` | §3.5, §5.6 |
+| `unknown-field` | §3.5, §5.6, §5.10 |
 | `infinite-type` | §3.9 |
 | `nonuniform-recursion` | §3.9 |
 | `rigid-type-variable` | §3.9 |

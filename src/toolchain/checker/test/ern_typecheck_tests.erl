@@ -4379,6 +4379,35 @@ annotated_twice_test() ->
                  refusal_and_help(Vec ++ "fn Vec.+(l : Vec(Int), r : Vec(Int)) : Vec(Int) = l\n"
                                   "fn Vec.+(l : Vec(Int), r : Vec(Int)) : Vec(Int) = r\n")).
 
+%% report §4.5, §4.2, §11.5: two fns of one name in a row whose counts of
+%% parameters differ are no clauses of one `match`, and are declared twice
+%% as two apart are, with or without annotations, a doc block or `export`
+%% between, a member as a function, at the top and in a block. A
+%% regression test: each was told it has one clause, whose help no `match`
+%% can follow
+counted_twice_test() ->
+    Refused = fun(Text) ->
+                      {error, [#diagnostic{code = Code, message = Message, help = Help} | _]} =
+                          check(Text),
+                      {Code, Message, Help}
+              end,
+    Twice = {'duplicate-declaration', "value f is declared twice", undefined},
+    ?assertEqual(Twice, Refused("fn f(x : Int) : Int = x\nfn f(x : Int, y : Int) : Int = x + y\n")),
+    ?assertMatch({error, [#diagnostic{span = {3, 1, _}, labels = [{{1, 1, _},
+                                                                    "first declared here"}]}]},
+                 check("fn f(x : Int) : Int = x\n/// doc of the second\n"
+                       "fn f(x : Int, y : Int) : Int = x + y\n")),
+    ?assertEqual(Twice, Refused("fn f(x) = x\nfn f(x, y) = x\n")),
+    ?assertEqual(Twice, Refused("fn f(x : Int, y : Int) : Int = x\nexport fn f() : Int = 1\n")),
+    ?assertEqual({'duplicate-declaration', "value Vec.+ is declared twice", undefined},
+                 Refused("type Vec(a) = Vec(List(a))\n"
+                         "fn Vec.+(l : Vec(Int), r : Vec(Int)) : Vec(Int) = l\n"
+                         "fn Vec.+(l : Vec(Int)) : Vec(Int) = l\n")),
+    ?assertEqual({'duplicate-declaration', "local function f is declared twice in the block",
+                  undefined},
+                 Refused("fn g() : Int = { fn f(x : Int) = x; fn f(x : Int, y : Int) = x + y;"
+                         " f(1) }")).
+
 %% report §5.6, Appendix A: a constructor's empty parentheses are a call of
 %% its value, which is no function where it has no fields, and two arguments
 %% are one too many for a positional field; moved from the parser's tests

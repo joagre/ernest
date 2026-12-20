@@ -557,15 +557,16 @@ is_within(_, _) ->
     false.
 
 %% Report §4.5, §11.5: a function has one clause, and a second fn of one
-%% name directly after the first, the habit of languages whose functions
-%% have clauses, is said to be that, at the second with the first labeled.
-%% Two whose parameters are annotated with types that differ are no
+%% name and one count of parameters directly after the first, the habit of
+%% languages whose functions have clauses, is said to be that, at the
+%% second with the first labeled. Two whose counts of parameters differ,
+%% or whose parameters are annotated with types that differ, are no
 %% clauses of one `match`, and are declared twice as two apart are (§4.2,
 %% declared_twice/1, one_local_fn/2).
 one_clause([#fn_declaration{span = First, member_of = MemberOf, name = Name, params = Params},
             #fn_declaration{span = Second, member_of = MemberOf, name = Name,
                             params = Others} = Next | Rest]) ->
-    case annotations_differ(Params, Others) of
+    case length(Params) =/= length(Others) orelse annotations_differ(Params, Others) of
         true ->
             one_clause([Next | Rest]);
         false ->
@@ -578,15 +579,15 @@ one_clause([_ | Rest]) ->
 one_clause([]) ->
     ok.
 
-%% Whether a parameter that both lists annotate, at one place, has types
-%% that differ there, each read as the type it resolves to (report §4.2).
+%% Whether a parameter that both lists, of one length, annotate, at one
+%% place, has types that differ there, each read as the type it resolves
+%% to (report §4.2).
 annotations_differ(Params, Others) ->
     lists:any(fun({#param{annotation = One}, #param{annotation = Other}}) ->
                       One =/= undefined andalso Other =/= undefined
                           andalso ern_ast:type_text(One, resolved)
                                   =/= ern_ast:type_text(Other, resolved)
-              end, lists:zip(lists:sublist(Params, length(Others)),
-                             lists:sublist(Others, length(Params)))).
+              end, lists:zip(Params, Others)).
 
 %% Report §4.2, §11.5: a type, a constructor or a value a module declares
 %% twice is an error at the second, named as it writes it, with the first
