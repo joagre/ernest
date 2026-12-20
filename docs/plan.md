@@ -61,6 +61,20 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
 - **321. A package's native code serves the machine that built it**, built (the log's *A
   Package's Native Code Serves the Machine That Built It*); issue 97 closes with 0.15.0.
 
+- **322. A dependency that another build wrote is refused at the build** (the log's *A
+  Dependency That Another Build Wrote Is Refused at the Build*), issue 101. §11 states it;
+  the code is left.
+
+- **323. Two refusals gain their help** (the log's *Two Refusals Gain Their Help*), issue
+  104. §11.5 states both; the code is left.
+
+- **Issues 98, 102, 103 and 105, to decide with the user.** ernest-libsodium's review filed
+  them with 99 to 101 and 104. 98 asks for a module written once over its variants, 102
+  for a foreign function's own words for its raise, 103 for an install of a directory that
+  keeps the package's license files, and 105 for a return's cause that writes no bytes of a
+  binary. Issue 100 is answered in §12 (the log's *A Kill Waits for Native Code*) and 99
+  dropped (the log's *`Option.expect` Stays Out*).
+
 ## Milestone 0.16.0 (the map's square)
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
