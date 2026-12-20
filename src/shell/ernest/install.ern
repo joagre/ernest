@@ -287,13 +287,16 @@ fn entered(place : Place, path : String) : Either(List(String), Unit) = {
     written(place, entering)
 }
 
-// Report §11.9: a package's directory, which holds `package.conf`,
-// `VERSION` and `src`; its version is its `VERSION`'s, its name the one
-// namespace at the top of `src`, which no entry may give where a library of
-// the toolchain's own or §4.2 takes it; the five names it copies pass over
-// a name that begins with a dot and hold directories and regular files
-// alone; and its `ebin` is held to `ern unpack`'s tests against every other
-// installed package. Every refusal is said, a line each, in that order.
+// Report §11.9, §11: a package's directory, which holds `package.conf`,
+// `VERSION` and `src`, its `package.conf` no directory, refused as §11
+// refuses a path to read that is no regular file; its version is its
+// `VERSION`'s, its name the one namespace at the top of `src`, which no
+// entry may give where a library of the toolchain's own or §4.2 takes it;
+// what it copies, in the order of the names, passes over a name that
+// begins with a dot and holds directories and regular files alone; and its
+// `ebin` is held to `ern unpack`'s tests against every other installed
+// package. Every refusal is said, a line each, in that order, and nothing
+// is copied where one is.
 fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) = {
     let directory = Path(path);
     let top <- asList(Unpack.Rules.refusedAt(directory, Fs.list(directory, Unpack.Rules.fileMs)));
@@ -305,6 +308,10 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
                                Some("\{path}: holds no \{name}")
                            else
                                None);
+    let unread = match found("package.conf") {
+        Some(entry) when entry.kind == Fs.Directory -> ["\{path}/package.conf: is no regular file"]
+      | _ -> []
+    };
     let #(version, unversioned) = match #(found("VERSION"), Unpack.Rules.heldVersion(directory)) {
         #(None, _) -> #(None, [])
       | #(_, Unpack.Rules.Version(held)) -> #(Some(held), [])
@@ -325,7 +332,8 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
       | None -> []
     };
     let #(uncopied, unpacked) =
-        List.foldLeft(List.filterMap(["package.conf", "VERSION", "src", "ebin", "priv"], found),
+        List.foldLeft(List.sortBy(List.filter(top, isCopiedAtTop),
+                                  fn(entry) = Path.toString(entry.path)),
                       #([], []),
                       fn(#(refusals, copies), entry) = {
                           let #(more, copy) = copied(entry, nameOf(entry.path));
@@ -334,6 +342,7 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
     let ebin = Unpack.Rules.ebinOf(unpacked);
     let refusals =
         lacking
+            <> unread
             <> unversioned
             <> unnamed
             <> untaken
@@ -351,6 +360,24 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
             Left(refusals)
     }
 }
+
+// Report §11.9: whether the copy of a package's directory takes an entry
+// at its top: `src`, `ebin` and `priv`, and `VERSION` and a `package.conf`
+// that is no directory, which `fromDirectory` refuses, whatever stands at
+// them, so that a link or any other entry that is neither a directory nor
+// a regular file is refused there as `copied` refuses one, and every other
+// regular file whose name begins with no dot, the package's license and
+// its notices among them. Any other entry there is passed over.
+fn isCopiedAtTop(entry : Fs.Entry) : Bool =
+    match Path.name(entry.path) {
+        Some("package.conf") ->
+            entry.kind != Fs.Directory
+      | Some(name) ->
+            List.contains(["VERSION", "src", "ebin", "priv"], name)
+                || entry.kind == Fs.File && !String.startsWith(name, ".")
+      | None ->
+            false
+    }
 
 // Report §11.9: what a package's directory holds at the found entry, by its
 // segments under it, copied as an archive holds it: a regular file, which

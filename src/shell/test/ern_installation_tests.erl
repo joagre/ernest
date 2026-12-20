@@ -15,8 +15,8 @@
 
 %% report §11.9, §11.7, §11.1: a package entered from its directory into an
 %% installation that holds no package: the job makes the installation's
-%% package, copies `package.conf`, `VERSION`, `src`, `ebin` and `priv` and
-%% nothing else under the package's name, writes its entry, the name and
+%% package, copies `package.conf`, `VERSION`, `src`, `ebin` and `priv`, and
+%% no other directory, under the package's name, writes its entry, the name and
 %% the version alone, into a manifest in `ern config`'s layout whose
 %% `ernest` is the running release, and builds it; under `--verbose` it
 %% says what `ern build` says of the build, the manual page it wrote, and
@@ -33,7 +33,7 @@ installs() ->
     Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
     write(Leaf, "ebin/ern_leaf_own.beam", <<"beam">>),
     write(Leaf, "priv/data.txt", <<"data">>),
-    write(Leaf, "README.md", <<"not copied">>),
+    write(Leaf, "docs/README.md", <<"not copied">>),
     Lib = lib(Tree),
     ?assertEqual({0, "", said_lines(["manifest " ++ manifest(Tree),
                                 "package leaf 1.0.0 at " ++ Lib ++ "/leaf",
@@ -707,6 +707,63 @@ dot_names() ->
     ?assertEqual(["VERSION", "build", "build/leaf.erc", "package.conf", "priv", "priv/real.so",
                   "src", "src/leaf.ern"],
                  every_name(lib(Tree) ++ "/leaf")).
+
+%% report §11.9, §11: the copy of a package's directory takes every
+%% regular file at its top beside `src`, its license and its notices among
+%% them, and passes over a name that begins with a dot, a link and a
+%% directory other than `src`, `ebin` and `priv` there, saying nothing of
+%% them; the install of the package's archive keeps the license and the
+%% notices as the directory's does; a `package.conf` that is a link is
+%% refused as the job lists it, one that is a directory before anything is
+%% copied, as §11 refuses a path to read that is no regular file, and a
+%% `VERSION` that is a directory as one that holds no version
+top_files_test_() ->
+    {timeout, 120, fun top_files/0}.
+
+top_files() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Notices = [{"LICENSE", <<"MIT\n">>}, {"THIRD_PARTY_LICENSES", <<"ISC\n">>}],
+    [write(Leaf, Name, Bytes) || {Name, Bytes} <- Notices],
+    write(Leaf, "README.md", <<"# leaf\n">>),
+    write(Leaf, "Makefile", <<"all:\n">>),
+    write(Leaf, ".gitignore", <<"build\n">>),
+    write(Leaf, "docs/guide.md", <<"guide\n">>),
+    ok = file:make_symlink("LICENSE", Leaf ++ "/COPYING"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Installed = lib(Tree) ++ "/leaf",
+    ?assertEqual(["LICENSE", "Makefile", "README.md", "THIRD_PARTY_LICENSES", "VERSION", "build",
+                  "build/leaf.erc", "package.conf", "src", "src/leaf.ern"],
+                 every_name(Installed)),
+    ?assertEqual(Notices, [{Name, read(Installed ++ "/" ++ Name)} || {Name, _} <- Notices]),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall leaf")),
+    tar(Work ++ "/leaf-1.0.0.tar.gz",
+        [{"leaf-1.0.0/package.conf", manifest_text([])},
+         {"leaf-1.0.0/VERSION", <<"1.0.0\n">>},
+         {"leaf-1.0.0/src/leaf.ern", <<"export fn one() : Int =\n    1\n">>}
+         | [{"leaf-1.0.0/" ++ Name, Bytes} || {Name, Bytes} <- Notices]]),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf-1.0.0.tar.gz")),
+    ?assertEqual(Notices, [{Name, read(Installed ++ "/" ++ Name)} || {Name, _} <- Notices]),
+    Linked = package(Work, "linked", "1.0.0", [], "export fn two() : Int =\n    2\n"),
+    ok = file:rename(Linked ++ "/package.conf", Linked ++ "/real.conf"),
+    ok = file:make_symlink("real.conf", Linked ++ "/package.conf"),
+    ?assertEqual({1, "", lines(["linked/package.conf is neither a directory nor a regular file"])},
+                 ern(Tree, Work, "install linked")),
+    Conf = package(Work, "conf", "1.0.0", [], "export fn three() : Int =\n    3\n"),
+    ok = file:delete(Conf ++ "/package.conf"),
+    write(Conf, "package.conf/inner.conf", manifest_text([])),
+    ?assertEqual({1, "", lines(["conf/package.conf: is no regular file"])},
+                 ern(Tree, Work, "install conf")),
+    Outside = tmp(),
+    ?assertEqual({1, "", lines([Conf ++ "/package.conf: is no regular file"])},
+                 ern(Tree, Outside, "install " ++ Conf)),
+    Version = package(Work, "version", "1.0.0", [], "export fn four() : Int =\n    4\n"),
+    ok = file:delete(Version ++ "/VERSION"),
+    write(Version, "VERSION/inner", <<"1.0.0\n">>),
+    ?assertEqual({1, "", lines(["version/VERSION is not one line that holds a version"])},
+                 ern(Tree, Work, "install version")),
+    ?assertEqual([".unpack", "leaf", "leaf-1.0.0.tar.gz"], names(lib(Tree))).
 
 %% report §11.9, §11.2: a package's `ebin` is held to `ern unpack`'s tests
 %% against every other installed package's, and to the host's modules and

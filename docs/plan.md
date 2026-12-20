@@ -68,8 +68,8 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
 - **323. Two refusals gain their help**, built (the log's *Two Refusals Gain Their Help,
   Built*); issue 104 closes with 0.15.0.
 
-- **324. An install of a directory keeps the package's notices** (the log's *An Install of
-  a Directory Keeps the Package's Notices*), issue 103. §11.9 states it; the code is left.
+- **324. An install of a directory keeps the package's notices**, built (the log's *An
+  Install of a Directory Keeps the Package's Notices, Built*); issue 103 closes with 0.15.0.
 
 - **Issues 98, 99, 100, 102 and 105, answered.** ernest-libsodium's review filed them with
   101, 103 and 104. 100 is answered in §12 (the log's *A Kill Waits for Native Code*), and
