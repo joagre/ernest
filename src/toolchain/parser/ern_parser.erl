@@ -21,6 +21,10 @@
 -define(DECLARATION_WORDS, [export, type, abstract, foreign]).
 -define(SPECS, [bytes, int, float, utf8, utf16, utf32, big, little, signed, unsigned]).
 
+%% A refusal's help: its text, none, or `misplaced_use`, the help of a `use`
+%% where none may stand, which its diagnostic marks (diagnostic/4).
+-type help() :: string() | undefined | misplaced_use.
+
 -spec parse([ern_lexer:token()]) -> {ok, [tuple()]} | {error, ern_diagnostic:diagnostic()}.
 parse(Tokens) ->
     try
@@ -526,7 +530,7 @@ declaration_help([{ident, _, alias} | Rest] = Tokens, After) ->
     end;
 declaration_help([{ident, _, use} = Token, {typename, _, _} | _] = Tokens, After) ->
     case is_first_of_line(Token) of
-        true -> use_placed_help();
+        true -> misplaced_use;
         false -> declaration_help_after(Tokens, After)
     end;
 declaration_help([{'%', _} | _], _After) ->
@@ -576,7 +580,10 @@ use_written_help(Target) ->
     "write `use " ++ dotted(Target) ++ "`, and `" ++ atom_to_list(lists:last(Target))
     ++ "` then names it".
 
-%% Report §11.5, §4.2: a `use` after the module's first declaration.
+%% Report §11.5, §4.2: the help of a `use` after the module's first
+%% declaration, or as a statement of a block, which a help names as
+%% `misplaced_use` until its diagnostic is made, so that the diagnostic
+%% says what it refuses (diagnostic/4).
 use_placed_help() ->
     "a `use` stands before its module's first declaration".
 
@@ -2734,7 +2741,7 @@ after_expression_help(_, [{'!', _} | _]) ->
     "a send is written `send(address, message)`";
 after_expression_help({statement, #e_var{namespace = [], name = use}}, [{typename, _, _} | _]) ->
     %% report §11.5, §4.2: `use` and a type name begin a statement
-    use_placed_help();
+    misplaced_use;
 after_expression_help({Place, Expr}, Tokens) ->
     named_help(Place, Expr, Tokens).
 
@@ -2850,7 +2857,7 @@ token_help(declaration, _Expr, {ident, _, alias} = Token, Rest) ->
     end;
 token_help(declaration, _Expr, {ident, _, use} = Token, [{typename, _, _} | _]) ->
     case is_first_of_line(Token) of
-        true -> use_placed_help();
+        true -> misplaced_use;
         false -> operand_help(declaration, Token)
     end;
 token_help(statement, #e_var{namespace = [], name = Word}, Token, Rest) ->
@@ -2886,7 +2893,7 @@ expected_instead(Expected, Token) ->
 %% What the parser expected instead of Token, with Help. Report §2.6,
 %% §11.5: max-munch makes `a<-1` a binding arrow, which a comparison with a
 %% negative number was meant as, so a `<-` has the help that says so.
--spec expected_instead(string(), tuple(), string() | undefined) -> no_return().
+-spec expected_instead(string(), tuple(), help()) -> no_return().
 expected_instead(Expected, Token, Help) ->
     Message = "expected " ++ Expected ++ " instead of " ++ describe(Token),
     case ern_lexer:symbol(Token) of
@@ -3016,8 +3023,8 @@ fail(Position, ErrorCode, Message) ->
 wanted(What, Position, ErrorCode, Message) ->
     wanted(What, Position, ErrorCode, Message, undefined).
 
--spec wanted(term(), ern_diagnostic:position(), ern_error_code:code(), iodata(),
-             string() | undefined) -> no_return().
+-spec wanted(term(), ern_diagnostic:position(), ern_error_code:code(), iodata(), help()) ->
+          no_return().
 wanted(What, Position, ErrorCode, Message, Help) ->
     throw({parse_error,
            (diagnostic(Position, ErrorCode, Message, Help))#diagnostic{expected = What}}).
@@ -3032,7 +3039,7 @@ tagging(What, Parse) ->
 
 %% Report §11.5: the message states the rule, the help line the fix.
 -spec fail(ern_diagnostic:position() | ern_diagnostic:span(), ern_error_code:code(), iodata(),
-           string() | undefined) -> no_return().
+           help()) -> no_return().
 fail(Position, ErrorCode, Message, Help) ->
     throw({parse_error, diagnostic(Position, ErrorCode, Message, Help)}).
 
@@ -3046,6 +3053,8 @@ negated(Number) -> -Number.
 is_at_end([{eof, _} | _]) -> true;
 is_at_end(_) -> false.
 
+diagnostic(Position, ErrorCode, Message, misplaced_use) ->
+    (diagnostic(Position, ErrorCode, Message, use_placed_help()))#diagnostic{misplaced_use = true};
 diagnostic(Position, ErrorCode, Message, Help) ->
     #diagnostic{span = ern_diagnostic:span(Position), code = ErrorCode,
                 message = lists:flatten(Message), help = Help}.

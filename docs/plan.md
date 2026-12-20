@@ -60,17 +60,16 @@ word, as `docs/clean_room.md`'s *The reading here* says.
   cold: §2.2, §2.4, §4.2's **`use`**, §5.6, Appendices A and F, §11.1, §11.2, §11.5, §11.6
   and the shell's parts. What each owner gains stands in
   `docs/proposals/module_use/proposal.md`, under *What changes*. The parser and the
-  formatter are built, and the resolver, the checker and the build (the log's *`use` in
-  the Parser and the Formatter, Built* and *`use` in the Resolver, the Checker and the
-  Build, Built*). Left are four builds, an agent each, in this order, each committed on
-  `make test`:
+  formatter are built, then the resolver, the checker and the build, and then the doc
+  examples of §11.2 (the log's *`use` in the Parser and the Formatter, Built*, *`use` in
+  the Resolver, the Checker and the Build, Built* and *`use` in the Examples, Built*).
+  Left are three builds, an agent each, in this order, each committed on `make test`:
 
-  1. The examples of `ern test` and `ern doc`: §11.2.
-  2. The shell: **Inputs**, **Commands**, **Printing**, **Scope**, **Loading and
+  1. The shell: **Inputs**, **Commands**, **Printing**, **Scope**, **Loading and
      reloading** and **Completion**.
-  3. The Emacs mode, the site's highlighter, the guide and the documents that *What
+  2. The Emacs mode, the site's highlighter, the guide and the documents that *What
      changes* names, and `CHANGES.md`'s line.
-  4. The sweep, the user's word of 2026-12-20: every Ernest file of the repository, and
+  3. The sweep, the user's word of 2026-12-20: every Ernest file of the repository, and
      every Ernest example in a document, writes a `use` for a nested module that it names
      at more than one site, as `guide/style.md` then says. The projects adopt it in their
      own sessions once 0.16.0 is out.

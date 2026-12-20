@@ -14,18 +14,20 @@
 -include_lib("parser/include/ern_fence.hrl").
 -include_lib("builder/include/ern_build.hrl").
 
-%% Report §11.2: the module an example is compiled in: its namespace, the
-%% text before the example's, the checker's environment seeded with the
-%% interfaces it is checked against beside those of the modules it names
-%% (compiled/6), the build it is compiled with, whether its unit is the
-%% namespace's own or one of a fresh name (example_module/6), the units
-%% the example's program initializes beside its own and those of the
-%% modules it names, as the run loaded them, the top first (§8.5), and the
-%% modules the load of a module it names waits on: inside the documented
-%% module, that module, so that a module that uses it is a cycle (§4.1);
-%% and outside it, the documented module's interface, whose names the
-%% example writes as a caller does (qualifying/2), none inside.
--record(example_module, {namespace, before = <<>>, env, build, unit = own, uses,
+%% Report §11.2: the module an example is compiled in: its namespace,
+%% whether it is the documented module, `inside`, or one of its own,
+%% `outside`, the text before the example's, the checker's environment
+%% seeded with the interfaces it is checked against beside those of the
+%% modules it names (compiled/6), the build it is compiled with, whether
+%% its unit is the namespace's own or one of a fresh name
+%% (example_module/6), the units the example's program initializes
+%% beside its own and those of the modules it names, as the run loaded
+%% them, the top first (§8.5), and the modules the load of a module it
+%% names waits on: inside the documented module, that module, so that a
+%% module that uses it is a cycle (§4.1); and outside it, the documented
+%% module's interface, whose names the example writes as a caller does
+%% (qualifying/2), none inside.
+-record(example_module, {namespace, where, before = <<>>, env, build, unit = own, uses,
                          waiting = [], documented = none}).
 
 %% Report §11.2: a doc example found: its case's name, where it is
@@ -310,11 +312,12 @@ module_source(Namespace, Erc, Documented) ->
 %% outside it, and the module's interface, false where its unit has none.
 example_module(outside, Index, _Namespace, {_UsedEnv, OwnEnv, Interface}, _Source, Loaded) ->
     #example_module{namespace = [list_to_atom("$Example" ++ integer_to_list(Index))],
-                    env = OwnEnv, build = #{source_hash => <<>>, deps => []}, uses = Loaded,
-                    documented = Interface};
+                    where = outside, env = OwnEnv, build = #{source_hash => <<>>, deps => []},
+                    uses = Loaded, documented = Interface};
 example_module(inside, _Index, Namespace, {UsedEnv, _OwnEnv, _Interface},
                {source, Source, Standard}, [_Documented | Used]) ->
-    #example_module{namespace = Namespace, before = <<Source/binary, "\n">>, env = UsedEnv,
+    #example_module{namespace = Namespace, where = inside, before = <<Source/binary, "\n">>,
+                    env = UsedEnv,
                     build = #{source_hash => <<>>, deps => [], standard => Standard},
                     unit = fresh, uses = Used, waiting = [Namespace]}.
 
@@ -443,12 +446,21 @@ unrun(Name, Outcome) ->
 
 %% Report §11.2, §11.5: an error of an example as its case's line writes
 %% it: where it stands in the example (placed/4), its error code, its
-%% message and the help that qualifies a name the documented module
-%% exports (qualifying/2).
+%% message and the help of an example, if it has one (example_help/2).
 diagnosed(#diagnostic{code = ErrorCode, message = Message} = Diagnostic, {Lead, Start},
           #example_module{before = Before} = Module) ->
     [placed(Diagnostic, Lead, lines(Before), Start), "[", atom_to_list(ErrorCode), "] ", Message
-     | qualifying(Diagnostic, Module)].
+     | example_help(Diagnostic, Module)].
+
+%% Report §11.2, §4.2: an example compiled inside its module has the
+%% module's `use`s, so a `use` it writes, which the parser refuses as one
+%% after the module's first declaration, is given the help that says so in
+%% place of the parser's; any other error the help that qualifies a name
+%% the documented module exports (qualifying/2).
+example_help(#diagnostic{misplaced_use = true}, #example_module{where = inside}) ->
+    ["; an example of a private declaration has its module's `use`s"];
+example_help(Diagnostic, Module) ->
+    qualifying(Diagnostic, Module).
 
 %% Report §11.2: where a diagnostic stands in its example, `2:14: `, the
 %% line of the module's source that holds it, counted as a frame's line is

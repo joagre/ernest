@@ -5958,6 +5958,131 @@ private_doc_example_names_a_module_test() ->
                    "2 cases, 1 failed\n">>,
                  captured()).
 
+%% report §11.2, §4.2: an example in a module of its own has the `use`s it
+%% writes and none of the module's: the module's own example and an
+%% exported declaration's, each a `use` paragraph with a declaration after
+%% it, pass, and an exported declaration's that names the module's `use`d
+%% short name without a `use` of its own fails as a module found nowhere.
+%% Written after the code
+doc_example_writes_use_test() ->
+    Dir = tmp(),
+    write(Dir, "src/lib/deep/box.ern", "export fn wrap(n : Int) : Int = n + 1\n"),
+    write(Dir, "src/main.ern",
+          "/// Wraps.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// use Lib.Deep.Box\n"
+          "///\n"
+          "/// fn two() : Int = 2\n"
+          "///\n"
+          "/// Box.wrap(two())\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "\n"
+          "use Lib.Deep.Box\n"
+          "\n"
+          "/// Wraps `n`.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// use Lib.Deep.Box\n"
+          "///\n"
+          "/// fn one() : Int = 1\n"
+          "///\n"
+          "/// Box.wrap(Main.wrapped(one()))\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Box.wrap(1)\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "export fn wrapped(n : Int) : Int = Box.wrap(n)\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/main.erc"])),
+    ?assertEqual(<<"module Main example 1: passed\n"
+                   "Main.wrapped example 1: passed\n"
+                   "Main.wrapped example 2: failed: 26:1: [unknown-module] no module Box under"
+                   " the source root or on the load path\n"
+                   "3 cases, 1 failed\n">>,
+                 captured()).
+
+%% report §11.2, §4.2, §11.5: an example compiled inside its module has
+%% the module's `use`s, so a private declaration's example names the
+%% module's `use`d short name and passes; and a `use` it writes, as a
+%% paragraph of its own before its expression or as the first statement
+%% of its body, is refused as a `use` after a declaration is, its case's
+%% line giving the help ``an example of a private declaration has its
+%% module's `use`s``. A regression test, written after the code: the
+%% case's line gave no help
+private_doc_example_has_module_uses_test() ->
+    Dir = tmp(),
+    write(Dir, "src/lib/deep/box.ern", "export fn wrap(n : Int) : Int = n + 1\n"),
+    write(Dir, "src/main.ern",
+          "use Lib.Deep.Box\n"
+          "\n"
+          "/// Wraps `n`.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Box.wrap(wrapped(1))\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// use Lib.Deep.Box\n"
+          "///\n"
+          "/// Box.wrap(1)\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// use Lib.Deep.Box\n"
+          "/// Box.wrap(1)\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "fn wrapped(n : Int) : Int = Box.wrap(n)\n"
+          "\n"
+          "export fn twice(n : Int) : Int = wrapped(wrapped(n))\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/main.erc"])),
+    ?assertEqual(<<"Main.wrapped example 1: passed\n"
+                   "Main.wrapped example 2: failed: 11:1: [unexpected-token] the name `use`"
+                   " cannot follow an expression; an example of a private declaration has its"
+                   " module's `use`s\n"
+                   "Main.wrapped example 3: failed: 18:5: [unexpected-token] the type name `Lib`"
+                   " cannot follow an expression; an example of a private declaration has its"
+                   " module's `use`s\n"
+                   "3 cases, 2 failed\n">>,
+                 captured()).
+
+%% report §11.2: a trace names a frame of an example's own code by its case
+%% and the line of the module's source, where a `use` paragraph stands
+%% before the example's declarations as where none does. Written after the
+%% code
+doc_example_use_frames_test() ->
+    Dir = tmp(),
+    write(Dir, "src/lib/deep/box.ern", "export fn wrap(n : Int) : Int = n + 1\n"),
+    write(Dir, "src/main.ern",
+          "/// Divides.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// use Lib.Deep.Box\n"
+          "///\n"
+          "/// fn half(n : Int) : Int = Box.wrap(n) / 0\n"
+          "///\n"
+          "/// let h = half(4);\n"
+          "/// h + 1\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "export fn one() : Int = 1\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/main.erc"])),
+    ?assertEqual(<<"Main.one example 1: faulted: division by zero\n"
+                   "    erlang:'div'/2\n"
+                   "    Main.one example 1:6\n"
+                   "    Main.one example 1:8\n"
+                   "1 case, 1 failed\n">>,
+                 captured()).
+
 %% report §11.2: a module's doc examples are checked in one environment,
 %% seeded once with the interfaces of the modules it uses and once more
 %% with its own, each example adding only those of the modules it names

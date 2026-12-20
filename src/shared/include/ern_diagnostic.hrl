@@ -8,7 +8,7 @@
                      unknown_qualified_name = undefined, unknown_name = undefined,
                      nearest_help = undefined,
                      uncompared = undefined, lowercase_module = undefined,
-                     found_nowhere = undefined, unequal = undefined}).
+                     found_nowhere = undefined, unequal = undefined, misplaced_use = false}).
 %% span: ern_diagnostic:span(), the primary span.
 %% code: ern_error_code:code(), the error code, one of Appendix I's, the
 %%   quoted atom spelled as the appendix spells it, `'no-equality'`, which
@@ -76,6 +76,11 @@
 %%   session compiles the module's source, or where the session declared it
 %%   (§11.5, ern_build:equality_hinted/2); `undefined` for every other
 %%   failure.
+%% misplaced_use: true where the parser refuses a `use` after its module's
+%%   first declaration or as a statement of a block, with the help that says
+%%   where a `use` stands (§11.5), for a doc example inside its module to
+%%   give §11.2's help in its place (ern_examples:diagnosed/3); false for
+%%   every other failure.
 
 %% Where a constructor's field's name stands, kind `field`; or where its
 %% first argument would stand and could be a field's name or a value,
