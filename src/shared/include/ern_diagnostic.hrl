@@ -36,10 +36,11 @@
 %%   name in its initializer among them (§5), for a doc example's help to
 %%   write a name its module exports qualified (ern_examples:qualifying/2);
 %%   `undefined` for every other failure.
-%% nearest_help: string() | undefined, the help that names the nearest name of
-%%   its kind that the namespace of an unknown qualified name exports
-%%   (§11.5), which is the help where none of §4.2's or the shell's `:load`
-%%   stands (ern_build:nearest_hinted/1); `undefined` where none is near.
+%% nearest_help: string() | undefined, the help that names the conversion an
+%%   unknown qualified name `Int.parse` was meant as, or else the nearest
+%%   name of its kind that its namespace exports, or the names that begin
+%%   with it (§11.5), which is the help where none of §4.2's or the shell's
+%%   `:load` stands (ern_build:nearest_hinted/1); `undefined` where none is.
 %% uncompared: {Namespace, Name, Underivable}, another module's type Name,
 %%   of the module Namespace, that a refusal needs an order of and that has
 %%   none, and whether it derives nothing, a foreign type or a type with no

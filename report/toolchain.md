@@ -377,7 +377,7 @@ A use of a member that its module does not export, by an operator, a `compare`, 
 
 A qualified name whose first segment is found nowhere (§4.2) is refused by naming the module, `no module Geo under the source root or on the load path`, for a type, a name and a fill's namespace alike (§5.6), with a help line that names, where one is near by the measure below, the nearest of the namespaces a qualified name may begin with there (§4.2), ``help: the nearest name is `Address` `` for `Adress.call`. Where none is near, the first segment is refused once in a module, or in an input at the prompt, at its first use; where one is near, at each use. Any other qualified name that names nothing, one under `Prelude` among them, is `unknown name List.foo`, a type and a fill's namespace `unknown type`, and a constructor `unknown constructor`.
 
-An unknown name `T.fromX` or `T.ofX`, where the namespace `X` exports `toT`, and an unknown name `T.parse`, where `String` exports `toT`, have the help line that names that conversion, which Appendix E.0's shape rule 3 places in its argument's module: ``help: the conversion from String to Int is `String.toInt` ``. It stands in place of the help lines below.
+An unknown name `T.fromX` or `T.ofX`, where the namespace `X` exports `toT`, and an unknown name `T.parse`, where `String` exports `toT`, have the help line that names that conversion, which Appendix E.0's shape rule 3 places in its argument's module: ``help: the conversion from String to Int is `String.toInt` ``. `X` is looked for among the standard library's namespaces and those the module or the session names, and `X` and `T` are written as the name writes them. The help line stands in place of the nearest name's below, and gives way where that one does.
 
 The help line of any other such refusal names the nearest name of its kind, a function or a binding, a type, or a constructor, that the namespace exports, for `List.foldl` ``help: the nearest name List exports is `List.foldLeft` ``, where one is near: the name most similar to the one written, by the host's `string:jaro_similarity/2` of the two, each without its namespace, in lower case with each `_` left out, and of two as similar the later by code point, where its similarity is 0.85 or above.
 
@@ -489,7 +489,7 @@ A token the parser refuses has, where no other sentence of the report gives it o
 | a `:` after a name in an expression, where a name follows the `:` | ``a module's function is written with `.`, as `List.map`, and a function of Erlang's is declared as a `foreign fn` `` (§4.2, §4.7) |
 | a `:` after a type name or a qualified name in an expression, where a name follows the `:` | ``a module's function is written with `.`, as `List.map` `` (§4.2) |
 | an integer where the parser expects a bitstring segment's specifier | ``a size is written `size(31)` ``, the integer written (§5.11) |
-| a `:` after a bitstring segment's specifier, where a name follows the `:` | ``specifiers are joined by `-`, as `size(31)-bytes` ``, the specifier as the segment writes it and the name after the `:` (§5.11) |
+| a `:` after a bitstring segment's specifier, where a name follows the `:` | ``specifiers are joined by `-`, as `size(31)-bytes` ``, the specifiers before and after the `:` as the segment writes them (§5.11) |
 | a `->` where the parser expects `then` | none |
 | a `->` after an expression | ``a lambda is written `fn(x) = x + 1` `` (§5.3) |
 | a `;` after a clause's body | ``clauses are separated by `\|`, and a clause of several statements is a block, `p -> { a; b }` `` (§5.9, §5.4) |

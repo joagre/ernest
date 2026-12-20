@@ -7334,10 +7334,13 @@ fill_namespace_at_the_prompt() ->
 %% (`fold`, 0.833 to `foldLeft`) with the names it exports that begin with
 %% the one written, and where none does and `:browse` takes the namespace,
 %% with the `:browse` that lists its names, the prelude's under `Prelude`
-%% among them; the `:load` that puts an unloaded module in scope stands in their
-%% place, the longest the name names or begins, where no longer one is
-%% loaded. A regression test: with `Greet.Extra` loaded, `Greet.Extra.helo`
-%% was offered `:load Greet`, and a name under `Prelude` had no help
+%% among them; a conversion named as another language names it,
+%% `String.fromInt`, is helped with the conversion in place of the nearest
+%% name, `String.fromList`; the `:load` that puts an unloaded module in
+%% scope stands in their place, the longest the name names or begins, where
+%% no longer one is loaded. A regression test: with `Greet.Extra` loaded,
+%% `Greet.Extra.helo` was offered `:load Greet`, and a name under `Prelude`
+%% had no help
 nearest_name_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun nearest_name_at_the_prompt/0).
 
@@ -7351,7 +7354,7 @@ nearest_name_at_the_prompt() ->
         source_root_session(Dir, "List.foreach\nList.fold([1], 0, fn(s, x) = s + x)\n"
                                  "Address.cal\n:load Greet.Extra\nGreet.Extra.helo()\n"
                                  "Greet.helo()\n:load Greet\nGreet.helo()\nGreet.zz()\n"
-                                 "Prelude.zz\nPrelude.spwan\n"),
+                                 "Prelude.zz\nPrelude.spwan\nString.fromInt(1)\n"),
     [has(Output, Said)
      || Said <- [<<"unknown name List.foreach\n1 | List.foreach\n  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
@@ -7372,7 +7375,9 @@ nearest_name_at_the_prompt() ->
                  <<"unknown name Prelude.zz\n1 | Prelude.zz\n  | ^^^^^^^^^^\n"
                    "  | = help: :browse Prelude lists Prelude's names\n">>,
                  <<"unknown name Prelude.spwan\n1 | Prelude.spwan\n  | ^^^^^^^^^^^^^\n"
-                   "  | = help: the nearest name Prelude exports is `spawn`\n">>]],
+                   "  | = help: the nearest name Prelude exports is `spawn`\n">>,
+                 <<"unknown name String.fromInt\n1 | String.fromInt(1)\n  | ^^^^^^^^^^^^^^\n"
+                   "  | = help: the conversion from Int to String is `Int.toString`\n">>]],
     lacks(Output, <<":load Greet.Extra puts">>).
 
 %% report §11.5, §11.2: a declaring input that a reload compiles again and

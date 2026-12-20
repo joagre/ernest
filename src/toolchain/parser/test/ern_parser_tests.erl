@@ -1730,8 +1730,9 @@ concatenation_help_test() ->
     ?assertEqual(undefined, expression_help("f(++a)")).
 
 %% report §5.11, §11.5: a specifier is one of §5.11's, `bits` and `native`
-%% being Erlang's, not Ernest's, and the help lists them; a size written as
-%% Erlang writes it is told how Ernest writes it. The helps are a
+%% being Erlang's, not Ernest's, and the help lists them; an integer where
+%% a specifier is expected, a size written as Erlang writes it, has §11.5's
+%% help that writes the size, the integer written. The helps are a
 %% regression test, written after the code: it does not cover a token
 %% after the colon other than a name or an integer
 bitstring_specifier_errors_test() ->
@@ -1746,6 +1747,61 @@ bitstring_specifier_errors_test() ->
     ?assertEqual("unknown bitstring specifier `bits`", expression_refusal("<<x:bits>>")),
     ?assertEqual("unknown bitstring specifier `native`",
                  expression_refusal("<<x:size(32)-native>>")).
+
+%% report §11.5, §5.11: a `:` after a segment's specifier, where a name
+%% follows it, joins two specifiers as Erlang's `/` does, and the help
+%% joins them with `-`, the specifiers before and after the `:` as the
+%% segment writes them, a size's spaces kept and its literal as its value
+%% is written, and a name that is no specifier alone, in a pattern and in
+%% an expression alike. Where no name follows the `:`, no row fits and
+%% there is no help; in an expression it had the help of a module's
+%% function
+a_colon_between_specifiers_test() ->
+    Expected = "expected `,` or `>>` instead of `:`",
+    Joined = fun(Specifiers) -> "specifiers are joined by `-`, as `" ++ Specifiers ++ "`" end,
+    ?assertEqual({Expected, Joined("size(31)-bytes")},
+                 expression_refusal_and_help("match b { <<head:size(31):bytes, last>> -> last }")),
+    ?assertEqual({Expected, Joined("size(31)-bytes")},
+                 expression_refusal_and_help("<<head:size(31):bytes, last>>")),
+    ?assertEqual({Expected, Joined("size(n * 8)-bytes")},
+                 expression_refusal_and_help("<<head:size(n * 8):bytes>>")),
+    ?assertEqual({Expected, Joined("size(n*8)-bytes")},
+                 expression_refusal_and_help("<<head:size(n*8):bytes>>")),
+    ?assertEqual({Expected, Joined("size(16)-bytes")},
+                 expression_refusal_and_help("<<head:size(0x10):bytes>>")),
+    ?assertEqual({Expected, Joined("size(n - 1)-unsigned")},
+                 expression_refusal_and_help("<<x:big-size(n - 1):unsigned>>")),
+    ?assertEqual({Expected, Joined("utf8-big")},
+                 expression_refusal_and_help("match b { <<c:utf8:big>> -> c }")),
+    ?assertEqual({Expected, Joined("bytes-size(4)")},
+                 expression_refusal_and_help("match b { <<x:bytes:size(4)>> -> x }")),
+    ?assertEqual({Expected, Joined("bytes-size(n * 8)")},
+                 expression_refusal_and_help("<<x:bytes:size(n * 8)>>")),
+    ?assertEqual({Expected, Joined("size(8)-word")},
+                 expression_refusal_and_help("<<x:size(8):word>>")),
+    ?assertEqual({Expected, Joined("bytes-size")},
+                 expression_refusal_and_help("<<x:bytes:size(4>>")),
+    ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<head:size(8):16>>")),
+    ?assertEqual({Expected, undefined},
+                 expression_refusal_and_help("match b { <<x:size(8):16>> -> x }")).
+
+%% report §11.5: no row of the table fits a token after a segment's
+%% specifiers, which has no help in an expression and in a pattern alike,
+%% where a token after a segment's value has the help of a token after an
+%% expression or a pattern. A regression test: in an expression it had the
+%% help of a call, read from the segment's value
+after_specifiers_test() ->
+    ?assertEqual({"expected `,` or `>>` instead of the name `y`", undefined},
+                 expression_refusal_and_help("<<x:bytes y>>")),
+    ?assertEqual({"expected `,` or `>>` instead of `<>`", undefined},
+                 expression_refusal_and_help("match b { <<x:bytes <> y>> -> 1 }")),
+    ?assertEqual({"the name `y` cannot follow an expression",
+                  "a call is written `f(x)`, and statements are separated by `;`"},
+                 expression_refusal_and_help("<<x y>>")),
+    ?assertEqual({"expected `,` or `>>` instead of `<>`",
+                  "no pattern takes a part of a string; match on `String.stripPrefix` or"
+                  " `String.stripSuffix`"},
+                 expression_refusal_and_help("match b { <<x <> y>> -> 1 }")).
 
 %% report §5.10: a pattern's `-` comes before a number
 negative_pattern_errors_test() ->

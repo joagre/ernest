@@ -2336,20 +2336,89 @@ bit_segments(Tokens, Kind) ->
     Parse = element_parser(Kind),
     {Segments, Rest} = separated(Tokens, ',',
                                  fun(SegmentTokens) -> bit_segment(SegmentTokens, Parse) end),
-    #bit_segment{value = Last} = lists:last(Segments),
-    {Segments, closed(Kind, Rest, '>>', Last)}.
+    {Segments, closed_segments(Kind, Rest, lists:last(Segments))}.
+
+%% Report §11.5: the `>>` after the last segment, with the help a token has
+%% after its value; no row of the table fits a token after a segment's
+%% specifiers, which has none.
+closed_segments(Kind, Rest, #bit_segment{value = Last, specs = []}) ->
+    closed(Kind, Rest, '>>', Last);
+closed_segments(_Kind, [{'>>', _} | Rest], _Last) ->
+    Rest;
+closed_segments(_Kind, [Token | _], _Last) ->
+    expected_instead(items_expected('>>'), Token).
 
 bit_segment(Tokens, Parse) ->
     {Value, Rest} = Parse(Tokens),
     case Rest of
         [{':', _} | Rest1] ->
-            {Specs, Rest2} = separated(Rest1, '-', fun bit_spec/1),
+            {Written, Rest2} = separated(Rest1, '-', fun written_spec/1),
+            Specs = [Spec || {Spec, _} <- Written],
             no_unit(Specs),
+            {_, LastTokens} = lists:last(Written),
+            no_colon_after_spec(LastTokens, Rest2),
             spanned({#bit_segment{span = ern_ast:span(Value), value = Value, specs = Specs},
                      Rest2});
         _ ->
             spanned({#bit_segment{span = ern_ast:span(Value), value = Value}, Rest})
     end.
+
+%% A specifier with the tokens it begins at, which a help writes it from.
+written_spec(Tokens) ->
+    {Spec, Rest} = bit_spec(Tokens),
+    {{Spec, Tokens}, Rest}.
+
+%% Report §5.11, §11.5: a `:` after a segment's specifier, where a name
+%% follows it, joins two specifiers as Erlang's `/` does, and the help
+%% joins the two with `-`, each as the segment writes it: the one before,
+%% from its tokens SpecTokens up to the `:`, and the one after.
+no_colon_after_spec(SpecTokens, [{':', _} = Colon | [{ident, _, _} | _] = After]) ->
+    Spec = lists:takewhile(fun(Token) -> Token =/= Colon end, SpecTokens),
+    expected_instead(items_expected('>>'), Colon,
+                     "specifiers are joined by `-`, as `" ++ tokens_text(Spec) ++ "-"
+                     ++ spec_after_text(After) ++ "`");
+no_colon_after_spec(_SpecTokens, _Rest) ->
+    ok.
+
+%% The specifier after the `:` as the segment writes it: a size with its
+%% argument, where the parser reads one there, and any other name alone,
+%% one that is no specifier among them.
+spec_after_text([{ident, _, size}, {'(', _} | _] = Tokens) ->
+    try bit_spec(Tokens) of
+        {_, [Stop | _]} -> tokens_text(lists:takewhile(fun(Token) -> Token =/= Stop end, Tokens))
+    catch
+        throw:{parse_error, _} -> "size"
+    end;
+spec_after_text([{ident, _, Name} | _]) ->
+    atom_to_list(Name).
+
+%% Report §11.5: tokens as a help writes them, a name and a symbol as
+%% written, a literal as its value is written (Appendix E.1), and a space
+%% where the source holds one or more between two of them.
+tokens_text([First | Rest]) ->
+    token_text(First) ++ lists:append([[$\s || is_spaced(Token)] ++ token_text(Token)
+                                       || Token <- Rest]).
+
+%% Whether Token stands apart from the token before it.
+is_spaced(Token) ->
+    {Line, Column, _, PreviousEnd} = ern_lexer:position(Token),
+    {Line, Column} =/= PreviousEnd.
+
+token_text({int, _, Value}) -> integer_to_list(Value);
+token_text({float, _, Value}) -> ern_literal:float_text(Value);
+token_text({char, _, Value}) -> unicode:characters_to_list(ern_literal:char_text(Value));
+token_text({string, _, Value}) -> unicode:characters_to_list(ern_literal:string_text(Value));
+token_text({interpolation, _, Parts}) -> "\"" ++ lists:flatmap(fun part_text/1, Parts) ++ "\"";
+token_text({_, _, Name}) -> atom_to_list(Name);
+token_text({Symbol, _}) -> atom_to_list(Symbol).
+
+%% Report §2.5: an interpolation's text run with the escapes it needs, and
+%% a hole as written.
+part_text({hole, _, Tokens}) ->
+    "\\{" ++ tokens_text(Tokens) ++ "}";
+part_text(Text) ->
+    unicode:characters_to_list(
+      ern_literal:escaped(Text, fun(Char) -> ern_literal:escape(Char, $") end, <<>>)).
 
 bit_spec([{ident, _, size}, {'(', _} | Rest]) ->
     {Expr, Rest1} = expr(Rest),
@@ -2368,8 +2437,8 @@ bit_spec([{ident, Position, Name} | Rest]) ->
                       specifiers_help())
     end;
 bit_spec([{int, _, Size} = Token | _]) ->
-    %% report §5.11: a size is written as a specifier of its own, where
-    %% Erlang writes the number after the colon
+    %% report §5.11, §11.5: a size is written as a specifier of its own,
+    %% where Erlang writes the number after the colon
     fail(ern_lexer:position(Token), 'unexpected-token',
          "expected a bitstring specifier instead of " ++ describe(Token),
          "a size is written `size(" ++ integer_to_list(Size) ++ ")`");

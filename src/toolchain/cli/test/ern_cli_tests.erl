@@ -2817,9 +2817,11 @@ hidden_name_help_test() ->
 %% written in its shortest form where the error stands; where none is
 %% near, `fold` 0.833 like `foldLeft`, with the names that begin with the
 %% one written, and else with none, nor with `:browse`, the prompt's; a
-%% help §4.2 gives stands in its place, the one that names a
-%% nearer module hiding the root's, though `totals` is near `total` at
-%% 0.944, and the one that names a module hiding a library's
+%% conversion named as another language names it, `Int.parse`, with the
+%% conversion in their place; a help §4.2 gives stands in the place of
+%% each, the one that names a nearer module hiding the root's, though
+%% `totals` is near `total` at 0.944, and the one that names a module
+%% hiding a library's
 nearest_name_help_test() ->
     Dir = tmp(),
     write(Dir, "src/shapes.ern", "export type Shape = Circle(Float) | Square(Float)\n"
@@ -2834,6 +2836,7 @@ nearest_name_help_test() ->
           "fn e(s : Shapes.Shap) : Int = 0\n"
           "fn f() : Int = Prelude.zz\n"
           "fn g() : Unit = { let _ = Prelude.spwan(fn() = Unit); Unit }\n"
+          "fn h(text : String) : Option(Int) = Int.parse(text)\n"
           "export fn main() : Unit = Unit\n"),
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
@@ -2850,6 +2853,8 @@ nearest_name_help_test() ->
                  <<"main.ern:6:16: [unknown-name] unknown name Prelude.zz\n">>,
                  <<"main.ern:7:27: [unknown-name] unknown name Prelude.spwan\n">>,
                  <<"help: the nearest name Prelude exports is `spawn`\n">>,
+                 <<"main.ern:8:37: [unknown-name] unknown name Int.parse\n">>,
+                 <<"help: the conversion from String to Int is `String.toInt`\n">>,
                  <<"shell.ern:1:30: [unknown-name] unknown name Top.Shell.Codec.encod\n">>,
                  <<"help: the nearest name Top.Shell.Codec exports is `Codec.encode`\n">>]],
     ?assertEqual([nomatch],

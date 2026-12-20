@@ -21,6 +21,7 @@ What changed:
 - `ern build` and `ern doc` refusing a dependency whose `.erc` another build of `ern` wrote, `no module Greet, which Main uses: lp/greet.erc: compiled by ern 0.14.2, and this is ern 0.15.0; compile Greet first`, with status 1, where they read its interface and went on, and `ern run` then refused the dependency however often the program was built: §11.
 
 - A package's `ebin` and `priv` stated to stand as they were built, with no job checking that the host can load them, so that a call into a NIF built for another machine faults as §12.3 says, where the report said nothing of which machines a package's native code serves; the guide's §9.6 says that such a package names them in its README: §11.9.
+- A `:` between a bitstring segment's specifiers, `<<head:size(31):bytes, last>>`, refused with the help ``specifiers are joined by `-`, as `size(31)-bytes` ``, the specifiers before and after the `:` as written, where it had none in a pattern and the help of a module's function in an expression; any other token after a segment's specifiers refused with no help, where it had the help of a token after the segment's value, `a call is written ...` for `<<x:bytes y>>`; and an unknown `Int.parse`, `Int.fromString` or `Int.ofString`, or any `T.fromX` or `T.ofX` where `X` exports `toT`, refused with the help ``the conversion from String to Int is `String.toInt` ``, where it had none, and `String.fromInt` the nearest name, `String.fromList`: §11.5.
 
 ### The library
 

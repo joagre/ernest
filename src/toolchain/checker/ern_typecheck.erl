@@ -6526,7 +6526,9 @@ infer(#e_var{span = Span, namespace = Namespace, name = Name} = Expr, Env) ->
         catch
             throw:{type_error, #diagnostic{unknown_namespace = [_ | _]} = Diagnostic}
               when Name =:= length ->
-                throw({type_error, length_helped(Diagnostic, Expr, Env)})
+                throw({type_error, length_helped(Diagnostic, Expr, Env)});
+            throw:{type_error, #diagnostic{unknown_namespace = [_ | _]} = Diagnostic} ->
+                throw({type_error, conversion_helped(Diagnostic, Expr, Env)})
         end,
     own_shortest(Expr, Env1),
     {Closed, Requirement, TypeState1} = used_instance(Scheme, Referent, Env1),
@@ -10600,6 +10602,51 @@ length_helped(#diagnostic{unknown_namespace = Namespace} = Diagnostic,
         false ->
             Diagnostic
     end.
+
+%% Report §11.5, Appendix E.0's shape rule 3: Diagnostic, the refusal of an
+%% unknown name `T.fromX` or `T.ofX`, where the namespace X exports `toT`,
+%% or `T.parse`, where `String` does, T the last segment of the namespace,
+%% with the help that names that conversion in place of the nearest
+%% name's, giving way where that one does: ``the conversion from String to
+%% Int is `String.toInt` `` for `Int.parse`, X and T as the name writes
+%% them, and the function in its shortest form. X is looked for among the
+%% namespaces of the standard library and those the module or the session
+%% names, whose interfaces the environment holds, as the one whose
+%% shortest form where the error stands is X. Any other is as it is.
+conversion_helped(Diagnostic, #e_var{written = [_ | _] = Written, name = Name}, Env) ->
+    case conversion_source(atom_to_list(Name)) of
+        {ok, Source} ->
+            case conversion(Source, "to" ++ atom_to_list(lists:last(Written)), Env) of
+                {ok, Code} ->
+                    Diagnostic#diagnostic{nearest_help = "the conversion from " ++ Source
+                                                         ++ " to " ++ ern_namespace:text(Written)
+                                                         ++ " is `" ++ Code ++ "`"};
+                none ->
+                    Diagnostic
+            end;
+        none ->
+            Diagnostic
+    end;
+conversion_helped(Diagnostic, _Expr, _Env) ->
+    Diagnostic.
+
+%% The function Conversion of the namespace Source names where the error
+%% stands, as code there writes it, or none where it exports none.
+conversion(Source, Conversion, #env{modules = Modules, type_state = TypeState} = Env) ->
+    case [ern_namespace:text(code_name("name", Module, Function, Env))
+          || Module <- maps:keys(Modules), atom_to_list(lists:last(Module)) =:= Source,
+             Function <- candidates("name", Module, Env), atom_to_list(Function) =:= Conversion,
+             ern_types:code_namespace(Module, TypeState) =:= [lists:last(Module)]] of
+        [Code | _] -> {ok, Code};
+        [] -> none
+    end.
+
+%% The namespace a conversion named as another language names it is from,
+%% as text: X of `fromX` and of `ofX`, and `String` of `parse`.
+conversion_source("parse") -> {ok, "String"};
+conversion_source("from" ++ Source) when Source =/= [] -> {ok, Source};
+conversion_source("of" ++ Source) when Source =/= [] -> {ok, Source};
+conversion_source(_) -> none.
 
 %% Report §11.5: the help of an unknown name Name under Namespace, `[]` for
 %% one unqualified, that with its first letter in uppercase is a

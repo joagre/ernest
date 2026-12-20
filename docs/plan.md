@@ -65,8 +65,8 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
   *A Dependency That Another Build Wrote Is Refused at the Build, Built*); issue 101 closes
   with 0.15.0.
 
-- **323. Two refusals gain their help** (the log's *Two Refusals Gain Their Help*), issue
-  104. §11.5 states both; the code is left.
+- **323. Two refusals gain their help**, built (the log's *Two Refusals Gain Their Help,
+  Built*); issue 104 closes with 0.15.0.
 
 - **324. An install of a directory keeps the package's notices** (the log's *An Install of
   a Directory Keeps the Package's Notices*), issue 103. §11.9 states it; the code is left.

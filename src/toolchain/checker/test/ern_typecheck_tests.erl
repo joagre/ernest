@@ -11130,6 +11130,44 @@ names_that_begin_test() ->
     ?assertEqual("the nearest name List exports is `List.map`",
                  NearestHelp("fn f() : List(Int) = List.map2([1], [2], fn(a, b) = a + b)\n")).
 
+%% report §11.5, Appendix E.0's shape rule 3: an unknown name `T.fromX` or
+%% `T.ofX`, where the namespace X exports `toT`, and `T.parse`, where
+%% `String` does, is helped with that conversion in place of the nearest
+%% name, `String.fromList` at 0.869 for `String.fromInt`, and of the names
+%% that begin with it; X is looked for among the standard library's
+%% namespaces and those the module names, the module's own not among them,
+%% X and T are written as the name writes them, `App.Main` written so
+%% though it is longer than its shortest form, and `toT` takes T's last
+%% segment. Where X exports no `toT`, Float no `toInt`, there is none
+conversion_help_test() ->
+    NearestHelp = fun(Text) ->
+                      {error, [#diagnostic{help = undefined, nearest_help = Help} | _]} =
+                          check(Text),
+                      Help
+                  end,
+    ToInt = "the conversion from String to Int is `String.toInt`",
+    ?assertEqual(ToInt, NearestHelp("fn f(text : String) : Option(Int) = Int.parse(text)\n")),
+    ?assertEqual(ToInt, NearestHelp("fn f(text : String) : Option(Int) = Int.fromString(text)\n")),
+    ?assertEqual(ToInt, NearestHelp("fn f(text : String) : Option(Int) = Int.ofString(text)\n")),
+    ?assertEqual("the conversion from Int to String is `Int.toString`",
+                 NearestHelp("fn f() : String = String.fromInt(1)\n")),
+    ?assertEqual("the conversion from String to Float is `String.toFloat`",
+                 NearestHelp("fn f(text : String) : Option(Float) = Float.fromString(text)\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Int = Int.fromFloat(1.0)\n")),
+    ?assertEqual([{"unknown name App.Util.fromMain", undefined},
+                  {"unknown name App.Main.fromUtil",
+                   "the conversion from Util to Main is `Util.toMain`"},
+                  {"unknown name App.Main.fromUtil",
+                   "the conversion from Util to App.Main is `Util.toMain`"}],
+                 [{Message, Help} || #diagnostic{message = Message, nearest_help = Help}
+                                         <- nested_diagnostics(
+                                              "export fn toMain(n : Int) : Int = n\n",
+                                              "export fn toUtil(n : Int) : Int = n\n"
+                                              "fn f() : Int = Util.fromMain(1)\n"
+                                              "fn g() : Int = Main.fromUtil(1)\n"
+                                              "fn h() : Int = App.Main.fromUtil(1)\n"),
+                                     lists:prefix("unknown", Message)]).
+
 %% report §11.5, §4.2: a member another module keeps private is refused
 %% with the help that exports it, a derived `compare` with its type's,
 %% since it is exported with the type
