@@ -24,9 +24,9 @@ entry that decided it; how it came to be is the log's.
 
 **Ernest 0.15.0 is the last release**, of 2026-12-20, and the checkout works toward 0.16.0.
 The tag is `v0.15.0` at `0871f5c1`, published on GitHub with its archive (the log's *Ernest
-0.15.0*). ernest-lang.org runs on 0.14.2 with ernest-httpd 0.5.1 until ernest-httpd releases on
-0.15.0 and the site is deployed on it (the log's *The Site on Ernest 0.14.2*). Ernest stays
-at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
+0.15.0*). ernest-lang.org runs on it, with ernest-httpd 0.6.0 (the log's *The Site on Ernest
+0.15.0*). Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
+*Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
