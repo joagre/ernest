@@ -186,6 +186,7 @@ At the design's edges they differ:
 | A suffix of a `use`'s target as a second spelling, `D.foo` and `C.D.foo` after `use A.B.C.D` | Two spellings of one name in a file, which §4.2's shortest form refuses (principle 2). A `use` of each parent gives the longer name alone. |
 | A package that flattens its modules | §11.9 places a package's modules under its name. One module of libsodium's 52 would hold hundreds of functions. |
 | A `use` anywhere in the file, as Elixir's alias | A `use` at line 300 would change line 10, which the reader has passed (principle 3). |
+| A `use` in a block, covering the rest of the block, as Rust, Elixir and D allow | One name would have two spellings in a file, `SecretBox.seal` under the block's `use` and `Libsodium.SecretBox.seal` elsewhere, and `D.foo` two meanings (principle 2). The head would no longer say alone what a name means (principle 3). It can come later without breaking a program. |
 | A `use` required for every nested module, as Go and Gleam require an import | One spelling in the whole program, but a file that names a module once pays a declaration for it, and two modules of one last segment (point 8) still need the full name. |
 | A local `let seal = Libsodium.SecretBox.seal` | It works for a function today, but drops the module where the name is used, and no type or constructor can be bound so. |
 
