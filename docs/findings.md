@@ -23,6 +23,8 @@ On nike, OTP 29.1.3, in a fresh clone at `f1bfaa15`. `make` and `make test-full`
 
 The release changed the runtime's calls, `Os` and `Tcp`, so `make load` and `make bench` run over the review's fixes. The helper's C, the service's files and the site's client are unchanged, so `make sanitize`, `make service` and `make test-browser` did not run. Since `v0.14.2` the new exports are `Json.errorText`, `Tcp.readLine` and `Tcp.readLineForever`, each with its `since 0.15.0`. No OTP release came since 29.2 (2026-12-09). Of the issues and pull requests [`otp_bugs.md`](otp_bugs.md) follows, three changed since 2026-12-15, and the document already says each: report 16's closed into `maint`, report 35's cause posted by another user, and reports 4's and 21's fix approved.
 
+Over the fixes and the decisions, at `e182b570`: `make test-full` passed in 440 seconds, and `make load` in 59. Three `make bench` runs on the idle machine took 495 to 499 seconds each. Of `bench.txt`'s rows, one median stands more than a fifth above 0.14.2's release run: restarting entered and returning, a try, 42.28x, 50.07x and 46.86x against 38.33x. Its code is what 0.14.2 had, and each iteration makes a host alias and an atomics array, so the row moves with the host, as the review before 0.12.0 read it; the first run stands within a fifth. `code.txt`'s times between nodes moved both ways, -62% to +94%, and the host's own rows with them.
+
 ## The lines
 
 Each line is sorted as fixed, decided with the user, known, or dropped.

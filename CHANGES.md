@@ -2,7 +2,13 @@
 
 Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
-## 0.15.0, unreleased
+## 0.15.0, 2026-12-20
+
+Ernest 0.15.0 is the release of error codes. Every diagnostic names its code after its place, `main.ern:4:5: [no-equality] ...`, from the 156 the report's Appendix I lists, and a doc example that ends in `// refused: no-equality` expects the toolchain to refuse it with that code, which `ern test` checks. A block's local `fn`s are inferred a group at a time, as a module's definitions are, so a local function may be used at two types. A call to the caller's own process faults at once, where it waited. `Tcp.readLine` reads a socket a line at a time within a limit, and `Json.errorText` writes a `Json.Error` in words.
+
+A program written for 0.14.2 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote, and `ern build` and `ern doc` now refuse a dependency that another build wrote. A node of 0.15.0 and one of 0.14.2 do not connect, as two minor releases never do. A local `fn` whose uses alone gave its parameter a type takes an annotation, as a top-level one does, and a local `fn` that spawns a local function with no mailbox type, used above its declaration, is refused at the send, as at the top level. `Address.call` and `Address.callForever` to the caller's own process fault with `callee is the caller`, where they waited.
+
+Until 1.0 a release may refuse a program the previous release accepted. The report of this release is what holds. What changed since 0.14.2 is the report's diff, `git diff v0.14.2 v0.15.0 -- report/`.
 
 What changed:
 
