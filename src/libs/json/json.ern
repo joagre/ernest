@@ -499,14 +499,16 @@ fn isHexDigit(byte : Int) : Bool =
     isDigit(byte) || byte >= 0x61 && byte <= 0x66 || byte >= 0x41 && byte <= 0x46
 
 /// The error in words, to stand after a program's own words: `unexpected end
-/// of the text` for `UnexpectedEnd`, and ``the member `port` named twice``
-/// for `RepeatedMember(name = "port")`.
+/// of the text` for `UnexpectedEnd`, and `the member "port" named twice` for
+/// `RepeatedMember(name = "port")`. A member's name is written as `Io.show`
+/// writes a `String`, in its double quotes.
 ///
 /// A byte and a sequence are followed by their position, ``unexpected `<` at
-/// line 1, column 1``. A byte of printable ASCII, `!` to `~`, is written as
-/// its character between backticks. Any other byte, a space among them, is
-/// written as `byte` and two uppercase hexadecimal digits, `byte 0xC3`. A
-/// sequence is written between backticks as the error holds it.
+/// line 1, column 1``. A byte of printable ASCII, `!` to `~`, but the
+/// backtick, is written as its character between backticks. Any other byte,
+/// a space and a backtick among them, is written as `byte` and its value in
+/// uppercase hexadecimal, at least two digits, `byte 0xC3`. A sequence is
+/// written between backticks as the error holds it.
 ///
 /// ### Examples
 ///
@@ -520,6 +522,13 @@ fn isHexDigit(byte : Int) : Bool =
 /// ```ernest
 /// Json.errorText(Json.UnexpectedByte(byte = 0xC3, at = Json.Position(line = 1, column = 2)))
 /// // => "unexpected byte 0xC3 at line 1, column 2"
+/// ```
+///
+/// A name that `Io.show` escapes, a line feed in it:
+///
+/// ```ernest
+/// Json.errorText(Json.RepeatedMember(name = "port\n"))
+/// // => "the member \"port\\n\" named twice"
 /// ```
 ///
 /// since 0.15.0
@@ -538,14 +547,19 @@ export fn errorText(error : Error) : String =
             let where = positionWritten(at);
             "unexpected `\{text}` at \{where}"
         }
-      | RepeatedMember(=name) ->
-            "the member `\{name}` named twice"
+      | RepeatedMember(=name) -> {
+            // Report Appendix G.6: the name is the sender's, so it is
+            // written as `Io.show` writes a `String`, its controls escaped.
+            let shown = Io.show(name);
+            "the member \{shown} named twice"
+        }
     }
 
-// A byte as `errorText` writes it: printable ASCII as its character between
-// backticks, and any other byte, a space among them, in hexadecimal.
+// A byte as `errorText` writes it: printable ASCII but the backtick as its
+// character between backticks, and any other byte, a space and a backtick
+// among them, in hexadecimal.
 fn byteWritten(byte : Int) : String =
-    if byte >= 0x21 && byte <= 0x7E then {
+    if byte >= 0x21 && byte <= 0x7E && byte != 0x60 then {
         let char = String.fromUtf8Lossy(<<byte>>);
         "`\{char}`"
     } else {
@@ -843,7 +857,8 @@ let readBack =
                              #(Right(value), Right(value)))
               })
 
-// report Appendix G.6: printable ASCII is `!` to `~`, a space outside it.
+// report Appendix G.6: printable ASCII is `!` to `~`, a space outside it, and
+// the backtick is written in hexadecimal.
 let errorWords =
     Test.Case(name = "an error in words, a byte as its character only where it is printable ASCII",
               run = fn() = {
@@ -852,6 +867,7 @@ let errorWords =
                                        UnexpectedByte(byte = 0x21, =at),
                                        UnexpectedByte(byte = 0x7E, =at),
                                        UnexpectedByte(byte = 0x20, =at),
+                                       UnexpectedByte(byte = 0x60, =at),
                                        UnexpectedByte(byte = 0x0A, =at),
                                        UnexpectedByte(byte = 0x7F, =at),
                                        UnexpectedByte(byte = 0xC3, =at),
@@ -862,12 +878,24 @@ let errorWords =
                               "unexpected `!` at line 2, column 7",
                               "unexpected `~` at line 2, column 7",
                               "unexpected byte 0x20 at line 2, column 7",
+                              "unexpected byte 0x60 at line 2, column 7",
                               "unexpected byte 0x0A at line 2, column 7",
                               "unexpected byte 0x7F at line 2, column 7",
                               "unexpected byte 0xC3 at line 2, column 7",
                               "unexpected `1.0e400` at line 2, column 7",
-                              "the member `port` named twice"])
+                              "the member \"port\" named twice"])
               })
+
+// report Appendix G.6: a member's name is the sender's, written as `Io.show`
+// writes a `String`, so that its controls and its quotes reach no terminal raw.
+let errorWordsName =
+    Test.Case(name = "an error in words, a member's name written as Io.show writes a String",
+              run = fn() =
+                  Test.equal(List.map([RepeatedMember(name = "a`b"),
+                                       RepeatedMember(name = "\u{1B}[2J\n\"")],
+                                      errorText),
+                             ["the member \"a`b\" named twice",
+                              "the member \"\\u{1B}[2J\\n\\\"\" named twice"]))
 
 // report Appendix G.6
 let refusedInWords =

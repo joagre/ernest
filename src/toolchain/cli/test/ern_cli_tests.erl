@@ -220,6 +220,35 @@ format_verbose_test() ->
         ?assertEqual({ok, <<"fn f(x) =\n    x\n">>}, file:read_file("src/x.ern"))
     end).
 
+%% report §11.6: a directory named under which no `.ern` stands is said on
+%% standard error, with `--check` or without and with `--verbose` or
+%% without, the directory written as a build writes it (§11.1), and fails
+%% nothing: the job goes on with the other paths named, whose status is
+%% the job's. A regression test: each said nothing, so that a check of a
+%% wrong directory passed
+format_no_source_test() ->
+    in_directory(tmp(), fun() ->
+        ok = filelib:ensure_path("empty"),
+        write(".", "notes/a.txt", "a\n"),
+        write(".", "src/x.ern", "fn f(x)=x\n"),
+        Line = <<"ern format: empty holds no .ern\n">>,
+        ?assertEqual({0, Line}, said(["format", "empty"])),
+        ?assertEqual({0, Line}, said(["format", "--check", "empty"])),
+        ?assertEqual({0, <<"ern format: notes holds no .ern\n">>},
+                     said(["format", "--check", "--verbose", "notes"])),
+        ?assertEqual({1, <<Line/binary, "src/x.ern\n">>},
+                     said(["format", "--check", "empty", "src"])),
+        ?assertEqual({ok, <<"fn f(x)=x\n">>}, file:read_file("src/x.ern")),
+        Outside = filename:absname("empty"),
+        in_directory(tmp(), fun() ->
+            ?assertEqual({0, list_to_binary(["ern format: ", Outside, " holds no .ern\n"])},
+                         said(["format", Outside]))
+        end),
+        ?assertEqual({0, <<Line/binary, "formatted src/x.ern\n">>},
+                     said(["format", "--verbose", "src", "empty"])),
+        ?assertEqual({ok, <<"fn f(x) =\n    x\n">>}, file:read_file("src/x.ern"))
+    end).
+
 %% report §11.6: a directory named is no source root, so a module under it
 %% whose name would take a prelude namespace from there is laid out as any
 %% other, and a path component that breaks the shape is still refused. A
@@ -9122,19 +9151,15 @@ no_source_built_test() ->
         write(".", "src/app.ern", hello()),
         ?assertEqual({0, <<>>}, said(["build", "src"])),
         ok = filelib:ensure_path("empty"),
-        ?assertEqual({0, <<"ern build: empty holds no .ern; nothing is compiled\n">>},
-                     said(["build", "empty"])),
+        ?assertEqual({0, <<"ern build: empty holds no .ern\n">>}, said(["build", "empty"])),
         ?assertEqual({0, list_to_binary(lines(["source root empty", "build root empty",
                                                "manifest package.conf",
-                                               "ern build: empty holds no .ern;"
-                                               " nothing is compiled"]))},
+                                               "ern build: empty holds no .ern"]))},
                      said(["build", "--verbose", "empty"])),
         ok = file:delete("src/app.ern"),
         ok = file:del_dir("src"),
-        ?assertEqual({0, <<"ern build: . holds no .ern; nothing is compiled\n">>},
-                     said(["build", "."])),
-        ?assertEqual({0, <<"ern build: build holds no .ern; nothing is compiled\n">>},
-                     said(["build", "build"])),
+        ?assertEqual({0, <<"ern build: . holds no .ern\n">>}, said(["build", "."])),
+        ?assertEqual({0, <<"ern build: build holds no .ern\n">>}, said(["build", "build"])),
         ?assert(filelib:is_regular("build/app.erc"))
     end).
 
@@ -9148,10 +9173,10 @@ no_source_swept_test() ->
         ?assertEqual({0, <<>>}, said(["build", "--build-root", "build", "src"])),
         ?assertEqual({0, <<>>}, said(["doc", "--build-root", "build", "src"])),
         ok = file:delete("src/old.ern"),
-        ?assertEqual({0, <<"ern build: src holds no .ern; nothing is compiled\n"
+        ?assertEqual({0, <<"ern build: src holds no .ern\n"
                            "removed build/old.erc\n">>},
                      said(["build", "--build-root", "build", "src"])),
-        ?assertEqual({0, <<"ern doc: src holds no .ern; nothing is compiled\n"
+        ?assertEqual({0, <<"ern doc: src holds no .ern\n"
                            "removed build/old.md\n">>},
                      said(["doc", "--build-root", "build", "src"])),
         ?assertEqual({ok, ["_index.md"]}, file:list_dir("build")),
@@ -9165,7 +9190,7 @@ no_source_swept_test() ->
 no_source_documented_test() ->
     in_directory(tmp(), fun() ->
         ok = filelib:ensure_path("empty"),
-        Line = "ern doc: empty holds no .ern; nothing is compiled",
+        Line = "ern doc: empty holds no .ern",
         ?assertEqual({0, list_to_binary(lines([Line]))}, said(["doc", "empty"])),
         ?assertEqual({0, list_to_binary(lines([Line]))},
                      said(["doc", "--man", "--doc-root", "docs", "empty"])),

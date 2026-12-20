@@ -1099,7 +1099,7 @@ format(Options, Paths, ErrorDevice) ->
                       Kind =:= regular orelse Kind =:= directory
                           orelse ern_job:given_refused(Path, Kind)
                   end, Paths),
-    Files = lists:append([files_named(Path) || Path <- Paths]),
+    Files = lists:append([files_named(Path, ErrorDevice) || Path <- Paths]),
     Results = [format_named(Options, File, Directory, ErrorDevice) || {File, Directory} <- Files],
     case lists:all(fun(Result) -> Result =:= ok end, Results) of
         true -> 0;
@@ -1107,11 +1107,14 @@ format(Options, Paths, ErrorDevice) ->
     end.
 
 %% Report §11.6: the files a path names, each with the directory it was
-%% found under, or none for a file named alone.
-files_named(Path) ->
-    case filelib:is_dir(Path) of
-        true -> [{ern_job:found_path(File), Path} || File <- ern_job:sources(Path)];
-        false -> [{Path, none}]
+%% found under, or none for a file named alone. A directory under which no
+%% source stands is said, with --check or without, as a build says one
+%% (§11.1), and fails nothing.
+files_named(Path, ErrorDevice) ->
+    case filelib:is_dir(Path) andalso ern_job:sources(Path) of
+        false -> [{Path, none}];
+        [] -> ern_build:no_source_said("ern format", Path, ErrorDevice), [];
+        Sources -> [{ern_job:found_path(File), Path} || File <- Sources]
     end.
 
 %% Report §11.6, §11.1: a file laid out where it is a module, and refused

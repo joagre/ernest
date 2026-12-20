@@ -345,6 +345,11 @@ escape_errors_test() ->
     ?assertMatch({error, #diagnostic{help = "use `\\n`"}}, ern_lexer:tokenize("\"\\\nx\"")),
     ?assertEqual({1, 2, "`\\u{D800}` is not a Unicode scalar value"}, refusal("\"\\u{D800}\"")),
     ?assertEqual({1, 2, "`\\u{110000}` is not a Unicode scalar value"}, refusal("\"\\u{110000}\"")),
+    %% report Appendix I: a surrogate and a value above U+10FFFF are one
+    %% error, named for its rule. A regression test: it was named for the
+    %% surrogate alone
+    [?assertMatch({error, #diagnostic{code = 'non-scalar-escape'}}, ern_lexer:tokenize(Text))
+     || Text <- ["\"\\u{D800}\"", "\"\\u{110000}\""]],
     ?assertEqual({1, 2, "`\\u{` needs one to six hexadecimal digits followed by `}`"},
                  refusal("\"\\u{1234567}\"")),
     ?assertEqual({1, 2, "`\\u{` needs one to six hexadecimal digits"}, refusal("\"\\u{}\"")).

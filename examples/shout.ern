@@ -24,6 +24,8 @@
 //   accepts for as long as it runs; every other wait has a limit in
 //   milliseconds, and an error is a value: a connection silent for a
 //   minute, or one the client has closed, is closed here too.
+// - The server ends where it cannot accept, with status 1, so that a
+//   service manager restarts it.
 //
 // Run it from this directory, and talk to it from a second terminal on the
 // port it prints, a line at a time:
@@ -61,8 +63,10 @@ fn accepting(listener : Address(Tcp.ListenerMsg)) : Unit =
             Tcp.give(socket, Process.fromAddress(server));
             accepting(listener)
         }
-      | Left(error) ->
-            Io.log("shout: cannot accept: " <> Io.errorText(error))
+      | Left(error) -> {
+            Io.log("shout: cannot accept: " <> Io.errorText(error));
+            Os.exit(1)
+        }
     }
 
 // Answers each line in capitals, until the client closes the connection or

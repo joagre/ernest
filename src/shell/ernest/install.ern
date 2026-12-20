@@ -336,7 +336,7 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
                                   fn(entry) = Path.toString(entry.path)),
                       #([], []),
                       fn(#(refusals, copies), entry) = {
-                          let #(more, copy) = copied(entry, nameOf(entry.path));
+                          let #(more, copy) = copiedAtTop(entry);
                           #(refusals <> more, copies <> copy)
                       });
     let ebin = Unpack.Rules.ebinOf(unpacked);
@@ -364,19 +364,38 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
 // Report §11.9: whether the copy of a package's directory takes an entry
 // at its top: `src`, `ebin` and `priv`, and `VERSION` and a `package.conf`
 // that is no directory, which `fromDirectory` refuses, whatever stands at
-// them, so that a link or any other entry that is neither a directory nor
-// a regular file is refused there as `copied` refuses one, and every other
-// regular file whose name begins with no dot, the package's license and
-// its notices among them. Any other entry there is passed over.
+// them, so that each is refused there where it is not what it must be
+// (`copiedAtTop`), and every other regular file whose name begins with no
+// dot and that every user may read, the package's license and its notices
+// among them, but one named `build`, where the installation builds the
+// package. Any other entry there is passed over, saying nothing, so that
+// the copy makes no file readable that was not.
 fn isCopiedAtTop(entry : Fs.Entry) : Bool =
     match Path.name(entry.path) {
         Some("package.conf") ->
             entry.kind != Fs.Directory
+      | Some("build") ->
+            false
       | Some(name) ->
             List.contains(["VERSION", "src", "ebin", "priv"], name)
-                || entry.kind == Fs.File && !String.startsWith(name, ".")
+                || entry.kind == Fs.File
+                    && !String.startsWith(name, ".")
+                    && Int.bitAnd(entry.mode, 0o004) != 0
       | None ->
             false
+    }
+
+// Report §11.9: an entry at the top of a package's directory copied: an
+// `ebin` or a `priv` that is a regular file is refused with the line a
+// `src` that is one is refused with (`topNamespace`), since each must be
+// a directory; every other entry as `copied` copies it, a link or any
+// other entry that is neither a directory nor a regular file refused.
+fn copiedAtTop(entry : Fs.Entry) : #(List(String), List(Unpack.Rules.Unpacked)) =
+    match #(Path.name(entry.path), entry.kind) {
+        #(Some("ebin"), Fs.File) or #(Some("priv"), Fs.File) ->
+            #(["\{entry.path}: not a directory"], [])
+      | _ ->
+            copied(entry, nameOf(entry.path))
     }
 
 // Report §11.9: what a package's directory holds at the found entry, by its

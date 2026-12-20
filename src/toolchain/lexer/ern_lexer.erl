@@ -573,7 +573,7 @@ escape([$u, ${ | Rest], Line, Column) ->
                 andalso not (CodePoint >= 16#D800 andalso CodePoint =< 16#DFFF) of
                 true -> {CodePoint, Rest2, 3 + length(Hex)};
                 false ->
-                    error_at(Line, Column, 'surrogate-escape',
+                    error_at(Line, Column, 'non-scalar-escape',
                              "`\\u{" ++ Hex ++ "}` is not a Unicode scalar value")
             end;
         _ -> error_at(Line, Column, 'malformed-unicode-escape',

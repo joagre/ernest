@@ -21,7 +21,7 @@ all() ->
      'trailing-doc-comment', 'unclosed-delimiter', 'name-too-long', 'reserved-word',
      'digit-outside-base', 'empty-base-prefix', 'empty-character', 'float-too-large', 'hole-type',
      'letter-after-number', 'line-break-in-literal', 'malformed-hole', 'malformed-unicode-escape',
-     'misplaced-underscore', 'multi-character-literal', 'surrogate-escape', 'unknown-escape',
+     'misplaced-underscore', 'multi-character-literal', 'non-scalar-escape', 'unknown-escape',
      'uppercase-base-prefix', 'constructor-named-as-type', 'one-component-tuple',
      'second-receiving', 'derived-and-declared', 'derives-both', 'derives-without-constructors',
      'duplicate-declaration', 'inconsistent-field-type', 'partial-field',

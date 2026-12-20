@@ -233,7 +233,7 @@ example.ern:1:33: [malformed-unicode-escape] `\u{` needs one to six hexadecimal 
   |                                 ^
 ```
 
-### `surrogate-escape`: A Unicode escape of a surrogate (§2.5)
+### `non-scalar-escape`: A Unicode escape that names no scalar value (§2.5)
 
 ```ernest-rejected
 export fn half() : String = "\u{D800}"
@@ -241,7 +241,7 @@ export fn half() : String = "\u{D800}"
 
 ```console
 $ ern build example.ern
-example.ern:1:30: [surrogate-escape] `\u{D800}` is not a Unicode scalar value
+example.ern:1:30: [non-scalar-escape] `\u{D800}` is not a Unicode scalar value
 1 | export fn half() : String = "\u{D800}"
   |                              ^
 ```

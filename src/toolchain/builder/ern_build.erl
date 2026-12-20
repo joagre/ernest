@@ -128,12 +128,13 @@ roots_of(Options, Path, IsDirectory) ->
 given(Dir, true) -> {directory, Dir, ern_job:sources(Dir)};
 given(File, false) -> {file, File}.
 
-%% Report §11.1, §11.4: the line of the job named Job whose directory, Dir,
-%% holds no source under it, which the job says with the flag or without.
+%% Report §11.1, §11.4, §11.6: the line of the job named Job whose
+%% directory, Dir, holds no source under it, which the job says with the
+%% flag or without.
 -spec no_source_said(string(), file:filename(), io:device()) -> ok.
 no_source_said(Job, Dir, ErrorDevice) ->
     Say = saying(ErrorDevice),
-    Say([Job, ": ", ern_job:shown(Dir), " holds no .ern; nothing is compiled"]).
+    Say([Job, ": ", ern_job:shown(Dir), " holds no .ern"]).
 
 %% Report §11.1: --verbose's lines of the source root and the build root a
 %% build took.

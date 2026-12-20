@@ -774,6 +774,44 @@ shout() ->
         try port_close(Server) catch _:_ -> true end
     end.
 
+%% report Appendix E.18, E.23, §8.6: shout ends with status 1 where it
+%% cannot accept, so that a service manager restarts it. Run under a limit
+%% of 64 open files, it is held connections until its accept answers the
+%% host's refusal, which it logs before it ends. A regression test: the
+%% server returned from `main`, with status 0. Its steps: the build, the
+%% wait for the server's line, the connections and the server's end.
+shout_cannot_accept_test_() ->
+    ern_harness:counted_test({waits, 4}, fun shout_cannot_accept/0).
+
+shout_cannot_accept() ->
+    0 = build(?BUILD ++ "../examples/shout.ern"),
+    Server = open_port({spawn, "sh -c 'ulimit -n 64 && exec ../bin/ern run build/shout.erc'"},
+                       [exit_status, stderr_to_stdout, binary]),
+    {os_pid, OsPid} = erlang:port_info(Server, os_pid),
+    try
+        Port = listening_port(Server),
+        ern_harness:step({held, Port}),
+        Sockets = held(Port, erlang:monotonic_time(millisecond) + ern_harness:wait_ms(), []),
+        {Status, Said} = ern_harness:collected(Server, 1),
+        [gen_tcp:close(Socket) || Socket <- Sockets],
+        ?assertEqual({1, match},
+                     {Status, re:run(Said, "shout: cannot accept: too many open files\n",
+                                     [{capture, none}])})
+    after
+        os:cmd("kill " ++ integer_to_list(OsPid)),
+        try port_close(Server) catch _:_ -> true end
+    end.
+
+%% Connections to Port, opened and held until one is refused, as it is
+%% once the server that listens there has ended, or until Deadline.
+held(Port, Deadline, Sockets) ->
+    Remaining = Deadline - erlang:monotonic_time(millisecond),
+    case Remaining > 0
+         andalso gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}], Remaining) of
+        {ok, Socket} -> held(Port, Deadline, [Socket | Sockets]);
+        _ -> Sockets
+    end.
+
 %% The port a server the port runs says it listens on, once its line has
 %% arrived whole: one step of the harness's, which fails where nothing more
 %% comes within it, as said_line/2's does.

@@ -728,6 +728,9 @@ top_files() ->
     [write(Leaf, Name, Bytes) || {Name, Bytes} <- Notices],
     write(Leaf, "README.md", <<"# leaf\n">>),
     write(Leaf, "Makefile", <<"all:\n">>),
+    %% every user may read each, whatever the host's mask
+    [ok = file:change_mode(Leaf ++ "/" ++ Name, 8#644)
+     || Name <- ["LICENSE", "THIRD_PARTY_LICENSES", "README.md", "Makefile"]],
     write(Leaf, ".gitignore", <<"build\n">>),
     write(Leaf, "docs/guide.md", <<"guide\n">>),
     ok = file:make_symlink("LICENSE", Leaf ++ "/COPYING"),
@@ -764,6 +767,51 @@ top_files() ->
     ?assertEqual({1, "", lines(["version/VERSION is not one line that holds a version"])},
                  ern(Tree, Work, "install version")),
     ?assertEqual([".unpack", "leaf", "leaf-1.0.0.tar.gz"], names(lib(Tree))).
+
+%% report §11.9: the copy of a package's directory passes over, saying
+%% nothing, a file at its top that some user may not read, so that the
+%% installation makes none readable that was not, and one named `build`,
+%% where the installation builds the package; `package.conf` and `VERSION`
+%% are copied whatever their modes. A `src`, an `ebin` or a `priv` at the
+%% top that is no directory is refused, a line each: a link, a named pipe
+%% or a regular file. A regression test: a private file was installed
+%% 0644, a file named `build` failed the install naming the installation's
+%% path, and an `ebin` or a `priv` that is a regular file was installed
+top_files_unread_test_() ->
+    {timeout, 120, fun top_files_unread/0}.
+
+top_files_unread() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Modes = [{"LICENSE", 8#644}, {"NOTICE", 8#444}, {"key.pem", 8#600}, {"group.txt", 8#640},
+             {"build", 8#755}],
+    [ok = file:change_mode(write(Leaf, Name, <<"x\n">>), Mode) || {Name, Mode} <- Modes],
+    [ok = file:change_mode(Leaf ++ Name, 8#600) || Name <- ["/package.conf", "/VERSION"]],
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    ?assertEqual(["LICENSE", "NOTICE", "VERSION", "build", "build/leaf.erc", "package.conf", "src",
+                  "src/leaf.ern"],
+                 every_name(lib(Tree) ++ "/leaf")),
+    Linked = package(Work, "linked", "1.0.0", [], "export fn two() : Int =\n    2\n"),
+    ok = file:rename(Linked ++ "/src", Linked ++ "/source"),
+    ok = file:make_symlink("source", Linked ++ "/src"),
+    ok = file:make_symlink("source", Linked ++ "/priv"),
+    "" = os:cmd("mkfifo '" ++ Linked ++ "/ebin'"),
+    ?assertEqual({1, "", lines(["linked/ebin is neither a directory nor a regular file",
+                                "linked/priv is neither a directory nor a regular file",
+                                "linked/src is neither a directory nor a regular file"])},
+                 ern(Tree, Work, "install linked")),
+    Flat = package(Work, "flat", "1.0.0", [], "export fn three() : Int =\n    3\n"),
+    write(Flat, "ebin", <<"beam">>),
+    write(Flat, "priv", <<"so">>),
+    ?assertEqual({1, "", lines(["flat/ebin: not a directory", "flat/priv: not a directory"])},
+                 ern(Tree, Work, "install flat")),
+    Plain = package(Work, "plain", "1.0.0", [], "export fn four() : Int =\n    4\n"),
+    ok = file:del_dir_r(Plain ++ "/src"),
+    write(Plain, "src", <<"source">>),
+    ?assertEqual({1, "", lines(["plain/src: not a directory"])},
+                 ern(Tree, Work, "install plain")),
+    ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
 
 %% report §11.9, §11.2: a package's `ebin` is held to `ern unpack`'s tests
 %% against every other installed package's, and to the host's modules and
