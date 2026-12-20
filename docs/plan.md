@@ -37,22 +37,7 @@ word, as `docs/clean_room.md`'s *The reading here* says.
 
 ---
 
-## Milestone 0.16.0 (the map's square)
-
-- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
-  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
-  (`docs/otp_bugs.md`, report 28, not filed), so `List.map` over 80,000 texts that `String.toInt`
-  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
-  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
-  log line.
-
-  To decide with the user otherwise, between two mechanisms and neither. The primitives
-  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
-  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
-  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
-  become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
-  against keeping no code only for speed.
+## Milestone 0.16.0 (a module named by its last segment, and no line break in code)
 
 - **325. A module named by its last segment** (the log's *A Module Named by Its Last
   Segment* and *The Report's Sentences for `use`*). `use Libsodium.SecretBox` at the head of
@@ -75,3 +60,51 @@ word, as `docs/clean_room.md`'s *The reading here* says.
      own sessions once 0.16.0 is out.
 
   The item closes on `make test-full`. Waits for nothing.
+
+- **326. No line break decides what code means** (the log's *No Line Break Decides What Code
+  Means*). Ernest reads no whitespace and no line break in code, the user's word of
+  2026-12-20. `type`, `export`, `abstract` and `foreign` are reserved again, by §2.4's rule
+  that a word that may stand straight after an expression is reserved. Appendix A and §2.1
+  lose the two rules of a line break: the token after a `.` on the `.`'s line, and a
+  declaration word after an expression only as the first token of its line. `Enter` at the
+  prompt still runs an input whose last token is a `.`.
+
+  §11.2 reads an example as a module's `use`s and declarations followed by its body, which
+  begins at the first statement no declaration begins, where it read the example's
+  paragraphs. A `use` that an example writes after its declarations has the parser's help on
+  its case's line. The helps that §11.5's table chooses by a later line read the tokens
+  instead: a `use` before a type name after an expression has the help of a misplaced `use`,
+  and a pattern and its `->` after a clause's body the help of a missing `|`.
+
+  A module's documentation is written `//!`, its lines before the module's first `use` and
+  declaration, and the `///` lines before a declaration, a constructor or a field are its
+  documentation whatever blank lines stand among them, so no blank line decides what a doc
+  block documents. The repository's 51 module docs are written again; the projects adopt
+  it in their own sessions once 0.16.0 is out.
+
+  The report first: §2.1, §2.2, §2.4, Appendix A, §11.2's paragraphs on an example, §11.5's
+  table of helps where a row reads a later line, and the shell's **Inputs** and **Editing**,
+  read cold once, since the grammar changes. Then the code: the lexer's reserved words, the
+  parser, the formatter, the shell's reading of an input, `ern test`'s reading of an
+  example, `ern doc`, the Emacs mode and the site's highlighter, and the module docs; then
+  the guide, the documents that name the two rules, and `CHANGES.md`'s line. Waits for item
+  325, whose shell build changes the same reading of an input.
+
+---
+
+## Milestone 0.17.0 (the map's square)
+
+- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
+  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
+  (`docs/otp_bugs.md`, report 28, not filed), so `List.map` over 80,000 texts that `String.toInt`
+  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
+  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
+  log line.
+
+  To decide with the user otherwise, between two mechanisms and neither. The primitives
+  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
+  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
+  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
+  become loops, which covers every raise in a function `List` calls and leaves a program's
+  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
+  against keeping no code only for speed.
