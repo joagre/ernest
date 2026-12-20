@@ -434,8 +434,7 @@ is_digit(Char) -> Char >= $0 andalso Char =< $9.
 
 spellings(ident) ->
     ["x", "y", "go", "acc2", "_x", "a_b", "size", "compare", "negate", "show", "int", "big",
-     "utf8", "signed", "type", "alias", "abstract", "foreign", "export", "derives", "needs",
-     "receiving"];
+     "utf8", "signed", "alias", "derives", "needs", "receiving"];
 spellings(typename) ->
     ["T", "Foo", "Int", "B2", "Ab_c"];
 spellings(int) ->
@@ -451,29 +450,10 @@ spellings(interpolation) ->
      "\"\\{_x}\x{e9}\""].
 
 %% The tokens as source text, whitespace between each two: mostly a
-%% space, sometimes a line break, a blank line or a tab; no line break
-%% after a `.`, since the token after a `.` stands on its line, and a line
-%% break before `type`, `abstract`, `foreign` and `export`, which after an
-%% expression begin a declaration only as the first token of their line
-%% (report Appendix A, §11.5).
+%% space, sometimes a line break, a blank line or a tab, none of which
+%% decides what the code means (report §2.1).
 text(Tokens) ->
-    Texts = [Text || {_, Text} <- Tokens],
-    Before = [none | Texts],
-    unicode:characters_to_binary(lists:join(" ", [[gap(Previous, Text), Text]
-                                                  || {Previous, Text}
-                                                         <- lists:zip(lists:droplast(Before),
-                                                                      Texts)])).
-
-gap(".", _) ->
-    case gap() of
-        "\t" -> "\t";
-        _ -> ""
-    end;
-gap(_, Text) ->
-    case lists:member(Text, ["type", "abstract", "foreign", "export"]) of
-        true -> line_break();
-        false -> gap()
-    end.
+    unicode:characters_to_binary(lists:join(" ", [[gap(), Text] || {_, Text} <- Tokens])).
 
 gap() ->
     case rand:uniform(100) of
@@ -481,13 +461,6 @@ gap() ->
         Roll when Roll =< 93 -> "\n";
         Roll when Roll =< 96 -> "\n\n";
         Roll when Roll =< 98 -> "\t";
-        _ -> "\r\n"
-    end.
-
-line_break() ->
-    case rand:uniform(100) of
-        Roll when Roll =< 85 -> "\n";
-        Roll when Roll =< 95 -> "\n\n";
         _ -> "\r\n"
     end.
 

@@ -84,10 +84,12 @@
 ;;; checks them against the lexer's.
 
 (defconst ernest-reserved-words
-  '("match" "when" "receive" "after" "or" "as" "if" "then" "else" "fn" "let")
+  '("match" "when" "receive" "after" "or" "as" "if" "then" "else" "fn" "let"
+    "type" "export" "abstract" "foreign")
   "Ernest's reserved words, report §2.4, but `true' and `false'.
-The words read by their position, `type', `export' and the rest, are
-painted where they stand, by `ernest-font-lock-keywords'.")
+Each is painted by its spelling, wherever it stands.  The words read by
+their position, `alias', `use' and the rest, are painted where they
+stand, by `ernest-font-lock-keywords'.")
 
 (defconst ernest-operators
   '("->" "<-" "::" "<>" "|>" "==" "!=" "<=" ">=" "&&" "||" "..")
@@ -252,18 +254,11 @@ reserved word does; a name elsewhere, `f(receiving)'."
       ;; reserved words and the two word literals
       (,(regexp-opt ernest-reserved-words 'symbols) . 'font-lock-keyword-face)
       ;; the words read by their position are words only where they
-      ;; stand (report §2.4): `type' before a type's name or `alias',
-      ;; `abstract' before `type', `foreign' before `type' or `fn',
-      ;; `export' before what it exports, `needs' before a member,
-      ;; `derives' before `compare' or `equality', `alias' after `type',
-      ;; `receiving' after a type and before one, and `use' before its
-      ;; target's first type name (report §4.2)
-      ("\\_<\\(type\\)[ \t]+\\(?:alias\\_>\\|[A-Z]\\)" 1 'font-lock-keyword-face)
+      ;; stand (report §2.4): `needs' before a member, `derives' before
+      ;; `compare' or `equality', `alias' after `type', `receiving' after
+      ;; a type and before one, and `use' before its target's first type
+      ;; name (report §4.2)
       ("\\_<\\(use\\)[ \t]+[A-Z]" 1 'font-lock-keyword-face)
-      ("\\_<\\(abstract\\)[ \t]+type\\_>" 1 'font-lock-keyword-face)
-      ("\\_<\\(foreign\\)[ \t]+\\(?:type\\|fn\\)\\_>" 1 'font-lock-keyword-face)
-      ("\\_<\\(export\\)[ \t]+\\(?:type\\|abstract\\|foreign\\|fn\\|let\\)\\_>"
-       1 'font-lock-keyword-face)
       (,(concat "\\_<\\(needs\\)[ \t]+" lower "\\.") 1 'font-lock-keyword-face)
       ("\\_<\\(derives\\)[ \t]+\\(?:compare\\|equality\\)\\_>" 1 'font-lock-keyword-face)
       ("\\_<type[ \t]+\\(alias\\)\\_>" 1 'font-lock-keyword-face)
@@ -527,13 +522,9 @@ logical line, one step in."
 
 (defun ernest--declaration-p ()
   "Whether point, at a line's first token, opens a declaration.
-`fn' before a bracket opens a lambda, not a declaration, and `type'
-alone opens one only before a type's name or `alias', being a name
-elsewhere (report §2.4)."
+`fn' before a bracket opens a lambda, not a declaration."
   (and (looking-at-p ernest--declaration-re)
-       (not (looking-at-p "fn[ \t]*("))
-       (or (not (looking-at-p "type\\_>"))
-           (looking-at-p "type[ \t]+\\(?:alias\\_>\\|[A-Z]\\)"))))
+       (not (looking-at-p "fn[ \t]*("))))
 
 (defun ernest--anchor-base (&optional carried open)
   "The base column of the logical line point is on.

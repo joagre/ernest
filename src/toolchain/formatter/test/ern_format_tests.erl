@@ -583,9 +583,8 @@ nested_clauses_test() ->
            "    })"]).
 
 %% report §11.6, Appendix A, §2.1: each declaration begins a line of its
-%% own, so `type`, `export`, `abstract` or `foreign` after an expression is
-%% the first token of its line, where it begins a declaration, however the
-%% source placed it
+%% own, however the source placed it, one that begins with `type`,
+%% `export`, `abstract` or `foreign` after an expression among them
 declaration_words_begin_their_lines_test() ->
     laid_as(["fn f() =",
              "    x",
@@ -617,11 +616,13 @@ declaration_words_begin_their_lines_test() ->
              "foreign type Pid let v = w",
              "    export type alias A = Int"]).
 
-%% report §2.4, §11.6: `type`, `export`, `abstract`, `foreign` and
-%% `receiving` are laid out at their places as the words they are there,
-%% and as names everywhere else
+%% report §2.4, §11.6: `type`, `export`, `abstract` and `foreign`, which
+%% are reserved, and `alias`, `derives`, `needs` and `receiving`, read by
+%% their position, are laid out at their places as the words they are
+%% there; the words read by position are names everywhere else
 words_read_by_position_test() ->
-    laid_as(["export abstract type Event(type) = Event(type : type, export : Int)",
+    laid_as(["export abstract type Event(receiving) = Event(kind : receiving, needs : Int)"
+             " derives equality",
              "",
              "export foreign type Pid",
              "",
@@ -630,30 +631,31 @@ words_read_by_position_test() ->
              "",
              "type alias Pair(receiving) = #(receiving, receiving)",
              "",
-             "let abstract = 3",
+             "let derives = 3",
              "",
-             "fn type(foreign : (Int) -> Int receiving m) : Int receiving m =",
-             "    foreign(abstract)",
+             "fn alias(needs : (Int) -> Int receiving m) : Int receiving m =",
+             "    needs(derives)",
              "",
              "fn kind(e : Event(String)) : String =",
              "    match e {",
-             "        Event(type = t, =export) -> t",
+             "        Event(kind = t, =needs) -> t",
              "    }",
              "",
-             "fn made(type : String) : Event(String) = {",
-             "    let receiving = Event(=type, export = 1);",
-             "    let foreign = receiving.type;",
-             "    Event(type = \"\\{foreign}\", export = receiving.export)",
+             "fn made(alias : String) : Event(String) = {",
+             "    let receiving = Event(kind = alias, needs = 1);",
+             "    let derives = receiving.kind;",
+             "    Event(kind = \"\\{derives}\", needs = receiving.needs)",
              "}"],
-            ["export   abstract type Event(type)=Event(type:type,export:Int)",
+            ["export   abstract type Event(receiving)=Event(kind:receiving,needs:Int)"
+             " derives   equality",
              "export foreign   type Pid",
              "foreign fn self():Pid=\"erlang:self/0\"",
              "type   alias Pair(receiving)=#(receiving,receiving)",
-             "let abstract=3",
-             "fn type(foreign:(Int)->Int receiving m):Int   receiving m=foreign(abstract)",
-             "fn kind(e:Event(String)):String=match e{Event(type=t,=export)->t}",
-             "fn made(type:String):Event(String)={let receiving=Event(=type,export=1);",
-             "let foreign=receiving.type;Event(type=\"\\{foreign}\",export=receiving.export)}"]).
+             "let derives=3",
+             "fn alias(needs:(Int)->Int receiving m):Int   receiving m=needs(derives)",
+             "fn kind(e:Event(String)):String=match e{Event(kind=t,=needs)->t}",
+             "fn made(alias:String):Event(String)={let receiving=Event(kind=alias,needs=1);",
+             "let derives=receiving.kind;Event(kind=\"\\{derives}\",needs=receiving.needs)}"]).
 
 %% report §11.6, §3.12: an alias's body after its `=` stays on its line
 %% when it fits, and otherwise begins the next line, a step in; one space

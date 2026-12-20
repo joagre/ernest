@@ -428,7 +428,7 @@ export fn main() : Unit = Unit
 
 ```console
 $ ern build example.ern
-example.ern:1:1: [unexpected-token] expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`) instead of the name `import`
+example.ern:1:1: [unexpected-token] expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`) instead of the name `import`
 1 | import List
   | ^^^^^^
   | = help: there is no `import`: a module is named where it is used, as `List.map`
@@ -444,7 +444,7 @@ export fn main() : Unit = Unit
 
 ```console
 $ ern build example.ern
-example.ern:1:1: [unexpected-token] expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`) instead of the name `import`
+example.ern:1:1: [unexpected-token] expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`) instead of the name `import`
 1 | import Shop.Order
   | ^^^^^^
   | = help: there is no `import`: write `use Shop.Order`, and `Order` then names it

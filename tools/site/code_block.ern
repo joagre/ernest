@@ -216,11 +216,11 @@ fn paragraphKind(lines : List(String)) : Paragraph = {
     };
     match List.map(List.take(found, 2), fn(token) = #(token.kind, token.text)) {
         _ when isContinuing(found) -> Continued
-      | [#(Positional, "export"), #(Reserved, "let")] -> LetDeclaration
+      | [#(Reserved, "export"), #(Reserved, "let")] -> LetDeclaration
       | [#(Reserved, "let"), #(Name, _)] -> LetDeclaration
       | [#(Reserved, "fn"), #(Name, _)] -> Declaration
       | [#(Reserved, "fn"), #(TypeName, _)] -> Declaration
-      | #(Positional, word) :: _ when List.contains(declaring, word) -> Declaration
+      | #(Reserved, word) :: _ when List.contains(declaring, word) -> Declaration
       | #(Positional, "use") :: _ -> Declaration
       | _ -> Body
     }
@@ -234,8 +234,8 @@ fn isContinuing(found : List(Token)) : Bool =
       | [] -> false
     }
 
-// The words a declaration of report §11.2's begins with, beside `let` and
-// `fn` followed by a name.
+// The reserved words a declaration of report §11.2's begins with, beside
+// `let` and `fn` followed by a name.
 let declaring : List(String) = ["type", "abstract", "foreign", "export"]
 
 // A first line that places its block in a file, `// net/http.ern`, the
@@ -363,7 +363,7 @@ fn isProgram(info : String) : Bool =
 // (report Appendix A).
 fn typesDeclared(found : List(Token)) : List(String) =
     match found {
-        Token(kind = Positional, text = "type") :: Token(kind = TypeName, =text) :: rest ->
+        Token(kind = Reserved, text = "type") :: Token(kind = TypeName, =text) :: rest ->
             text :: typesDeclared(rest)
       | _ :: rest ->
             typesDeclared(rest)
@@ -592,24 +592,15 @@ fn codeAfter(found : List(Token), count : Int) : List(#(Kind, String)) =
     }
 
 // Whether the name `word` is a word read by its position, by the code token
-// before it and those after it (report §2.4): `type` before a type's name
-// or `alias`, `abstract` before `type`, `foreign` before `type` or `fn`,
-// `export` before what it exports, `alias` after `type`, `derives` before
-// `compare` or `equality`, `needs` before a member, `receiving` after a
-// type and before one, and `use` before a type's name, its target's first
-// (report §4.2).
+// before it and those after it (report §2.4): `alias` after `type`,
+// `derives` before `compare` or `equality`, `needs` before a member,
+// `receiving` after a type and before one, and `use` before a type's name,
+// its target's first (report §4.2).
 fn isPositional(previous : Option(#(Kind, String)),
                 word : String,
                 following : List(#(Kind, String))) : Bool =
     match #(word, following) {
-        #("type", #(TypeName, _) :: _) -> true
-      | #("type", #(Name, "alias") :: _) -> true
-      | #("abstract", #(Name, "type") :: _) -> true
-      | #("foreign", #(Name, "type") :: _) -> true
-      | #("foreign", #(Reserved, "fn") :: _) -> true
-      | #("export", #(Name, next) :: _) -> List.contains(["type", "abstract", "foreign"], next)
-      | #("export", #(Reserved, next) :: _) -> next == "fn" || next == "let"
-      | #("alias", _) -> previous == Some(#(Name, "type"))
+        #("alias", _) -> previous == Some(#(Reserved, "type"))
       | #("derives", #(Name, next) :: _) -> next == "compare" || next == "equality"
       | #("needs", #(Name, _) :: #(Symbol, ".") :: _) -> true
       | #("receiving", next :: _) -> endsType(previous) && beginsType(next)
@@ -716,22 +707,24 @@ foreign fn lexed(code : String) : Option(List(Lexeme)) =
 //
 
 /// A word read by its position is colored where it stands, and is a name
-/// everywhere else, a field, a parameter or a variable (report §2.4).
+/// everywhere else, a field, a parameter or a variable; `type`, `abstract`,
+/// `foreign` and `export` are reserved words, colored wherever they stand
+/// (report §2.4).
 let marksWordsByPosition =
     Test.Case(name = "marks a word read by its position where it stands alone", run = fn() = {
         let code =
             String.join(["use Libsodium.SecretBox",
-                         "export abstract type Event = Event(type : String) derives equality",
+                         "export abstract type Event = Event(kind : String) derives equality",
                          "foreign type Pid",
                          "export foreign fn self() : Pid = \"erlang:self/0\"",
                          "type alias Pair(alias) = #(alias, alias)",
-                         "export let export = 1",
                          "fn f(g : (Int) -> Int receiving m) : Int receiving m needs m.compare =",
                          "    g(1)",
                          "fn h(receiving : Int) : Int =",
                          "    receiving + needs.derives",
                          "let use = SecretBox.seal",
-                         "fn gleam() = { use x <- f(); x }"],
+                         "fn gleam() = { use x <- f(); x }",
+                         "let wrong = record.type + export"],
                         "\n");
         let words =
             ["type",
@@ -750,36 +743,38 @@ let marksWordsByPosition =
         Test.equal(List.filterMap(found,
                                   fn(token) =
                                       if List.contains(words, token.text) then
-                                          Some(#(token.text, token.kind == Positional))
+                                          Some(#(token.text, class(token.kind)))
                                       else
                                           None),
-                   [#("use", true),
-                    #("export", true),
-                    #("abstract", true),
-                    #("type", true),
-                    #("type", false),
-                    #("derives", true),
-                    #("foreign", true),
-                    #("type", true),
-                    #("export", true),
-                    #("foreign", true),
-                    #("type", true),
-                    #("alias", true),
-                    #("alias", false),
-                    #("alias", false),
-                    #("alias", false),
-                    #("export", true),
-                    #("export", false),
-                    #("receiving", true),
-                    #("receiving", true),
-                    #("needs", true),
-                    #("receiving", false),
-                    #("receiving", false),
-                    #("needs", false),
-                    #("derives", false),
-                    #("use", false),
-                    #("use", false)])
+                   [#("use", keyword),
+                    #("export", keyword),
+                    #("abstract", keyword),
+                    #("type", keyword),
+                    #("derives", keyword),
+                    #("foreign", keyword),
+                    #("type", keyword),
+                    #("export", keyword),
+                    #("foreign", keyword),
+                    #("type", keyword),
+                    #("alias", keyword),
+                    #("alias", None),
+                    #("alias", None),
+                    #("alias", None),
+                    #("receiving", keyword),
+                    #("receiving", keyword),
+                    #("needs", keyword),
+                    #("receiving", None),
+                    #("receiving", None),
+                    #("needs", None),
+                    #("derives", None),
+                    #("use", None),
+                    #("use", None),
+                    #("type", keyword),
+                    #("export", keyword)])
     })
+
+// The class of a word colored as one.
+let keyword : Option(String) = Some("tok-keyword")
 
 /// A qualified name in a block links through the block's own `use`s, its
 /// first segment looked up among them before anything else, and a `use`'s

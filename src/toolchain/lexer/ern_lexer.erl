@@ -47,7 +47,7 @@
 %% word_token/3 makes tokens of their own; a word read by its position is
 %% an identifier to the lexer, and the parser reads it at its place.
 -define(RESERVED, [match, 'when', 'receive', 'after', 'or', as, 'if', then, 'else', fn,
-                   'let']).
+                   'let', type, export, abstract, foreign]).
 
 %% Longest first, so that the first symbol symbol_at/2 finds in the list
 %% is the longest, max-munch.

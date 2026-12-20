@@ -1,6 +1,6 @@
-fn size(type : Int, receiving : Bool) : Int =
-    match type {
+fn size(kind : Int, receiving : Bool) : Int =
+    match kind {
         0 when
         receiving -> 1
       | _ ->
-            type
+            kind

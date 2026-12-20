@@ -43,22 +43,13 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 - **326. No line break decides what code means** (the log's *No Line Break Decides What Code
   Means* and *No Line Break's Sentences, Read Cold*). The report states it, read cold once:
   §2.1, §2.2, §2.4, Appendix A, §11.2's paragraphs on an example, §11.4, four rows of
-  §11.5's table, §11.6 and the shell's **Inputs** and **Editing**. Since that commit
-  `make test` fails in `test-grammar`, which holds the code to §2.4 and Appendix A, until the
-  first build is in.
+  §11.5's table, §11.6 and the shell's **Inputs** and **Editing**.
 
-  The code is left, in three builds, each one agent's from the report's sentences and
+  The code is built in three builds, each one agent's from the report's sentences and
   committed on `make test`. They run one after another, since each changes the parser.
 
-  1. **The words and the helps.** The lexer reserves `type`, `export`, `abstract` and
-     `foreign` again. The parser loses the two rules of a line break and chooses the four
-     helps of §11.5 by the tokens. The formatter, the shell's reading of an input's first
-     token, the Emacs mode, the site's highlighter, the grammar test and the program
-     generator follow, and the catalog of diagnostics shows the refusals as they read then.
-     `Enter` at the prompt still runs an input whose last token is a `.`. Where a `use` may
-     stand, at a module's head and at the start of an input, the parser's refusal names it,
-     ``expected a `use` or a declaration (`export`, ...)`` (the log's *The Head's Refusal
-     Names `use`*).
+  1. **The words and the helps**, built (the log's *No Line Break's Words and Helps,
+     Built*).
   2. **Doc blocks.** A module's documentation is its `//!` lines, and `///` lines with no
      token between them are one doc block whatever blank lines stand among them (§2.2):
      the lexer, the parser, `ern doc`, the shell's `:doc`, the Emacs mode and the site's
@@ -70,7 +61,9 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   3. **Examples.** `ern test` reads an example as §11.2 says, its `use`s and declarations
      and then its body, by its tokens. A `use` that an exported declaration's example
      writes after its first declaration has the parser's help on its case's line. At the
-     prompt, the refusal of what follows an input's `use`s lists no `let`.
+     prompt, the refusal of what follows an input's `use`s lists no `let`. The site's
+     highlighter, which reads a block as `ern test` reads an example where it decides
+     whether the shell takes the block as one input, follows.
 
   Then the guide and the documents that name the two rules of a line break or the
   thirteen reserved words, and `CHANGES.md`'s lines for 0.16.0: the four words reserved

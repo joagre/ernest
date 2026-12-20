@@ -43,8 +43,9 @@ export foreign type Pid
 foreign fn self() : Pid = \"erlang:self/0\"
 export let answer = 42
 fn call(f : (Int) -> Int receiving m) : Int receiving m = f(1)
-type Event = Event(type : String, receiving : Int, export : Int, abstract : Int, foreign : Int)
-fn named(type : Int, x : receiving) : receiving = if type > 0 then receiving else x
+type Event = Event(kind : String, receiving : Int)
+fn named(kind : Int, x : receiving) : receiving = if kind > 0 then receiving else x
+let wrong = f(type, abstract, foreign, record.export)
 let use = SecretBox.seal
 fn gleam() = { use x <- f(); x }
 "
@@ -100,8 +101,9 @@ fn gleam() = { use x <- f(); x }
   (ernest-color-painted "alias Pair" 'font-lock-keyword-face)
   (ernest-color-painted "Pair(a)" 'font-lock-type-face)
   (ernest-color-painted "alias :" nil)
-  ;; `type', `abstract', `foreign', `export' and `receiving' are words
-  ;; only where they stand (report §2.4), and names everywhere else
+  ;; `type', `abstract', `foreign' and `export' are reserved words,
+  ;; painted by their spelling wherever they stand, and `receiving' is a
+  ;; word only where it stands (report §2.4), and a name everywhere else
   (ernest-color-painted "abstract type" 'font-lock-keyword-face)
   (ernest-color-painted "export foreign" 'font-lock-keyword-face)
   (ernest-color-painted "foreign type Pid" 'font-lock-keyword-face)
@@ -110,12 +112,12 @@ fn gleam() = { use x <- f(); x }
   (ernest-color-painted "export let" 'font-lock-keyword-face)
   (ernest-color-painted "receiving m)" 'font-lock-keyword-face)
   (ernest-color-painted "receiving m =" 'font-lock-keyword-face)
-  (ernest-color-painted "type : String" nil)
+  (ernest-color-painted "type, abstract" 'font-lock-keyword-face)
+  (ernest-color-painted "abstract, foreign" 'font-lock-keyword-face)
+  (ernest-color-painted "foreign, record" 'font-lock-keyword-face)
+  (ernest-color-painted "export)" 'font-lock-keyword-face)
   (ernest-color-painted "receiving : Int" nil)
-  (ernest-color-painted "export : Int" nil)
-  (ernest-color-painted "abstract : Int" nil)
-  (ernest-color-painted "foreign : Int" nil)
-  (ernest-color-painted "type > 0" nil)
+  (ernest-color-painted "kind > 0" nil)
   (ernest-color-painted "receiving) :" nil)
   (ernest-color-painted "receiving =" nil)
   (ernest-color-painted "receiving else" nil)

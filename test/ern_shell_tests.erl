@@ -75,7 +75,10 @@ use_inputs() ->
     has(Output, <<"= help: write `Box.seal`">>),
     has(Output, <<"> use Other.Box\n> 101 : Int\n> 3 : Int\n">>),
     has(Output, <<"input 10:1:13: [let-beside-declaration]">>),
-    has(Output, <<"input 11:1:13: [unexpected-token]">>),
+    %% the log's *The Head's Refusal Names `use`*: after an input's `use`s a
+    %% `use` may stand, and the refusal names it
+    has(Output, <<"input 11:1:13: [unexpected-token] expected a `use` or a declaration (`export`,"
+                  " `type`, `abstract`, `fn`, `let`, `foreign`) instead of the integer `1`">>),
     has(Output, <<"input 12:1:1: [unknown-name] unknown name use">>),
     has(Output, <<"[unknown-module] no module Far.Away under the source root or on the load"
                   " path">>),
@@ -4758,76 +4761,80 @@ needs_more_test() ->
     ?assertNot(ern_shell:needs_more(<<"1 + * 2">>)),
     ?assertNot(ern_shell:needs_more(<<"\"a string">>)).
 
-%% report §11.2's **Inputs**, §2.4: an input that begins with `type`,
-%% `export`, `abstract` or `foreign` is an expression where the word ends
-%% the input or the next token can continue an expression that begins
-%% with a name, which runs at once when it is whole, the word by itself
-%% among them, and a declaration otherwise, which takes another line while
-%% it is unfinished; a comment after the word is no token
+%% report §11.2's **Inputs**, §2.4: an input that begins with `use` is an
+%% expression where the word ends the input or the next token can continue
+%% an expression that begins with a name, which runs at once when it is
+%% whole, and a `use` otherwise; `type`, `export`, `abstract` and
+%% `foreign`, which are reserved, always begin a declaration, which takes
+%% another line while it is unfinished, the word by itself among them; a
+%% comment after the word is no token
 words_read_by_position_need_more_test() ->
     [?assertNot(ern_shell:needs_more(Text))
-     || Text <- [<<"type">>, <<"export">>, <<"abstract">>, <<"foreign">>, <<"type + 1">>,
-                 <<"receiving">>, <<"type // a comment">>, <<"type.size">>, <<"type(1)">>,
-                 <<"export 1">>, <<"foreign 1">>, <<"type point = P">>]],
+     || Text <- [<<"use">>, <<"use + 1">>, <<"use // a comment">>, <<"use.size">>,
+                 <<"use(1)">>, <<"receiving">>, <<"use Lib.Box">>, <<"type + 1">>,
+                 <<"type.size">>, <<"export 1">>, <<"foreign 1">>, <<"type point = P">>]],
     [?assert(ern_shell:needs_more(Text))
-     || Text <- [<<"type Point(a">>, <<"type Point =">>, <<"type alias">>, <<"export type">>,
-                 <<"export fn f() =">>, <<"abstract type">>, <<"foreign fn">>,
-                 <<"foreign type">>, <<"type +">>, <<"type(">>, <<"type /* a */ Point(a">>]].
+     || Text <- [<<"type">>, <<"export">>, <<"abstract">>, <<"foreign">>, <<"type Point(a">>,
+                 <<"type Point =">>, <<"type alias">>, <<"export type">>, <<"export fn f() =">>,
+                 <<"abstract type">>, <<"foreign fn">>, <<"foreign type">>,
+                 <<"type /* a */ Point(a">>, <<"use(">>]].
 
-%% report §11.2's **Inputs**, §2.4: at the prompt `type`, `export`,
-%% `abstract` and `foreign` by themselves are names, unknown until a `let`
-%% binds one, and so before a token that continues an expression that
-%% begins with a name; an input wrong both ways, `type` before a lowercase
-%% name or `export 1`, is refused as a declaration
+%% report §11.2's **Inputs**, §2.4: at the prompt `use` by itself is a
+%% name, unknown until a `let` binds one, and so before a token that
+%% continues an expression that begins with a name; `type`, `export`,
+%% `abstract` and `foreign` begin a declaration, and an input that begins
+%% with one and is no declaration is refused as one, `type` before a
+%% lowercase name or `export 1` among them; a `let` that binds one is
+%% refused at the reserved word
 words_read_by_position_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun words_read_by_position_at_the_prompt/0).
 
 words_read_by_position_at_the_prompt() ->
-    {0, Output} = line_session("type\nlet type = 1\ntype\ntype Point = Point(Int)\n"
-                               "export fn f() : Int = type\nabstract type Q = Q(Int)\n"
+    {0, Output} = line_session("use\nlet use = 1\nuse\ntype Point = Point(Int)\n"
+                               "export fn f() : Int = use\nabstract type Q = Q(Int)\n"
                                "foreign type Pid\nforeign fn h() : Pid = \"erlang:self/0\"\n"
-                               "export\nabstract\nforeign\ntype point = P\nexport 1\n"
-                               "foreign 1\ntype.size\n"),
+                               "type point = P\nexport 1\nforeign 1\nuse.size\n"
+                               "let type = 1\ntype.size\n"),
     [has(Output, Said)
-     || Said <- [<<"> input 1:1:1: [unknown-name] unknown name type\n">>, <<"> type : Int\n">>,
+     || Said <- [<<"> input 1:1:1: [unknown-name] unknown name use\n">>, <<"> use : Int\n">>,
                  <<"> 1 : Int\n">>, <<"> type Point\n">>, <<"> f : () -> Int\n">>,
                  <<"> abstract type Q\n">>, <<"> foreign type Pid\n">>,
-                 <<"> h : () -> Pid\n">>, <<"> input 9:1:1: [unknown-name] unknown name export\n">>,
-                 <<"> input 10:1:1: [unknown-name] unknown name abstract\n">>,
-                 <<"> input 11:1:1: [unknown-name] unknown name foreign\n">>,
-                 <<"> input 12:1:6: [unexpected-token] expected a type name instead of the name"
+                 <<"> h : () -> Pid\n">>,
+                 <<"> input 9:1:6: [unexpected-token] expected a type name instead of the name"
                    " `point`\n">>,
                  <<"= help: a type name begins with an uppercase letter: `Point`\n">>,
-                 <<"> input 13:1:8: [unexpected-token] expected a declaration (`type`, `abstract`,"
+                 <<"> input 10:1:8: [unexpected-token] expected a declaration (`type`, `abstract`,"
                    " `fn`, `let`, `foreign`) instead of the integer `1`\n">>,
-                 <<"> input 14:1:9: [unexpected-token] expected `type` or `fn` after `foreign`"
+                 <<"> input 11:1:9: [unexpected-token] expected `type` or `fn` after `foreign`"
                    " instead of the integer `1`\n">>,
-                 <<"> input 15:1:6: [unknown-field] Int has no field size\n">>]],
+                 <<"> input 12:1:5: [unknown-field] Int has no field size\n">>,
+                 <<"> input 13:1:5: [reserved-word] `type` is a reserved word, and names"
+                   " nothing\n">>,
+                 <<"> input 14:1:5: [unexpected-token] expected a type name instead of `.`\n">>]],
     lacks(Output, <<"cannot follow an expression">>).
 
-%% report §11.2's **Inputs**, §11.5: a word read as a declaration's start
-%% and followed by `=` or `!` keeps the declaration's refusal, with the
-%% help that token has after a name. A regression test: the help was left
-%% out, the expression's refusal that gave it not being the one reported
+%% report §11.2's **Inputs**, §11.5: `use` read as a `use` and followed by
+%% `=` or `!` keeps the refusal of a `use`, with the help that token has
+%% after a name; a reserved word followed by one keeps the declaration's
+%% refusal alone. A regression test: the help was left out, the
+%% expression's refusal that gave it not being the one reported
 words_read_by_position_operator_help_test_() ->
     ern_harness:counted_test({waits, 1}, fun words_read_by_position_operator_help/0).
 
 words_read_by_position_operator_help() ->
-    {0, Output} = line_session("type = 1\ntype ! 5\nexport = 1\nforeign = 2\n"),
+    {0, Output} = line_session("use = 1\nuse ! 5\nexport = 1\ntype = 1\n"),
     Assignment = <<"  | = help: there is no assignment: `let` binds a name, and equality is"
                    " written `==`\n">>,
-    has(Output, <<"> input 1:1:6: [unexpected-token] expected a type name instead of `=`\n"
-                  "1 | type = 1\n"
-                  "  |      ^\n", Assignment/binary>>),
-    has(Output, <<"> input 2:1:6: [unexpected-token] expected a type name instead of `!`\n"
-                  "1 | type ! 5\n"
-                  "  |      ^\n  | = help: a send is written `send(address, message)`\n">>),
+    has(Output, <<"> input 1:1:5: [unexpected-token] expected a type name instead of `=`\n"
+                  "1 | use = 1\n"
+                  "  |     ^\n", Assignment/binary>>),
+    has(Output, <<"> input 2:1:5: [unexpected-token] expected a type name instead of `!`\n"
+                  "1 | use ! 5\n"
+                  "  |     ^\n  | = help: a send is written `send(address, message)`\n">>),
     has(Output, <<"> input 3:1:8: [unexpected-token] expected a declaration (`type`, `abstract`,"
-                  " `fn`, `let`, `foreign`) instead of `=`\n1 | export = 1\n  |        ^\n",
-                  Assignment/binary>>),
-    has(Output, <<"> input 4:1:9: [unexpected-token] expected `type` or `fn` after `foreign`"
-                  " instead of `=`\n"
-                  "1 | foreign = 2\n  |         ^\n", Assignment/binary>>).
+                  " `fn`, `let`, `foreign`) instead of `=`\n1 | export = 1\n  |        ^\n>">>),
+    has(Output, <<"> input 4:1:6: [unexpected-token] expected a type name instead of `=`\n"
+                  "1 | type = 1\n  |      ^\n>">>).
 
 %% report §8.4, §11.2: a foreign function declared at the prompt whose
 %% result holds a type variable inside a constructor, `Address(a)`,
@@ -7838,7 +7845,7 @@ closing_dot_in_line_mode_test_() ->
 
 closing_dot_in_line_mode() ->
     {0, Output} = line_session(["let x = 1\n", "x.\n", "2\n", "1 + 2.\n", "{ x.\n", "1 +\n",
-                                "3\n"]),
+                                "3\n", "use Lib.\n", "42.\n"]),
     Help = <<"  | = help: nothing ends with `.`, and statements are separated by `;`\n">>,
     [has(Output, Said)
      || Said <- [<<"input 2:1:3: [unexpected-token] expected a field's name instead of the end of"
@@ -7850,7 +7857,11 @@ closing_dot_in_line_mode() ->
                  <<"input 5:1:5: [unexpected-token] expected a field's name instead of the end of"
                    " input\n"
                    "1 | { x.\n  |     ^\n", Help/binary>>,
-                 <<"> ... 4 : Int\n">>]],
+                 <<"> ... 4 : Int\n">>,
+                 <<"input 7:1:9: [unexpected-token] expected a type name instead of the end of"
+                   " input\n1 | use Lib.\n  |         ^\n", Help/binary>>,
+                 <<"input 8:1:4: [unexpected-token] expected a field's name instead of the end of"
+                   " input\n1 | 42.\n  |    ^\n", Help/binary>>]],
     ?assertEqual(1, ern_pty:count(Output, <<"... ">>)).
 
 %% report §11.2, §11.5: at a terminal `Enter` runs an input whose last token

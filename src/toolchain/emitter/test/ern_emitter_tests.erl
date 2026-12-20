@@ -196,44 +196,43 @@ type_pass_crash_compiled_again_test() ->
 
 %% report §2.4: a function, a top-level `let`, a record's field, a
 %% parameter, a block's local, a pattern's variable and a type variable
-%% named `type`, `export`, `abstract`, `foreign` or `receiving` compile and
-%% run, each its own host atom or variable
+%% named `alias`, `derives`, `needs` or `receiving` compile and run, each
+%% its own host atom or variable
 words_read_by_position_run_test() ->
-    Text = "type Event = Event(type : String, export : Int, abstract : Int, foreign : Int,\n"
-           "                   receiving : Int)\n"
+    Text = "type Event = Event(alias : String, derives : Int, needs : Int, receiving : Int)\n"
            "\n"
            "type Box(receiving) = Box(receiving)\n"
            "\n"
-           "let abstract = 3\n"
+           "let derives = 3\n"
            "\n"
-           "let foreign = 4\n"
+           "let needs = 4\n"
            "\n"
-           "fn type(export : Int) : Int =\n"
-           "    export + 1\n"
+           "fn alias(derives : Int) : Int =\n"
+           "    derives + 1\n"
            "\n"
-           "fn export(type : Box(Int)) : Int =\n"
-           "    match type {\n"
+           "fn needed(alias : Box(Int)) : Int =\n"
+           "    match alias {\n"
            "        Box(receiving) -> receiving\n"
            "    }\n"
            "\n"
-           "fn receiving(f : (Int) -> Int receiving m, abstract : Int) : Int receiving m =\n"
-           "    f(abstract)\n"
+           "fn receiving(f : (Int) -> Int receiving m, derives : Int) : Int receiving m =\n"
+           "    f(derives)\n"
            "\n"
            "fn kind(e : Event) : String =\n"
            "    match e {\n"
-           "        Event(type = t, export = 2, =foreign) -> \"\\{t} \\{foreign}\"\n"
+           "        Event(alias = t, derives = 2, =needs) -> \"\\{t} \\{needs}\"\n"
            "      | _ -> \"other\"\n"
            "    }\n"
            "\n"
            "export fn main() : Unit = {\n"
-           "    let receiving = receiving(type, abstract);\n"
-           "    let type = \"click\";\n"
-           "    let e = Event(=type, export = 2, =abstract, =foreign, =receiving);\n"
-           "    Io.println(\"\\{e.type} \\{receiving} \\{e.receiving}\");\n"
+           "    let receiving = receiving(alias, derives);\n"
+           "    let alias = \"click\";\n"
+           "    let e = Event(=alias, derives = 2, needs = derives, =receiving);\n"
+           "    Io.println(\"\\{e.alias} \\{receiving} \\{e.receiving}\");\n"
            "    Io.println(kind(e));\n"
-           "    Io.println(Int.toString(export(Box(e.abstract)) + e.foreign))\n"
+           "    Io.println(Int.toString(needed(Box(e.needs)) + needs))\n"
            "}\n",
-    ?assertEqual({ok, <<"click 4 4\nclick 4\n7\n">>}, ern_program:run(Text)).
+    ?assertEqual({ok, <<"click 4 4\nclick 3\n7\n">>}, ern_program:run(Text)).
 
 %% report §3.5, §4.8, §5.8, §11.1, and docs/otp_bugs.md's report 27, the
 %% compiler's destructive update pass growing a literal binary in place: a

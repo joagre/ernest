@@ -380,7 +380,7 @@ declaration(#abstract_declaration{export = Export,
                                                                   constructors = Constructors,
                                                                   derives = Derives}},
             Code) ->
-    [export(Export), token(ident), space(), type_declaration(Params, Constructors, Code),
+    [export(Export), token(abstract), space(), type_declaration(Params, Constructors, Code),
      derives(Derives)];
 %% Report §11.6: an alias's body after its `=` stays on its line where it
 %% fits, as a `let`'s does; `abstract` before one, which the checker
@@ -390,7 +390,7 @@ declaration(#alias_declaration{export = Export} = Declaration, Code) ->
 declaration(#abstract_declaration{export = Export,
                                   declaration = #alias_declaration{} = Declaration},
             Code) ->
-    [export(Export), token(ident), space(), alias_declaration(Declaration, Code)];
+    [export(Export), token(abstract), space(), alias_declaration(Declaration, Code)];
 declaration(#foreign_type_declaration{export = Export, params = Params, equality = Equality},
             _Code) ->
     ParamsTemplate = case Params of
@@ -399,18 +399,18 @@ declaration(#foreign_type_declaration{export = Export, params = Params, equality
                                       [[token() | [token('=') || Written]]
                                        || {_, Written} <- lists:zip(Params, Equality)], ')')
                      end,
-    [export(Export), token(ident), space(), token(ident), space(), token(), ParamsTemplate];
+    [export(Export), token(foreign), space(), token(type), space(), token(), ParamsTemplate];
 declaration(#foreign_fn_declaration{export = Export, member_of = MemberOf, params = Params,
                                     result_type = ResultType, effect = Effect}, Code) ->
-    [export(Export), token(ident), space(), token(fn), space(), name(MemberOf),
+    [export(Export), token(foreign), space(), token(fn), space(), name(MemberOf),
      head(Params, ResultType, Effect, [], Code), space(), token('='),
      {nest, 4, [hardline, token(string)]}].
 
 alias_declaration(#alias_declaration{params = Params, body = Body}, Code) ->
-    [token(ident), space(), token(ident), space(), token(), type_params(Params), space(),
+    [token(type), space(), token(ident), space(), token(), type_params(Params), space(),
      token('='), {body, type(Body, Code)}].
 
-export(true) -> [token(ident), space()];
+export(true) -> [token(export), space()];
 export(false) -> [].
 
 name(undefined) -> token();
@@ -469,8 +469,8 @@ derives(_) -> [space(), token(ident), space(), token()].
 %% Report §3.5: a type with no constructor ends after its parameters.
 type_declaration(Params, Constructors, Code) ->
     case Constructors of
-        [] -> [token(ident), space(), token(), type_params(Params)];
-        _ -> [token(ident), space(), token(), type_params(Params), space(), token('='),
+        [] -> [token(type), space(), token(), type_params(Params)];
+        _ -> [token(type), space(), token(), type_params(Params), space(), token('='),
               alternatives(Constructors, Code)]
     end.
 

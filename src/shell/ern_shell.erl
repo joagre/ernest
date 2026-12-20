@@ -757,9 +757,9 @@ command_word(Path) ->
 %% input that could still become any of them is unfinished. One whose last
 %% token is a `.` is run, since no further line makes it a field's
 %% selection (§11.5), though completion reads it as unfinished. Report
-%% §11.2's **Inputs**: one that begins with `type`, `export`, `abstract`,
-%% `foreign` or `use` and is read as an expression is no declaration, so
-%% `type` by itself is run. A line being typed makes no name (slot/1).
+%% §11.2's **Inputs**: one that begins with `use` and is read as an
+%% expression is no declaration, so `use` by itself is run. A line being
+%% typed makes no name (slot/1).
 -spec needs_more(binary()) -> boolean().
 needs_more(Text) ->
     not is_dot_last(Text)
@@ -769,35 +769,27 @@ needs_more(Text) ->
                  orelse unfinished(ern_parser:parse_statement(Text, [no_new_names]))).
 
 %% Report §11.2's **Inputs**: whether the text may be read as
-%% declarations, which it may not where it begins with a word a
-%% declaration begins with, read by its position (§2.4), and is read as
-%% an expression.
+%% declarations, which it may not where it begins with `use`, read by its
+%% position (§2.4), and is read as an expression.
 may_declare(Text) ->
     case ern_lexer:tokenize(Text, [no_new_names]) of
         {ok, Tokens} -> not is_word_expression(Tokens);
         _ -> true
     end.
 
-%% Report §11.2's **Inputs**: whether Tokens begin with `type`, `export`,
-%% `abstract`, `foreign` or `use` and are read as an expression, where that
-%% word ends the input or the token after it can continue an expression
-%% that begins with a name, as in `type` and `type.size`. A comment is no
-%% token.
-is_word_expression([First, Next | _]) ->
-    is_input_word(First)
-        andalso (element(1, Next) =:= eof orelse ern_parser:continues_name(Next));
+%% Report §11.2's **Inputs**: whether Tokens begin with `use` and are read
+%% as an expression, where that word ends the input or the token after it
+%% can continue an expression that begins with a name, as in `use` and
+%% `use.size`. A comment is no token.
+is_word_expression([{ident, _, use}, Next | _]) ->
+    element(1, Next) =:= eof orelse ern_parser:continues_name(Next);
 is_word_expression(_) ->
     false.
 
-%% Report §11.2's **Inputs**: whether Tokens begin with `type`, `export`,
-%% `abstract`, `foreign` or `use` and are read as a declaration or a `use`.
-is_word_declaration([First | _] = Tokens) ->
-    is_input_word(First) andalso not is_word_expression(Tokens).
-
-%% Report §11.2's **Inputs**, §2.4: a word that begins a declaration or a
-%% `use` at an input's start, read by its position.
-is_input_word({ident, _, use}) -> true;
-is_input_word(Token) -> ern_parser:is_declaration_word(Token).
+%% Report §11.2's **Inputs**, §2.4: whether Tokens begin with `use`, read
+%% by its position, and are read as a `use`.
+is_use_input([{ident, _, use} | _] = Tokens) -> not is_word_expression(Tokens);
+is_use_input(_) -> false.
 
 %% Whether the text's last token is a `.`, read as a line being typed is,
 %% so that no name is made of it.
@@ -1098,8 +1090,8 @@ pattern_let(Text, Read) ->
 %% the one that names what is wrong; anything else is an expression, whose
 %% error names it. `fn` begins a lambda as well, and begins a declaration
 %% only when a name follows it, a member's type name among them (§4.8);
-%% `type`, `export`, `abstract`, `foreign` and `use` begin one unless the
-%% input is read as an expression (§11.2's **Inputs**).
+%% `type`, `export`, `abstract` and `foreign` always begin one, and `use`
+%% unless the input is read as an expression (§11.2's **Inputs**).
 reported_diagnostic(Text, Read, Diagnostic, DeclarationDiagnostic) ->
     case ern_lexer:tokenize(Text, Read) of
         {ok, Tokens} ->
@@ -1123,7 +1115,8 @@ operator_helped(_Tokens, Declaration, _Diagnostic) ->
 declaration_start([{'fn', _}, {ident, _, _} | _]) -> true;
 declaration_start([{'fn', _}, {typename, _, _} | _]) -> true;
 declaration_start([{'let', _} | _]) -> true;
-declaration_start(Tokens) -> is_word_declaration(Tokens).
+declaration_start([First | _] = Tokens) ->
+    ern_parser:is_declaration_word(First) orelse is_use_input(Tokens).
 
 %% Report §11.2: what an input declares is the session's from then on, so
 %% every declaration of an input is exported; a later input reaches it as it
