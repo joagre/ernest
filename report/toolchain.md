@@ -72,7 +72,7 @@ The toolchain's manual page, `ern(1)`, is this section, rendered as §11.4 rende
 - which of them are values rather than functions (§4.6);
 - the private types its exported declarations name, a mailbox type an exported function receives and a type an exported abstract type's fields name among them, and those theirs name, by which a dependent describes a value of each where it is printed or checked (Appendix E.1, §8.4) and which it cannot name (§4.2).
 
-A module depends on each module a qualified name in its source names, and on each module that declares a type the interface of a module it depends on names; the compiler checks it against the interfaces of them all, and the `.erc` records them.
+A module depends on each module a qualified name in its source names, and on each module a `use` in its source names, whether or not a name is written under the `use` (§4.2). It depends too on each module that declares a type the interface of a module it depends on names; the compiler checks it against the interfaces of them all, and the `.erc` records them.
 
 The `.erc` records beside the interfaces, compressed, each definition's *canonical form* and its hash (§8.7), the form and its version as Appendix H states them, and beside the form a binding's name and the lines of its source, which the hash leaves out. The interface holds the hash of each of the module's definitions by its qualified name, by which a dependent's forms name it, and marks each foreign declaration; it holds too, for each function, the bindings and the foreign declarations its reach names (§8.7), which a dependent's reaches take in.
 
@@ -86,7 +86,7 @@ A top-level binding whose initializer is a constant (§4.6) is compiled to that 
 
 The compiler makes a unit from its definitions' forms and what the module adds that is no definition's, the source's lines beside them, which give its code its lines and its spawn sites theirs (§6.9); a definition that arrives (§8.7) is compiled so from its code frame (§12.7). A build's units are one per source module. A node reads the units of its build that it takes (§4.2) from its build directory, and one started with `--config-dir` the shell's from `ern`'s (§11.2), at its start and never after; a compiled module reaches it after its start through `Code.load` (Appendix E.28) or a shell's `:load` (§11.2) alone. A node reads a definition's form from its `.erc` when a peer first asks for it (§8.7); where the `.erc` has been written over since the node started, the spawn fails with `Other`.
 
-The `.erc` carries the module's documentation too: every doc block of §2.2, each declaration's signature, and each function's parameter list as the module writes it. On the BEAM that is the EEP 48 `Docs` chunk, which the host's own documentation tools read. It also records the path from `build-root` to its source, the digest of its source, and the module each qualified name in its source resolved to (§4.2).
+The `.erc` carries the module's documentation too: every doc block of §2.2, each declaration's signature, and each function's parameter list as the module writes it. On the BEAM that is the EEP 48 `Docs` chunk, which the host's own documentation tools read. It also records the path from `build-root` to its source, the digest of its source, and the module each qualified name in its source resolved to (§4.2), and the namespace each `use`'s target did.
 
 Given `src-dir`, `ern build` compiles every `.ern` under it in dependency order, each module after those it uses and otherwise in the order of their paths, mirroring the source tree into `build-root` and creating directories as needed. A cycle among the modules (§4.1), through the load path's modules as among the sources, is reported with the modules in it, and no build holds one.
 
@@ -97,7 +97,7 @@ A module is recompiled in these cases, and otherwise found current:
 - its source, or the path from `build-root` to it, has changed;
 - the interface of a module it depends on has changed;
 - the hash of another module's definition that its forms reference has changed;
-- a qualified name in its source would now resolve (§4.2) to another module, or to none, than its `.erc` records;
+- a qualified name in its source would now resolve (§4.2) to another module, or to none, than its `.erc` records, or a `use`'s target to another namespace;
 - an interface of the standard library has changed;
 - it was compiled by another build of `ern`, another version or the same version's code changed;
 - its `.erc` is no compiled module (§11).
@@ -198,9 +198,11 @@ The module's initializers (§8.5) run first, in the entry process, which then ru
 
 `ern test` runs the module's doc examples too (Appendix E.0 shape rule 6), after its tests, each as a case named by the declaration it documents and the example's number among that declaration's, `List.take example 2`, a member's by its heading (§11.4), `List(a) <> List(a) example 1`, and the module's own as `module List example 1`. The module's own run first, then each declaration's in the order the module writes the declarations.
 
-An example's declarations are the longest run of its first paragraphs, its lines between empty lines, short of its last paragraph, that parses as a module's declarations, and the paragraphs after them are its body; where no run parses so, the whole example is its body.
+An example's declarations are the longest run of its first paragraphs, its lines between empty lines, short of its last paragraph, that parses as a module, its `use`s before its declarations (§4.2), and the paragraphs after them are its body; where no run parses so, the whole example is its body.
 
-An example is compiled as those declarations and a function whose body is the rest, in a module of its own that uses the module, a private declaration's inside its module, and fails with the diagnostic's place, error code and message where it does not compile, the line the module's source's, as a frame's is (below), and the column the example's own, ``Stock.changed example 1: failed: 4:5: [reserved-word] `after` is a reserved word, and names nothing``. The example's module may name any module the module's build root or the load path holds, as a module may (§11.1). A private declaration's example is compiled with its module's source, the one its `.erc` records. A module of its own stands directly under the root and holds no module, so a qualified name in the example resolves at the root, and one compiled inside its module resolves from the module's namespace (§4.2).
+An example is compiled as those declarations and a function whose body is the rest, in a module of its own that depends on the module, a private declaration's inside its module, and fails with the diagnostic's place, error code and message where it does not compile, the line the module's source's, as a frame's is (below), and the column the example's own, ``Stock.changed example 1: failed: 4:5: [reserved-word] `after` is a reserved word, and names nothing``. The example's module may name any module the module's build root or the load path holds, as a module may (§11.1). A private declaration's example is compiled with its module's source, the one its `.erc` records. A module of its own stands directly under the root and holds no module, so a qualified name in the example resolves at the root, and one compiled inside its module resolves from the module's namespace (§4.2).
+
+An example in a module of its own has the `use`s it writes and none of the module's. An example compiled inside its module has the module's `use`s, and a `use` that the example writes is refused as a `use` after a declaration is (§11.5), with the help ``an example of a private declaration has its module's `use`s``.
 
 An example's last line is read without the spaces and tabs it ends with. An example whose last line is `// => v`, on a line of its own, runs in a process whose mailbox type is that of the function it is compiled into, an open one being `Never`, as a test runs, and fails where `Io.show` of its value is not `v`, `expected v, got w`, which says where the two differ as `Test.equal`'s failure does (Appendix E.24). One whose last line is neither that line nor `// refused: c` is compiled and not run, and its case's line says `compiled` where it compiles.
 
@@ -389,6 +391,10 @@ An unknown type or constructor written unqualified has the help that names the n
 
 An unknown name before a field's selection, `io.println`, where that name with its first letter in uppercase makes a qualified name that names something there, has the help ``a module's name begins with an uppercase letter, `Io.println` ``. Any other unknown name that, with its first letter in uppercase, is a constructor visible there, `Counter.inc` beside `Counter.Inc`, has in place of any other the help ``the constructor is `Counter.Inc` ``. An unknown name `not`, `return`, `catch` or `try` has the help the table below gives a token after it.
 
+A `use` that §4.2 refuses is reported at its target. A target that names no namespace is refused as a first segment found nowhere is, by a message that names the target whole: `no module Libsodium.Nope under the source root or on the load path`. A target that names a type is ``Libsodium.SecretBox.Key is a type, which no `use` names``, an alias and a constructor alike, with the help ``write `use Libsodium.SecretBox`, and `SecretBox.Key` then names it``. Where the `use` which that help would write shortens nothing, the help is `` `Stack.Item` names it without a `use` ``. A `use` that shortens nothing is ``a `use` of Top.Shell.Command shortens nothing``, with the help `` `Command` names it already``.
+
+Each `use` after the first of one last segment is reported, the first labeled: ``the `use`s of A.B.C.D and X.Y.Z.D both give the name D``, and for one target twice ``A.B.C.D has two `use`s``. Where the targets differ, the help names each by the fewest of its last segments, two or more, that tell it from the other, and by its whole name where fewer do not. The help writes each `use` those names need: ``write `use A.B.C` and `use X.Y.Z`, and name them `C.D` and `Z.D` ``. Where the names need no `use`, the help is ``name them `A.D` and `X.D` ``.
+
 A parse error names:
 
 - the token it found by its kind and its text, ``the name `erlang` ``, ``the type name `Coin` ``, ``the reserved word `let` `` and ``the integer `1` ``, a number's text as `Int.toString` or `Float.toString` writes its value;
@@ -398,6 +404,7 @@ A parse error names:
 The parser reports one error per file. The checker reports the first error of each definition, a recursive group (§3.9) being one definition, the errors after it that a block's check reaches, and the error of each field of a type (below). An error in what a module declares ends the module's check and is reported alone:
 
 - a name declared twice;
+- a `use` that §4.2 refuses;
 - a type parameter written twice;
 - a constructor named as a type or an alias;
 - a constructor's second positional field;
@@ -458,7 +465,8 @@ Other errors are placed and told as follows.
 - A type or an alias written with another number of arguments than it has parameters is refused at its name, `Pair takes 1 type argument, not 0`.
 - An alias that names itself is refused at the first of its cycle's aliases in source order, at the name in its body that leads into the cycle, as `the alias Tree names itself`, or `the alias A names itself through B and C`, the others in the cycle's order. An alias's parameter that its body does not name is refused, at the parameter, as `the parameter t of Tagged occurs nowhere in its body`. Each has the help that writes the alias as a type whose one constructor holds its body, ``a type that holds itself has a constructor, `type Tree = Tree(List(Tree))` `` and ``a parameter that only tells two types apart is a type's, `type Tagged(t) = Tagged(Float)` `` (§3.12).
 - A type variable that is no parameter, in a type's fields or in an alias's body, has the help that writes the declaration's head with it, ``help: `type Box(a) = ...` declares it`` and ``help: `type alias Items(a) = ...` declares it`` (§3.9, §3.12).
-- `abstract` on an alias is refused at the word with ``Mat3 is an alias, which has no constructor for `abstract` to hide``, its help ``a type that hides what it holds has a constructor, `export abstract type Mat3 = Mat3(...)` ``, and at the prompt without `export` (§11.2), and `derives` after an alias's body with `` `derives` follows a type's constructors, and the alias Mat3 has none ``. An alias as the first segment of a qualified name, `Money.toString`, or as a fill's namespace, `..Money` (§5.6), is refused there with `Money is an alias, which is no namespace`, its help the name with the expansion in the alias's place, ``write `Int.toString` `` and ``write `..Int` ``, where the expansion is a type's name alone, and none otherwise. Where that name names a member (§4.5), `Money.compare(a, b)`, the help is the one the name with the expansion draws, ``write `compare(a, b)` ``.
+- `abstract` on an alias is refused at the word with ``Mat3 is an alias, which has no constructor for `abstract` to hide``, its help ``a type that hides what it holds has a constructor, `export abstract type Mat3 = Mat3(...)` ``, and at the prompt without `export` (§11.2), and `derives` after an alias's body with `` `derives` follows a type's constructors, and the alias Mat3 has none ``.
+- An alias as the first segment of a qualified name, `Money.toString`, or as a fill's namespace, `..Money` (§5.6), where no `use` of the module ends in its name (§4.2), is refused there with `Money is an alias, which is no namespace`, its help the name with the expansion in the alias's place, ``write `Int.toString` `` and ``write `..Int` ``, where the expansion is a type's name alone, and none otherwise. Where that name names a member (§4.5), `Money.compare(a, b)`, the help is the one the name with the expansion draws, ``write `compare(a, b)` ``.
 - A member of an alias is refused at its declared name with `Pair is an alias, and takes no member`, its help ``declare it on the type, `fn Vec.+` `` where the expansion is a type the module or the session declares (§3.12, §4.4).
 - An alias named as a value or as a pattern is an unknown constructor, with the help `Point is an alias of #(Int, Int), and has no constructor` where no other help of an unknown constructor stands. A type of a recursive group named at other parameters through an alias (§3.12) labels the name in the alias's body.
 - At the prompt, an input that is `quit`, `exit`, `q` or `halt`, alone or called with no argument, where the name names nothing, has the help `:quit ends the shell` for the error it meets, and so does such an input with a `.` after it (§11.2).
@@ -504,12 +512,17 @@ A token the parser refuses has, where no other sentence of the report gives it o
 | a token after the name `not` | ``negation is written `!b` `` (§4.8) |
 | a token after the name `catch` or `try` | ``nothing catches a fault: a failure a program expects is a value, an `Either` `` (§7.1, §7.3) |
 | a type name, a `#(`, a `[` or a name after `let assert` | ``use `match` for a pattern that can fail`` (§5.10) |
-| a name after the name `use` | ``a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an Either or an Option`` (§5.3, §5.5) |
+| a name after the name `use`, at a module's head as in an expression | ``a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an Either or an Option`` (§5.3, §5.5) |
 | a token after the name `return` | ``there is no `return`: a block's value is its last expression's`` (§5.4) |
 | the name `andalso` or `orelse` after an expression | ``they are written `&&` and `\|\|` `` (§4.8) |
 | the name `div` or `rem` after an expression | ``integer division is written `/`, its remainder `%` `` (§3.1) |
 | the name `end` after an expression | ``there is no `end`: a `match`, a `receive` and a block end at `}` `` (§5.4, §5.9, §6.3) |
 | the name `import` or `open` where the parser expects a declaration, at the start of an input at the prompt, or before a type name | says that there is no `import`, or no `open` (§4.2) |
+| the name `import` or `open` before two or more type names joined by `.`, where the parser expects a declaration or at the start of an input at the prompt | the help above and the `use` of those type names, as typed: ``there is no `import`: write `use Libsodium.SecretBox`, and `SecretBox` then names it`` |
+| the name `alias` before two or more type names joined by `.`, where the parser expects a declaration or at the start of an input at the prompt | ``write `use Libsodium.SecretBox`, and `SecretBox` then names it``, the type names as typed (§4.2) |
+| the name `use` before a type name: the first token of its line at a module's top level, after the module's first declaration, or the first token of a statement in a block | ``a `use` stands before its module's first declaration`` (§4.2) |
+| the name `use` after `export`, where the parser expects a declaration | ``a `use` takes no `export` `` (§4.2) |
+| a `.` and a name after the type names of a `use` | ``write `use Libsodium.SecretBox`, and `SecretBox.seal` then names it``, the names as typed, and after one type name `` `Io.println` names it without a `use` `` (§4.2) |
 | a `-` where the parser expects a declaration, before the name `import` | the help of the name `import` |
 | a `-` where the parser expects a declaration, before any other name or a reserved word | ``a module has no attributes: its name is its file's, and `export` stands before what it exports`` (§4.1, §4.2) |
 | a `..`, or a `_` after a named field's pattern, directly in a constructor's pattern | ``leave the other fields out, `Point(x = 1)` ``, the named fields written before it, and where none is written ``write `_` for each positional field, and leave a named one out`` (§5.10) |
@@ -546,7 +559,7 @@ Only line breaks, the spaces between tokens and one spelling change. A field, no
 
 Every comment stays beside the token it was beside. A comment that ends a line is not counted in that line's width. No rule moves a comment or breaks a token, so a line passes 100 columns by a comment or by a token too long for it. A block comment on a line of code is one space apart from the tokens around it, but for none after an opening bracket and none before a closing bracket or a separator.
 
-A blank line inside a construct is kept, one where there were several, except after an opening bracket and before a closing one. One blank line stands between two top-level declarations. A doc block is kept as written, and each Ernest example in it that parses as a module or as a function's body is laid out as one, each of its lines measured with the indentation and the `/// ` before it; any other is left as it is.
+A blank line inside a construct is kept, one where there were several, except after an opening bracket and before a closing one. One blank line stands between two top-level declarations. A module's `use`s stand each on a line of its own, in the order written, with no blank line between two of them and one between the last and the first declaration. A doc block is kept as written, and each Ernest example in it that parses as a module or as a function's body is laid out as one, each of its lines measured with the indentation and the `/// ` before it; any other is left as it is.
 
 The layout indents by steps of four spaces, and fits a line within 100 columns where these rules can:
 

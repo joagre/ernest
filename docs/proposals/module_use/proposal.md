@@ -2,7 +2,9 @@
 
 Status: ready, 2026-12-20, the plan's item 325 (the log's *A Module Named by Its Last
 Segment*). Its six decisions were made with the user that day (*Decided*), and it was read
-against its owners that day (*What changes*). Nothing here is in the report yet.
+against its owners that day (*What changes*). The report states it since that day (the
+log's *The Report's Sentences for `use`*), and holds where the two differ. Nothing of it is
+built yet.
 
 ## The question
 
@@ -258,8 +260,8 @@ outward, one lookup in a map. The run pays nothing (point 11).
 
 ## The cold reading
 
-The grammar and a rule of §4 change, so the report's sentences get one cold reading before
-the code starts.
+The grammar and a rule of §4 change, so the report's sentences had one cold reading before
+the code started, on 2026-12-20 (the log's *The Report's Sentences for `use`*).
 
 ## Decided
 

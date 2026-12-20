@@ -102,7 +102,7 @@ Outside a comment, a doc block, a literal and an interpolation, a character that
 
 `///` to end of line, where the third `/` is not followed by a fourth, is a doc comment; `////` begins an ordinary comment. A `///` after a token on its line is an error: a doc comment stands on a line of its own, and a note after code is written `//`.
 
-Consecutive `///` lines form a doc block, whose text is CommonMark 0.31. A doc block's text is its lines joined by line feeds. Each line is the text after its `///`, without one space directly after the `///` and without a carriage return at the line's end. A doc block immediately preceding a top-level declaration, a constructor, or a named field, with no blank line between, is its documentation, extractable by the toolchain, §11.4. The first doc block before the first declaration, with a blank line after it, is the module's documentation. A doc block anywhere else, above a `fn` in a block or second before the first declaration, documents nothing and is an error, as a `///` after code is.
+Consecutive `///` lines form a doc block, whose text is CommonMark 0.31. A doc block's text is its lines joined by line feeds. Each line is the text after its `///`, without one space directly after the `///` and without a carriage return at the line's end. A doc block immediately preceding a top-level declaration, a constructor, or a named field, with no blank line between, is its documentation, extractable by the toolchain, §11.4. The first doc block of a module, before its first `use` (§4.2) and its first declaration, with a blank line after it, is the module's documentation. A doc block anywhere else documents nothing and is an error, as a `///` after code is. Such are a doc block above a `fn` in a block, one directly before a `use`, one below the `use`s with a blank line after it, and a second before the first declaration.
 
 ### 2.3 Identifiers
 
@@ -126,17 +126,17 @@ A qualified name is a sequence of uppercase-starting segments followed by a fina
 
 ### 2.4 Reserved words
 
-Thirteen words are reserved. Eight more are words only at the places below, and are identifiers everywhere else.
+Thirteen words are reserved. Nine more are words only at the places below, and are identifiers everywhere else.
 
 | Role             | Reserved                                        | Read by position                                                     |
 |------------------|-------------------------------------------------|----------------------------------------------------------------------|
-| Declarations     | `fn`, `let`                                     | `type`, `alias`, `abstract`, `foreign`, `export`, `derives`, `needs` |
+| Declarations     | `fn`, `let`                                     | `type`, `alias`, `abstract`, `foreign`, `export`, `use`, `derives`, `needs` |
 | Types            |                                                 | `receiving`                                                          |
 | Pattern matching | `match`, `when`, `receive`, `after`, `as`, `or` |                                                                      |
 | Control flow     | `if`, `then`, `else`                            |                                                                      |
 | Literals         | `true`, `false`                                 |                                                                      |
 
-`type`, `abstract`, `foreign` and `export` are read among the words that begin a top-level declaration, before its name (§4); `alias` after `type` (§3.12); `derives` after a type declaration's last constructor (§3.5); `needs` after a `fn` declaration's parameters or result type (§4.9); and `receiving` after a function type's result (§3.4).
+`type`, `abstract`, `foreign` and `export` are read among the words that begin a top-level declaration, before its name (§4); `alias` after `type` (§3.12); `derives` after a type declaration's last constructor (§3.5); `needs` after a `fn` declaration's parameters or result type (§4.9); and `receiving` after a function type's result (§3.4). `use` is read where a module's first declaration may begin (§4.2).
 
 Some names have a meaning at a place, and each is an identifier everywhere else:
 
@@ -431,7 +431,8 @@ An alias is no namespace and has no member (§4.5), and its name is no construct
 ## 4. Declarations and Scope
 
 ```
-Program     = { Declaration } .
+Program     = { Use } { Declaration } .
+Use         = "use" typename { "." typename } .
 Declaration = [ "export" ] ( TypeDecl | AliasDecl | AbstractDecl | FnDecl | LetDecl | ForeignDecl ) .
 ForeignDecl = "foreign" ( "type" typename [ "(" ForeignVar { "," ForeignVar } ")" ]
             | "fn" DeclName "(" [ ForeignParam { "," ForeignParam } ] ")" Return "=" string ) .
@@ -463,7 +464,7 @@ A *module* is one source file, ending in `.ern`: the unit of compilation and of 
 
 **Declarations are local; `export` marks the boundary.** A declaration is written with its local name. `fn parse` in `net/http.ern` is exported as `Net.Http.parse` when marked `export`; otherwise it is private to its module. A use site may write a declaration's qualified name, in its shortest resolving form (**Qualified lookup**): elsewhere for an exported one, and within its own module only where a binding hides the declaration's plain name, `Http.parse` in `net/http.ern`, as `Prelude.` is written only where the module hides the prelude's. A module's own type, alias or constructor, which no binding hides, is written plain within it (**Qualified lookup**). A declaration never writes its own name qualified. Two declarations of one name in a module are an error, exported or not: `fn f` beside `let f`.
 
-The type of an exported declaration, the field types of an exported type that is not abstract, and the body of an exported alias may not name a type the module keeps private. An alias the module keeps private may stand in each, as its expansion (§3.12). A function's mailbox type is exempt: an exported entry point may receive a private message type. A type whose values cross the boundary but whose constructors do not is an `abstract type` (§4.4). There is no export list and no `import`.
+The type of an exported declaration, the field types of an exported type that is not abstract, and the body of an exported alias may not name a type the module keeps private. An alias the module keeps private may stand in each, as its expansion (§3.12). A function's mailbox type is exempt: an exported entry point may receive a private message type. A type whose values cross the boundary but whose constructors do not is an `abstract type` (§4.4). There is no export list. A name of another module is never written unqualified: there is no `import` and no `open`.
 
 **Taken namespaces.** The prelude's namespaces are taken, `Prelude` and the name of every type whose namespace §9 fills, as `Int` and `Address`, and so is each namespace of the standard library: `address.ern` at the source root is an error, and so is `io.ern`. A prelude type whose namespace §9 fills with nothing takes no namespace: `down.ern` at the source root provides the namespace `Down`, and the type `Down` is still the prelude's.
 
@@ -501,7 +502,7 @@ The sharing is by the exact name: `main.ern` declaring `STACK` beside `main/stac
 
 A dotted name's first segment is a namespace, and a member stands in no expression (§4.5): in a module that declares `type List` with a member `List.<>`, `List.map` is the standard library's `map`, and `<>` on the module's own `List` is its member.
 
-**Qualified lookup.** A qualified name resolves from the writer's namespace outward. Its first segment is looked up as a module namespace directly under the writer's own namespace, then under each enclosing namespace in turn, and last at the root; the segments after it descend from the namespace found. A type's nested namespace (**Type members**) is never found so.
+**Qualified lookup.** A qualified name resolves from the writer's namespace outward. Its first segment is looked up first among the last segments of the module's `use`s (**`use`**). It is then looked up as a module namespace directly under the writer's own namespace, then under each enclosing namespace in turn, and last at the root; the segments after it descend from the namespace found. A type's nested namespace (**Type members**) is never found so.
 
 The nearer namespace wins where two hold the first segment. The farther is reached from there only by a name whose first segment is found above it, `Top.Util` from `Top.Shell`, where `Util` is `Top.Shell.Util`, and one at the root is out of reach. A qualified name unknown in a namespace nearer than the root, where a module of its first segment stands at the root, has a help line naming the two: `help: Util here is Top.Shell.Util, which hides the root's Util from Top.Shell; give it another name to reach the root's`.
 
@@ -510,6 +511,16 @@ The root is one namespace. The modules of the source root and of each load path 
 So `Command.parse` in `Ernest.Shell` names `Ernest.Shell.Command.parse`, `Region.Region` in `Ernest.Shell.Complete` names its sibling's type, `Shell.attach` there names its parent's function, and `Io.println` anywhere names the standard library's. The lookup finds a namespace where a module's file stands at its path, or anywhere under its directory: from `Top.User`, `Net.Http.get` names `Top.Net.Http.get` where `top/net/http.ern` stands and no `top/net.ern` does. A directory that holds no module is passed over. A first segment found nowhere is an error, as a module that does not exist is. A shell's input resolves as §11.2 says.
 
 A name written longer than its shortest resolving form, `Ernest.Shell.Command.parse` where `Command.parse` resolves to it, is an error at the name, whose help names the short one. A module's own type, alias or constructor written qualified and `Prelude.x` where the plain `x` is the prelude's (**Declarations are local**) are two cases of it. A trace and a site print a name whole, from the root. What `ern doc`, the shell and a diagnostic print is §11.4's, §11.2's and §11.5's.
+
+**`use`.** A `use` names a namespace, its *target*, and the target's last segment then names that namespace throughout the module: under `use Libsodium.SecretBox`, `SecretBox.seal` names `Libsodium.SecretBox.seal`. The last segment stands wherever a qualified name's first segment does, before a function, a value, a type, an alias, a constructor or a module under the target. A module's `use`s stand before its first declaration, and a `use` takes no `export`.
+
+A target resolves as a qualified name does, except that its first segment is not looked up among the `use`s. It is written in its shortest resolving form. A target names a namespace that the lookup finds, whether a module's file stands at its path or only under its directory. A target that names no namespace is an error, one that names a type, an alias or a constructor among them.
+
+A `use` whose target has a shortest resolving form of one segment shortens nothing and is an error, however the target is written. `use Io` is one, and so are `use Top.Shell` and `use Top.Shell.Command` in `Top.Shell`, where `Shell` and `Command` name them. Two `use`s of one last segment are an error, two of one target among them.
+
+A `use` hides a namespace that the lookup from the writer's namespace outward would find by the `use`'s last segment. A module so hidden is reached only by a name with another first segment, `Top.Box` from `Top.App` under `use Libsodium.Box`, and a hidden module at the root is out of reach. A qualified name unknown under a `use`'s target, where that lookup would find a namespace by the `use`'s last segment, has a help line naming the two: ``help: Box here is Libsodium.Box, which this module's `use` names; drop the `use` to reach the root's Box``. Where the hidden namespace stands nearer than the root, the help writes after its `;` the name that reaches it, ``write `Top.Box.open` to reach Top.Box``.
+
+Under `use Libsodium.SecretBox`, `Libsodium.SecretBox.seal` is written longer than its shortest resolving form (**Qualified lookup**), and its help names `SecretBox.seal`. A `use` under which no name is written is accepted. A `use` stands beside a type or an alias of its last segment's name, as a type and a module of one name stand together (**Type members**). With `type SecretBox` beside `use Libsodium.SecretBox`, `SecretBox.seal` names `Libsodium.SecretBox.seal`, and `fn SecretBox.+` declares a member of the type.
 
 `Prelude` names the prelude's own namespace: `Prelude.Some` is the prelude's `Some` in a module that declares its own. It takes one name the prelude declares and nothing else. No module, no type and no alias is named `Prelude`. Within a module, type names, an alias's among them (§3.12), are unique, and constructor names are unique across its types.
 
@@ -768,7 +779,7 @@ type Operations(s, a) =
     Operations(fromList : (List(a)) -> s, intersection : (s, s) -> s, toList : (s) -> List(a))
 ```
 
-`Operations(..Set)`, a *fill*, names a namespace after `..` and takes each field not given beside it from the declaration of its name in that namespace that the use site may name (§4.2), at the field's type; a namespace may stand alone after `..`, and `Operations(..OrderedSet, toList = mine)` takes the field given and fills the rest. A fill takes no field from a member (§4.5). The name after `..` is a namespace where it is a qualified name of type names alone, a constructor of the same name notwithstanding, and an expression otherwise. `..Prelude.N` is refused: `Prelude.` reaches a name, not a namespace (§4.2).
+`Operations(..Set)`, a *fill*, names a namespace after `..` and takes each field not given beside it from the declaration of its name in that namespace that the use site may name (§4.2), at the field's type; a namespace may stand alone after `..`, and `Operations(..OrderedSet, toList = mine)` takes the field given and fills the rest. The namespace after `..` resolves as a qualified name does, its first segment looked up among the `use`s first (§4.2). A fill takes no field from a member (§4.5). The name after `..` is a namespace where it is a qualified name of type names alone, a constructor of the same name notwithstanding, and an expression otherwise. `..Prelude.N` is refused: `Prelude.` reaches a name, not a namespace (§4.2).
 
 A field with no declaration of its name in the namespace is an error naming the field and the namespace: `` `Operations(..Map)` lacks intersection: Map has no intersection ``. A field whose name in the namespace names a member (§4.5) and no declaration the fill takes is an error that says so: for a record with a field `compare`, `` `Ops(..Int)` lacks compare: Int.compare is a member, which a fill does not take ``, with the help `` add `=compare` beside `..Int` ``, and for `negate` the help `` add `negate = fn(x) = -x` beside `..Int` ``. A field whose declaration there has another type is a type mismatch naming the field and the declaration, `` `Operations(..Set)` fills fromList with Set.fromList: expected ..., found ... ``, the constructor labeled with the field as declared. A fill's error is reported at the namespace after `..`.
 
@@ -1451,7 +1462,8 @@ Each `T.f` this section lists is a member (§4.5), which `T`'s module provides: 
 ## Appendix A. Grammar
 
 ```
-Program     = { Declaration } .
+Program     = { Use } { Declaration } .
+Use         = "use" typename { "." typename } .
 Declaration = [ "export" ] ( TypeDecl | AliasDecl | AbstractDecl | FnDecl | LetDecl | ForeignDecl ) .
 ForeignDecl = "foreign" ( "type" typename [ "(" ForeignVar { "," ForeignVar } ")" ]
             | "fn" DeclName "(" [ ForeignParam { "," ForeignParam } ] ")" Return "=" string ) .
@@ -1531,6 +1543,7 @@ FieldPat    = ident "=" Pattern | "=" ident .
 - `let` begins a binding;
 - `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda);
 - `type` a `TypeDecl` or an `AliasDecl` (`alias` after it makes an alias);
+- `use` a `Use`, before a module's first declaration;
 - `{` a block;
 - `[` a list;
 - `#(` a tuple;
@@ -1710,7 +1723,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **handshake** — the opening of a connection between two nodes, in which each node proves its key and the floor before anything passes (§12.5); also TLS's own (Appendix E.18).
 - **hangup** — the host's signal `SIGHUP`, a reload to a node started with a configuration directory and a termination to every other node and job. §8.6, §12.5, Appendix E.23.
 - **hash** — the SHA-256 of a definition's canonical form, its identity on every node, or of a type's, which a service carries. §8.7, §11.1, Appendix H.
-- **hide** — to be the one found where two share a namespace or a spelling: a module before a later root's, a module's declaration before the prelude's, a binding before a declaration's or the prelude's. §4.2, §11.1.
+- **hide** — to be the one found where two share a namespace or a spelling: a module before a later root's, a `use`'s target before a namespace that the `use`'s last segment would otherwise name, a module's declaration before the prelude's, a binding before a declaration's or the prelude's. §4.2, §11.1.
 - **Hindley-Milner** — the type system Ernest uses; inference asks for an annotation only where §3.9 says. §3.9.
 - **hole** — `\{count}`, the name of a value or a field selected from one, standing in a string between double quotes, which makes it an interpolation. §2.5.
 - **host** — the host runtime Ernest runs on, a rule of which is Ernest's only where the report states it as Ernest's own. §0.
@@ -1766,7 +1779,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **process-only** — an effect variable that a `receive` fixing no type for its message, or a `foreign fn`'s own `receiving`, keeps from being none, or a function whose effect variable is one. §3.9.
 - **pseudo-terminal** — a terminal the runtime opens for a program `Os.startTerminal` starts, its standard input, standard output and standard error together. Appendix E.23.
 - **pun** — `=f` for `f = f`: in a construction the field `f` given what `f` names in scope, in a pattern the field `f` binding a variable `f`. §5.6, §5.10.
-- **qualified name** — a name with a dotted namespace prefix, `Net.Http.parse`, resolved from the writer's namespace outward and written in its shortest resolving form. §2.3, §4.2.
+- **qualified name** — a name with a dotted namespace prefix, `Net.Http.parse`, resolved by the module's `use`s first and then from the writer's namespace outward, and written in its shortest resolving form. §2.3, §4.2.
 - **raw string** — a `String` literal between backquotes, its text taken as written. §2.5.
 - **reach** — a definition with everything it references, transitively. §8.7.
 - **read** — of a socket, a call of `Tcp.read`, `Tcp.readForever` or a line read, which the socket takes in turn. Appendix E.18.
@@ -1818,6 +1831,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **system reference** — a system process's address, a private top-level binding of its system module that the runtime binds. §8.2.
 - **tail position** — a function's body, and the branches, clause bodies, last block expressions, right operands of `&&` and `||`, and pipes' calls within it. §10.
 - **taken namespace** — a namespace of the prelude, of the standard library or of the toolchain's own `Ernest`, which no segment of another module's namespace may be, at any depth. §4.2.
+- **target** — the namespace a `use` names, a module's or a directory's. §4.2.
 - **telling** — the frame a node sends each peer every `utilization-interval` with how busy it is, which the peer holds to draw a peer for `Peer.computeAnywhere`. §8.7, Appendix E.27.
 - **termination** — the host's signal `SIGTERM`, which ends the Ernest program as a return of `main` does, its subscribers told; sent to a running program by `Os.signal`. §8.6, Appendix E.23.
 - **tick** — a sign of life the host sends a peer where nothing else was sent for 15 seconds. §12.6.
@@ -1831,6 +1845,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **unfixed** — a type variable nothing has fixed by the end of its definition, or of the shell's input, that no call fixes (§6.2); a spawned function's mailbox type that is one is `Never`. §3.11, §6.2.
 - **`Unit`** — the type with the single value `Unit`. §3.1, §9.3.
 - **unit** — a compiled module of the host's that holds definitions, which nothing in a program names. §10, §11.1, §11.2.
+- **`use`** — `use Libsodium.SecretBox`, before a module's first declaration: the last segment of its target then names the target throughout the module. §4.2.
 - **utilization** — how busy a node is, on one scale: 1.0 every scheduler busy, below it room, above it work waiting; the run queue's measure (§12.8), and answered to a peer by `Peer.utilization`. §8.7, §12.8, Appendix E.27.
 - **value position** — an argument, a result, a tuple component, or a type argument whose parameter occurs in a value position of its type's fields. §3.9.
 - **version** — three numbers joined by `.`: a package's, which its `VERSION` holds and an entry names, or the least release a manifest's `ernest` names. §11.9.

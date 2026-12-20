@@ -33,9 +33,11 @@ The shell ends by `:quit`, by `C-d`, or at the end of its input. Before it ends 
 
 #### 11.2.2 Inputs
 
-The shell's prompt is `> `, and each line of an input after its first stands under `... `. An input is taken without the whitespace at its ends (Appendix E.5). Each input is checked, compiled as a module of its own, and run in a process of its own. An input whose first token is `type`, `export`, `abstract` or `foreign` is read as an expression where that token ends the input or the token after it can continue an expression that begins with a name, as in `type` and `type.size`, and as a declaration otherwise (§2.4). Where the token after it is `=` or `!`, the declaration's refusal has the help that token has after a name (§11.5).
+The shell's prompt is `> `, and each line of an input after its first stands under `... `. An input is taken without the whitespace at its ends (Appendix E.5). Each input is checked, compiled as a module of its own, and run in a process of its own. An input whose first token is `type`, `export`, `abstract`, `foreign` or `use` is read as an expression in two cases: that token ends the input, or the token after it can continue an expression that begins with a name, as in `type` and `type.size`. Any other such input is read as a declaration or a `use` (§2.4). Where the token after it is `=` or `!`, the refusal has the help that token has after a name (§11.5).
 
 An input may declare what a module may, and every declaration it makes is the session's, so `export` at the prompt adds nothing, and an `abstract type` there needs none. What it declares is named as the session's in its form whatever input declares it (Appendix H), and a type declared again with its hash unchanged is the type it was, abstract or not and deriving `equality` or not as the later declaration writes it. An `abstract type` keeps its constructors to the input that declares it (§4.4).
+
+A `use` at the prompt is the session's (§4.2): its last segment names its target in the declarations of its own input and in every later input. An input that begins with a `use` holds `use`s and then declarations, as a module does, and no `let` and no expression. A later `use` of that last segment replaces the earlier `use`, as a later declaration of a name replaces the earlier (**Scope**).
 
 A `let` at the prompt is typed as a `let` in a block is (§4.6), not as a top-level `let`, and stands alone in its input. It binds no constant (§4.6), whatever its initializer. Its pattern binds each name it contains, as in a block, and `let _ = e` runs `e` and binds nothing. A name it binds is a binding of the session's node, read where the code that names it runs: a function that names it runs on no peer (§8.7), whereas a block's local that a lambda captures crosses with it (§3.11).
 
@@ -63,13 +65,13 @@ An input entered while another runs waits, and runs after it, in the order enter
 
 A command begins with `:` and is not an Ernest function. A command that takes nothing refuses an argument. A command is one line: `Enter` runs it whatever its argument, and one given a second line, by `M-Enter` or a paste, is refused. A command is edited and kept in the history as an input is (**Editing**, **Startup and history**). `:type` refuses an expression the parser cannot finish with the parser's error. A command is selected by its name or by a prefix of its name that begins no other command's name; a prefix that begins more than one is refused with the names it begins. A refusal writes what was typed as a fault's cause is written, `no command :help\tme; :help lists them`. The commands, in the alphabetical order the shell's help lists them:
 
-- `:bindings` lists what the session declares, each as **Printing** prints its declaration.
+- `:bindings` lists what the session declares and its `use`s, each as **Printing** prints it.
 - `:browse Module` lists the exports of `Module` with their types, in the session's names, a type or an alias as its page's code block writes it (§11.4), but for its own name, which is the session's, `type Counter.Msg = Inc | Get(reply : Reply(Int))`, a function as its page's code block writes it, each parameter's name beside its type, and after the functions the members in their page's order (§11.4), each by the first line of its code block, each run of members whose operands have one type under a line naming that type, `List(a)`, `Geo.Vec(Int)`. The types and aliases stand first, as one run in the order of their names by code point, and the functions after them in the order of theirs.
 
-  `:browse Prelude` lists the prelude's types and values, and `:browse Address` the prelude's functions under `Address` (§9). `:browse` alone lists what it takes, a name a line in the order of the names by code point: the modules in scope, the standard library's and the loaded ones, `Prelude` and `Address`.
+  `:browse Prelude` lists the prelude's types and values, and `:browse Address` the prelude's functions under `Address` (§9). `:browse Net`, where `Net` is no module's namespace and modules in scope stand under it at any depth, lists those modules, each by its name in the session, a name a line in the order of the names by code point. `:browse` alone lists, a name a line in the order of the names by code point, the modules in scope, the standard library's and the loaded ones, `Prelude` and `Address`.
 - `:doc Name` shows the documentation of `Name` as the node loaded its module, whatever its file holds since; `:doc Prelude` shows the prelude's page, and `:doc Prelude.name` the prelude's `name` past one the session declares.
 - `:faults` lists the faults reported since the session began, the last hundred of them, each by its line alone, without its trace, after the moment the fault arose, its report's `time` (Appendix E.21), written as a stamped line of `ern run`'s writes a time.
-- `:forget name` forgets a name the session declared, and `:forget *` forgets all of them.
+- `:forget name` forgets what the session holds under a name: what it declared, and its `use` that ends in the name. `:forget *` forgets every declaration and every `use` of the session.
 - `:help` lists the commands, each with a line of help, and names the manual page.
 - `:keys` lists the keys the shell binds at a terminal, those that do the same on one line, each line with its help.
 - `:load Module` loads a module, as **Loading and reloading** below says.
@@ -82,11 +84,11 @@ A command begins with `:` and is not an Ernest function. A command that takes no
 - `:quit` leaves the shell, as `C-d` on an empty input does; an attached shell's node runs on (**The attached shell**).
 - `:reload` compiles again the loaded modules `ern build` would recompile, as **Loading and reloading** below says.
 - `:set depth n`, `:set length n`, `:set rows n`, and `:set timing on` or `off` set the depth and the length a value is printed to, the rows that show what programs write, and timing; `:set` alone shows them.
-- `:type e` shows the type of the expression `e`, which is not run, and refuses a `let` and a declaration. Of one of §3.11's five primitives it prints `a primitive: called where it is named` on a second line, and of `Code.running` that `a` is the name of a top-level `fn` and `m` its mailbox type.
+- `:type e` shows the type of the expression `e`, which is not run, and refuses a `let`, a declaration and a `use`. Of one of §3.11's five primitives it prints `a primitive: called where it is named` on a second line, and of `Code.running` that `a` is the name of a top-level `fn` and `m` its mailbox type.
 
 #### 11.2.4 Printing
 
-An expression's value is printed with its type (§11.5), the value as `Io.show` writes it (Appendix E.1), except a value of type `Unit`, which prints nothing. An input that is one name, `Io.readLine`, has its type printed under its declaration's own variable names. A declaration is printed with its name and type, a type declaration with its keyword and its name, and an alias with `type alias` and its name.
+An expression's value is printed with its type (§11.5), the value as `Io.show` writes it (Appendix E.1), except a value of type `Unit`, which prints nothing. An input that is one name, `Io.readLine`, has its type printed under its declaration's own variable names. A declaration is printed with its name and type, a type declaration with its keyword and its name, and an alias with `type alias` and its name. A `use` is printed as `use` and its target.
 
 A value is printed to a depth and a length, 10 and 100 at start, and what they leave out prints as `...`; `:set depth n` and `:set length n` change them, and 0 sets no limit. A value of a foreign type is cut by the host instead: it is written as `~0tP` of the host's `io_lib:format/2` writes it at the depth `length`, and whole where `length` is 0. With timing on, a result is followed by the time its run took.
 
@@ -106,7 +108,9 @@ A color takes no column. Elsewhere, and in `ern build`'s diagnostics, nothing is
 
 #### 11.2.6 Scope
 
-The session's declarations are a scope. An unqualified name is looked up first among the names bound around it, then in the input's own declarations, then in the session's, then in the prelude (§4.2). The session's namespace stands directly under the root and holds no module, so a qualified name in an input resolves at the root (§4.2).
+The session's declarations are a scope. An unqualified name is looked up first among the names bound around it, then in the input's own declarations, then in the session's, then in the prelude (§4.2). The session's namespace stands directly under the root and holds no module, so a qualified name in an input resolves at the root (§4.2). The first segment of a qualified name is looked up first among the last segments of the session's `use`s wherever the shell reads a name, in an input, a command's argument or a completion. `:load` alone takes a module's namespace whole.
+
+A `use` of the session's hides as a module's `use` does (§4.2). The help of a name unknown under its target names `:forget`: ``help: Box here is Libsodium.Box, which the session's `use` names; :forget Box reaches the root's Box``.
 
 A type the session declares prints unqualified, except one a later declaration of its name has shadowed, which prints under the input that declared it: `$Input2.T` for the `T` of the second input entered at the prompt, and `$Startup2.T` for that of the second input checked from the startup files, which the session's count leaves out. A later input may declare a member of a type the session declares, `fn Coin.+` after `type Coin`, and the member is the session's; it belongs to the latest declaration of the type's name, and a type declared again starts with no members.
 
@@ -144,9 +148,9 @@ A unit the refused load brought is held by the node, out of scope, for the node'
 
 The module is then in scope by its qualified name. A module the session has loaded already is refused by `:load`, a module of the standard library among them, `Io is the standard library's, in scope from the start`.
 
-A qualified name an input writes that names nothing in scope, and a name given to `:browse` or `:doc` that names nothing, is answered with the `:load` that would put it in scope, `:load Greet puts it in scope`, where the longest module under the source root or on the load path that the name names, or whose name begins it, is one the session has not loaded. Where `:load` would refuse that module as §11.1 refuses one, the answer is the refusal: `ansi.ern: Ansi hides the library Ansi, which the library Markdown uses; give ansi another name`. For an input the answer is its diagnostic's help line (§11.5); for a command it follows the refusal. Where the module's last `:load` was refused, the answer names the refusal instead, `:load Greet was refused: Greet.limit:1 faulted: division by zero; nothing was loaded`.
+A qualified name an input writes that names nothing in scope, a `use`'s target among them, and a name given to `:browse` or `:doc` that names nothing, is answered with the `:load` that would put it in scope, `:load Greet puts it in scope`, where the longest module under the source root or on the load path that the name names, or whose name begins it, is one the session has not loaded. Where `:load` would refuse that module as §11.1 refuses one, the answer is the refusal: `ansi.ern: Ansi hides the library Ansi, which the library Markdown uses; give ansi another name`. For an input the answer is its diagnostic's help line (§11.5); for a command it follows the refusal. Where the module's last `:load` was refused, the answer names the refusal instead, `:load Greet was refused: Greet.limit:1 faulted: division by zero; nothing was loaded`.
 
-`:reload` compiles again a loaded module where `ern build` would recompile it (§11.1), and fails one whose source it cannot read as `:load` fails it, `greet.ern: permission denied`. A declaration of the session's in scope whose forms reference a definition the reload changes is compiled again the same way, as a new version of its input, against the modules at their new versions and the session's names as they stood at that input; the prompt uses the new version from then on. So is an alias of the session whose expansion names such a definition (§3.12), and a declaration of the session's, an alias among them, that names an alias whose body the reload changes or that the reload compiles again. A type the reload compiles again stays abstract or not, and deriving `equality` or not, as the session last declared it (**Inputs**).
+`:reload` compiles again a loaded module where `ern build` would recompile it (§11.1), and fails one whose source it cannot read as `:load` fails it, `greet.ern: permission denied`. A declaration of the session's in scope whose forms reference a definition the reload changes is compiled again the same way, as a new version of its input, against the modules at their new versions and the session's names and `use`s as they stood at that input; the prompt uses the new version from then on. So is an alias of the session whose expansion names such a definition (§3.12), and a declaration of the session's, an alias among them, that names an alias whose body the reload changes or that the reload compiles again. A type the reload compiles again stays abstract or not, and deriving `equality` or not, as the session last declared it (**Inputs**).
 
 A declaration compiled again that no longer compiles is reported with its diagnostic, which names its input, and is gone from scope, said as a type the new version lacks is, and the reload goes on. It compiles all of them before it loads any; where one fails, none is loaded and the session is as it was.
 
@@ -218,10 +222,10 @@ A segment matches by its prefix or by the starts of its words, `L.fM` reaching `
 
 After a command, what completes is what the command takes:
 
-- what `:browse` alone lists for `:browse`;
+- what `:browse` alone lists, and the last segments of the session's `use`s, for `:browse`;
 - a module whose source is under the source root, or a directory there whose name §11.1's path shape makes a namespace, offered whether or not it holds a module, for `:load`;
 - any name for `:doc`;
-- a name the session declares for `:forget`;
+- a name the session declares, or the last segment of one of its `use`s, for `:forget`;
 - a setting for `:set` and, after `timing`, `on` or `off`;
 - an expression for `:type`.
 
@@ -231,7 +235,7 @@ What the candidates reached by prefix share is completed, and never less than wa
 
 A lone candidate is listed whenever `Tab` reaches it, a name with its type, a type with its keyword, `type Shape`, an alias with `type alias`, and a command or a setting with its help line. Several candidates are listed by a second `Tab`, and by a `Tab` that adds nothing to the line. They are listed alphabetically, those reached by prefix before those reached by the starts of their words.
 
-Where nothing is typed, the candidates are the names the session declares, the modules in scope, and the prelude's names other than its constructors; every other name is reached by typing its first letters. `Tab` with only spaces before the cursor on its line indents four spaces. Elsewhere, with nothing before the cursor to complete, it lists what may stand there, after a command as anywhere.
+Where nothing is typed, the candidates are the names the session declares, the last segments of its `use`s, the modules in scope, and the prelude's names other than its constructors; every other name is reached by typing its first letters. `Tab` with only spaces before the cursor on its line indents four spaces. Elsewhere, with nothing before the cursor to complete, it lists what may stand there, after a command as anywhere.
 
 #### 11.2.11 Documentation
 
