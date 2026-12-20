@@ -36,28 +36,9 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-- **325. A module named by its last segment** (the log's *A Module Named by Its Last
-  Segment* and *The Report's Sentences for `use`*). `use Libsodium.SecretBox` at the head of
-  a file makes `SecretBox.seal` name `Libsodium.SecretBox.seal`. The report states it, read
-  cold: §2.2, §2.4, §4.2's **`use`**, §5.6, Appendices A and F, §11.1, §11.2, §11.5, §11.6
-  and the shell's parts. What each owner gains stands in
-  `docs/proposals/module_use/proposal.md`, under *What changes*. The parser and the
-  formatter are built, then the resolver, the checker and the build, then the doc examples
-  of §11.2, then the shell, and then the Emacs mode, the site's highlighter, the guide and
-  the documents (the log's *`use` in the Parser and the Formatter, Built*, *`use` in the
-  Resolver, the Checker and the Build, Built*, *`use` in the Examples, Built*, *`use` in the
-  Shell, Built* and *`use` in the Editor, the Site and the Guide, Built*).
-
-  Left is the sweep, the user's word of 2026-12-20, an agent's build committed on `make
-  test`: every Ernest file of the repository, and every Ernest example in a document, writes
-  a `use` for a nested module that it names at more than one site, as `guide/style.md` says.
-  The projects adopt it in their own sessions once 0.16.0 is out.
-
-  To decide with the user: whether the parser's refusal at a module's head, where a `use`
-  may stand, names it, ``expected a `use` or a declaration (`export`, ...)``, where it lists
-  the declarations alone.
-
-  The item closes on `make test-full`. Waits for nothing.
+- **325. A module named by its last segment**, built (the log's *A Module Named by Its Last
+  Segment* and its builds' entries after it, the last *`use` in the Editor, the Site and the
+  Guide, Built*); the sweep that gives the repository's Ernest its `use`s is item 328.
 
 - **326. No line break decides what code means** (the log's *No Line Break Decides What Code
   Means*). Ernest reads no whitespace and no line break in code, the user's word of
@@ -87,14 +68,27 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   read cold once, since the grammar changes. Then the code: the lexer's reserved words, the
   parser, the formatter, the shell's reading of an input, `ern test`'s reading of an
   example, `ern doc`, the Emacs mode and the site's highlighter, and the module docs; then
-  the guide, the documents that name the two rules, and `CHANGES.md`'s line. Waits for item
-  325, whose shell build changes the same reading of an input.
+  the guide, the documents that name the two rules, and `CHANGES.md`'s line. Waits for
+  nothing.
+
+  To decide with the user: whether the parser's refusal at a module's head and at the start
+  of an input, where a `use` may stand, names it, ``expected a `use` or a declaration
+  (`export`, ...)``, where it lists the declarations alone (the log's *`use` in the Editor,
+  the Site and the Guide, Built*). Built with this item's parser where it is taken.
 
 - **327. The tracker's open issues**, 106 to 117, filed 2026-12-20. Every issue open on the
-  tracker is answered in 0.16.0, the user's word of 2026-12-20. Each is read once item 325
-  closes, as `docs/clean_room.md`'s *The reading here* says, and each verdict that builds
-  becomes an item of this milestone. A verdict that drops an issue goes to the user first.
-  Waits for item 325.
+  tracker is answered in 0.16.0, the user's word of 2026-12-20. Each is read as
+  `docs/clean_room.md`'s *The reading here* says, and each verdict that builds becomes an
+  item of this milestone. A verdict that drops an issue goes to the user first. Waits for
+  nothing.
+
+- **328. The repository's Ernest writes its `use`s** (the log's *A Module Named by Its Last
+  Segment*). Every Ernest file of the repository, and every Ernest example in a document,
+  writes a `use` for a nested module that it names at more than one site, as
+  `guide/style.md` says, the user's word of 2026-12-20. One agent's build, committed on
+  `make test`. The projects adopt it in their own sessions once 0.16.0 is out. Waits for
+  item 326, which rewrites the heads and the examples this item writes in, so that each is
+  written once.
 
 ---
 
