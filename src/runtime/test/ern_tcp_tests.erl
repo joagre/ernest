@@ -2748,10 +2748,10 @@ line_read_of_an_ended_caller_dropped_test() ->
 %% long line that arrives slowly costs time linear in the line. The far end
 %% sends a line of 1 MB in 100 parts, each once the line read before it has
 %% timed out, and the lengths the socket's process gives the host's search,
-%% binary:match/3, which the host traces, add up to no more than the line;
-%% a search of what the socket held at each read would add up to some 50
-%% MB. The bound is the count of bytes searched, and holds however loaded
-%% the machine. Written with the code
+%% binary:match/3, which the host traces, add up to the line's length, each
+%% byte searched once; a search of what the socket held at each read would
+%% add up to some 50 MB. The count is of bytes searched, and holds however
+%% loaded the machine. Written with the code
 line_searched_once_test_() ->
     {timeout, 60, fun line_searched_once/0}.
 
@@ -2783,8 +2783,7 @@ line_searched_once() ->
     FarEnd ! done,
     gen_tcp:close(Listen),
     {Answer, Pid} = ern_waits:wait(line),
-    Searched = searched(Pid, 0),
-    ?assertEqual({{'Right', Line}, true}, {Answer, Searched =< byte_size(Line)}).
+    ?assertEqual({{'Right', Line}, byte_size(Line)}, {Answer, searched(Pid, 0)}).
 
 %% Line reads of Socket at most a millisecond each, the next of Parts sent
 %% by the far end after each that timed out, until one answers.

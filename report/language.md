@@ -554,7 +554,7 @@ An annotation without `receiving` on a function that receives is a type error. S
 
 `receiving M` where `M` is a type variable is an error over a body at whose end §3.9 makes `M` none, a body that does not involve its mailbox (§6.1) among them: `fn k() : Int receiving m = 5` is refused, and so is `fn f() : Unit receiving m = kill(Process.fromAddress(self()))`. It is reported at `M`, naming the function, with the help line that writes its type without `receiving`.
 
-A function has one clause. Patterns in parameters are irrefutable, §5.10: `fn seenCount(Snapshot(seen = entries) : Snapshot) : Int = Map.size(entries)`. Each name appears at most once among a function's parameters, as a variable does in a pattern (§5.10). `fn f(x : Int, x : Int)` is refused, `parameter x appears twice`, and so is a lambda's and a `foreign fn`'s.
+A function has one clause. Two `fn` declarations of one name, the second directly after the first, are refused as one function written in two clauses, and any other two as two declarations of one name (§4.2, §5.4). Patterns in parameters are irrefutable, §5.10: `fn seenCount(Snapshot(seen = entries) : Snapshot) : Int = Map.size(entries)`. Each name appears at most once among a function's parameters, as a variable does in a pattern (§5.10). `fn f(x : Int, x : Int)` is refused, `parameter x appears twice`, and so is a lambda's and a `foreign fn`'s.
 
 `fn` may appear at top level and as a statement in a block; it sees its own name, and `fn` declarations in the same block or at top level may refer to each other. A type-member name, `fn T.f`, is a top-level form; in a block it is an error.
 
@@ -743,9 +743,11 @@ Such a call is an error where it is given as an argument of a call or a construc
 
 A `fn` declared in a block is visible throughout it, so local functions may be recursive and mutually recursive. Two `fn` declarations of one name in one block are an error. A local `fn` may not take the name of a parameter or a variable in scope where it is declared, nor of a `let` of its block. Besides the block's local `fn`s, the body of a local `fn` sees the bindings in force at its declaration, and a later `let` of a name it reads does not reach it.
 
-`let` bindings are sequential. A `fn` body that reads a name bound only by a later `let` of its block is a compile-time error. A local `fn` may be used only after every `let` it references has been evaluated; a `let` referenced through another local function counts. A use is a call, or taking the function as a value, passing, storing, returning, or capturing it. An earlier use is a compile-time error.
+`let` bindings are sequential. A `fn` body that reads a name bound only by a later `let` of its block is a compile-time error. A local `fn` may be used only after every `let` it references has been evaluated; a `let` referenced through another local function counts. A use is a call, or taking the function as a value, passing, storing, returning, or capturing it. An earlier use is a compile-time error, which names the latest `let` the use stands before.
 
-A block's local `fn`s are inferred a group at a time, as a module's definitions are (§3.9), a group being the `fn`s that name one another or a `fn` alone. The `let`s and expressions of a block are inferred in order. Each group is inferred at the latest point that keeps it after the groups it names and before every `let` or expression that names one of its `fn`s, at any depth.
+A block's local `fn`s are inferred a group at a time, as a module's definitions are (§3.9), a group being the `fn`s that name one another or a `fn` alone. The `let`s and expressions of a block are inferred in order.
+
+Each group is inferred at the latest point that keeps it after the groups it names and before every `let` or expression that names one of its `fn`s, directly or through another local `fn`, at any depth of nesting, a nested block's `fn` among them. Where that point stands before a `let` that one of the group's `fn`s reads, directly or through another local `fn`, the first `let` or expression that names one of them is an earlier use. A group is generalized over no type variable of a `let` that one of its `fn`s reads, directly or through another local `fn`, whether or not that `let`'s name is still in scope where the group is inferred.
 
 ### 5.5 Binding with `<-`
 
@@ -910,7 +912,7 @@ A program's end keeps no promise (§8.6). Every other failure is a value, a mess
 
 `spawn(f)` starts a process on the running node that runs `f()` and returns its address. `self()` inside `f` is the new process's address. The mailbox type `n` of `f` appears in `Address(n)` and so is a type (§3.9). An `f` that receives nothing fits, as such a function fits wherever one receiving `n` is expected, and `n` is then what the context makes it: a process that never receives is spawned as any other, and what is sent to its address waits in a mailbox nothing reads.
 
-Where nothing has fixed `n` by the end of the definition the spawn is written in (§4.8), or of the shell's input (§11.2), and no call fixes it (below), `n` is *unfixed*, and is `Never` (§9.3): a top-level `let p = spawn(fn() = Io.println("x"))` binds `p : Address(Never)`, to which nothing can be sent. Definitions that name one another end together (§3.9), and where a name in scope around the definition holds `n`, the same is asked at the end of the definition around it.
+Where nothing has fixed `n` by the end of the definition the spawn is written in (§4.8), or of the shell's input (§11.2), and no call fixes it (below), `n` is *unfixed*, and is `Never` (§9.3): a top-level `let p = spawn(fn() = Io.println("x"))` binds `p : Address(Never)`, to which nothing can be sent. A call refused where an argument of type `Address(Never)` meets a parameter of type `Never`, `send(p, 1)`, has the help ``give the spawned function its mailbox type with `receiving`, the type of the messages it takes``. Definitions that name one another end together (§3.9), and where a name in scope around the definition holds `n`, the same is asked at the end of the definition around it.
 
 A variable that a parameter's type holds, the definition's own parameter or a parameter of a function the definition answers, at any depth, or that is the definition's own mailbox type, is fixed by each call and keeps: `fn start(f) = spawn(f)` has type `(() -> Unit receiving n) -> Address(n)`. One that only a function inside a value the definition answers holds, a tuple's, a list's or a constructor's, is unfixed. A function such a value holds by its top-level name keeps its own variable: `#(start, 1)`. In a top-level `let` that is not generalized, a variable so kept is refused as §4.6 says.
 
@@ -975,7 +977,7 @@ A request carries a `Reply(a)`, a one-shot address for its answer. `Address.call
 
 `Address.call(address, request, ms)` allocates a fresh `r : Reply(a)`, sends `request(r)` to `address`, and returns `Some(v)` when the recipient answers or `None` after `ms` milliseconds, `ms` corrected as §7.4 says. `Process.fromReply(r)`, Appendix E.21, is the caller's `Process` (§6.9), with which the callee may monitor its caller; it gives no address, so nothing is sent through it. The clock starts at the call. `request(r)` is evaluated in the caller and sent from there as `send` sends it (§6.5). `ms` bounds the wait for the answer and nothing before it: the request is evaluated and sent though the `ms` milliseconds have passed, and a wait that begins after they have passed ends at once. A reply that arrives together with the timeout may be delivered or discarded. `Address.callForever(address, request)` waits without limit and returns `a`. A callee that lives on without answering holds a `callForever` caller for as long as it lives.
 
-Where `address` names the caller's own process, the one `Process.current()` answers (§6.9), either call faults the caller with `Fault("callee is the caller")` before `request(r)` is evaluated.
+Where `address` names the caller's own process, the one `Process.current()` answers (Appendix E.21), either call faults with `Fault("callee is the caller")` before `request(r)` is evaluated. The fault is the caller's, but in an adapted address's function, whose fault is its target's (§6.5), and in a wrap's function, whose fault is its recipient's (§6.9).
 
 Where more waits to be sent to the callee's node than §8.7 states, either call waits as a `send` waits there, before its wait for the answer begins and after that wait has ended, and returns or faults only once it waits so no longer.
 
@@ -1704,7 +1706,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **frame** — a message of the runtime's own between nodes, one of the seventeen §12.6 lists; and a line of a trace, a function of the host's stack (Appendix E.21). §12.6, Appendix E.21.
 - **generalization** — quantifying free type variables in a `fn` definition, a top-level `let`, or a block `let` that binds a lambda. §3.9, §4.6.
 - **grapheme** — an extended grapheme cluster, what a reader sees as one letter, which `String`'s sizes and indices count. Appendix E.5.
-- **group** — the processes a `Supervisor` restarts together, its children. Appendix E.22.
+- **group** — the processes a `Supervisor` restarts together, its children; of a block's local `fn`s, those that name one another, or one alone, inferred together. §5.4, Appendix E.22.
 - **guard** — a `when` expression on a `match` or `receive` clause. §5.9.
 - **guard expression** — the form of a `receive` guard. §6.3.
 - **handshake** — the opening of a connection between two nodes, in which each node proves its key and the floor before anything passes (§12.5); also TLS's own (Appendix E.18).
@@ -1724,6 +1726,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **`kill`** — `kill(p)`, ends the process `p` with the reason `Killed`. §6.9, §9.5, Appendix E.21.
 - **lambda** — an anonymous function, `fn(x) = e`. §5.3.
 - **line mode** — the shell reading lines and editing none, when its input or output is not a terminal. §11.2.
+- **line read** — a call of `Tcp.readLine` or `Tcp.readLineForever`, which answers a socket's bytes through the next line feed. Appendix E.18.
 - **literal** — a token that stands for an `Int`, `Float`, `Char`, `String`, or `Bool` value. §2.5.
 - **live region** — the rows at the foot of the screen that the shell draws again: what programs have written, the input, and what `Tab` shows. §11.2.
 - **load path** — the directories, in order, under which a program's modules are found by their namespaces and in which a `foreign fn`'s `.beam` is found. §11.1, §11.2, §11.9.
@@ -1751,7 +1754,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **package** — a directory that holds a manifest, its Ernest under `src`. §11.9.
 - **pattern** — decomposes a value and binds its parts. §5.10.
 - **peer** — another node this node lists in its `ernest.conf`, by a name, a public key and a network address. §8.3, §8.7.
-- **piece** — the bytes one read of a stream answers, whose ends are the host's and no write's. Appendix E.18, E.23.
+- **piece** — the bytes the host hands over from a stream at once, whose ends are the host's and no write's. Appendix E.18, E.23.
 - **pipe** — the `|>` operator, `x |> f` = `f(x)`. §5.7.
 - **positional field** — a field on a constructor identified by position, not name. §3.5.
 - **precedence** — the binding tightness of a binary operator. §2.6.
@@ -1768,6 +1771,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **qualified name** — a name with a dotted namespace prefix, `Net.Http.parse`, resolved from the writer's namespace outward and written in its shortest resolving form. §2.3, §4.2.
 - **raw string** — a `String` literal between backquotes, its text taken as written. §2.5.
 - **reach** — a definition with everything it references, transitively. §8.7.
+- **read** — of a socket, a call of `Tcp.read`, `Tcp.readForever` or a line read, which the socket takes in turn. Appendix E.18.
 - **`receive`** — a match over the mailbox. §6.3.
 - **receiving** — the one mark on a function type, `(A) -> B receiving M`: the function's own process's mailbox, of type `M`, is involved. §6.1.
 - **record update** — `C(..p, f = v)`, a construction whose unlisted fields are `p`'s; `f.g = v` reaches a field of a field through a *path*. §5.6.

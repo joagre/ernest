@@ -428,10 +428,11 @@ code_modified(markdown) -> [toolchain_modified()];
 code_modified(man) -> [toolchain_modified() | markdown_modified()].
 
 %% Report §11.4: the modules read from their .erc in BuildRoot, each the
-%% module's own, compiled from its source, and as new as it, by namespace.
-%% A .erc this toolchain does not read is none: its module is compiled, as
-%% `ern build` compiles again a module another build of `ern` compiled
-%% (§11.1). Say says each module read.
+%% module's own, compiled from its source by this build of `ern`, and as
+%% new as it, by namespace. A .erc this toolchain does not read, or that
+%% another build wrote, is none: its module is compiled, as `ern build`
+%% compiles again a module another build of `ern` compiled (§11.1), whose
+%% records are not read. Say says each module read.
 -spec read_compiled([#build_module{}], file:filename(), fun((iodata()) -> term())) ->
           #{[atom()] => binary()}.
 read_compiled(Modules, BuildRoot, Say) ->
@@ -447,11 +448,18 @@ read_compiled(Modules, BuildRoot, Say) ->
     maps:from_list([{Namespace, Beam} || {Namespace, _, Beam} <- Read]).
 
 is_compiled_from(Beam, Namespace, File, BuildRoot) ->
+    Build = ern_build:compiler_build(),
     case {ern_interface:read(Beam), ern_docs:read(Beam)} of
-        {{ok, #{interface := #interface{namespace = Namespace}, source_path := SourcePath}},
-         {ok, _}} ->
-            Source = filename:join(BuildRoot, unicode:characters_to_list(SourcePath)),
-            ern_job:absolute(Source) =:= ern_job:absolute(File);
+        {{ok, #{interface := #interface{namespace = Namespace}, compiler := Build,
+                source_path := SourcePath}},
+         {ok, _}} when is_binary(SourcePath) ->
+            case unicode:characters_to_list(SourcePath) of
+                Recorded when is_list(Recorded) ->
+                    ern_job:absolute(filename:join(BuildRoot, Recorded))
+                        =:= ern_job:absolute(File);
+                _ ->
+                    false
+            end;
         _ ->
             false
     end.

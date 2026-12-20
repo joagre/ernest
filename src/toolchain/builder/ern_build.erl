@@ -42,7 +42,9 @@
 %% its turn, with its bytes (source_module/4).
 -type declared() :: #{file:filename() => {[atom()], [{atom(), atom()}]},
                       {read, file:filename()} => binary()}.
--export_type([load_path/0]).
+%% What a build is given (given/2).
+-type given() :: {directory, file:filename(), [ern_job:found()]} | {file, file:filename()}.
+-export_type([load_path/0, given/0]).
 
 %% Report §11.1: the modules a path names compiled, each failure reported
 %% as the job named Job reports it; 0 where every module compiled, else 1.
@@ -54,73 +56,76 @@ compile(Job, Options, Path, ErrorDevice) ->
                true -> erl;
                false -> erc
            end,
-    {Status, _} = compile(Job, Options, Path, ErrorDevice, Emit),
-    Status.
-
-%% Report §11.4: the same, writing nothing and removing nothing, for `ern
-%% doc` to read its pages from: every module is compiled but those Reading
-%% answers, each the compiled module `ern doc` read from its .erc, which is
-%% not compiled again, and the compiled modules, those read among them, are
-%% answered with the status. Reading is given the --verbose Say once the
-%% roots and the root package are said, so that each module read is said
-%% after them (§11.1).
--spec compile_in_memory(string(), [term()], file:filename(), io:device(),
-                        fun((fun((iodata()) -> ok)) -> #{[atom()] => binary()})) ->
-          {0 | 1, #{[atom()] => binary()}}.
-compile_in_memory(Job, Options, Path, ErrorDevice, Reading) ->
-    compile(Job, Options, Path, ErrorDevice, {memory, Reading}).
-
-compile(Job, Options, Path, ErrorDevice, Emit) ->
     Kind = ern_job:path_kind(Path),
     Kind =:= regular orelse Kind =:= directory orelse ern_job:given_refused(Path, Kind),
+    IsDirectory = Kind =:= directory,
     %% report §11.1: --verbose says each decision as it is made
     Say = verbose(Options, ErrorDevice),
-    IsDirectory = Kind =:= directory,
+    {SourceRoot, BuildRoot, _} = Roots = roots_of(Options, Path, IsDirectory),
+    said_roots(SourceRoot, BuildRoot, Say),
+    %% report §11.9: `ern build` refuses the file it is given, a name that
+    %% is no module's or a path that breaks the rule of its shape, before it
+    %% builds a named package, and then builds none
+    IsDirectory orelse module_of(ern_job:absolute(Path), SourceRoot, file),
+    %% report §11.1, §11.9: `ern build` says the root package after the
+    %% build root, as `ern doc` does (started_said/4); then each named
+    %% package's build, and the root package's modules are compiled against
+    %% them as built
+    package_said(Options, Say),
+    {PackagesStatus, Built, _} = packages_built(Job, Options, ErrorDevice, Say),
+    Given = given(Path, IsDirectory),
+    %% report §11.1: a directory under which the walk finds no source is
+    %% said, with the flag or without, before the cleanup's lines
+    case Given of
+        {directory, _, []} -> no_source_said(Job, Path, ErrorDevice);
+        _ -> ok
+    end,
+    %% report §11.9: the line said where a module of the root package does
+    %% not compile and its manifest names an earlier release
+    {Status, _, _, _} = built_tree(Job, Given, Roots, load_path(with_built(Options, Built)),
+                                   Emit, proplists:get_value(written_earlier, Options, none),
+                                   ErrorDevice, Say),
+    max(PackagesStatus, Status).
+
+%% Report §11.4: the same, writing nothing and removing nothing, for `ern
+%% doc` to read its pages from, of what it is given, a directory it has
+%% walked or a file (given/2), which it has found to be such: every module
+%% is compiled but those Reading answers, each the compiled module `ern doc`
+%% read from its .erc, which is not compiled again, and the compiled
+%% modules, those read among them, are answered with the status. Reading is
+%% given the --verbose Say once the roots and the root package are said, so
+%% that each module read is said after them (§11.1).
+-spec compile_in_memory(string(), [term()], given(), io:device(),
+                        fun((fun((iodata()) -> ok)) -> #{[atom()] => binary()})) ->
+          {0 | 1, #{[atom()] => binary()}}.
+compile_in_memory(Job, Options, Given, ErrorDevice, Reading) ->
+    Say = verbose(Options, ErrorDevice),
+    {Path, IsDirectory} = case Given of
+                              {directory, Dir, _} -> {Dir, true};
+                              {file, File} -> {File, false}
+                          end,
+    {SourceRoot, BuildRoot, _} = Roots = roots_of(Options, Path, IsDirectory),
+    started_said(Options, SourceRoot, BuildRoot, Say),
+    {Status, Compiled, _, _} = built_tree(Job, Given, Roots, load_path(Options),
+                                          {memory, Reading(Say)},
+                                          proplists:get_value(written_earlier, Options, none),
+                                          ErrorDevice, Say),
+    {Status, Compiled}.
+
+%% Report §11.1: the source root and the build root of a build of Path, a
+%% directory or a file, and whether an option gave the source root.
+roots_of(Options, Path, IsDirectory) ->
     SourceRoot = source_root(Options, Path, case IsDirectory of
                                                 true -> Path;
                                                 false -> "."
                                             end),
-    BuildRoot = build_root(Options, SourceRoot),
-    Roots = {SourceRoot, BuildRoot, proplists:is_defined(source_root, Options)},
-    %% report §11.9: the line said where a module of the root package does
-    %% not compile and its manifest names an earlier release
-    Earlier = proplists:get_value(written_earlier, Options, none),
-    case Emit of
-        {memory, Reading} ->
-            started_said(Options, SourceRoot, BuildRoot, Say),
-            {Status, Compiled, _, _} = built_tree(Job, given(Path), Roots, load_path(Options),
-                                                  {memory, Reading(Say)}, Earlier, ErrorDevice,
-                                                  Say),
-            {Status, Compiled};
-        _ ->
-            said_roots(SourceRoot, BuildRoot, Say),
-            %% report §11.9: `ern build` refuses the file it is given, a name
-            %% that is no module's or a path that breaks the rule of its
-            %% shape, before it builds a named package, and then builds none
-            IsDirectory orelse module_of(ern_job:absolute(Path), SourceRoot, file),
-            %% report §11.1, §11.9: `ern build` says the root package after
-            %% the build root, as `ern doc` does (started_said/4); then each
-            %% named package's build, and the root package's modules are
-            %% compiled against them as built
-            package_said(Options, Say),
-            {PackagesStatus, Built, _} = packages_built(Job, Options, ErrorDevice, Say),
-            Given = given(Path),
-            %% report §11.1: a directory under which the walk finds no source
-            %% is said, with the flag or without, before the cleanup's lines
-            [no_source_said(Job, Path, ErrorDevice) || {directory, _, []} <- [Given]],
-            {Status, Compiled, _, _} = built_tree(Job, Given, Roots,
-                                                  load_path(with_built(Options, Built)), Emit,
-                                                  Earlier, ErrorDevice, Say),
-            {max(PackagesStatus, Status), Compiled}
-    end.
+    {SourceRoot, build_root(Options, SourceRoot), proplists:is_defined(source_root, Options)}.
 
 %% Report §11.1: what a build is given, a directory with the sources its
 %% walk finds under it (ern_job:sources/1), or a file.
-given(Path) ->
-    case filelib:is_dir(Path) of
-        true -> {directory, Path, ern_job:sources(Path)};
-        false -> {file, Path}
-    end.
+-spec given(file:filename(), boolean()) -> given().
+given(Dir, true) -> {directory, Dir, ern_job:sources(Dir)};
+given(File, false) -> {file, File}.
 
 %% Report §11.1, §11.4: the line of the job named Job whose directory, Dir,
 %% holds no source under it, which the job says with the flag or without.
@@ -178,8 +183,8 @@ packages_built(Job, Options, ErrorDevice, Say) ->
                                                           || Used <- Uses]),
                                     said_roots(Src, Build, Say),
                                     {PackageStatus, _, Failures, IsBroken} =
-                                        built_tree(Job, given(Src), {Src, Build, true}, LoadPath,
-                                                   erc, Earlier, ErrorDevice, Say),
+                                        built_tree(Job, given(Src, true), {Src, Build, true},
+                                                   LoadPath, erc, Earlier, ErrorDevice, Say),
                                     Failed = [Namespace || {Namespace, _} <- Failures],
                                     Left = [Namespace || {Namespace, uncompiled} <- Failures],
                                     {max(StatusAcc, PackageStatus),
@@ -202,7 +207,7 @@ with_built(Options, Built) ->
      end || Option <- Options].
 
 %% Report §11.1: one build, the modules Given names, a file or a directory
-%% with its sources (given/1), from the source root into the build root,
+%% with its sources (given/2), from the source root into the build root,
 %% Roots, which say whether the source root was given, over the load path
 %% LoadPath, each failure reported as the job named Job reports it, and a
 %% directory's cleanup made where every module compiled. The status, the
@@ -220,7 +225,6 @@ built_tree(Job, Given, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Ear
                               {directory, Dir, Sources} -> {Dir, Sources, tree};
                               {file, File} -> {File, [File], file}
                           end,
-    IsDirectory = Mode =:= tree,
     IsErc = Emit =:= erc,
     %% report §11.1: the roots a dependency is found under, the build root
     %% and then each root of the load path, and report §11.9: a named
@@ -277,7 +281,7 @@ built_tree(Job, Given, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Ear
                     || {Namespace, Failure, _} <- Failed, is_list(Namespace)],
         case [{Failure, Diagnostics} || {_, Failure, Diagnostics} <- Failed] of
             [] ->
-                IsDirectory andalso IsErc
+                Mode =:= tree andalso IsErc
                     andalso sweep(ern_job:absolute(Path), SourceRoot, BuildRoot,
                                   saying(ErrorDevice)),
                 {0, Compiled, Failures, false};
@@ -366,7 +370,9 @@ kept_or_held(Modules, BuildRoot, IsRootGiven) ->
 
 %% Report §11.1, §11.2: a file found by a module's namespace that holds
 %% another module, Held, refused: it is no module of that name, the cause,
-%% and the job's advice after a semicolon, one of four.
+%% and the job's advice after a semicolon, one of four. Held is written in
+%% the job's own escape (§11, ern_job:control_free/1), since a .erc may
+%% come from anywhere.
 %%
 %% `rebuild`, the refusal a run's reading and the shell's load give, where
 %% the module goes once the file is gone.
@@ -387,8 +393,8 @@ kept_or_held(Modules, BuildRoot, IsRootGiven) ->
                    rebuild | source_root | kept | config_dir) -> string().
 held_another(File, Held, Namespace, Advice) ->
     Name = ern_namespace:text(Namespace),
-    lists:flatten([ern_job:shown(File), " holds ", ern_namespace:text(Held), ", not ", Name, "; ",
-                   advice(Advice, File, Held, Name)]).
+    lists:flatten([ern_job:shown(File), " holds ", ern_job:control_free(ern_namespace:text(Held)),
+                   ", not ", Name, "; ", advice(Advice, File, Held, Name)]).
 
 advice(rebuild, _File, _Held, Name) ->
     ["remove it, and build ", Name, " from its source root"];
@@ -397,8 +403,9 @@ advice(source_root, File, Held, _Name) ->
         andalso ern_job:command_word(
                   ern_job:shown(ern_job:root_of(ern_job:absolute(File), Held))) of
         Root when is_list(Root) ->
-            ["build with --source-root ", Root, ", ", ern_namespace:text(Held),
-             "'s source root, or remove ", ern_job:shown(File)];
+            ["build with --source-root ", Root, ", ",
+             ern_job:control_free(ern_namespace:text(Held)), "'s source root, or remove ",
+             ern_job:shown(File)];
         _ ->
             ["remove ", ern_job:shown(File)]
     end;
@@ -986,13 +993,14 @@ failure(Namespace, {cli_error, Refusal}) ->
 
 %% Report §11.5: each error as ern_diagnostic renders it, its first line
 %% the one a tool reads; status 1. The file is named from the working
-%% directory when it lies under it.
+%% directory when it lies under it, and its source lined once for all its
+%% errors.
 -spec report_errors(file:filename(), [ern_diagnostic:diagnostic()], io:device()) -> 1.
 report_errors(File, Diagnostics, ErrorDevice) ->
-    Source = case ern_job:regular_bytes(File) of
-                 {ok, Bytes} -> Bytes;
-                 _ -> <<>>
-             end,
+    Source = ern_diagnostic:lined(case ern_job:regular_bytes(File) of
+                                      {ok, Bytes} -> Bytes;
+                                      _ -> <<>>
+                                  end),
     Shown = ern_job:path_text(File),
     lists:foreach(fun(Diagnostic) ->
                       io:format(ErrorDevice, "~ts~n",
@@ -1728,7 +1736,7 @@ source_root(Options, Path, Default) ->
                 [Root | _] -> Root;
                 [] -> ern_job:absolute(Default)
             end;
-        Given -> ern_job:absolute(Given)
+        Option -> ern_job:absolute(Option)
     end.
 
 %% Report §11.1, §11.9: the build directory is --build-root; without it, the
@@ -1748,7 +1756,7 @@ build_root(Options, SourceRoot) ->
                 {false, false, [Build]} -> Build;
                 {false, false, []} -> SourceRoot
             end;
-        Given -> ern_job:absolute(Given)
+        Option -> ern_job:absolute(Option)
     end.
 
 %% Report §11.4: the root `ern doc` writes its documents or its pages under,
@@ -1757,7 +1765,7 @@ build_root(Options, SourceRoot) ->
 doc_root(Options, BuildRoot) ->
     case proplists:get_value(doc_root, Options) of
         undefined -> BuildRoot;
-        Given -> ern_job:absolute(Given)
+        Option -> ern_job:absolute(Option)
     end.
 
 %% Report §11.9: the root package's `src` and `build`, absolute, where the
@@ -1881,8 +1889,8 @@ stdlib_namespaces() ->
 %% report §11.4: a module `ern doc` read from its .erc is not compiled
 %% again, and its interface is the one its .erc holds
 build(#build_module{namespace = Namespace}, Interfaces, _SourceRoot, _DependencyRoots,
-      {memory, Given}, _Against, _Namespaces, _Reader, _Say) when is_map_key(Namespace, Given) ->
-    Beam = maps:get(Namespace, Given),
+      {memory, Read}, _Against, _Namespaces, _Reader, _Say) when is_map_key(Namespace, Read) ->
+    Beam = maps:get(Namespace, Read),
     {ok, #{interface := Interface}} = ern_interface:read(Beam),
     {Interfaces#{Namespace => Interface}, {Namespace, [], fun(_) -> Beam end}};
 build(#build_module{namespace = Namespace, file = File, relative = Relative,
@@ -1898,10 +1906,10 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
     SourcePath = path_from(BuildRoot, File),
     OutputBase = filename:join(BuildRoot, filename:rootname(Relative)),
     Erc = OutputBase ++ ".erc",
-    Given = [DependencyInterface || {_, DependencyInterface} <- DependencyInterfaces],
+    UsedInterfaces = [DependencyInterface || {_, DependencyInterface} <- DependencyInterfaces],
     IsErc = Emit =:= erc,
     case IsErc andalso current(Namespace, Erc, {SourceHash, SourcePath, Resolved},
-                               DependencyHashes, Against, Given) of
+                               DependencyHashes, Against, UsedInterfaces) of
         {true, Interface} ->
             {Interfaces#{Namespace => Interface}, none};
         false ->
@@ -1910,7 +1918,7 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
             #build_module{resolved = Resolved1} = Parsed =
                 resolved_source(Module, ern_parser:parse_string(Source), SourceRoot,
                                 DependencyRoots),
-            case checked(Parsed, Given, SourceRoot, DependencyRoots) of
+            case checked(Parsed, UsedInterfaces, SourceRoot, DependencyRoots) of
                 {ok, Typed, Interface, Env} ->
                     Standard = is_stdlib_root(SourceRoot),
                     Canonical = ern_canonical:module(Namespace, Typed, Env, Standard),
@@ -1943,7 +1951,7 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
     end.
 
 %% Report §4.2, §11.5: a parsed module checked against the interfaces
-%% Given, its names resolved as its parse resolved them, and each name
+%% Interfaces, its names resolved as its parse resolved them, and each name
 %% written longer than its shortest form an error beside the checker's,
 %% which checks it as resolved all the same. A name unknown where a nearer
 %% namespace hid one at the root, under SourceRoot or a root of LoadPath,
@@ -1958,11 +1966,11 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 -spec checked(#build_module{}, [#interface{}], file:filename() | none, load_path()) ->
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
-checked(Module, Given, SourceRoot, LoadPath) ->
-    checked(Module, Given, ern_typecheck:held_prelude_env(), SourceRoot, LoadPath).
+checked(Module, Interfaces, SourceRoot, LoadPath) ->
+    checked(Module, Interfaces, ern_typecheck:held_prelude_env(), SourceRoot, LoadPath).
 
 %% Report §11.2: a parsed module checked as checked/4 checks it against
-%% the interfaces Given, added to Env, the prelude's environment or one
+%% the interfaces Interfaces, added to Env, the prelude's environment or one
 %% seeded from it (ern_typecheck:check_resolved/7), as `ern test` checks a
 %% module's doc examples.
 -spec checked(#build_module{}, [#interface{}], ern_typecheck:env(), file:filename() | none,
@@ -1970,12 +1978,12 @@ checked(Module, Given, SourceRoot, LoadPath) ->
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
 checked(#build_module{namespace = Namespace, declarations = Declarations, shortest = Shortest,
-                      too_long = TooLong, resolved = Resolved}, Given, Env, SourceRoot,
+                      too_long = TooLong, resolved = Resolved}, Interfaces, Env, SourceRoot,
         LoadPath) ->
     IsNamespace = fun(Candidate) ->
                       (namespace_test(hd(Namespace), SourceRoot, LoadPath))(Candidate)
                   end,
-    case ern_typecheck:check_resolved(Namespace, Declarations, Given, Env, Shortest, TooLong,
+    case ern_typecheck:check_resolved(Namespace, Declarations, Interfaces, Env, Shortest, TooLong,
                                       IsNamespace) of
         {error, Diagnostics} ->
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
@@ -2449,9 +2457,10 @@ type_names(_, Acc) ->
 %% Reader is the job that reads it: a build's, `{build, IsRootGiven}`,
 %% refuses a .erc whose source the source root holds and has changed since
 %% it was compiled, one another build of `ern` wrote, as one it cannot
-%% read (another_build_of/2), and a .erc of another module with the advice
-%% of a build given no source root where it was given none; the shell's,
-%% `shell`, compiles such a source itself.
+%% read (is_this_build/1), and a .erc of another module with the advice of
+%% a build given no source root where it was given none; the shell's,
+%% `shell`, compiles such a source itself, and refuses a form another
+%% build wrote as it places it, in `ern run`'s words (§11.2).
 -spec dependency_interface([atom()], [atom()], #{[atom()] => #interface{}}, load_path(),
                            file:filename(), reader()) ->
           {[atom()], #interface{}}.
@@ -2477,7 +2486,7 @@ dependency_interface(User, Dependency, Interfaces,
             Unread = fun(Error) ->
                          case source_cycle(User, Dependency, SourceRoot, DependencyRoots) of
                              none -> [Missing, ern_job:shown(Erc), ": ", Error,
-                                      compile_advice(Reader, Name)];
+                                      compile_advice(Reader, Dependency, DependencyRoots)];
                              Cycle -> module_cycle(Cycle)
                          end
                      end,
@@ -2487,14 +2496,15 @@ dependency_interface(User, Dependency, Interfaces,
                 {ok, #{interface := #interface{namespace = Held}}} when Held =/= Dependency ->
                     ern_job:fail(held_another(Erc, Held, Dependency, held_advice(Reader)));
                 {ok, #{interface := Interface} = Chunk} ->
-                    case {gone(Chunk, Dir, SourceRoot), another_build_of(Chunk, Reader)} of
-                        {false, false} ->
+                    case {gone(Chunk, Dir, SourceRoot),
+                          Reader =:= shell orelse is_this_build(Chunk)} of
+                        {false, true} ->
                             case changed(Chunk, Dir, SourceRoot, Reader) of
                                 false -> {Dependency, Interface};
                                 Source -> ern_job:fail(changed_since(Erc, Source, Dependency))
                             end;
-                        {false, {another, Recorded}} ->
-                            ern_job:fail(Unread(compiled_by(Recorded)));
+                        {false, false} ->
+                            ern_job:fail(Unread(compiled_by(maps:get(compiler, Chunk, none))));
                         {Source, _} ->
                             ern_job:fail([Missing, gone_since(Erc, Source)])
                     end;
@@ -2503,18 +2513,12 @@ dependency_interface(User, Dependency, Interfaces,
             end
     end.
 
-%% Report §11: the build of `ern` a dependency's .erc records, as its chunk
-%% has it, where another build wrote it and the job Reader refuses it for
-%% that, as a .erc whose interface it cannot read: a build's and `ern
-%% doc`'s, whose dependencies a run would refuse; false for one this build
-%% wrote, and for the shell's, which refuses such a form as it places it,
-%% in `ern run`'s words (§11.2). The field is read with the interface, and
-%% nothing more is read for it.
-another_build_of(_Chunk, shell) ->
-    false;
-another_build_of(Chunk, {build, _}) ->
-    Recorded = maps:get(compiler, Chunk, none),
-    Recorded =/= compiler_build() andalso {another, Recorded}.
+%% Report §11, §11.1: whether this build of `ern` wrote a compiled form, as
+%% its chunk records the build; a build and `ern doc` refuse a dependency
+%% another build wrote, as one whose interface they cannot read, since a
+%% run would refuse it, and take none of the modules it records it uses.
+is_this_build(Chunk) ->
+    maps:get(compiler, Chunk, none) =:= compiler_build().
 
 %% Report §11.9: the compiled form of a dependency, Namespace, as the job
 %% Reader finds it, one outside its named package's build refused
@@ -2545,9 +2549,17 @@ found_by(Reader, Namespace, LoadPath, SourceRoot) ->
 
 %% The advice for a dependency's .erc that cannot be read, or that another
 %% build wrote, which a build gives and the shell does not
-%% (dependency_interface/6).
-compile_advice(shell, _Name) -> "";
-compile_advice({build, _}, Name) -> ["; compile ", Name, " first"].
+%% (dependency_interface/6). Report §11.9: a module at a named package's
+%% namespace is compiled by the build of the root package, and not alone,
+%% by `ern install` where the root package is the installation's.
+compile_advice(shell, _Dependency, _LoadPath) ->
+    "";
+compile_advice({build, _}, Dependency, #load_path{named = Named}) ->
+    case package_at(ern_namespace:module_path(Dependency), Named) of
+        none -> ["; compile ", ern_namespace:text(Dependency), " first"];
+        #named_package{installation = true} -> "; ern install builds it";
+        #named_package{} -> "; ern build builds it"
+    end.
 
 %% The advice for a dependency's .erc that holds another module, as the
 %% job that reads it gives it (held_another/4).
@@ -2702,22 +2714,25 @@ first_holding(Relative, Roots) ->
 %% Report §11.1, §4.1: the modules a module outside the build uses, as its
 %% compiled form records them, the form found as dependency_interface/6
 %% finds it; none for a module whose form no root holds, does not read,
-%% is stale or stands outside its named package's build (report §11.9),
-%% which is no module, and which the build refuses where a module of its
-%% own uses it. A build's order reads each such module here, first and
-%% once, so Say says it here (report §11.1, --verbose).
+%% holds another module, was written by another build of `ern`
+%% (is_this_build/1), is stale or stands outside its named package's build
+%% (report §11.9), which is no module, and which the build refuses where a
+%% module of its own uses it. A build's order reads each such module here,
+%% first and once, so Say says it here (report §11.1, --verbose), and says
+%% none it refuses.
 recorded_uses(Namespace, DependencyRoots, SourceRoot, Say) ->
     case built_found(Namespace, DependencyRoots, SourceRoot) of
         {Dir, Erc} ->
             case found_out_of_place(Dir, Erc, Namespace, DependencyRoots) =:= none
                 andalso read_erc(Erc) of
-                {ok, #{deps := DependencyHashes} = Chunk} ->
-                    case gone(Chunk, Dir, SourceRoot) of
-                        false ->
+                {ok, #{interface := #interface{namespace = Namespace},
+                       deps := DependencyHashes} = Chunk} ->
+                    case is_this_build(Chunk) andalso gone(Chunk, Dir, SourceRoot) =:= false of
+                        true ->
                             Say(["read ", ern_namespace:text(Namespace), " from ",
                                  ern_job:shown(Erc)]),
                             [Dependency || {Dependency, _} <- DependencyHashes];
-                        _ ->
+                        false ->
                             []
                     end;
                 _ ->
@@ -2770,11 +2785,11 @@ changed(_, _, _, _) ->
 %% whichever place it stands at.
 -spec load_path([term()]) -> load_path().
 load_path(Options) ->
-    Given = lists:append([added(Option) || Option <- Options]),
+    Added = lists:append([added(Option) || Option <- Options]),
     Named = [Package || {named_package, Package} <- Options],
     Packaged = [Root || {root_ebin, Root} <- Options]
         ++ [Root || #named_package{roots = PackageRoots} <- Named, Root <- PackageRoots],
-    Roots = Given ++ [Root || Root <- Packaged, not lists:member(Root, Given)]
+    Roots = Added ++ [Root || Root <- Packaged, not lists:member(Root, Added)]
         ++ ern_tree:libraries(),
     #load_path{roots = Roots, named = Named}.
 
@@ -3086,12 +3101,40 @@ read_erc(Erc) ->
     case ern_job:regular_bytes(Erc) of
         {ok, Bytes} ->
             case ern_interface:read(Bytes) of
-                {error, Error} -> {error, unread_cause(Bytes, Error)};
-                Read -> Read
+                {error, Error} ->
+                    {error, unread_cause(Bytes, Error)};
+                {ok, Chunk} = Read ->
+                    case is_of_kind(Chunk) of
+                        true -> Read;
+                        false -> {error, compiled_by(maps:get(compiler, Chunk, none))}
+                    end
             end;
         {error, Error} ->
             {error, ern_job:reason(Error)}
     end.
+
+%% Report §11: whether what a compiled form records, which the build reads,
+%% is of the kinds a build of `ern` writes: its module's namespace,
+%% segments; its source's path, a text; that source's hash, bytes; and the
+%% modules it uses, each a namespace and a hash. One whose records are not
+%% is a form the build cannot read, another build's, since a .erc may come
+%% from anywhere.
+is_of_kind(#{interface := #interface{namespace = Namespace}} = Chunk) ->
+    is_segments(Namespace)
+        andalso is_text(maps:get(source_path, Chunk, <<>>))
+        andalso is_binary(maps:get(source_hash, Chunk, <<>>))
+        andalso is_dependency_hashes(maps:get(deps, Chunk, [])).
+
+is_segments([Segment | Rest]) -> is_atom(Segment) andalso is_segments(Rest);
+is_segments(Rest) -> Rest =:= [].
+
+is_text(Text) ->
+    is_binary(Text) andalso is_list(unicode:characters_to_list(Text)).
+
+is_dependency_hashes([{Namespace, Hash} | Rest]) ->
+    is_segments(Namespace) andalso is_binary(Hash) andalso is_dependency_hashes(Rest);
+is_dependency_hashes(Rest) ->
+    Rest =:= [].
 
 %% Report §11.2: why a compiled form's interface chunk does not read, a
 %% chunk of another format or of another shape naming the build it records
@@ -3114,7 +3157,8 @@ sweep(Dir, SourceRoot, BuildRoot, Say) ->
                   end, [Erc || Erc <- outputs(Mirror, ".erc"),
                                is_stale(Erc, BuildRoot, SourceRoot)]).
 
-%% A .erc that does not read as this compiler's records nothing, and is kept.
+%% A .erc that does not read as this compiler's records nothing, and is
+%% kept, one whose records are not of their kind among them (read_erc/1).
 is_stale(Erc, BuildRoot, SourceRoot) ->
     case read_erc(Erc) of
         {ok, Chunk} -> gone(Chunk, BuildRoot, SourceRoot) =/= false;
@@ -3235,8 +3279,8 @@ compile_source(#build_module{namespace = Namespace, file = File, relative = Rela
             lists:sort([{Dependency, ern_interface:hash(DependencyInterface)}
                         || {Dependency, DependencyInterface} <- DependencyInterfaces]),
         Hash = crypto:hash(sha256, Bytes),
-        Given = [DependencyInterface || {_, DependencyInterface} <- DependencyInterfaces],
-        case checked(Parsed, Given, SourceRoot, LoadPath) of
+        UsedInterfaces = [DependencyInterface || {_, DependencyInterface} <- DependencyInterfaces],
+        case checked(Parsed, UsedInterfaces, SourceRoot, LoadPath) of
             {ok, Typed, Interface, Env} ->
                 %% the dependencies are recorded as `ern build` records them, so
                 %% the shell loads them before the module, and the namespace

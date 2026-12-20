@@ -219,7 +219,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
 
      An example shows the ordinary call, and an edge the text states where a line shows it. An example is an expression, which declarations may stand before, as in a module, where the call needs one, a `fn` that `Code.running` names (Appendix E.28); the page shows the block as written.
 
-     An example ends in its `// => v` line (§11.2); what the example itself prints comes before it and is not part of `v`.
+     An example ends in its `// => v` line, or, where it shows a program the toolchain refuses, in its `// refused: c` line (§11.2); what the example itself prints comes before its `// =>` line and is not part of `v`.
 
      An example that does not end where the page's examples run, or whose value there differs from run to run, has no `// =>` line and is only compiled (§11.2): one whose value holds an address, a `Process` or a value of a foreign type, or depends on the program's arguments, environment, input or terminal, on a file outside the example's own directory, or on a socket another program answers. One whose value holds a value of an abstract type the example's module cannot see into, which `Io.show` writes `<abstract>` (E.1), has none either.
 7. A type or an alias a module exports is listed in its section as its functions are, `abstract type Seed derives equality` in E.13, and is named for what it is within the module, never for the module. A prelude operation a module provides is listed in §9 and not in the module's section.
@@ -744,7 +744,7 @@ Over TCP's system reference (§8.2). The primitives are `listen`, `listenTls`, `
 
 A call of `connect`, `connectTls`, `accept`, `read`, `readLine` or `write` has no time of its own: its request carries the time its callee answers within, and `Process.status` reads its wait as limited (E.21); one of `acceptForever`, `readForever`, `readLineForever`, `port`, `remote`, `local`, `close` or `closeListener` takes no time, and its wait is not limited. `close` and `closeListener` answer `Unit` once their callee has ended, and at once where it has ended already, and on a socket as `close` says (below). `give` is Ernest over the prelude's sends.
 
-A *read* is a call of `read`, `readForever`, `readLine` or `readLineForever`, and a *line read* is a call of `readLine` or `readLineForever`. A socket takes its reads in turn, in the order they came: a read waits while an earlier read waits.
+A *read* is a call of `read`, `readForever`, `readLine` or `readLineForever`, and a *line read* is a call of `readLine` or `readLineForever`. A socket takes its reads in turn, in the order they came: a read waits while an earlier read waits. A read's milliseconds count from its call, its wait for its turn among them.
 
 A socket is a process: its address can be sent like any other, and its process killed and monitored. A socket and a listener are bound to their node (§3.11). Sockets and listeners are foreign processes (§8.4) but not system processes, so `Process.live`, `Process.status` and `Process.subscribeFaults` include them.
 
@@ -813,7 +813,7 @@ On a socket or a listener that has ended, however it ended, or that ends while a
 
 A line read takes pieces from the host until its line has ended or reached its limit, and each byte is searched for a line feed at most once. The bytes after its line wait in the socket's process for the next read.
 
-The host takes pieces from the kernel only for a read: one for a `read` or a `readForever`, and for a line read as many as its line needs. Over TLS it takes what the handshake needs, and then one piece ahead of the reads, which the host's process of the connection holds. Once the run's first `listenTls` or `connectTls` has started the host's TLS, the host takes one piece ahead too on a connection of its `ssl` that foreign code opens (§8.4).
+The host takes pieces from the kernel only for a read: at most one for a `read` or a `readForever`, none where the socket's process holds bytes, and for a line read as many as its line needs. Over TLS it takes what the handshake needs, and then one piece ahead of the reads, which the host's process of the connection holds. Once the run's first `listenTls` or `connectTls` has started the host's TLS, the host takes one piece ahead too on a connection of its `ssl` that foreign code opens (§8.4).
 
 What the far end has written beyond what the host has taken waits in the kernel's buffer for receiving, and once that is full in the far end's buffer for sending. On Linux the buffer for receiving starts at the second number of `net.ipv4.tcp_rmem`, 131072 bytes by default, and the kernel grows it to match the rate at which the program reads, to the third at most, 6291456 by default. A program that reads slower than the far end writes can keep it at the second. A far end's buffer for sending on Linux grows to the third number of its `net.ipv4.tcp_wmem` at most, 4194304 by default. Once both are full, a far end written in Ernest holds its writes, and holds them back, as below.
 
@@ -853,7 +853,7 @@ Tcp.acceptForever : (Address(ListenerMsg)) -> Either(Io.Error, Address(SocketMsg
 Tcp.connect : (String, Int, Int) -> Either(Io.Error, Address(SocketMsg)) // host, port; Left(Refused) where the far end refuses the connection
 Tcp.listenTls : (String, Int, Path, Path) -> Either(Io.Error, Address(ListenerMsg)) // host, port, the certificate's file and the key's, in PEM; Left(Other(text)) where it cannot read or refuses either
 Tcp.connectTls : (String, Int, Verification, Int) -> Either(Io.Error, Address(SocketMsg)) // host, port, the check of the far end's certificate; answers once the handshake is done
-Tcp.read : (Address(SocketMsg), Int) -> Either(Io.Error, Bytes) // one piece of what has arrived, at least one byte
+Tcp.read : (Address(SocketMsg), Int) -> Either(Io.Error, Bytes) // what the socket's process holds, or one piece of what has arrived: at least one byte
 Tcp.readForever : (Address(SocketMsg)) -> Either(Io.Error, Bytes) // read without a limit
 Tcp.readLine : (Address(SocketMsg), Int, Int) -> Either(Io.Error, Bytes) // socket, the longest line, ms: the bytes through the next line feed
 Tcp.readLineForever : (Address(SocketMsg), Int) -> Either(Io.Error, Bytes) // readLine without a time
@@ -1027,7 +1027,7 @@ An echo comes among what the program writes, so the echo of a line written while
 
 `closeInput` on such a program hangs the terminal up, as closing a terminal's window does: the program is sent the hangup, input it has not taken is dropped, a write of it answering `Left(Closed)`, nothing more it writes arrives, and `read` answers `Exited(status)` once it has exited. A read of the terminal the program is waiting in ends before the hangup is sent, so a program that exits when its input ends may exit so and never take the hangup.
 
-`read(program, ms)` answers the next piece of what the program wrote, `Stdout(bytes)` or `Stderr(bytes)`, in the order the host delivered them, and last `Exited(status)`, once the program has exited and its standard output and standard error have both ended. The host takes the program's output only while a read waits, so a program that no one reads waits on its output. A status other than 0 is answered as `Exited(status)`, not as a `Left`; a program ended by a signal has 128 plus the signal's number as its status.
+`read(program, ms)` answers the next piece of what the program wrote, `Stdout(bytes)` or `Stderr(bytes)`, in the order the host delivered them, and last `Exited(status)`, once the program has exited and its standard output and standard error have both ended. When the program exits, the processes still in its process group are killed, so that none holds its output open, and what one of them would write after is lost. The host takes the program's output only while a read waits, so a program that no one reads waits on its output. A status other than 0 is answered as `Exited(status)`, not as a `Left`; a program ended by a signal has 128 plus the signal's number as its status.
 
 A read whose caller has ended or restarted (§6.9) before it is answered is dropped, and what it would have taken is the next read's. A restart drops the read its process waits in before the new run begins. A piece answered before the program's process learns of its caller's end or restart is dropped with the answer (§6.2), and is no later read's.
 

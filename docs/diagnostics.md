@@ -628,7 +628,7 @@ example.ern:1:7: [bind-outside-block] `<-` is a block form
   | = help: a top-level `let` uses `=`
 ```
 
-### `foreign-without-result`: A foreign function without its result type (§8.4)
+### `foreign-without-result`: A foreign function without its result type (§4.7)
 
 ```ernest-rejected
 foreign fn now() = "erlang:monotonic_time/0"
@@ -736,7 +736,7 @@ example.ern:1:10: [unexpected-token] expected a type instead of the integer `1`
   |          ^
 ```
 
-### `unexpected-token`: A function type written with `fn` (§3.4)
+### `reserved-word`: A function type written with `fn` (§3.4)
 
 ```ernest-rejected
 fn apply(g : fn(Int) -> Int) : Int = g(1)
@@ -744,7 +744,7 @@ fn apply(g : fn(Int) -> Int) : Int = g(1)
 
 ```console
 $ ern build example.ern
-example.ern:1:14: [unexpected-token] expected a type instead of the reserved word `fn`
+example.ern:1:14: [reserved-word] expected a type instead of the reserved word `fn`
 1 | fn apply(g : fn(Int) -> Int) : Int = g(1)
   |              ^^
   | = help: a function type is written without `fn`, as `(Int) -> Int`
@@ -4662,7 +4662,7 @@ example.ern:4:5: [duplicate-declaration] local function g is declared twice in t
   |     ^^^^^^^^^^^^^^^^
 ```
 
-### `local-member`: A type-member name on a local function (§5.4)
+### `local-member`: A type-member name on a local function (§4.5)
 
 ```ernest-rejected
 fn f() : Int = {

@@ -841,7 +841,7 @@ beam_of(Options, Path, ErrorDevice) ->
                 {_, {error, Error}} -> ern_job:fail(Path ++ ": " ++ Error)
             end;
         _ ->
-            case ern_build:compile_in_memory("ern doc", Options, Path, ErrorDevice,
+            case ern_build:compile_in_memory("ern doc", Options, {file, Path}, ErrorDevice,
                                              fun(_) -> #{} end) of
                 {0, Compiled} ->
                     [Beam] = maps:values(Compiled),
@@ -962,7 +962,7 @@ documented(Options, Path, {SourceRoot, BuildRoot, DocRoot}, Sources, ErrorDevice
                                                         Say),
                                  {0, #{}};
                              _ -> ern_build:compile_in_memory(
-                                    "ern doc", Options, Path, ErrorDevice,
+                                    "ern doc", Options, {directory, Path, Sources}, ErrorDevice,
                                     fun(SaidRead) ->
                                         ern_page:read_compiled(Modules, BuildRoot,
                                                                SaidRead)
@@ -2503,14 +2503,15 @@ run_test({'Case', Name, Run}, Running, Frames) ->
     %% is here; its name stands for the launch (reported/4)
     ets:insert(Running, [{Pid}, {{'case', Pid}, Name}]),
     Pid ! {Ref, go},
-    Outcome = receive
-                  {Ref, 'Passed'} -> returned(Ref, <<"passed">>);
-                  {Ref, 'Compiled'} -> returned(Ref, <<"compiled">>);
-                  {Ref, 'Refused'} -> returned(Ref, <<"refused">>);
-                  {Ref, {'Failed', Text}} ->
-                      returned(Ref, <<"failed: ", (ern_show:controls(Text, line))/binary>>);
-                  {Ref, down, {'Down', _, Reason, _}} -> ended(Reason)
-              end,
+    {Outcome, IsPassed} =
+        receive
+            {Ref, 'Passed'} -> passed(Ref, <<"passed">>);
+            {Ref, 'Compiled'} -> passed(Ref, <<"compiled">>);
+            {Ref, 'Refused'} -> passed(Ref, <<"refused">>);
+            {Ref, {'Failed', Text}} ->
+                {returned(Ref, <<"failed: ", (ern_show:controls(Text, line))/binary>>), false};
+            {Ref, down, {'Down', _, Reason, _}} -> {ended(Reason), false}
+        end,
     %% report §8.6: no deadlock is the ended case's; the kill is a source
     %% until the launch's killer has carried it out, and a killed process's
     %% end follows at once, so none is found while this process waits for
@@ -2529,7 +2530,14 @@ run_test({'Case', Name, Run}, Running, Frames) ->
     ern_rt:send(ern_rt:system_process(stdout),
                 iolist_to_binary([case_line(Name, [Outcome, Carried], Frames(Trace)),
                                   left_waiting(Pid)])),
-    lists:member(Outcome, [<<"passed">>, <<"compiled">>, <<"refused">>]).
+    IsPassed.
+
+%% Report §11.2: what a case that answered it passed, Word, came to, and
+%% whether it passed, which it did not where it faulted as it returned
+%% (returned/2).
+passed(Ref, Word) ->
+    Outcome = returned(Ref, Word),
+    {Outcome, Outcome =:= Word}.
 
 %% Report §11.2: a case's line, its name written as a cause is, its
 %% controls escaped, then what it came to, and beneath the line of a case

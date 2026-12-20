@@ -649,12 +649,13 @@ position(Token) -> element(2, Token).
 %%
 
 %% Report §11.5: each refusal with its error code, one of Appendix I's.
--spec error_at(pos_integer(), pos_integer(), atom(), io_lib:chars()) -> no_return().
+-spec error_at(pos_integer(), pos_integer(), ern_error_code:code(), io_lib:chars()) ->
+          no_return().
 error_at(Line, Column, ErrorCode, Message) ->
     error_at(Line, Column, ErrorCode, Message, undefined).
 
--spec error_at(pos_integer(), pos_integer(), atom(), io_lib:chars(), string() | undefined) ->
-          no_return().
+-spec error_at(pos_integer(), pos_integer(), ern_error_code:code(), io_lib:chars(),
+               string() | undefined) -> no_return().
 error_at(Line, Column, ErrorCode, Message, Help) ->
     Diagnostic = diagnostic(Line, Column, ErrorCode, lists:flatten(Message), false),
     throw({lex_error, Diagnostic#diagnostic{help = Help}}).
@@ -662,7 +663,8 @@ error_at(Line, Column, ErrorCode, Message, Help) ->
 %% Report §11.2, §2.5: a raw string and a block comment may span lines, so
 %% more input can finish one, and the diagnostic says so; a string or a
 %% char literal may not, and an unfinished one is an error whatever follows.
--spec unfinished_at(pos_integer(), pos_integer(), atom(), string()) -> no_return().
+-spec unfinished_at(pos_integer(), pos_integer(), ern_error_code:code(), string()) ->
+          no_return().
 unfinished_at(Line, Column, ErrorCode, Message) ->
     throw({lex_error, diagnostic(Line, Column, ErrorCode, Message, true)}).
 

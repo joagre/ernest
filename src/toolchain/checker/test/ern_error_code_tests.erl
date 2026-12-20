@@ -6,6 +6,7 @@
 -module(ern_error_code_tests).
 
 -include_lib("eunit/include/eunit.hrl").
+-include_lib("shared/include/ern_diagnostic.hrl").
 
 -define(APPENDIX, "report/toolchain.md").
 -define(CATALOG, "docs/diagnostics.md").
@@ -15,6 +16,17 @@
 %% report Appendix I: the list is the appendix's table, row by row
 appendix_test() ->
     ?assertEqual(appendix(), ern_error_code:all()).
+
+%% report §11.5, Appendix I: each diagnostic the toolchain's Erlang makes
+%% has its error code. A construction of the record that gives none
+%% expands to a tuple with `undefined` at the code, which the test finds in
+%% each module that includes the record; Dialyzer cannot refuse one, as it
+%% reads a union of more than 13 atoms as any atom (ern_error_code:code/0)
+every_diagnostic_coded_test() ->
+    Sources = [File || File <- filelib:wildcard("src/**/*.erl"),
+                       not lists:member("test", filename:split(File))],
+    Uncoded = [{File, Line} || File <- Sources, Line <- uncoded(File)],
+    ?assertEqual([], Uncoded).
 
 %% report §11.5, Appendix I: each error code a place of the toolchain's
 %% Erlang names is one of the appendix's. A code is a quoted atom of
@@ -88,6 +100,31 @@ first_line_code(Line) ->
         {match, [ErrorCode]} -> [ErrorCode];
         nomatch -> []
     end.
+
+%% The lines of File where its code makes a diagnostic with no code: File
+%% read as the build compiles it, its records expanded, and a tuple of the
+%% record's with the atom `undefined` at the code found at any depth.
+uncoded(File) ->
+    {ok, Forms} = epp:parse_file(File, [{includes, ["src", "src/toolchain"]},
+                                        {macros, [{'VERSION', "0"}, 'DEVELOPMENT']}]),
+    case [Form || {attribute, _, record, {diagnostic, _}} = Form <- Forms] of
+        [] -> [];
+        _ -> lists:usort(uncoded_lines(erl_expand_records:module(Forms, [])))
+    end.
+
+uncoded_lines({tuple, Anno, [{atom, _, diagnostic} | Fields] = Elements})
+  when length(Fields) =:= tuple_size(#diagnostic{}) - 1 ->
+    Found = case lists:nth(#diagnostic.code, Elements) of
+                {atom, _, undefined} -> [erl_anno:line(Anno)];
+                _ -> []
+            end,
+    Found ++ uncoded_lines(Elements);
+uncoded_lines(Node) when is_tuple(Node) ->
+    uncoded_lines(tuple_to_list(Node));
+uncoded_lines(Nodes) when is_list(Nodes) ->
+    lists:append([uncoded_lines(Node) || Node <- Nodes]);
+uncoded_lines(_) ->
+    [].
 
 lines(File) ->
     string:split(unicode:characters_to_list(read(File)), "\n", all).

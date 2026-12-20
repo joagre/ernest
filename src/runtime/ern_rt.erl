@@ -953,11 +953,13 @@ call(Address, Request, Ms, Check) ->
     end.
 
 %% Report §6.6: the process a call's Address names (process_of/1), where it
-%% is not the caller's own, the process Process.current answers, a wrap's
-%% recipient among them (current/0); a call of the caller's own faults
-%% before its request is made. The caller could not answer it while it
-%% waits, and the host makes no monitor of a process by itself, and so no
-%% alias by which a restart's ask could reach the wait. The library's calls
+%% is not the caller's own, the one Process.current answers (Appendix E.21,
+%% current/0); a call of the caller's own faults before its request is
+%% made. A process could not answer its own call while it waits, and the
+%% host makes no monitor of a process by itself, and so no alias by which
+%% a restart's ask could reach the wait. Report §6.9: what a wrap does is
+%% its recipient's, a call among it, so a wrap's call of its recipient
+%% faults too, though the recipient could answer it. The library's calls
 %% of a resource check here too: an adapted address can make one of the
 %% caller's own at a resource's abstract message type.
 callee_of(Address) ->
@@ -1185,11 +1187,12 @@ call_until_ended(Address, Request) ->
 %% monitor's Down then `noproc`. It waits as call_until_ended/2 does, noted
 %% as a call on the open file and read by Process.status as a call without
 %% a limit. Report §3.11: an open file is of the caller's node; one that
-%% ended with the program ends its caller with it.
+%% ended with the program ends its caller with it. Report §6.6: an Address
+%% of the caller's own faults before the signal (callee_of/1).
 -spec close_until_ended(address()) -> 'Unit'.
 close_until_ended(Address) ->
     Since = monotonic(),
-    Callee = process_of(Address),
+    Callee = callee_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
     Answer = try

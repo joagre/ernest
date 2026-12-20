@@ -3490,16 +3490,17 @@ took(#session{interfaces = Interfaces, source_expected = Expected, source_hashes
 %% half reads, as it read the inputs (§11.2 *The attached shell*); the
 %% input alone where the file can no longer be read.
 diagnostic(_Session, {typed, Name}, Input, Diagnostics) ->
-    errors_text([ern_diagnostic:format(binary_to_list(Name), Input, Diagnostic)
+    Lined = ern_diagnostic:lined(Input),
+    errors_text([ern_diagnostic:format(binary_to_list(Name), Lined, Diagnostic)
                  || Diagnostic <- Diagnostics]);
 diagnostic(Session, #startup_input{file = File, line = Line, column = Column}, Input,
            Diagnostics) ->
-    SourceText = case source_read(Session, unicode:characters_to_list(File)) of
-                     {ok, Read} -> Read;
-                     {error, _} -> Input
-                 end,
+    Lined = ern_diagnostic:lined(case source_read(Session, unicode:characters_to_list(File)) of
+                                     {ok, Read} -> Read;
+                                     {error, _} -> Input
+                                 end),
     errors_text([ern_diagnostic:format(ern_job:path_text(unicode:characters_to_list(File)),
-                                       SourceText, moved(Diagnostic, Line - 1, Column - 1))
+                                       Lined, moved(Diagnostic, Line - 1, Column - 1))
                  || Diagnostic <- Diagnostics]).
 
 %% Report §11.5: an input's errors, or a source's, as each ends in a line
@@ -5545,13 +5546,13 @@ compile_source(#session{source_root = SourceRoot} = Session, Module, Interfaces,
 %% named from the operator's working directory, its source read where the
 %% operator's files are; marked as errors, which failures_text/1 lays out.
 diagnosed(Session, File, Diagnostics) ->
-    SourceText = case source_read(Session, File) of
-                     {ok, Bytes} -> Bytes;
-                     {error, _} -> <<>>
-                 end,
+    Lined = ern_diagnostic:lined(case source_read(Session, File) of
+                                     {ok, Bytes} -> Bytes;
+                                     {error, _} -> <<>>
+                                 end),
     Shown = ern_job:read_through(source_access(Session),
                                  fun() -> ern_job:path_text(File) end),
-    {errors, errors_text([ern_diagnostic:format(Shown, SourceText, Diagnostic)
+    {errors, errors_text([ern_diagnostic:format(Shown, Lined, Diagnostic)
                           || Diagnostic <- Diagnostics])}.
 
 %% Report §11.2, §11.1, §4.2: where a compiled module is found by its

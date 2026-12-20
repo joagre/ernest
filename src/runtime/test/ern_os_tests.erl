@@ -2019,33 +2019,6 @@ written_and_read(Program, Line) ->
     {'Right', 'Unit'} = write(Program, Line, 5000),
     ern_waits:wait(read).
 
-%% Report §6.9, Appendix E.23, E.22: a program `Os.run` runs for a child
-%% that a supervisor's group restarts with a sibling, under `OneForAll`,
-%% while the run waits in its read, is killed: the program's process ends
-%% after the restart, and so does the host's program, a long `sleep` run
-%% through `sh`. A regression test: before the rule, the program ran on,
-%% owned by the restarted child, whose new run held no address of it
-restarted_run_kills_its_program_test_() ->
-    {timeout, 30, fun restarted_run_kills_its_program/0}.
-
-restarted_run_kills_its_program() ->
-    Self = self(),
-    ok = ern_rt:run_main(
-           fun() ->
-               EntryProcess = self(),
-               {_, Fault} = ern_helpers:supervised(told_runs(EntryProcess)),
-               Pid = receive {run, First} -> First end,
-               Pid ! {go, fun() -> os_run(sleeping(), 600000) end},
-               Program = read_by(Pid),
-               Watcher = ern_waits:number_watched(child_number(helper_number(Program))),
-               MonitorRef = erlang:monitor(process, Program),
-               Fault(),
-               Pid = receive {run, Again} -> Again end,
-               Pid ! {go, fun ern_waits:forever/0},
-               Self ! {ended, {program_ended(MonitorRef), ern_waits:number_ended(Watcher)}}
-           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
-    ?assertEqual({ended, ended}, ern_waits:wait(ended)).
-
 %% Report Appendix E.23, §6.9, E.22: a program `Os.run` starts for a child
 %% that its group restarts while the run waits in its start, Os's system
 %% process held until the child's new run has begun, starts in the new run,
@@ -2054,6 +2027,7 @@ restarted_run_kills_its_program() ->
 %% program. The child's first restart has ended before the program's
 %% process is made, so the program, seen running once it has started, ran
 %% on through it.
+%%
 %% The child's new run sleeps, a wait at which its next restart is taken.
 restarted_start_gives_its_program_to_the_new_run_test_() ->
     {timeout, 30, fun restarted_start_gives_its_program_to_the_new_run/0}.
@@ -2094,18 +2068,12 @@ restarted_start_gives_its_program_to_the_new_run() ->
 
 %% Whether the helper of Program has started its program: the helper's port
 %% stands and the helper has started a process of the operating system's.
+%% Until then a match in helper_number/1 or child_number/1 fails.
 is_started(Program) ->
-    case [Port || Port <- erlang:ports(),
-                  erlang:port_info(Port, connected) =:= {connected, Program}] of
-        [Helper] ->
-            {os_pid, Number} = erlang:port_info(Helper, os_pid),
-            Task = integer_to_list(Number),
-            case file:read_file(lists:concat(["/proc/", Task, "/task/", Task, "/children"])) of
-                {ok, Listed} -> string:lexemes(binary_to_list(Listed), " \n") =/= [];
-                {error, _} -> false
-            end;
-        [] ->
-            false
+    try child_number(helper_number(Program)) of
+        _ -> true
+    catch
+        error:{badmatch, _} -> false
     end.
 
 %% Report Appendix E.23: a run that answers leaves no process behind: each
@@ -2216,12 +2184,15 @@ run_keeps_no_process_of_its_own() ->
     {Answered, Expected} = ern_waits:wait(listed),
     ?assertEqual(Expected, Answered).
 
-%% Report Appendix E.23, §6.9, E.21: a child that its group restarts while
-%% it waits in `Os.run`'s read leaves no program running, and while the run
-%% waits the one process `Process.live` lists that it did not list before
-%% the run is the program's: the run keeps no process of its own, the child
-%% owns the program, and the restart kills the program's process and the
-%% host's program.
+%% Report Appendix E.23, §6.9, E.21, E.22: a child that its group restarts
+%% with a sibling, under `OneForAll`, while it waits in `Os.run`'s read
+%% leaves no program running, and while the run waits the one process
+%% `Process.live` lists that it did not list before the run is the
+%% program's: the run keeps no process of its own, the child owns the
+%% program, and the restart kills the program's process and the host's
+%% program, a long `sleep` run through `sh`. A regression test: before the
+%% rule, the program ran on, owned by the restarted child, whose new run
+%% held no address of it
 restarted_run_keeps_no_process_of_its_own_test_() ->
     {timeout, 30, fun restarted_run_keeps_no_process_of_its_own/0}.
 

@@ -228,7 +228,8 @@ shown_namespace(#t_named{namespace = Namespace}, resolved) -> Namespace.
 %% annotation outside a foreign declaration, `plain`; and an `e+` anywhere,
 %% `process_only`. The parser refuses the marks Appendix A derives in no
 %% type, and the checker the rest.
--spec mark_refusal(result | plain | process_only, atom()) -> {atom(), string(), string()}.
+-spec mark_refusal(result | plain | process_only, atom()) ->
+          {ern_error_code:code(), string(), string()}.
 mark_refusal(result, Name) ->
     Text = atom_to_list(Name),
     {'misplaced-equality-mark', "a foreign function's result type takes no equality mark",

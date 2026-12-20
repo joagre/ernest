@@ -5,7 +5,7 @@
 %% directory of its own.
 -module(ern_examples).
 
--export([cases/5, in_directory/3, unload/1, module_text/3]).
+-export([cases/5, in_directory/3, unload/1, laid_out/3]).
 
 -export_type([example/0, load/0]).
 
@@ -181,8 +181,7 @@ in_directory(#example{test_case = {'Case', Name, _}} = Example, Run, ErrorDevice
 
 %% An example that fails with Text, its program initializing nothing.
 failed(Name, Text) ->
-    Failed = {'Failed', unicode:characters_to_binary(Text)},
-    #example{test_case = {'Case', Name, fun() -> Failed end}, frames = fun(Trace) -> Trace end}.
+    unrun(Name, {'Failed', unicode:characters_to_binary(Text)}).
 
 %% A directory of a name no other holds, made under Base, which others
 %% share, its owner's alone before the example writes in it, as the
@@ -370,16 +369,16 @@ taken(_Line) ->
 %% alone, is `refused` where its first error has the error code `c`, and
 %% fails otherwise, and before it is compiled where `c` is no error code
 %% (promised/1); any other is `compiled` where it compiles. Neither of the
-%% last two runs anything (module_text/3).
+%% last two runs anything (laid_out/3).
 example(Name, Block, Start, #example_module{namespace = Namespace, before = Before} = Module,
         Naming, Held) ->
     {Text, Last, Lead} = laid_out(Namespace, Before, Block),
     case promised(Last) of
-        {unknown, Unknown} ->
-            {{failed(Name, Unknown), none}, Held};
+        {unknown, Failure} ->
+            {{failed(Name, Failure), none}, Held};
         Promised ->
             {Checked, Held1} = checked(iolist_to_binary(Text), Module, Naming, Held),
-            {judged(Name, Checked, Promised, {Lead, Start}, Module), Held1}
+            {concluded(Name, Checked, Promised, {Lead, Start}, Module), Held1}
     end.
 
 %% Report §11.2, §11.5: what an example's last line, Last, promises, its
@@ -387,7 +386,7 @@ example(Name, Block, Start, #example_module{namespace = Namespace, before = Befo
 %% failure of an error code the appendix does not list, which names the
 %% nearest code by the measure for a near name (ern_typecheck:nearest/2)
 %% where one is near.
-promised({refusal, Written}) ->
+promised({refused, Written}) ->
     ErrorCodes = ern_error_code:all(),
     case [ErrorCode || ErrorCode <- ErrorCodes, atom_to_binary(ErrorCode) =:= Written] of
         [ErrorCode] ->
@@ -404,25 +403,26 @@ promised(Last) ->
 
 %% An example's case and the unit its compiling loaded, or none, from what
 %% its check came to, Checked, and what its last line promised, Promised;
-%% Placing is the columns the head of `docExample` takes before the
+%% Origin is the columns the head of `docExample` takes before the
 %% example's first line and the line of the source that line stands on, or
 %% none (placed/4).
-judged(Name, {error, [#diagnostic{code = ErrorCode} | _]}, {refusal, ErrorCode}, _Placing,
-       _Module) ->
+concluded(Name, {error, [#diagnostic{code = ErrorCode} | _]}, {refusal, ErrorCode}, _Origin,
+          _Module) ->
     {unrun(Name, 'Refused'), none};
-judged(Name, {error, [Diagnostic | _]}, {refusal, ErrorCode}, Placing, Module) ->
+concluded(Name, {error, [Diagnostic | _]}, {refusal, ErrorCode}, Origin, Module) ->
     {failed(Name, ["expected the refusal ", atom_to_list(ErrorCode), ", got "
-                   | diagnosed(Diagnostic, Placing, Module)]),
+                   | diagnosed(Diagnostic, Origin, Module)]),
      none};
-judged(Name, {error, [Diagnostic | _]}, _Promised, Placing, Module) ->
-    {failed(Name, diagnosed(Diagnostic, Placing, Module)), none};
-judged(Name, {refused, Refusal}, _Promised, _Placing, _Module) ->
+concluded(Name, {error, [Diagnostic | _]}, _Promised, Origin, Module) ->
+    {failed(Name, diagnosed(Diagnostic, Origin, Module)), none};
+concluded(Name, {refused, Refusal}, _Promised, _Origin, _Module) ->
     {failed(Name, Refusal), none};
-judged(Name, {ok, _, _, _, _}, {refusal, ErrorCode}, _Placing, _Module) ->
-    {failed(Name, ["expected the refusal ", atom_to_list(ErrorCode), ", and it compiled"]), none};
-judged(Name, {ok, _, _, _, _}, none, _Placing, _Module) ->
+concluded(Name, {ok, _, _, _, _}, {refusal, ErrorCode}, _Origin, _Module) ->
+    {failed(Name, ["expected the refusal ", atom_to_list(ErrorCode), ", and it compiled"]),
+     none};
+concluded(Name, {ok, _, _, _, _}, none, _Origin, _Module) ->
     {unrun(Name, 'Compiled'), none};
-judged(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Lead, Start},
+concluded(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Lead, Start},
        #example_module{namespace = Namespace, before = Before, build = Build, unit = Unit}) ->
     case unit_built(Namespace, Unit, Build) of
         {ok, Built} ->
@@ -493,7 +493,7 @@ lines(Text) ->
 %% its module, of the namespace Namespace, holds past the lines BeforeLines
 %% counts, names the case and the line of the module's source that holds
 %% it, `Adds.f example 1:12`, the example's lines standing in its module
-%% as they stand in its doc block (module_text/3), or the case alone where
+%% as they stand in its doc block (laid_out/3), or the case alone where
 %% Start, the line its first line stands on, is none. Every other frame is
 %% as the runtime wrote it, the module's own beside a private
 %% declaration's example among them; `docShown` leaves none, since it calls
@@ -534,11 +534,12 @@ source_line(Number, BeforeLines, Start) ->
 
 %% Report §11.2, Appendix E.0 shape rule 6: the text of the module, of the
 %% namespace Namespace, that an example, Block, is compiled in, after
-%% Before, and the value its last line `// => v` promises, or none, a
-%% refused example's among them (split_result/1). The
-%% example is the body of `docExample`, its declarations before it, each
-%% of its lines on the line after Before's that is its line in the doc
-%% block: `docExample`'s head stands on the blank line after the
+%% Before, what the example's last line promises (split_result/1), and the
+%% columns the head of `docExample` takes before the example's first line,
+%% none where declarations stand before the head, which then has a line of
+%% its own. The example is the body of `docExample`, its declarations
+%% before it, each of its lines on the line after Before's that is its line
+%% in the doc block: `docExample`'s head stands on the blank line after the
 %% declarations, or before the example's first line where there are none,
 %% so that a trace names the example's line (frames/2).
 %%
@@ -549,17 +550,8 @@ source_line(Number, BeforeLines, Start) ->
 %% annotated, so `docShown` receives what the example receives, and the
 %% case's process, spawned as a test's is (ern_cli:run_test/3), has that
 %% mailbox type, an open one being Never.
--spec module_text([atom()], binary(), binary()) -> {iodata(), binary() | none}.
-module_text(Namespace, Before, Block) ->
-    case laid_out(Namespace, Before, Block) of
-        {Text, {value, Value}, _Lead} -> {Text, Value};
-        {Text, _Last, _Lead} -> {Text, none}
-    end.
-
-%% The text module_text/3 gives, what the example's last line promises
-%% (split_result/1), and the columns the head of `docExample` takes before
-%% the example's first line: none where declarations stand before the
-%% head, which then has a line of its own.
+-spec laid_out([atom()], binary(), binary()) ->
+          {iodata(), {value, binary()} | {refused, binary()} | none, non_neg_integer()}.
 laid_out(Namespace, Before, Block) ->
     {Body, Last} = split_result(Block),
     {Head, Close} = case Last of
@@ -681,13 +673,13 @@ named(Declarations, #example_module{namespace = Namespace, uses = Uses, waiting 
 %% line standing alone and read without the spaces and tabs it ends with,
 %% which `ern format` keeps in a doc comment: `// => v` the value v,
 %% `{value, V}`, and `// refused: c` the refusal with the error code c,
-%% as written, `{refusal, Written}`; none where the last line is neither.
+%% as written, `{refused, Written}`; none where the last line is neither.
 split_result(Block) ->
     Lines = binary:split(Block, <<"\n">>, [global]),
     Body = iolist_to_binary(lists:join(<<"\n">>, lists:droplast(Lines))),
     case string:trim(lists:last(Lines), trailing, " \t") of
         <<"// => ", Value/binary>> -> {Body, {value, Value}};
-        <<"// refused: ", Written/binary>> -> {Body, {refusal, Written}};
+        <<"// refused: ", Written/binary>> -> {Body, {refused, Written}};
         _ -> {Block, none}
     end.
 

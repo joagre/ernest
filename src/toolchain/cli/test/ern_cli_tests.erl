@@ -1115,6 +1115,97 @@ dependency_written_by_another_build_test() ->
                                               "main.ern"]))
                  end).
 
+%% report §11, §11.1: what a dependency's compiled form records beside its
+%% interface, the modules it uses and the source it was compiled from, is
+%% read only once the build that wrote it is tested: `ern build --verbose`
+%% says no `read` of a form another build wrote, which it refuses; and a
+%% form whose source's path is no text, or no UTF-8, or whose modules used
+%% are no list of pairs, is refused as a form the build cannot read, naming
+%% the build it records. A regression test: the build said `read Greet` and
+%% then refused Greet, and such a form ended the build with an internal
+%% error
+dependency_build_tested_first_test() ->
+    Dir = tmp(),
+    write(Dir, "greet/src/greet.ern", "export fn hello() : String = \"hello\"\n"),
+    write(Dir, "app/main.ern", "export fn main() : Unit = Io.println(Greet.hello())\n"),
+    ?assertEqual(0, ern(["build", "--source-root", Dir ++ "/greet/src",
+                         "--build-root", Dir ++ "/greet/build", Dir ++ "/greet/src"])),
+    Greet = Dir ++ "/greet/build/greet.erc",
+    {ok, Beam} = file:read_file(Greet),
+    Another = "compiled by another build of ern " ?VERSION,
+    Forms = [{#{compiler => <<"0.14.0+0a1b">>},
+              "compiled by ern 0.14.0, and this is ern " ?VERSION},
+             {#{compiler => <<"9.9.9+00">>, source_path => 42},
+              "compiled by ern 9.9.9, and this is ern " ?VERSION},
+             {#{source_path => 42}, Another},
+             {#{source_path => <<255, 254>>}, Another},
+             {#{deps => 42}, Another},
+             {#{deps => [x]}, Another}],
+    in_directory(
+      Dir ++ "/app",
+      fun() ->
+              lists:foreach(
+                fun({Records, Said}) ->
+                        ok = file:write_file(Greet, ern_helpers:forge(Beam, fun(Chunk) ->
+                                                                                maps:merge(Chunk,
+                                                                                           Records)
+                                                                            end)),
+                        ?assertEqual({1, iolist_to_binary(
+                                           ["source root .\nbuild root .\n",
+                                            "ern build: no module Greet, which Main uses: ", Greet,
+                                            ": ", Said, "; compile Greet first\n"])},
+                                     said(["build", "--verbose", "--load-path", "../greet/build",
+                                           "main.ern"]))
+                end, Forms)
+      end).
+
+%% report §11.1: the cleanup keeps a compiled form whose records are not of
+%% their kind, its source's path no text, as one this build of `ern` cannot
+%% read, and removes a stale one that another build wrote, as it removes
+%% any stale form. A regression test: the first ended the build with an
+%% internal error
+cleanup_keeps_unread_records_test() ->
+    Dir = tmp(),
+    write(Dir, "src/main.ern", hello()),
+    write(Dir, "src/util.ern", "export fn one() : Int = 1\n"),
+    Build = ["build", "--build-root", Dir ++ "/build", Dir ++ "/src"],
+    ?assertEqual(0, ern(Build)),
+    Util = Dir ++ "/build/util.erc",
+    {ok, Beam} = file:read_file(Util),
+    ok = file:delete(Dir ++ "/src/util.ern"),
+    Forged = fun(Records) ->
+                     ok = file:write_file(Util, ern_helpers:forge(Beam, fun(Chunk) ->
+                                                                            maps:merge(Chunk,
+                                                                                       Records)
+                                                                        end))
+             end,
+    Forged(#{source_path => 42}),
+    ?assertEqual({0, <<>>}, said(Build)),
+    ?assert(filelib:is_regular(Util)),
+    Forged(#{compiler => <<"0.14.0+0a1b">>}),
+    ?assertEqual({0, <<"removed ", (list_to_binary(Util))/binary, "\n">>}, said(Build)).
+
+%% report §11, §11.1: a build that will not write over a .erc that holds
+%% another module writes the namespace the form holds in the job's own
+%% escape, since a .erc may come from anywhere. A regression test: the
+%% namespace reached the terminal as the form held it
+held_another_escaped_test() ->
+    Dir = tmp(),
+    write(Dir, "src/greet.ern", "export fn hello() : String = \"hello\"\n"),
+    Build = ["build", "--source-root", Dir ++ "/src", "--build-root", Dir ++ "/build",
+             Dir ++ "/src/greet.ern"],
+    ?assertEqual(0, ern(Build)),
+    Greet = Dir ++ "/build/greet.erc",
+    {ok, Beam} = file:read_file(Greet),
+    ok = file:write_file(Greet, ern_helpers:forge(Beam, fun(#{interface := Interface} = Chunk) ->
+                                                            Chunk#{interface =>
+                                                                       setelement(2, Interface,
+                                                                                  ['G\e[2J'])}
+                                                        end)),
+    ?assertEqual({1, iolist_to_binary(["ern build: ", Greet, " holds G\\x1B[2J, not Greet;"
+                                       " remove it to build Greet there\n"])},
+                 said(Build)).
+
 %% report §11.1: path components below the root are words joined by single
 %% `_`, each a lowercase letter then lowercase letters and digits
 path_shape_test() ->
@@ -4444,8 +4535,9 @@ doc_example_refused_in_declaration_test() ->
                  captured()).
 
 %% A module that exports an abstract type, `Secret`, which derives no
-%% equality, and `make`, whose doc block holds one example, Example, its
-%% lines after the first written with their `/// `.
+%% equality, and `make`, whose doc block holds Example, one example or
+%% several, each after the first fenced by Example itself, its lines after
+%% the first written with their `/// `.
 secret_module(Example) ->
     "export abstract type Secret = Secret(Bytes)\n"
     "\n"
@@ -4860,11 +4952,11 @@ example_names_the_module_qualified_test() ->
 %% which holds no private declaration with an example
 private_io_example_test() ->
     {ok, Source} = file:read_file("src/stdlib/io.ern"),
-    {Text, <<"\"1\"">>} = ern_examples:module_text(['Io'], <<Source/binary, "\n">>,
-                                                     <<"show(1)\n// => \"1\"">>),
+    {Text, {value, <<"\"1\"">>}, _} = ern_examples:laid_out(['Io'], <<Source/binary, "\n">>,
+                                                            <<"show(1)\n// => \"1\"">>),
     {ok, Declarations} = ern_parser:parse_string(iolist_to_binary(Text)),
     ?assertMatch({ok, _, _, _}, ern_typecheck:check(['Io'], Declarations, [])),
-    {Outside, _} = ern_examples:module_text(['$Example1'], <<>>, <<"1\n// => 1">>),
+    {Outside, _, _} = ern_examples:laid_out(['$Example1'], <<>>, <<"1\n// => 1">>),
     ?assertMatch({_, _}, binary:match(iolist_to_binary(Outside), <<"= Io.show({ 1\n})">>)).
 
 %% report §11.2, §4.4, §11.4: an abstract type's constructors' and fields'
@@ -8785,6 +8877,26 @@ doc_earlier_listing_kept_test() ->
         ?assertEqual({ok, Earlier}, file:read_file("build/index.md")),
         ?assertEqual({ok, <<"# Modules\n\n- [Main](main.md)\n- [Net.Http](net/http.md)\n">>},
                      file:read_file("build/_index.md"))
+    end).
+
+%% report §11.4, §11.1: `ern doc` of a directory reads a module's current
+%% .erc only where this build of `ern` wrote it, and compiles a module whose
+%% .erc another build wrote, as `ern build` compiles it again. A regression
+%% test: it read such a .erc, and wrote the module's page from it
+doc_compiles_another_builds_test() ->
+    in_directory(pair(tmp()), fun() ->
+        ?assertEqual({0, <<>>}, said(["build", "--build-root", "build", "src"])),
+        Http = "build/net/http.erc",
+        {ok, Beam} = file:read_file(Http),
+        ok = file:write_file(Http, ern_helpers:forge(Beam, fun(Chunk) ->
+                                                               Chunk#{compiler =>
+                                                                          <<"0.14.0+0a1b">>}
+                                                           end)),
+        ?assertEqual({lines(["source root src", "build root build",
+                             "read Main from build/main.erc",
+                             "compiled Net.Http from src/net/http.ern",
+                             "wrote build/main.md", "wrote build/net/http.md"]), 0},
+                     standard_error_of(["doc", "--verbose", "--build-root", "build", "src"]))
     end).
 
 %% report §11.4, §11.7: `--doc-root` names where the documents, the pages
@@ -14642,6 +14754,42 @@ installation_package_jobs() ->
     ?assert(lists:prefix(lines(["source root .", "build root ." | Said]), Documented)),
     {0, Session, ""} = installed_ern(Tree, Work, "shell", ":load IpEpx\nIpEpx.hello()\n"),
     ?assertNotEqual(nomatch, string:find(Session, "> \"epx\" : String\n")).
+
+%% report §11.1, §11.9: a dependency at a named package's namespace whose
+%% compiled form another build of `ern` wrote, as after an upgrade, is
+%% refused by `ern doc` naming how the package is built, by `ern build` in
+%% a project's root package and by `ern install` in the installation's, and
+%% not as a module compiled alone. A regression test: the refusal ended
+%% `; compile Leaf first`, which no module of a package is
+named_package_advice_test_() ->
+    {timeout, 120, fun named_package_advice/0}.
+
+named_package_advice() ->
+    Forged = fun(Erc) ->
+                     {ok, Beam} = file:read_file(Erc),
+                     ok = file:write_file(Erc, ern_helpers:forge(Beam, fun(Chunk) ->
+                                                                           Chunk#{compiler =>
+                                                                                  <<"0.14.0+0a1b">>}
+                                                                       end))
+             end,
+    Cause = ": compiled by ern 0.14.0, and this is ern " ?VERSION,
+    Project = tmp(),
+    write(Project, "package.conf", manifest_of([{"leaf", "1.0.0"}])),
+    write(Project, "src/main.ern", "export fn main() : Unit = Io.println(Leaf.hello())\n"),
+    named_package(Project, "leaf", "1.0.0", "leaf"),
+    Forged(filename:join(Project, "lib/leaf/build/leaf.erc")),
+    ?assertEqual({1, iolist_to_binary(["ern doc: no module Leaf, which Main uses:"
+                                       " lib/leaf/build/leaf.erc", Cause,
+                                       "; ern build builds it\n"])},
+                 in_directory(Project, fun() -> said(["doc", "src"]) end)),
+    Tree = installed_epx(),
+    Work = tmp(),
+    installation_programs(Work),
+    Erc = installation_package(Tree) ++ "/lib/ip_epx/build/ip_epx.erc",
+    Forged(Erc),
+    ?assertEqual({1, "", "ern doc: no module IpEpx, which IpMain uses: " ++ Erc ++ Cause
+                  ++ "; ern install builds it\n"},
+                 installed_ern(Tree, Work, "doc ip_main.ern")).
 
 %% report §11.9, Appendix F, §11.7: a job started in a project and given a
 %% path that does not lie under the working directory reads no manifest of

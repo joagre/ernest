@@ -653,12 +653,12 @@ pattern_names(Pattern) ->
     [Name || {Name, _} <- ern_ast:pattern_bindings(Pattern)].
 
 %% Report §11.5: each refusal with its error code, one of Appendix I's.
--spec fail(term(), atom(), string(), string()) -> no_return().
+-spec fail(term(), ern_error_code:code(), string(), string()) -> no_return().
 fail(Span, ErrorCode, Message, Help) ->
     fail(Span, ErrorCode, Message, [], Help).
 
--spec fail(term(), atom(), string(), [{ern_diagnostic:span(), string()}], string()) ->
-          no_return().
+-spec fail(term(), ern_error_code:code(), string(), [{ern_diagnostic:span(), string()}],
+           string()) -> no_return().
 fail(Span, ErrorCode, Message, Labels, Help) ->
     throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
                                    message = lists:flatten(Message), labels = Labels,

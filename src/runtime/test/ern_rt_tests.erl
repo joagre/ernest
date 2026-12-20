@@ -6594,12 +6594,13 @@ call_to_the_caller_faults() ->
                                                  "Address.call(a, ask, 60000)"]]).
 
 %% report §6.6, Appendix E.17, E.18: the library's calls of a resource, a
-%% read of a socket or of an open file and a socket's close, given an
+%% read of a socket or of an open file and the close of either, given an
 %% address adapted onto the caller's own process at the resource's message
 %% type, fault the caller with `callee is the caller` as a call of it does,
 %% before the request is made. A regression test, written with the rule:
 %% each waited for ever for an answer the caller could not give, a read
-%% past its own time among them
+%% past its own time among them; and an open file's close, which compared
+%% nothing, ended the caller as a return does
 resource_call_to_the_caller_faults_test_() ->
     {timeout, 30, fun resource_call_to_the_caller_faults/0}.
 
@@ -6616,10 +6617,12 @@ resource_call_to_the_caller_faults() ->
           end,
     ?assertMatch([{{fault, <<"callee is the caller">>, _}, <<>>},
                   {{fault, <<"callee is the caller">>, _}, <<>>},
+                  {{fault, <<"callee is the caller">>, _}, <<>>},
                   {{fault, <<"callee is the caller">>, _}, <<>>}],
                  [Run(Call) || Call <- ["Tcp.read(socket, 60000)",
                                         "Fs.readAt(file, 0, 1, 60000)",
-                                        "Tcp.close(socket)"]]).
+                                        "Tcp.close(socket)",
+                                        "Fs.close(file)"]]).
 
 %% report §6.6, §6.9: a call in a monitor's wrap to the address of the
 %% process the wrap delivers to, the one `Process.current()` answers

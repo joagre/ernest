@@ -138,3 +138,32 @@ naming_allocated(Count) ->
                                                   "\n"]),
     Named = ern_build:compiled_dependencies(ern_build:load_path_of([])),
     ern_helpers:allocated(fun() -> ?assertEqual([], Named(['M'], Declarations)) end).
+
+%% report §11.5: a file's diagnostics are written in time that grows with
+%% their count and the file's size, and not with the two multiplied: a
+%% module of 1,000 functions each refused and one of 4,000, whose build at
+%% four times the errors counts under eight times the reductions. A
+%% regression test: each diagnostic decoded and split the whole source, so
+%% the work grew about sixteen times.
+diagnostics_without_a_square_test_() ->
+    {timeout, 120, fun() ->
+                           One = refused_reductions(1000),
+                           ?assert(refused_reductions(4000) < 8 * One)
+                   end}.
+
+%% The reductions of a build of a module of Count functions, each refused,
+%% its diagnostics written to a device that keeps them.
+refused_reductions(Count) ->
+    ern_helpers:tmp("ern_build_", fun(Dir) ->
+        File = ern_helpers:write(Dir, "many.ern",
+                                 [[["fn f", integer_to_list(Index), "() : Int =\n",
+                                    "    \"text\"\n\n"] || Index <- lists:seq(1, Count)],
+                                  "export fn main() : Unit = Unit\n"]),
+        Device = ern_helpers:device(),
+        {reductions, Before} = erlang:process_info(self(), reductions),
+        Status = ern_build:compile("ern build", [{source_root, Dir}], File, Device),
+        {reductions, After} = erlang:process_info(self(), reductions),
+        Written = ern_helpers:device_bytes(Device),
+        ?assertEqual({1, Count}, {Status, length(binary:matches(Written, <<"[type-mismatch]">>))}),
+        After - Before
+    end).

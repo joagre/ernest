@@ -4049,12 +4049,24 @@ let_lambda_does_not_recur_test() ->
     ?assertEqual(ok, ok("fn f() : Int = { fn count(n : Int) : Int ="
                         " if n == 0 then 0 else count(n - 1); count(3) }")).
 
-%% report §4.5
+%% report §4.5, §11.5: a local fn's name is plain, and a local member is
+%% refused at its declaration's statement, after the errors of the
+%% statements before it, or, where a statement before reaches it, before
+%% its body is inferred. A regression test for the order: it was refused as
+%% the block was entered, and an error before it went unreported
 local_fn_names_are_plain_test() ->
-    ?assertEqual("a member, `fn T.compare`, is a top-level form; a local function has a"
-                 " plain name",
-                 refusal("type T = T\nfn f() = {"
-                         " fn T.compare(a : T, b : T) : Ordering = Equal; 2 }")).
+    Member = "a member, `fn T.compare`, is a top-level form; a local function has a plain name",
+    ?assertEqual(Member, refusal("type T = T\nfn f() = {"
+                                 " fn T.compare(a : T, b : T) : Ordering = Equal; 2 }")),
+    ?assertEqual(["the value does not have the declared type: expected Int, found String",
+                  Member],
+                 refusals("type T = T\nfn f() : Int = { let x : Int = \"s\";"
+                          " fn T.compare(a : T, b : T) : Ordering = Equal; 2 }")),
+    ?assertEqual(["the value does not have the declared type: expected Int, found String",
+                  Member],
+                 refusals("type T = T\nfn f() : Int = { let x : Int = \"s\";"
+                          " let y : Int = compare(T, T);"
+                          " fn T.compare(a : T, b : T) : Ordering = 1; 2 }")).
 
 %% report §5.4, §11.5: an expression that is not a block's last statement
 %% has type Unit, so an Either an error would ride on is not dropped unseen;
@@ -4142,6 +4154,28 @@ local_fn_used_before_let_test() ->
                   "local function g is used before `let k`, which it references"],
                  refusals("fn f(n : Int) = { let _ = 1 <> \"s\"; let a = g(n); let k = 2;"
                           " fn g(x) = x * k; a }")).
+
+%% report §5.4, §11.5: a local fn used before two `let`s it references,
+%% directly or through another local fn, is refused naming the later, so
+%% that the use moved after it builds; of two one pattern binds, the first
+%% by name. A regression test: the first by name was named, `let b`, after
+%% which the use was refused again for `let z`
+used_before_let_names_the_latest_test() ->
+    Refused = fun(Lets) ->
+                  refusal_and_help("fn f() : Int = { let a = g(); " ++ Lets
+                                   ++ " fn g() = h() + b; fn h() = z; a }")
+              end,
+    ?assertEqual({"local function g is used before `let z`, which it references",
+                  "use g after `let z`"},
+                 Refused("let b = 1; let z = 2;")),
+    ?assertEqual({"local function g is used before `let b`, which it references",
+                  "use g after `let b`"},
+                 Refused("let z = 2; let b = 1;")),
+    ?assertEqual({"local function g is used before `let b`, which it references",
+                  "use g after `let b`"},
+                 Refused("let #(z, b) = #(2, 1);")),
+    ?assertEqual(ok, ok("fn f() : Int = { let b = 1; let z = 2; let a = g();"
+                        " fn g() = h() + b; fn h() = z; a }")).
 
 %% report §5.4, §3.9: a block's local fns are inferred a group at a time,
 %% as a module's definitions are, the `let`s and expressions in order, and
@@ -5197,6 +5231,36 @@ unfixed_mailbox_is_never_test() ->
                  " an address",
                  refusal("fn hold(value : a) : Unit receiving a = receive { next -> hold(next) }\n"
                          "let shared = spawn(fn() = hold(None))")).
+
+%% report §6.2, §11.5: an argument refused where its parameter's type is
+%% the mailbox type Never of an address another argument gives, as §6.2
+%% makes a spawned function's that nothing fixed, has the help that gives
+%% the spawned function its mailbox type: a send to a process a local fn
+%% spawned, used above its declaration, to one a top-level function
+%% spawned, to one a top-level `let` spawned, and through a function of
+%% the module's own over any mailbox type. An argument refused at an
+%% address of another mailbox type has none. A regression test: the
+%% refusal had no help
+unfixed_mailbox_send_help_test() ->
+    Help = "give the spawned function its mailbox type with `receiving`, the type of the"
+           " messages it takes",
+    Never = "the argument does not fit send: expected Never, found Int",
+    Worker = "fn worker() = receive { _ -> Io.println(\"got\") }",
+    ?assertEqual({Never, Help},
+                 refusal_and_help("fn f() : Unit = {\n    let a = start();\n    send(a, 5);\n"
+                                  "    fn start() = spawn(worker);\n    " ++ Worker
+                                  ++ ";\n    Unit\n}\n")),
+    ?assertEqual({Never, Help},
+                 refusal_and_help("fn start() = spawn(worker)\n" ++ Worker ++ "\n"
+                                  "fn f() : Unit = send(start(), 5)\n")),
+    ?assertEqual({Never, Help},
+                 refusal_and_help("let p = spawn(fn() = Unit)\nfn f() : Unit = send(p, 1)")),
+    ?assertEqual({"the argument does not fit tell: expected Never, found Int", Help},
+                 refusal_and_help("fn tell(to : Address(m), message : m) : Unit ="
+                                  " send(to, message)\nlet p = spawn(fn() = Unit)\n"
+                                  "fn f() : Unit = tell(p, 1)")),
+    ?assertEqual({"the argument does not fit send: expected Int, found String", undefined},
+                 refusal_and_help("fn f(a : Address(Int)) : Unit = send(a, \"s\")")).
 
 %% report §6.2, §3.9: definitions that name one another end together, a
 %% block's local fns as a top-level group: a spawn's mailbox type a later
@@ -8063,6 +8127,27 @@ receive_guard_field_test() ->
     [?assertEqual({Guard, Calls}, {Guard, refusal_and_help(Head ++ Guard ++ Tail)})
      || Guard <- ["At(at = n) when n == later(s).at", "At(at = n) when n == s.next().at",
                   "At(at = n) when later(s).lot.at == n"]].
+
+%% report §6.3, Appendix I: a guard's selection from a call is refused as a
+%% call, `receive-guard-call`, and one from any other expression that is no
+%% operand, a `match` among them, as an operand, `receive-guard-operand`,
+%% with one message and one help. A regression test: a selection from a
+%% `match` was coded as a call
+receive_guard_selection_code_test() ->
+    Head = "type P = P(x : Int)\nfn next(p : P) : P = p\n"
+           "fn wait(p : P) : Int receiving Int = receive { n when n == ",
+    Code = fun(Selection) ->
+               {error, [#diagnostic{code = ErrorCode, message = Message} | _]} =
+                   check(Head ++ Selection ++ " -> n }"),
+               {ErrorCode, Message}
+           end,
+    Message = "a `receive` guard selects a field from a variable, a top-level `let`, or a field"
+              " of one, and calls nothing",
+    ?assertEqual({'receive-guard-call', Message}, Code("next(p).x")),
+    ?assertEqual({'receive-guard-call', Message}, Code("(p |> next).x")),
+    ?assertEqual({'receive-guard-operand', Message},
+                 Code("(match p { P(x = v) -> p }).x")),
+    ?assertEqual({'receive-guard-operand', Message}, Code("P(x = 1).x")).
 
 %% report §6.3, §3.10: `<`, `<=`, `>`, and `>=` in a receive guard order
 %% Int, Float, String, Char, and Bool only, not a user type with its own

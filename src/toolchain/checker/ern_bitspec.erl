@@ -14,7 +14,7 @@
 %% take, or an impossible width, with its error code (§11.5). The unit is
 %% what a size counts, 8 bits for `bytes` and 1 otherwise; no specifier
 %% sets it.
--spec spec([term()]) -> {ok, map()} | {error, atom(), string()}.
+-spec spec([term()]) -> {ok, map()} | {error, ern_error_code:code(), string()}.
 spec(Specs) ->
     try
         Spec = lists:foldl(fun spec_fold/2, #{}, Specs),

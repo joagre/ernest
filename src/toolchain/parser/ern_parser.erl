@@ -1032,9 +1032,10 @@ type([{ident, Position, Name}, {'+', MarkPosition} | _], _Marks) ->
 type([{ident, Position, Name} | Rest], _Marks) ->
     spanned({#t_var{span = Position, name = Name}, Rest});
 type([{fn, Position} | _], _Marks) ->
-    %% report §3.4, §11.5: a function type is written without `fn`, and the
-    %% help names the form, a fixed example rather than the types written
-    wanted(typename, Position, 'unexpected-token',
+    %% report §3.4, §2.4, §11.5: a function type is written without `fn`, a
+    %% reserved word as any other is where a type stands, and the help names
+    %% the form, a fixed example rather than the types written
+    wanted(typename, Position, 'reserved-word',
            "expected a type instead of the reserved word `fn`",
            "a function type is written without `fn`, as `(Int) -> Int`");
 type([Token | _], _Marks) ->
@@ -2343,54 +2344,68 @@ bit_segments(Tokens, Kind) ->
 %% specifiers, which has none.
 closed_segments(Kind, Rest, #bit_segment{value = Last, specs = []}) ->
     closed(Kind, Rest, '>>', Last);
-closed_segments(_Kind, [{'>>', _} | Rest], _Last) ->
-    Rest;
-closed_segments(_Kind, [Token | _], _Last) ->
-    expected_instead(items_expected('>>'), Token).
+closed_segments(_Kind, Rest, _Last) ->
+    expect_after_items(Rest, '>>').
 
 bit_segment(Tokens, Parse) ->
     {Value, Rest} = Parse(Tokens),
     case Rest of
         [{':', _} | Rest1] ->
             {Written, Rest2} = separated(Rest1, '-', fun written_spec/1),
-            Specs = [Spec || {Spec, _} <- Written],
+            Specs = [Spec || {Spec, _, _} <- Written],
             no_unit(Specs),
-            {_, LastTokens} = lists:last(Written),
-            no_colon_after_spec(LastTokens, Rest2),
+            no_colon_after_spec(Written, Rest2),
             spanned({#bit_segment{span = ern_ast:span(Value), value = Value, specs = Specs},
                      Rest2});
         _ ->
             spanned({#bit_segment{span = ern_ast:span(Value), value = Value}, Rest})
     end.
 
-%% A specifier with the tokens it begins at, which a help writes it from.
+%% A specifier with the tokens it begins at and those after it, between
+%% which a help writes it (written_text/1).
 written_spec(Tokens) ->
     {Spec, Rest} = bit_spec(Tokens),
-    {{Spec, Tokens}, Rest}.
+    {{Spec, Tokens, Rest}, Rest}.
 
-%% Report §5.11, §11.5: a `:` after a segment's specifier, where a name
-%% follows it, joins two specifiers as Erlang's `/` does, and the help
-%% joins the two with `-`, each as the segment writes it: the one before,
-%% from its tokens SpecTokens up to the `:`, and the one after.
-no_colon_after_spec(SpecTokens, [{':', _} = Colon | [{ident, _, _} | _] = After]) ->
-    Spec = lists:takewhile(fun(Token) -> Token =/= Colon end, SpecTokens),
-    expected_instead(items_expected('>>'), Colon,
-                     "specifiers are joined by `-`, as `" ++ tokens_text(Spec) ++ "-"
-                     ++ spec_after_text(After) ++ "`");
-no_colon_after_spec(_SpecTokens, _Rest) ->
+%% Report §5.11, §11.5: a `:` after a segment's specifiers, Written, joins
+%% them to those after it as Erlang's `/` does. Where each part after it to
+%% the segment's end is a whole specifier of §2.4's, the help writes every
+%% specifier of the segment joined by `-`, each as the segment writes it;
+%% otherwise there is none, and the `:` is refused as any token after a
+%% segment's specifiers is (closed_segments/3).
+no_colon_after_spec(Written, [{':', _} = Colon | After]) ->
+    case specs_to_end(After) of
+        {ok, WrittenAfter} ->
+            Texts = [written_text(Spec) || Spec <- Written ++ WrittenAfter],
+            expected_instead(items_expected('>>'), Colon,
+                             "specifiers are joined by `-`, as `"
+                             ++ lists:append(lists:join("-", Texts)) ++ "`");
+        none ->
+            ok
+    end;
+no_colon_after_spec(_Written, _Rest) ->
     ok.
 
-%% The specifier after the `:` as the segment writes it: a size with its
-%% argument, where the parser reads one there, and any other name alone,
-%% one that is no specifier among them.
-spec_after_text([{ident, _, size}, {'(', _} | _] = Tokens) ->
-    try bit_spec(Tokens) of
-        {_, [Stop | _]} -> tokens_text(lists:takewhile(fun(Token) -> Token =/= Stop end, Tokens))
+%% The specifiers After writes up to the segment's end, a `,` or the
+%% `>>`, where each is whole, a size with its argument closed and no
+%% `unit`; none otherwise.
+specs_to_end(After) ->
+    try separated(After, '-', fun written_spec/1) of
+        {WrittenAfter, [{Close, _} | _]} when Close =:= ','; Close =:= '>>' ->
+            case lists:keymember(unit, 1, [Spec || {Spec, _, _} <- WrittenAfter]) of
+                false -> {ok, WrittenAfter};
+                true -> none
+            end;
+        _ ->
+            none
     catch
-        throw:{parse_error, _} -> "size"
-    end;
-spec_after_text([{ident, _, Name} | _]) ->
-    atom_to_list(Name).
+        throw:{parse_error, _} -> none
+    end.
+
+%% A specifier as the segment writes it, from the tokens it begins at to
+%% those after it.
+written_text({_, Tokens, Rest}) ->
+    tokens_text(lists:sublist(Tokens, length(Tokens) - length(Rest))).
 
 %% Report §11.5: tokens as a help writes them, a name and a symbol as
 %% written, a literal as its value is written (Appendix E.1), and a space
@@ -2843,7 +2858,8 @@ components(_, Parsed) ->
     Parsed.
 
 %% Report §11.5: each refusal with its error code, one of Appendix I's.
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), iodata()) -> no_return().
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), ern_error_code:code(), iodata()) ->
+          no_return().
 fail(Position, ErrorCode, Message) ->
     fail(Position, ErrorCode, Message, undefined).
 
@@ -2851,12 +2867,12 @@ fail(Position, ErrorCode, Message) ->
 %% completion, which asks what may stand at the cursor. Only the
 %% categories completion acts on are marked; every other failure leaves
 %% the field alone.
--spec wanted(term(), ern_diagnostic:position(), atom(), iodata()) -> no_return().
+-spec wanted(term(), ern_diagnostic:position(), ern_error_code:code(), iodata()) -> no_return().
 wanted(What, Position, ErrorCode, Message) ->
     wanted(What, Position, ErrorCode, Message, undefined).
 
--spec wanted(term(), ern_diagnostic:position(), atom(), iodata(), string() | undefined) ->
-          no_return().
+-spec wanted(term(), ern_diagnostic:position(), ern_error_code:code(), iodata(),
+             string() | undefined) -> no_return().
 wanted(What, Position, ErrorCode, Message, Help) ->
     throw({parse_error,
            (diagnostic(Position, ErrorCode, Message, Help))#diagnostic{expected = What}}).
@@ -2870,7 +2886,7 @@ tagging(What, Parse) ->
     end.
 
 %% Report §11.5: the message states the rule, the help line the fix.
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), iodata(),
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), ern_error_code:code(), iodata(),
            string() | undefined) -> no_return().
 fail(Position, ErrorCode, Message, Help) ->
     throw({parse_error, diagnostic(Position, ErrorCode, Message, Help)}).

@@ -272,12 +272,15 @@ version:
 # name the commit itself.
 #
 # Where the export holds site/package.conf, HEAD's is written over it, so
-# that a project's release reaches the site without a release of Ernest,
-# and each project's release HEAD's names is downloaded by curl before the
-# generator runs, since ern unpack reads no network (report §11.9), into
-# the export's site/lib, where the export's ern unpack unpacks it; in each
-# package ern build compiles its build anew, which ern doc reads as it
-# stands, and ern doc writes its pages into build/projects/<project>/.
+# that a project's release reaches the site without a release of Ernest
+# wherever the tag's ern takes it: each manifest of a form the tag's
+# reader knows, naming no release later than the tag's, and make site
+# stops at one that is not. Each project's release HEAD's names is
+# downloaded by curl before the generator runs, since ern unpack reads no
+# network (report §11.9), into the export's site/lib, where the export's
+# ern unpack unpacks it; in each package ern build compiles its build
+# anew, which ern doc reads as it stands, and ern doc writes its pages into
+# build/projects/<project>/.
 # tools/downloads.ern writes a line for each release: its url, its
 # archive's file, its package's name and its project. A tag whose site/
 # holds no package.conf is built without the projects, whose pages its

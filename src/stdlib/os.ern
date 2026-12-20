@@ -816,7 +816,8 @@ export fn run(command : Command, ms : Int) : Either(Io.Error, Finished) =
     else {
         let deadline = Clock.monotonic() + ms;
         // Report Appendix E.23, §6.9: the caller owns the program, as a
-        // start's caller does, so that its death or its restart kills it
+        // start's caller does, so that its death kills it, and so does its
+        // restart where the program opened in the run that ends
         let owner = Process.current();
         let program <- Address.callForever(reference, fn(reply) = Start(=command, =owner, =reply));
         closeInput(program);

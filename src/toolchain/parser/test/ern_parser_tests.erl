@@ -1658,14 +1658,16 @@ type_form_errors_test() ->
     ?assertEqual("expected a type name; a qualified type ends in an uppercase name",
                  refusal("let x : Int.foo = 1")).
 
-%% report §2.4, §3.4, §11.5: a `fn` where a type stands is a reserved word
-%% where a type was expected, with the help that names how a function type
+%% report §2.4, §3.4, §11.5, Appendix I: a `fn` where a type stands is a
+%% reserved word where a type was expected, coded `reserved-word` as any
+%% other reserved word there, with the help that names how a function type
 %% is written, the same fixed example wherever the type stands; the form it
 %% names parses. A regression test, written after the code: the error had
-%% no help, and then a message that said only that `fn` names nothing
+%% no help, and then a message that said only that `fn` names nothing; and
+%% its code was `unexpected-token`
 function_type_without_fn_test() ->
     Help = "a function type is written without `fn`, as `(Int) -> Int`",
-    ?assertMatch({error, #diagnostic{span = {1, 10, _},
+    ?assertMatch({error, #diagnostic{span = {1, 10, _}, code = 'reserved-word',
                                      message = "expected a type instead of the reserved word `fn`",
                                      help = Help}},
                  ern_parser:parse_string("fn f(g : fn(Int) -> Int) : Int = g(1)")),
@@ -1748,14 +1750,18 @@ bitstring_specifier_errors_test() ->
     ?assertEqual("unknown bitstring specifier `native`",
                  expression_refusal("<<x:size(32)-native>>")).
 
-%% report §11.5, §5.11: a `:` after a segment's specifier, where a name
-%% follows it, joins two specifiers as Erlang's `/` does, and the help
-%% joins them with `-`, the specifiers before and after the `:` as the
-%% segment writes them, a size's spaces kept and its literal as its value
-%% is written, and a name that is no specifier alone, in a pattern and in
-%% an expression alike. Where no name follows the `:`, no row fits and
-%% there is no help; in an expression it had the help of a module's
-%% function
+%% report §11.5, §5.11, §2.4: a `:` after a segment's specifiers joins
+%% them to those after it as Erlang's `/` does, and where each part after
+%% it to the segment's end is a whole specifier, the help joins every
+%% specifier of the segment with `-`, each as the segment writes it, a
+%% size's spaces kept and its literal as its value is written, in a
+%% pattern and in an expression alike. Where a part after it is no whole
+%% specifier, or the segment does not end after them, there is no help; in
+%% an expression it had the help of a module's function. A regression test
+%% for the second half: the help wrote a name that is no specifier,
+%% `size(8)-word`, and a size without its argument, `bytes-size`, and
+%% only the last specifier before the `:`, `size(8)-big` for
+%% `int-size(8) : big`
 a_colon_between_specifiers_test() ->
     Expected = "expected `,` or `>>` instead of `:`",
     Joined = fun(Specifiers) -> "specifiers are joined by `-`, as `" ++ Specifiers ++ "`" end,
@@ -1769,18 +1775,24 @@ a_colon_between_specifiers_test() ->
                  expression_refusal_and_help("<<head:size(n*8):bytes>>")),
     ?assertEqual({Expected, Joined("size(16)-bytes")},
                  expression_refusal_and_help("<<head:size(0x10):bytes>>")),
-    ?assertEqual({Expected, Joined("size(n - 1)-unsigned")},
+    ?assertEqual({Expected, Joined("big-size(n - 1)-unsigned")},
                  expression_refusal_and_help("<<x:big-size(n - 1):unsigned>>")),
+    ?assertEqual({Expected, Joined("int-size(8)-big")},
+                 expression_refusal_and_help("<<n : int-size(8) : big>>")),
+    ?assertEqual({Expected, Joined("int-big-signed")},
+                 expression_refusal_and_help("match b { <<n:int:big-signed, rest:bytes>> -> n }")),
     ?assertEqual({Expected, Joined("utf8-big")},
                  expression_refusal_and_help("match b { <<c:utf8:big>> -> c }")),
     ?assertEqual({Expected, Joined("bytes-size(4)")},
                  expression_refusal_and_help("match b { <<x:bytes:size(4)>> -> x }")),
     ?assertEqual({Expected, Joined("bytes-size(n * 8)")},
                  expression_refusal_and_help("<<x:bytes:size(n * 8)>>")),
-    ?assertEqual({Expected, Joined("size(8)-word")},
-                 expression_refusal_and_help("<<x:size(8):word>>")),
-    ?assertEqual({Expected, Joined("bytes-size")},
-                 expression_refusal_and_help("<<x:bytes:size(4>>")),
+    ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<x:size(8):word>>")),
+    ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<x:bytes:size(4>>")),
+    ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<x:bytes:size>>")),
+    ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<x:bytes:unit(8)>>")),
+    ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<x:int:big:signed>>")),
+    ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<x:int:big y>>")),
     ?assertEqual({Expected, undefined}, expression_refusal_and_help("<<head:size(8):16>>")),
     ?assertEqual({Expected, undefined},
                  expression_refusal_and_help("match b { <<x:size(8):16>> -> x }")).

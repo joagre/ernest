@@ -66,8 +66,8 @@
 %% A socket's process: its transport, the host's socket, the writer that
 %% writes to it, its owner and the owner's monitor, the reads waiting,
 %% oldest first, the writes the writer holds, oldest first, the bytes no
-%% read has taken, how many of their first bytes are known to hold no line
-%% feed, and whether the connection is open or closed, or, for a socket
+%% read has taken, how many of their first bytes are searched and hold no
+%% line feed, and whether the connection is open or closed, or, for a socket
 %% over TLS that accept answered, handshaking until its handshake ends. The
 %% host's socket is asked for bytes only while the oldest read waits, so a
 %% program that stops reading holds the far end back.
@@ -1153,7 +1153,7 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
         %% handshake has not ended, nothing was sent and no record can be,
         %% and it answers as the socket ends.
         {'Close', Closing} ->
-            #connection{writes = Writes} = ended_reads('Closed', State, Connection),
+            #connection{writes = Writes} = ended_reads('Closed', Connection),
             ern_rt:stop(Writer),
             %% report Appendix E.18: each write it holds answers `Left(Closed)`,
             %% and one the writer answered first keeps its answer
@@ -1591,7 +1591,7 @@ written(#connection{writes = [#write{timer = Timer} | Rest]} = Connection) ->
     Connection#connection{writes = Rest}.
 
 %% Report Appendix E.18: a read of Kind is answered from the bytes no read
-%% has taken where they answer it (answerable/4), or `Left(Closed)` once
+%% has taken where they answer it (taken_count/4), or `Left(Closed)` once
 %% the connection has closed and they are read, or else waits until its
 %% deadline, or without one, the host's socket asked for bytes where it is
 %% the oldest to wait on an open connection. A read behind one that waits
@@ -1600,16 +1600,16 @@ written(#connection{writes = [#write{timer = Timer} | Rest]} = Connection) ->
 %% without a limit, and a `Left(Timeout)` leaves the handshake under way.
 read(Kind, Deadline, Reply, #connection{waiting = [], buffer = Buffer, searched = Searched,
                                         state = State} = Connection) ->
-    case answerable(Kind, Buffer, Searched, State) of
+    case taken_count(Kind, Buffer, Searched, State) of
         {none, _} when State =:= closed ->
             ern_rt:answer(Reply, {'Left', 'Closed'}),
             Connection;
-        {none, Known} ->
-            asked(waiting(Kind, Deadline, Reply, Connection#connection{searched = Known}));
-        {Count, Known} ->
-            {Taken, Took} = took(Count, Known, Connection),
+        {none, Searched1} ->
+            asked(waiting(Kind, Deadline, Reply, Connection#connection{searched = Searched1}));
+        {Count, Searched1} ->
+            {Taken, Connection1} = taken(Count, Searched1, Connection),
             ern_rt:answer(Reply, {'Right', Taken}),
-            Took
+            Connection1
     end;
 read(Kind, Deadline, Reply, Connection) ->
     waiting(Kind, Deadline, Reply, Connection).
@@ -1624,18 +1624,18 @@ waiting(Kind, Deadline, Reply, #connection{waiting = Waiting} = Connection) ->
     Connection#connection{waiting = Waiting ++ [Read]}.
 
 %% Report Appendix E.18: how many of the first bytes of Buffer a read of
-%% Kind is answered, or `none` where it waits for more, and how many of
-%% Buffer's first bytes are known to hold no line feed once it has looked,
-%% Searched of them known before, so that no byte is searched twice. A
-%% piece read takes every byte. A line read takes the bytes through the
-%% first line feed among its first Limit, Limit bytes where none is among
-%% them, and once the connection has closed, the bytes it holds where they
-%% are fewer and hold none.
-answerable(piece, <<>>, Searched, _) ->
+%% Kind takes, or `none` where it waits for more, and how many of Buffer's
+%% first bytes are searched and hold no line feed once it has looked,
+%% Searched of them before, so that no byte is searched twice. A piece read
+%% takes every byte. A line read takes the bytes through the first line
+%% feed among its first Limit, Limit bytes where none is among them, and
+%% once the connection has closed, the bytes it holds where they are fewer
+%% and hold none.
+taken_count(piece, <<>>, Searched, _) ->
     {none, Searched};
-answerable(piece, Buffer, Searched, _) ->
+taken_count(piece, Buffer, Searched, _) ->
     {byte_size(Buffer), Searched};
-answerable({line, Limit}, Buffer, Searched, State) ->
+taken_count({line, Limit}, Buffer, Searched, State) ->
     Size = byte_size(Buffer),
     Scope = min(Size, Limit),
     case Searched < Scope andalso
@@ -1647,20 +1647,20 @@ answerable({line, Limit}, Buffer, Searched, State) ->
     end.
 
 %% The first Count bytes of the buffer, and the connection holding the rest,
-%% of whose first bytes Known less Count are known to hold no line feed. A
-%% read that takes every byte leaves the buffer empty, holding no reference
-%% to the bytes it answered.
-took(Count, _, #connection{buffer = Buffer} = Connection) when Count =:= byte_size(Buffer) ->
-    {own(Buffer), Connection#connection{buffer = <<>>, searched = 0}};
-took(Count, Known, #connection{buffer = Buffer} = Connection) ->
+%% of whose first bytes Searched less Count are searched and hold no line
+%% feed. A read that takes every byte leaves the buffer empty, holding no
+%% reference to the bytes it answered.
+taken(Count, _, #connection{buffer = Buffer} = Connection) when Count =:= byte_size(Buffer) ->
+    {unshared(Buffer), Connection#connection{buffer = <<>>, searched = 0}};
+taken(Count, Searched, #connection{buffer = Buffer} = Connection) ->
     <<Taken:Count/binary, Rest/binary>> = Buffer,
-    {own(Taken), Connection#connection{buffer = Rest, searched = max(0, Known - Count)}}.
+    {unshared(Taken), Connection#connection{buffer = Rest, searched = max(0, Searched - Count)}}.
 
 %% Bytes answered, copied where they keep referenced more than twice their
 %% size, a line of the host's piece, so that a program that keeps a line
 %% keeps no more than twice its bytes, where a line of the host's line mode
 %% keeps its own.
-own(Bytes) ->
+unshared(Bytes) ->
     case binary:referenced_byte_size(Bytes) > 2 * byte_size(Bytes) of
         true -> binary:copy(Bytes);
         false -> Bytes
@@ -1705,17 +1705,17 @@ read_timed_out(MonitorRef, #connection{waiting = Waiting} = Connection) ->
 
 %% Bytes that came join the bytes no read has taken, the reads waiting are
 %% served from them (served/1), and the host's socket is asked again while
-%% one still waits; where none waits, its read timed out as they came, and
-%% they wait for the next. Bytes that come to none held are held as the host
-%% gave them, since a join to nothing copies them, so a read answers the
-%% host's piece itself.
+%% one still waits; where none waits, its read timed out or was dropped as
+%% they came, and they wait for the next. Bytes that come to none held are
+%% held as the host gave them, since a join to nothing copies them, so a
+%% read answers the host's piece itself.
 arrived(Bytes, #connection{buffer = <<>>} = Connection) ->
     asked(served(Connection#connection{buffer = Bytes}));
 arrived(Bytes, #connection{buffer = Buffer} = Connection) ->
     asked(served(Connection#connection{buffer = <<Buffer/binary, Bytes/binary>>})).
 
 %% Report Appendix E.18: the reads waiting answered from the bytes no read
-%% has taken, oldest first, while the oldest can be answered (answerable/4).
+%% has taken, oldest first, while the oldest can be answered (taken_count/4).
 %%
 %% Report Appendix E.18: the bytes go to a read whose caller lives as it is
 %% answered. A caller's `DOWN` comes after its end, ordered with nothing
@@ -1727,17 +1727,18 @@ arrived(Bytes, #connection{buffer = Buffer} = Connection) ->
 served(#connection{waiting = [#read{kind = Kind, reply = Reply, monitor_ref = MonitorRef} = Read
                               | Rest],
                    buffer = Buffer, searched = Searched, state = State} = Connection) ->
-    case answerable(Kind, Buffer, Searched, State) of
-        {none, Known} ->
-            Connection#connection{searched = Known};
-        {Count, Known} ->
+    case taken_count(Kind, Buffer, Searched, State) of
+        {none, Searched1} ->
+            Connection#connection{searched = Searched1};
+        {Count, Searched1} ->
             case erlang:is_process_alive(ern_rt:reply_process(Reply)) of
                 true ->
-                    {Taken, Took} = took(Count, Known, Connection#connection{waiting = Rest}),
+                    {Taken, Connection1} =
+                        taken(Count, Searched1, Connection#connection{waiting = Rest}),
                     answered_read(Read, {'Right', Taken}),
-                    served(Took);
+                    served(Connection1);
                 false ->
-                    served(dropped(MonitorRef, Connection#connection{searched = Known}))
+                    served(dropped(MonitorRef, Connection#connection{searched = Searched1}))
             end
     end;
 served(Connection) ->
@@ -1784,16 +1785,17 @@ arm(Kind, Deadline) ->
 %% holds, a line read answered those with no line feed as its line
 %% (served/1); each read left answers `Left(Closed)`, or a failed
 %% handshake's `Left`, and each read after is answered from the bytes and
-%% then `Left(Closed)`, the socket living on until Close.
-closed(Error, #connection{state = State} = Connection) ->
-    ended_reads(Error, State, served(Connection#connection{state = closed})).
+%% then `Left(Closed)`, the socket living on until Close. Report Appendix
+%% E.28: the socket is spent once its connection has closed, marked so the
+%% first time alone, since a write's failure can close it again.
+closed(Error, #connection{owner = Owner, state = State} = Connection) ->
+    Ended = ended_reads(Error, served(Connection#connection{state = closed})),
+    State =:= closed orelse ern_rt:spent(Owner),
+    Ended.
 
 %% Each read waiting answered `Left(Error)`, and the connection closed.
-%% Report Appendix E.28: the socket is spent once its connection has
-%% closed, where it was Before not closed yet.
-ended_reads(Error, Before, #connection{owner = Owner, waiting = Waiting} = Connection) ->
+ended_reads(Error, #connection{waiting = Waiting} = Connection) ->
     lists:foreach(fun(Read) -> answered_read(Read, {'Left', Error}) end, Waiting),
-    Before =:= closed orelse ern_rt:spent(Owner),
     Connection#connection{waiting = [], state = closed}.
 
 endpoint(closed, _) ->

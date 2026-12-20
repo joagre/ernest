@@ -280,12 +280,14 @@
 %% A block's local fns as its statements are inferred (report §5.4, §3.9),
 %% each by its name: its declaration, its placeholder type and the local
 %% fns it names; the groups inferred before each statement, by the
-%% statement's position, each position's in dependency order; the
-%% environment at each one's declaration, once the statements reach it;
-%% each one's declaration as its group's end left it, with its scheme; the
-%% position of the statement at hand, counted from 1; and the refusal of a
-%% local fn used before a `let` it references, at the position of the
-%% statement that uses it, or none (ern_scope:local_fns/1).
+%% statement's position, each position's in dependency order; the bindings
+%% in force at each one's declaration, once the statements reach it, as
+%% {Locals, Generalized, LocalFnParams}, the parts of the env its body
+%% reads (declared_scope/3); each one's declaration as its group's end
+%% left it, with its scheme; the position of the statement at hand,
+%% counted from 1; and the refusal of a local fn used before a `let` it
+%% references, at the position of the statement that uses it, or none
+%% (ern_scope:read_block/1).
 -record(local_fns, {declarations = #{}, placeholders = #{}, dependencies = #{}, placed = #{},
                     scopes = #{}, ended = #{}, position = 1, refusal = none}).
 
@@ -6657,8 +6659,9 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
                                 end,
                         ArgPlace = #place{outcome = Outcome, expected = {type, ParamType},
                                           frame = Frame},
+                        ArgRule1 = unfixed_mailbox_rule(ArgRule, ParamType, ParamTypes, Acc),
                         {TypedArg, _, Acc1} =
-                            check_expr(Arg, ParamType, parameter_rule(ArgRule, Declared, Index),
+                            check_expr(Arg, ParamType, parameter_rule(ArgRule1, Declared, Index),
                                        ArgOrigin, placed(Arg, ArgPlace, Acc)),
                         {TypedArg, placed_argument(CalleeSpan, Arg, Index, Acc1)}
                     end,
@@ -7740,7 +7743,9 @@ unordered(Span, Type, Env) ->
 %% top-level `let`, which the `receive` reads before it waits, a field
 %% selected from one of these or from such a selection, `s.at`,
 %% `s.lot.at`, which cannot fault (§3.5), a literal, a negative number
-%% literal, or a nullary constructor.
+%% literal, or a nullary constructor. A selection from anything else is
+%% refused as a call where it selects from one, and otherwise as an operand
+%% that is none of these is (Appendix I).
 guard_operand(#e_literal{}, _) -> ok;
 guard_operand(#e_negation{expr = #e_literal{kind = Kind}}, _) when Kind =:= int; Kind =:= float ->
     ok;
@@ -7760,7 +7765,11 @@ guard_operand(#e_selection{expr = Selected} = Operand, Env) ->
         _ when is_record(Selected, e_var); is_record(Selected, e_selection) ->
             guard_operand(Selected, Env);
         _ ->
-            fail(ern_ast:span(Operand), 'receive-guard-call',
+            ErrorCode = case Selected of
+                            #e_call{} -> 'receive-guard-call';
+                            _ -> 'receive-guard-operand'
+                        end,
+            fail(ern_ast:span(Operand), ErrorCode,
                  "a `receive` guard selects a field from a variable, a"
                  " top-level `let`, or a field of one, and calls nothing",
                  [], ?GUARD_CALLS_HELP)
@@ -7972,6 +7981,22 @@ argument_rule(Name, Callee, Env) ->
                  "declare a second function for the call at another type"};
         false -> "the argument does not fit " ++ Name
     end.
+
+%% Report §6.2, §11.5: an argument's Rule, where its parameter's type is
+%% Never and another argument gives an address of mailbox type Never, as
+%% §6.2 makes a spawned function's that nothing fixed: its help gives the
+%% spawned function a mailbox type, in the words of a `receive`'s effect
+%% error (receiving_help/2). A Never an annotation wrote is not told apart.
+unfixed_mailbox_rule({named, Text, Named} = Rule, ParamType, ParamTypes,
+                     #env{type_state = TypeState}) when is_list(Text) ->
+    Substituted = [ern_types:substitute(Type, TypeState) || Type <- ParamTypes],
+    case ern_types:substitute(ParamType, TypeState) =:= ?NEVER
+         andalso lists:member({tcon, ['Address'], [?NEVER]}, Substituted) of
+        true -> {named, {help, Text, receiving_help("the spawned function", clauses)}, Named};
+        false -> Rule
+    end;
+unfixed_mailbox_rule(Rule, _ParamType, _ParamTypes, _Env) ->
+    Rule.
 
 %% Report §11.5: an argument's Rule, with the declaration of the function
 %% the callee names, where it is the module's own or a local fn's, at the
@@ -8612,8 +8637,9 @@ restrict_equality(Span, Type, Env) ->
 %% build or the session where the type Lack names is another module's
 %% abstract type whose declaration may end in `derives equality`
 %% (ern_build:equality_hinted/2).
--spec unequal(ern_diagnostic:span(), atom(), io_lib:chars(), [{ern_diagnostic:span(), string()}],
-              {itself | inside, string(), term()}, env()) -> no_return().
+-spec unequal(ern_diagnostic:span(), ern_error_code:code(), io_lib:chars(),
+              [{ern_diagnostic:span(), string()}], {itself | inside, string(), term()}, env()) ->
+          no_return().
 unequal(Span, ErrorCode, Message, Labels, {_, _, Unequal}, Env) ->
     throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
                                    message = lists:flatten(Message), labels = Labels,
@@ -8923,22 +8949,22 @@ infer_block(Statements, Span, Expect, Env) ->
     Fns = [Statement || #fn_declaration{} = Statement <- Statements],
     one_clause(Statements),
     one_local_fn(Fns, []),
-    lists:foreach(fun plain_local_fn/1, Fns),
     {Local, Env1} = local_fns(Fns, Statements, Env),
     infer_statements(Statements, Span, Expect, Env1, Local, []).
 
 %% Report §5.4: a block's local fns read before its statements are
 %% inferred, a local fn used before a `let` it references refused at the
-%% statement that uses it, before the groups placed there are inferred, so
-%% that a group inferred before the statements reach a fn's declaration
-%% reads no `let` between (declared_scope/3). The names are visible
-%% throughout the block, so each gets a placeholder type up front, which
-%% its annotations shape before any use, as at top level, at the block's
-%% level so that the fn still generalizes.
+%% statement that uses it. The refusal is thrown before the groups placed
+%% at that statement are inferred, since such a group would read a `let`
+%% not yet inferred; so a group inferred before the statements reach a
+%% fn's declaration reads no `let` between (declared_scope/3). The names
+%% are visible throughout the block, so each gets a placeholder type up
+%% front, which its annotations shape before any use, as at top level, at
+%% the block's level so that the fn still generalizes.
 local_fns([], _Statements, Env) ->
     {#local_fns{}, Env};
 local_fns(Fns, Statements, Env) ->
-    {Dependencies, Reached, Refusal} = ern_scope:local_fns(Statements),
+    {Dependencies, Reached, Refusal} = ern_scope:read_block(Statements),
     TypeState1 = ern_types:enter(Env#env.type_state),
     Fresh = fun(#fn_declaration{name = Name}, Acc) ->
                 {Placeholder, Acc1} = ern_types:fresh(Acc),
@@ -8953,9 +8979,9 @@ local_fns(Fns, Statements, Env) ->
     Env3 = local_fn_params(Fns, Env2#env{type_state = ern_types:leave(Env2#env.type_state)}),
     %% each group at the position of the statement that first reaches its
     %% fns, which reaches them all, or past the last
-    End = length(Statements) + 1,
+    Past = length(Statements) + 1,
     Place = fun([Name | _] = Group, Acc) ->
-                maps:update_with(maps:get(Name, Reached, End), fun(Groups) -> [Group | Groups] end,
+                maps:update_with(maps:get(Name, Reached, Past), fun(Groups) -> [Group | Groups] end,
                                  [Group], Acc)
             end,
     Groups = in_dependency_order([Name || #fn_declaration{name = Name} <- Fns], Dependencies),
@@ -8997,8 +9023,11 @@ one_local_fn([#fn_declaration{span = Span, name = Name} | Rest], Seen) ->
             one_local_fn(Rest, [{Name, Span} | Seen])
     end.
 
-%% Report §4.5: a member is a top-level form, and a local fn has a plain
-%% name.
+%% Report §4.5, §11.5: a member is a top-level form, and a local fn has a
+%% plain name. A local member is refused at its declaration's statement,
+%% after the errors of the statements before it, or where its group is
+%% inferred, where a statement before reaches it, so that its body is
+%% never inferred as a local fn's.
 plain_local_fn(#fn_declaration{member_of = undefined}) ->
     ok;
 plain_local_fn(#fn_declaration{span = DeclarationSpan, member_of = MemberOf, name = Name}) ->
@@ -9015,6 +9044,7 @@ plain_local_fn(#fn_declaration{span = DeclarationSpan, member_of = MemberOf, nam
 %% requirements supplied, and then each is generalized.
 infer_local_group(Group, Env, #local_fns{declarations = Declarations,
                                          placeholders = Placeholders} = Local) ->
+    lists:foreach(fun(Name) -> plain_local_fn(maps:get(Name, Declarations)) end, Group),
     Entered = Env#env{type_state = ern_types:enter(Env#env.type_state),
                       inferring = [{local, Name} || Name <- Group] ++ Env#env.inferring},
     Check = fun(#fn_declaration{name = Name} = Declaration, Acc) ->
@@ -9026,11 +9056,11 @@ infer_local_group(Group, Env, #local_fns{declarations = Declarations,
     {TypedAndPost, Env1} =
         lists:mapfoldl(Check, Entered,
                        in_checking_order([maps:get(Name, Declarations) || Name <- Group])),
-    End = fun({Checked, Post, Scope}, Acc) ->
-              {Ended, Posted} = post_checks(Checked, Post, restored_scope(Scope, Acc)),
-              {Ended, restored_scope(Acc, Posted)}
-          end,
-    {Typed, Env2} = lists:mapfoldl(End, Env1, TypedAndPost),
+    PostCheck = fun({Checked, Post, Scope}, Acc) ->
+                    {Ended, Posted} = post_checks(Checked, Post, restored_scope(Scope, Acc)),
+                    {Ended, restored_scope(Acc, Posted)}
+                end,
+    {Typed, Env2} = lists:mapfoldl(PostCheck, Env1, TypedAndPost),
     Left = Env2#env{type_state = ern_types:leave(Env2#env.type_state),
                     inferring = Env#env.inferring},
     lists:foldl(fun generalized_local_fn/2, {Left, Local}, Typed).
@@ -9042,12 +9072,11 @@ infer_local_group(Group, Env, #local_fns{declarations = Declarations,
 %% between, none of which it references (local_fns/3).
 declared_scope(Name, #local_fns{scopes = Scopes, dependencies = Dependencies}, Env) ->
     case Scopes of
-        #{Name := Declared} ->
+        #{Name := {Locals, Generalized, LocalFnParams}} ->
             Named = maps:get(Name, Dependencies),
-            Env#env{locals = as_now(Named, Env#env.locals, Declared#env.locals),
-                    generalized = as_now(Named, Env#env.generalized, Declared#env.generalized),
-                    local_fn_params = as_now(Named, Env#env.local_fn_params,
-                                             Declared#env.local_fn_params)};
+            Env#env{locals = as_now(Named, Env#env.locals, Locals),
+                    generalized = as_now(Named, Env#env.generalized, Generalized),
+                    local_fn_params = as_now(Named, Env#env.local_fn_params, LocalFnParams)};
         #{} ->
             Env
     end.
@@ -9118,8 +9147,10 @@ infer_statements([Last], _Span, Expect, Env,
     {ended(lists:reverse([Typed | Acc]), Local1), Type, Env2};
 infer_statements([#fn_declaration{name = Name} = Declaration | Rest], Span, Expect, Env, Local,
                  Acc) ->
+    plain_local_fn(Declaration),
     %% report §5.4: its body sees the bindings in force here
-    Scopes = maps:put(Name, Env, Local#local_fns.scopes),
+    Scopes = maps:put(Name, {Env#env.locals, Env#env.generalized, Env#env.local_fn_params},
+                      Local#local_fns.scopes),
     infer_statements(Rest, Span, Expect, Env, next(Local#local_fns{scopes = Scopes}),
                      [Declaration | Acc]);
 infer_statements([#binding{operator = '='} = Binding | Rest], Span, Expect, Env, Local, Acc) ->
@@ -11635,10 +11666,25 @@ plural(_) -> "s".
 %%
 
 %% Report §11.5: each refusal with its error code, one of Appendix I's.
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), io_lib:chars()) ->
-          no_return().
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), ern_error_code:code(),
+           io_lib:chars()) -> no_return().
 fail(Span, ErrorCode, Message) ->
     fail(Span, ErrorCode, Message, [], undefined).
+
+-spec fail(ern_diagnostic:position() | ern_diagnostic:span(), ern_error_code:code(),
+           io_lib:chars(), [{ern_diagnostic:span(), string()}], string() | undefined) ->
+          no_return().
+fail(Span, ErrorCode, Message, Labels, Help) ->
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
+                                   message = lists:flatten(Message),
+                                   labels = Labels, help = Help}}).
+
+%% A program the checks before would have refused: a defect of the
+%% toolchain, not of the program, raised as the emitter raises its own for
+%% `ern` to report as its own failure, with no error code.
+-spec defect(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars()) -> no_return().
+defect(Span, Message) ->
+    erlang:error({checker_defect, ern_diagnostic:span(Span), lists:flatten(Message)}).
 
 %% Report §11.2: an unqualified name that names nothing, kept for the
 %% shell, which says when a reload forgot it.
@@ -11738,7 +11784,9 @@ plain_nearest_help(Written, Names) ->
 %%
 %% Report §11.2: Written is a text where it is no name, an error code a
 %% doc example's `// refused: c` writes that Appendix I does not list,
-%% which no atom is made of (ern_examples).
+%% which no atom is made of (ern_examples); it is then none of Names, the
+%% codes the appendix lists, and the test that leaves Written out leaves
+%% out nothing.
 -spec nearest(atom() | unicode:unicode_binary(), [atom()]) -> atom() | none.
 nearest(Written, Names) ->
     case [{Similarity, atom_to_list(Name), Name}
@@ -11827,17 +11875,3 @@ code_name(What, ['Prelude'] = Namespace, Name, Env) ->
     end;
 code_name(_What, Namespace, Name, #env{type_state = TypeState}) ->
     ern_types:code_namespace(Namespace, TypeState) ++ [Name].
-
--spec fail(ern_diagnostic:position() | ern_diagnostic:span(), atom(), io_lib:chars(),
-           [{ern_diagnostic:span(), string()}], string() | undefined) -> no_return().
-fail(Span, ErrorCode, Message, Labels, Help) ->
-    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span), code = ErrorCode,
-                                   message = lists:flatten(Message),
-                                   labels = Labels, help = Help}}).
-
-%% A program the checks before would have refused: a defect of the
-%% toolchain, not of the program, raised as the emitter raises its own for
-%% `ern` to report as its own failure, with no error code.
--spec defect(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars()) -> no_return().
-defect(Span, Message) ->
-    erlang:error({checker_defect, ern_diagnostic:span(Span), lists:flatten(Message)}).
