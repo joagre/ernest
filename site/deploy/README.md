@@ -63,8 +63,8 @@ $ erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt
 Each archive is fetched with its checksum and checked before it is unpacked:
 
 ```console
-httpd$ curl -fLO https://github.com/joagre/ernest/releases/download/vVERSION/ern-VERSION.tar.gz
-httpd$ curl -fLO https://github.com/joagre/ernest/releases/download/vVERSION/ern-VERSION.tar.gz.sha256
+httpd$ curl -fLO https://github.com/ernest-language/ernest/releases/download/vVERSION/ern-VERSION.tar.gz
+httpd$ curl -fLO https://github.com/ernest-language/ernest/releases/download/vVERSION/ern-VERSION.tar.gz.sha256
 httpd$ sha256sum -c ern-VERSION.tar.gz.sha256
 ern-VERSION.tar.gz: OK
 httpd$ curl -fLO https://github.com/joagre/ernest-httpd/releases/download/vRELEASE/ernest_httpd-RELEASE.tar.gz

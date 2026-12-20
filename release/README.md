@@ -8,7 +8,7 @@
 
 # Ernest @VERSION@
 
-[Ernest](https://ernest-lang.org) is a small language on the BEAM, the Erlang runtime, built around code that travels. This is the README of a release: the archive `ern-@VERSION@.tar.gz` holds it, and an installation holds it as `share/doc/ernest/README.md`. Until 1.0 a release may refuse a program the previous release accepted; this release's notes, on the [releases page](https://github.com/joagre/ernest/releases), say where to read what changed.
+[Ernest](https://ernest-lang.org) is a small language on the BEAM, the Erlang runtime, built around code that travels. This is the README of a release: the archive `ern-@VERSION@.tar.gz` holds it, and an installation holds it as `share/doc/ernest/README.md`. Until 1.0 a release may refuse a program the previous release accepted; this release's notes, on the [releases page](https://github.com/ernest-language/ernest/releases), say where to read what changed.
 
 ## Installing
 
@@ -45,7 +45,7 @@ Beside them:
 - `share/emacs/site-lisp/ernest-mode.el` is the Emacs mode, and `share/doc/ernest/editors/emacs/README.md` says how to turn it on.
 - `share/doc/ernest/CHANGES.md` is what changed in each release, newest first, a line each naming where it is read.
 
-The repository, https://github.com/joagre/ernest, holds what an installation does not: the source of the toolchain and of the standard library, and the project's own documents.
+The repository, https://github.com/ernest-language/ernest, holds what an installation does not: the source of the toolchain and of the standard library, and the project's own documents.
 
 ## License
 

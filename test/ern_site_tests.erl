@@ -342,7 +342,7 @@ unlisted() ->
 %% name by its title alone, as docs/reviews/release.md has them name it;
 %% another emphasis of the notes is text.
 logged() ->
-    Log = "<a href=\"https://github.com/joagre/ernest/blob/" ++ ?TAG
+    Log = "<a href=\"https://github.com/ernest-language/ernest/blob/" ++ ?TAG
         ++ "/docs/log/2026-11-03.md#",
     Entry = list_to_binary(Log ++ "the-fixtures-entry-2026-11-03\"><em>The Fixture's Entry</em>"
                            "</a>"),
@@ -541,7 +541,7 @@ additions() ->
     Faq = read("build/site/varied-out", "faq/index.html"),
     [?assertMatch({_, _}, binary:match(Faq, Shown))
      || Shown <- [<<"<meta name=\"description\" content=\"The sentence after the label.\">">>,
-                  list_to_binary("<a href=\"https://github.com/joagre/ernest/tree/" ++ ?TAG
+                  list_to_binary("<a href=\"https://github.com/ernest-language/ernest/tree/" ++ ?TAG
                                  ++ "/examples\">examples</a>"),
                   <<"<a href=\"/deployment/#11.1\">one</a>">>,
                   <<"<a href=\"/deployment/#111\">the other</a>">>,

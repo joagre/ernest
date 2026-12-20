@@ -722,10 +722,10 @@ export fn isElsewhere(link : String) : Bool =
 
 // A file of the repository on GitHub at the tag, and a directory.
 fn github(tag : String, path : String) : String =
-    "https://github.com/joagre/ernest/blob/\{tag}/\{path}"
+    "https://github.com/ernest-language/ernest/blob/\{tag}/\{path}"
 
 fn githubDirectory(tag : String, path : String) : String =
-    "https://github.com/joagre/ernest/tree/\{tag}/\{path}"
+    "https://github.com/ernest-language/ernest/tree/\{tag}/\{path}"
 
 /// The repository's path a relative link names, read from its source's
 /// directory, or why it names none: a link that leaves the repository, or

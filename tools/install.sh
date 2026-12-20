@@ -34,7 +34,7 @@ set -eu
 
 job=$1
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
-repository=https://github.com/joagre/ernest
+repository=https://github.com/ernest-language/ernest
 # The paths whose files are for a user of Ernest, a directory with a slash
 # after it, each installed where it stands, as the repository tracks it:
 # the language's documents, the examples the guide runs, and the note that

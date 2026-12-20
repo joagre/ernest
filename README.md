@@ -83,14 +83,14 @@ Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a
 - **[The guide](guide/language.md)**, *Programming in Ernest*: the language, each rule taught where a program first needs it.
 - **[The report](report/README.md)**: the definition, which everything else defers to.
 - **[`examples/`](examples/)**: complete programs, from `hello.ern` to a game at a terminal.
-- **[`ernest-template`](https://github.com/joagre/ernest-template)**: where an application in Ernest begins.
+- **[`ernest-template`](https://github.com/ernest-language/ernest-template)**: where an application in Ernest begins.
 - **[The projects](site/projects.md)**: libraries and programs written in Ernest, each in a repository of its own.
 
 [`guide/README.md`](guide/README.md) lists the other guides: style, and running nodes.
 
 ## Where it stands
 
-Ernest is young. The [releases page](https://github.com/joagre/ernest/releases) names the latest release, and until 1.0 a release may refuse a program that the previous release accepted. What is known to be wrong or missing is [listed](docs/known_issues.md).
+Ernest is young. The [releases page](https://github.com/ernest-language/ernest/releases) names the latest release, and until 1.0 a release may refuse a program that the previous release accepted. What is known to be wrong or missing is [listed](docs/known_issues.md).
 
 ## Installing
 
@@ -104,8 +104,8 @@ Ernest is tested on Linux, where a node started with `--config-dir` needs a kern
 To install the newest release, 0.15.0, check its archive, unpack it, build it and install it:
 
 ```
-curl -LO https://github.com/joagre/ernest/releases/download/v0.15.0/ern-0.15.0.tar.gz
-curl -LO https://github.com/joagre/ernest/releases/download/v0.15.0/ern-0.15.0.tar.gz.sha256
+curl -LO https://github.com/ernest-language/ernest/releases/download/v0.15.0/ern-0.15.0.tar.gz
+curl -LO https://github.com/ernest-language/ernest/releases/download/v0.15.0/ern-0.15.0.tar.gz.sha256
 sha256sum -c ern-0.15.0.tar.gz.sha256
 tar xzf ern-0.15.0.tar.gz
 cd ern-0.15.0
@@ -119,7 +119,7 @@ man ern                     # the toolchain
 man Ernest.List             # a module
 ```
 
-The archive holds the source and a README that says where to begin. `make` compiles the source with OTP 29. Every release is on the [releases page](https://github.com/joagre/ernest/releases). [`CHANGES.md`](CHANGES.md) says what each release changes, and what a program written for the previous release must change.
+The archive holds the source and a README that says where to begin. `make` compiles the source with OTP 29. Every release is on the [releases page](https://github.com/ernest-language/ernest/releases). [`CHANGES.md`](CHANGES.md) says what each release changes, and what a program written for the previous release must change.
 
 Where a distribution's own packages hold an older OTP, build OTP 29 from its source: download the source archive from [erlang.org/downloads](https://www.erlang.org/downloads), unpack it, and run these commands in the directory the archive unpacks to:
 
@@ -134,7 +134,7 @@ OTP's `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubu
 From a clone, to work on Ernest itself:
 
 ```
-git clone https://github.com/joagre/ernest.git
+git clone https://github.com/ernest-language/ernest.git
 cd ernest
 make
 sudo make install           # into /usr/local
