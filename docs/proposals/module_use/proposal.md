@@ -1,6 +1,6 @@
 # A module named by its last segment
 
-Status: proposed, 2026-12-20, its four decisions made with the user that day (*Decided*).
+Status: proposed, 2026-12-20, its five decisions made with the user that day (*Decided*).
 Not in the plan. Read against its owners that day (*What changes*). Nothing here is in the
 report.
 
@@ -48,14 +48,14 @@ fn hello() : Option(String) = {
 
 ## The design
 
-1. **A `use` names a module, and its last segment stands for the module's namespace.**
-   `use Libsodium.SecretBox` makes `SecretBox.seal` name `Libsodium.SecretBox.seal`. It
-   covers a function, a value, a type, an alias and a constructor alike, and a module under
-   it, as a first segment does (§4.2). A directory that holds no module is no target: `use
-   Libsodium.IpCrypt` is refused, and `use Libsodium.IpCrypt.Deterministic` is the form.
+1. **A `use` names a namespace, and its last segment stands for it.** `use
+   Libsodium.SecretBox` makes `SecretBox.seal` name `Libsodium.SecretBox.seal`. It covers a
+   function, a value, a type, an alias and a constructor alike, and a module under it, as a
+   first segment does (§4.2). The target is a namespace §4.2's lookup finds, a module's or
+   a directory's, `Libsodium.IpCrypt`.
 2. **A `use` gives no name of its own.** A module reads the same in every file that uses
    it, so its page, a search and the reader agree on it.
-3. **No name comes in unqualified.** A `use` names a module and never a declaration:
+3. **No name comes in unqualified.** A `use` names a namespace and never a declaration:
    `use Libsodium.SecretBox.seal` is refused.
 4. **The uses stand first**, after the module's doc block and before every declaration, so
    a reader finds them at the file's head. A `use` covers the whole module. `export use` is
@@ -69,8 +69,11 @@ fn hello() : Option(String) = {
 7. **A `use` that shortens nothing is refused**, as a form that can have no effect is
    (principle 3). That covers `use Io`, and `use Top.Shell.Command` in `Top.Shell`, where
    `Command` already names it. A `use` of the module itself is refused too.
-8. **Two uses of one last segment are refused**, as two declarations of one name are. The
-   second module is written in full.
+8. **Two uses of one last segment are refused**, as two declarations of one name are. A
+   `use` of each one's parent tells them apart: with `use A.B.C` and `use X.Y.Z`, the two
+   modules named `D` are `C.D` and `Z.D`. The refusal's help writes the two uses. Where the
+   parents share a last segment too, the step goes up again, and a namespace at the root is
+   written whole.
 9. **A `use` is nearer than any module.** Its last segment is looked up before §4.2's walk
    outward, so it hides a module of that name, as the nearer namespace hides the farther.
    A name unknown under the target that the hidden module holds has a help that names both:
@@ -136,7 +139,10 @@ At the design's edges they differ:
 - **One spelling (point 6).** After D's renamed import the full name is unknown, "std is
   undefined", so the short name is the file's only spelling.
 - **Two of one name (point 8).** Java, Go, Gleam and Rust refuse two imports of one name. D
-  refuses a name used unqualified that two imports bring in.
+  refuses a name used unqualified that two imports bring in. Java then writes the second
+  class whole, beside an imported `java.util.List` the other as `java.awt.List`, and Go,
+  Gleam, Elixir and Rust rename one. A `use` of each parent tells them apart without a name
+  of the writer's.
 - **Hiding (point 9).** Java's import hides a type of the file's own package of that name.
   Go refuses an import whose name the package declares. D finds the module's own
   declarations before its imports, and its spec promises that "if a module C imports
@@ -174,7 +180,8 @@ At the design's edges they differ:
 | OCaml's form with the name required to be the last segment | It writes the name twice, `module SecretBox = Libsodium.SecretBox`. |
 | The word `alias` | It already follows `type` for a type alias (§3.12), so one word would mean two things. |
 | The word `import` | Erlang's `-import` brings names in unqualified, so the Erlang reader would predict the opposite. |
-| A `use` of a directory that holds no module, `use Libsodium.IpCrypt` | Nothing needs it: `use Libsodium.IpCrypt.Deterministic` is the direct form. A module has a page for `:browse` and `:doc` to show, and a directory has none. |
+| A `use` of a module alone, never of a directory | Two modules of one last segment under directories that hold no module would have no `use` to tell them apart (point 8). |
+| A suffix of a `use`'s target as a second spelling, `D.foo` and `C.D.foo` after `use A.B.C.D` | Two spellings of one name in a file, which §4.2's shortest form refuses (principle 2). A `use` of each parent gives the longer name alone. |
 | A package that flattens its modules | §11.9 places a package's modules under its name. One module of libsodium's 52 would hold hundreds of functions. |
 | A `use` anywhere in the file, as Elixir's alias | A `use` at line 300 would change line 10, which the reader has passed (principle 3). |
 | A `use` required for every nested module, as Go and Gleam require an import | One spelling in the whole program, but a file that names a module once pays a declaration for it, and two modules of one last segment (point 8) still need the full name. |
@@ -213,6 +220,7 @@ Read against each owner on 2026-12-20, by the session.
 - **The shell report.** **Inputs** reads `use` as it reads `type`. **Scope** looks a first
   segment up among the session's uses before it resolves at the root. **Printing** prints a
   `use` as written. `:bindings`, `:forget`, `:browse`, `:doc` and completion read it.
+  `:browse` of a namespace that holds no module, a directory's, lists the modules under it.
   `:load` and `:reload` take a module's whole namespace, and a `use` does not reach them.
 - **The library and runtime reports** do not change.
 - **The help for `import` and `open`.** It now says there is none (§11.5's table). Where a
@@ -281,3 +289,10 @@ the code starts.
    `use` for every nested module would cost a line at the head for a single call, and two
    modules of one last segment would still need the full name. A search for
    `SecretBox.seal` finds `Libsodium.SecretBox.seal` too, since a `use` renames nothing.
+5. **A collision is answered by a `use` of each parent** (point 8), and a `use` names a
+   directory as well as a module, decided with the user on 2026-12-20, as recommended. Two
+   modules of one last segment then read alike, `C.D.foo` and `Z.D.foo`, each a suffix of
+   its whole name. Java writes the second whole, and Go, Gleam, Elixir and Rust rename one.
+   A longer suffix written beside the short name, `C.D.foo` beside `D.foo`, would give one
+   name two spellings in a file. A `use` of a module alone, as an earlier draft had it, left
+   a collision under directories with no answer but the whole name.
