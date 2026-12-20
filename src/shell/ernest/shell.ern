@@ -1303,7 +1303,8 @@ fn typeOf(state : State, screen : Address(ScreenMsg), argument : String, column 
                 // report §11.2: `:type` takes an expression
                 refuseCommand(state,
                               screen,
-                              ":type takes an expression, and a `let` or a declaration is not one")
+                              ":type takes an expression, and a `let`, a declaration or a `use` is "
+                                  <> "not one")
     }
 
 // What a command answers, a line each, and the session after it.

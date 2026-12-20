@@ -32,12 +32,9 @@ A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
 before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10fbde`.
 
-The tracker's issues 106 to 117, filed 2026-12-20, are read once item 325 closes, the user's
-word, as `docs/clean_room.md`'s *The reading here* says.
-
 ---
 
-## Milestone 0.16.0 (a module named by its last segment, and no line break in code)
+## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
 - **325. A module named by its last segment** (the log's *A Module Named by Its Last
   Segment* and *The Report's Sentences for `use`*). `use Libsodium.SecretBox` at the head of
@@ -45,16 +42,16 @@ word, as `docs/clean_room.md`'s *The reading here* says.
   cold: §2.2, §2.4, §4.2's **`use`**, §5.6, Appendices A and F, §11.1, §11.2, §11.5, §11.6
   and the shell's parts. What each owner gains stands in
   `docs/proposals/module_use/proposal.md`, under *What changes*. The parser and the
-  formatter are built, then the resolver, the checker and the build, and then the doc
-  examples of §11.2 (the log's *`use` in the Parser and the Formatter, Built*, *`use` in
-  the Resolver, the Checker and the Build, Built* and *`use` in the Examples, Built*).
-  Left are three builds, an agent each, in this order, each committed on `make test`:
+  formatter are built, then the resolver, the checker and the build, then the doc examples
+  of §11.2, and then the shell (the log's *`use` in the Parser and the Formatter, Built*,
+  *`use` in the Resolver, the Checker and the Build, Built*, *`use` in the Examples, Built*
+  and *`use` in the Shell, Built*). Left are two builds, an agent each, in this order, each
+  committed on `make test`:
 
-  1. The shell: **Inputs**, **Commands**, **Printing**, **Scope**, **Loading and
-     reloading** and **Completion**.
-  2. The Emacs mode, the site's highlighter, the guide and the documents that *What
-     changes* names, and `CHANGES.md`'s line.
-  3. The sweep, the user's word of 2026-12-20: every Ernest file of the repository, and
+  1. The Emacs mode, the site's highlighter, the guide and the documents that *What
+     changes* names but the shell's design note, which the shell's build wrote, and
+     `CHANGES.md`'s line.
+  2. The sweep, the user's word of 2026-12-20: every Ernest file of the repository, and
      every Ernest example in a document, writes a `use` for a nested module that it names
      at more than one site, as `guide/style.md` then says. The projects adopt it in their
      own sessions once 0.16.0 is out.
@@ -89,6 +86,12 @@ word, as `docs/clean_room.md`'s *The reading here* says.
   example, `ern doc`, the Emacs mode and the site's highlighter, and the module docs; then
   the guide, the documents that name the two rules, and `CHANGES.md`'s line. Waits for item
   325, whose shell build changes the same reading of an input.
+
+- **327. The tracker's open issues**, 106 to 117, filed 2026-12-20. Every issue open on the
+  tracker is answered in 0.16.0, the user's word of 2026-12-20. Each is read once item 325
+  closes, as `docs/clean_room.md`'s *The reading here* says, and each verdict that builds
+  becomes an item of this milestone. A verdict that drops an issue goes to the user first.
+  Waits for item 325.
 
 ---
 

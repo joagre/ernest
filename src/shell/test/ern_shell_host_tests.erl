@@ -62,6 +62,30 @@ input_type_closed_as_a_top_level_let_test() ->
     Undetermined(<<"s">>, OfS),
     Undetermined(<<"t">>, OfT).
 
+%% report §11.2's *Inputs*, §4.2: an input whose first token is `use` is
+%% read as an expression where `use` ends it, and otherwise as a `use`,
+%% refused as a module's `use` is: one that shortens nothing, and one whose
+%% target names nothing in scope
+use_input_read_by_its_position_test() ->
+    ern_shell:loaded(#loaded{}),
+    Self = self(),
+    Main = fun() ->
+               Session = ern_shell:start(undefined, self(), {'Path', <<".">>}, {'Path', <<".">>},
+                                         false, self()),
+               Self ! {checked, [ern_shell:check(Session, {'Prompt', 1}, Input)
+                                 || Input <- [<<"use">>, <<"use Io">>, <<"use Nowhere.Thing">>]]}
+           end,
+    try
+        ok = ern_rt:run_main(Main, <<"main">>, #{stdout => fun(_) -> ok end})
+    after
+        persistent_term:erase({ern_shell, loaded})
+    end,
+    [Alone, Short, Nowhere] = receive {checked, Checked} -> Checked end,
+    Says = fun({'Left', Text}, Said) -> ?assertMatch({_, _}, binary:match(Text, Said)) end,
+    Says(Alone, <<"[unknown-name] unknown name use">>),
+    Says(Short, <<"[use-shortens-nothing] a `use` of Io shortens nothing">>),
+    Says(Nowhere, <<"[unknown-module] no module Nowhere.Thing">>).
+
 %% report §11.2: an input is checked against the prelude's environment
 %% that the host built once, at its first session, and no session's record
 %% holds that environment, so a check reads none of the standard library's

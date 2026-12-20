@@ -16,8 +16,9 @@ export type Kind = Value | Type | Constructor | Module | Namespace
 /// answers by saying what it wanted where it stopped. Each admits its
 /// own kinds of name, which is what a completion is filtered by.
 /// `Anything` and `Modules` are the shell's, for a command's argument, whose
-/// names the command has chosen already; `Modules` is `:browse`'s and
-/// `:load`'s, which take a module whole.
+/// names the command has chosen already; `Modules` is `:browse`'s,
+/// `:load`'s and `:forget`'s, which take a module, or a `use`'s last
+/// segment, whole.
 export type Slot =
     Expression
   | TypeName
@@ -84,9 +85,10 @@ export fn completion(line : String,
 // Report §11.2: the names a word completes against, every one once
 // something is typed, with the fields a value before a `.` selects; with
 // nothing typed, the starting points: what the
-// session declares, the modules in scope, and the prelude's names that no
-// module qualifies, its constructors aside, which are mostly the messages
-// of system processes and complete from a letter.
+// session declares, the last segments of its `use`s, the modules in scope,
+// and the prelude's names that no module qualifies, its constructors aside,
+// which are mostly the messages of system processes and complete from a
+// letter.
 fn namesFor(typedWord : String) : List(Name) = {
     let all = withNamespaces(names());
     if !String.isEmpty(typedWord) then
@@ -169,12 +171,14 @@ fn argument(line : String,
     }
 }
 
-// Report §11.2: a module `:browse` or `:load` takes is completed whole,
-// without the dot a name inside it would need.
+// Report §11.2: a module `:browse` or `:load` takes, and the last segment
+// of a `use` `:browse` and `:forget` take, is completed whole, without the
+// dot a name inside it would need.
 fn argumentSlot(completes : Command.Completes) : Slot =
     match completes {
         Command.Modules -> Modules
       | Command.SourceModules -> Modules
+      | Command.SessionNames -> Modules
       | _ -> Anything
     }
 
@@ -184,11 +188,11 @@ fn argumentNames(completes : Command.Completes,
                  listDirectory : Lister) : List(Name) =
     match completes {
         // report §11.2: what `:browse` alone lists, each listed by its name
-        // alone and completed whole; the namespaces they are in, `Http`
-        // for `Http.Parser`, complete with their dots, a segment at a time
+        // alone, and the last segments of the session's `use`s, each
+        // completed whole; the namespaces they are in, `Http` for
+        // `Http.Parser`, complete with their dots, a segment at a time
         Command.Modules ->
-            withNamespaces(List.map(browsable(),
-                                    fn(text) = Name(=text, kind = Module, shown = text)))
+            withNamespaces(browseNames())
       | Command.SourceModules ->
             sourceModules(typedWord, sourceRoot, listDirectory)
       | Command.Expressions ->
@@ -252,12 +256,14 @@ fn sourceModule(prefix : String, entry : Fs.Entry) : Option(Name) =
 foreign fn names() : List(Name) =
     "ern_shell:names/0"
 
-// Report §11.2: what `:browse` takes, which `:browse` alone lists.
-foreign fn browsable() : List(String) =
-    "ern_shell:browsable/0"
+// Report §11.2: what completes after `:browse`: what `:browse` alone
+// lists, and the last segments of the session's `use`s.
+foreign fn browseNames() : List(Name) =
+    "ern_shell:browse_names/0"
 
-// Report §11.2: the names the session declares, which `:forget` takes;
-// the session is the front end's to hold.
+// Report §11.2: the names the session declares and the last segments of
+// its `use`s, which `:forget` takes; the session is the front end's to
+// hold.
 foreign fn sessionNames() : List(Name) =
     "ern_shell:session_names/0"
 
@@ -717,6 +723,15 @@ let inFields =
                                                 kind = Value,
                                                 shown = "level : Int")])),
                           "name"))
+
+// Report §11.2: `:forget` and `:browse` take a `use`'s last segment whole,
+// a module's name and a namespace's alike, without the dot an input's
+// name inside it would need.
+let useSegmentWhole =
+    Test.Case(name = "a `use`'s last segment completes whole after `:forget`", run = fn() = {
+        let used = [Name(text = "Box", kind = Module, shown = "use Lib.Box")];
+        becomes(complete("Bo", used, argumentSlot(Command.SessionNames)), "Box")
+    })
 
 fn library() : List(Name) =
     [Name(text = "List", kind = Module, shown = "module List"),

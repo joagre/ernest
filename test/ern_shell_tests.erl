@@ -40,9 +40,194 @@ type_refuses_a_let_test_() ->
 type_refuses_a_let() ->
     {0, Output} = line_session(":type let _ = 1\n:type let x = 1\n:type type T = T\n:type 1\n"),
     ?assertEqual(3, ern_pty:count(
-        Output, <<":type takes an expression, and a `let` or a declaration"
+        Output, <<":type takes an expression, and a `let`, a declaration or a `use`"
                   " is not one">>)),
     has(Output, <<"1 : Int">>).
+
+%% report §11.2's *Inputs*, *Printing* and *Scope*, §4.2: a `use` at the
+%% prompt is the session's and prints as `use` and its target; a later
+%% input, a declaration among them, names the target by its last segment,
+%% and a name written whole where the `use` names it shorter is refused as
+%% a module's is. A later `use` of that segment replaces the earlier, and a
+%% declaration made under the earlier keeps what it named. An input that
+%% begins with a `use` holds no `let` and no expression, and `use` alone is
+%% an expression. And *Loading and reloading*: a `use` whose target names
+%% nothing in scope is answered with the `:load` that would put it there
+use_inputs_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_inputs/0).
+
+use_inputs() ->
+    {0, Output} = source_root_session(use_root(), [":load Lib.Box\n:load Other.Box\n",
+                                                   "use Lib.Box\n",
+                                                   "Box.seal(1)\n",
+                                                   "fn g() : Int = Box.seal(2)\n",
+                                                   "Lib.Box.seal(1)\n",
+                                                   "use Other.Box\n",
+                                                   "Box.seal(1)\n",
+                                                   "g()\n",
+                                                   "use Lib.Box let x = 1\n",
+                                                   "use Lib.Box 1 + 1\n",
+                                                   "use\n",
+                                                   "use Far.Away\n"]),
+    has(Output, <<"> use Lib.Box\n> 2 : Int\n> g : () -> Int\n">>),
+    has(Output, <<"[overqualified-name] Lib.Box.seal is written longer than its shortest"
+                  " resolving form">>),
+    has(Output, <<"= help: write `Box.seal`">>),
+    has(Output, <<"> use Other.Box\n> 101 : Int\n> 3 : Int\n">>),
+    has(Output, <<"input 10:1:13: [let-beside-declaration]">>),
+    has(Output, <<"input 11:1:13: [unexpected-token]">>),
+    has(Output, <<"input 12:1:1: [unknown-name] unknown name use">>),
+    has(Output, <<"[unknown-module] no module Far.Away under the source root or on the load"
+                  " path">>),
+    has(Output, <<"= help: :load Far.Away puts it in scope">>).
+
+%% report §11.2's *Commands*: `:bindings` lists the session's `use`s, as an
+%% input prints one, before what it declares; `:type` reads a name through
+%% them and refuses a `use`; `:forget` of a `use`'s last segment forgets
+%% the `use`, after which the segment names what it named before, and
+%% `:forget *` every `use`
+use_commands_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_commands/0).
+
+use_commands() ->
+    {0, Output} = source_root_session(use_root(), [":load Lib.Box\n:load Net.Http\n",
+                                                   "use Net.Http\n",
+                                                   "use Lib.Box\n",
+                                                   "fn g() : Int = 1\n",
+                                                   ":bindings\n",
+                                                   ":type Box.seal\n",
+                                                   ":type use Lib.Box\n",
+                                                   ":forget Box\n",
+                                                   ":bindings\n",
+                                                   "Box.seal(1)\n",
+                                                   ":forget *\n",
+                                                   ":bindings\n"]),
+    has(Output, <<"> use Lib.Box\nuse Net.Http\ng : () -> Int\n">>),
+    has(Output, <<"> Box.seal : (Int) -> Int\n">>),
+    has(Output, <<":type takes an expression, and a `let`, a declaration or a `use` is not one">>),
+    has(Output, <<"> use Net.Http\ng : () -> Int\n">>),
+    has(Output, <<"[unknown-name] unknown name Box.seal">>),
+    has(Output, <<"> the session declares nothing yet\n">>).
+
+%% report §11.2's *Commands* and *Scope*: `:browse` and `:doc` read a first
+%% segment through the session's `use`s, the names they print whole, and
+%% `:browse` of a namespace that is no module's lists the modules under it,
+%% each by its name in the session, which a `use` shortens
+use_browse_and_doc_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_browse_and_doc/0).
+
+use_browse_and_doc() ->
+    {0, Output} = source_root_session(use_root(), [":load Lib.Box\n:load Net.Http\n",
+                                                   ":browse Net\n",
+                                                   "use Lib.Box\n",
+                                                   ":browse Box\n",
+                                                   ":doc Box.seal\n",
+                                                   ":doc Box\n",
+                                                   "use Net.Http\n",
+                                                   ":browse Net\n"]),
+    has(Output, <<"> Net.Http\n">>),
+    has(Output, <<"> type Lib.Box.Key = Key(n : Int)\nLib.Box.seal(x : Int) : Int\n">>),
+    has(Output, <<"    Lib.Box.seal(x : Int) : Int\n\nSeals it.\n">>),
+    has(Output, <<"A box under Lib.">>),
+    has(Output, <<"> Http\n">>).
+
+%% report §11.2's *Scope*, §4.2: a `use` of the session's hides the root's
+%% module of its last segment, and a name unknown under its target, in an
+%% input and in a command, has the help that names `:forget`, after which
+%% the root's module is reached again
+use_hides_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_hides/0).
+
+use_hides() ->
+    {0, Output} = source_root_session(use_root(), [":load Lib.Box\n:load Box\n",
+                                                   "use Lib.Box\n",
+                                                   "Box.open(1)\n",
+                                                   ":doc Box.open\n",
+                                                   ":forget Box\n",
+                                                   "Box.open(1)\n"]),
+    Help = <<"Box here is Lib.Box, which the session's `use` names; :forget Box reaches the"
+             " root's Box">>,
+    has(Output, <<"[unknown-name] unknown name Lib.Box.open">>),
+    has(Output, <<"= help: ", Help/binary>>),
+    has(Output, <<"> no documentation for Box.open; ", Help/binary, "\n">>),
+    has(Output, <<"> 2 : Int\n">>).
+
+%% report §11.2's *Loading and reloading*: `:reload` compiles a declaration
+%% of the session's again under the session's `use`s as they stood at its
+%% input, though a later `use` replaced the one it was written under
+use_reload_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_reload/0).
+
+use_reload() ->
+    Dir = use_root(),
+    {0, Output} = source_root_session(Dir, [":load Lib.Box\n:load Other.Box\n",
+                                            "use Lib.Box\n",
+                                            "fn g() : Int = Box.seal(1)\n",
+                                            "use Other.Box\n",
+                                            write_source(Dir, "lib/box.ern",
+                                                         "export fn seal(x : Int) : Int ="
+                                                         " x + 10\n"),
+                                            ":reload\n",
+                                            "g()\n",
+                                            "Box.seal(1)\n"]),
+    has(Output, <<"Lib.Box, compiled again\ninput 4, compiled again\n> 11 : Int\n"
+                  "> 101 : Int\n">>).
+
+%% report §11.2's *Completion* and *Scope*: after a `use`'s last segment
+%% and its dot the names under its target complete; `:forget` and
+%% `:browse` complete the last segments of the session's `use`s, whole and
+%% listed as the `use` prints; and `Shift-Tab` inside a call reads the
+%% callee through the `use`, its signature shown as the call writes it
+use_completion_test_() ->
+    ern_harness:counted_test({waits, 9}, fun use_completion/0).
+
+use_completion() ->
+    Bytes = pty(alone("../bin/ern shell --source-root " ++ use_root()),
+                [{expect, "> "},
+                 {send, hex(":load Lib.Box\r")},
+                 {expect, "compiled from"},
+                 {send, hex("use Lib.Box\r")},
+                 %% inputs run in order: the answer to `2` comes once the
+                 %% `use` is the session's
+                 {send, hex("2\r")},
+                 {expect, "2 : Int"},
+                 {expect, "> "},
+                 {send, hex("Box.se") ++ "09"},
+                 {expect, "Box.seal : (Int) -> Int"},
+                 {send, "03"},
+                 {send, hex(":forget B") ++ "09"},
+                 {expect, "> :forget Box"},
+                 {send, "03"},
+                 {send, hex(":browse Bo") ++ "09"},
+                 {expect, "Bool"},
+                 {send, "03"},
+                 {send, hex("Box.seal(") ++ "1b5b5a"},
+                 {expect, "Box.seal(x : Int) : Int"},
+                 {send, "03"},
+                 {send, "04"}],
+                {40, 100}),
+    has(Bytes, <<"> :forget Box\r\nuse Lib.Box">>),
+    has(Bytes, <<"\r\nBool\r\nuse Lib.Box">>).
+
+%% A source root for the tests of `use` at the prompt (report §11.2):
+%% `Lib.Box` and `Other.Box`, which a `use` names by `Box`, a module `Box`
+%% at the root, which such a `use` hides, `Net.Http`, above which no module
+%% `Net` stands, and `Far.Away`, which no test loads.
+use_root() ->
+    Dir = ern_helpers:tmp("ern_use_"),
+    Files = [{"lib/box.ern", "/// A box under Lib.\n\n/// Seals it.\n"
+                             "export fn seal(x : Int) : Int = x + 1\n\n"
+                             "export type Key = Key(n : Int)\n"},
+             {"other/box.ern", "export fn seal(x : Int) : Int = x + 100\n"},
+             {"box.ern", "export fn open(x : Int) : Int = x * 2\n"},
+             {"net/http.ern", "export fn parse(s : String) : String = s\n"},
+             {"far/away.ern", "export fn f() : Int = 7\n"}],
+    lists:foreach(fun({File, Text}) ->
+                          Path = filename:join(Dir, File),
+                          ok = filelib:ensure_dir(Path),
+                          ok = file:write_file(Path, Text)
+                  end, Files),
+    Dir.
 
 %% report §11.2, §2.3: `:type` checks its expression as an input is and
 %% takes no input's number, so that it makes no name of the host's: the

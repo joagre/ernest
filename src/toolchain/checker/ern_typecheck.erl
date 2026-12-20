@@ -19,7 +19,7 @@
 %% are collected per definition; checking continues with the next.
 -module(ern_typecheck).
 
--export([check/3, check_resolved/6, check_resolved/7, check/5, hidden_prelude_types/2,
+-export([check/3, check_resolved/6, check_resolved/7, check/5, check/7, hidden_prelude_types/2,
          check_string/2, type_state/1, scope_state/2, set_type_state/2, prelude_names/1,
          prelude_values/1, prelude_constructor/2, prelude_constructors/1, held_prelude_env/0,
          prelude_env/0, seeded/2,
@@ -322,6 +322,7 @@
 -type key() :: atom() | {atom(), atom()}.
 -type session_scope() :: #{values => #{key() => [atom()]}, types => #{atom() => [atom()]},
                            constructors => #{atom() => [atom()]},
+                           uses => ern_resolve:uses(),
                            input_names => #{[atom()] => string()}}.
 
 -define(INT, {tcon, ['Int'], []}).
@@ -396,17 +397,24 @@ check_resolved(Namespace, Declarations, Interfaces, Shortest, TooLong, IsNamespa
                      [ern_diagnostic:diagnostic()], ern_resolve:is_namespace()) ->
           {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
 check_resolved(Namespace, Declarations, Interfaces, Env, Shortest, TooLong, IsNamespace) ->
+    used_checked(Namespace, Declarations, Interfaces, #{}, Env, Shortest, TooLong, IsNamespace).
+
+%% A module or an input, its `use`s among its Declarations and an input's
+%% session's in its SessionScope, checked as check_resolved/7 says.
+used_checked(Namespace, Declarations, Interfaces, SessionScope, Env, Shortest, TooLong,
+             IsNamespace) ->
     Named = fun(Target) ->
                 use_target(Target, Namespace, Declarations, Interfaces, Env, IsNamespace)
             end,
     case ern_resolve:refused_use(Declarations, Namespace, IsNamespace, Named) of
         none ->
-            Uses = ern_resolve:uses(Declarations),
+            Uses = maps:merge(maps:get(uses, SessionScope, #{}), ern_resolve:uses(Declarations)),
             Forms = fun(Written) -> ern_resolve:shortest(Written, Namespace, Uses, IsNamespace)
                     end,
             Declared = [Declaration || Declaration <- Declarations,
                                        not is_record(Declaration, use)],
-            case {checked(Namespace, Declared, Interfaces, #{}, Env, Shortest, Forms), TooLong} of
+            case {checked(Namespace, Declared, Interfaces, SessionScope, Env, Shortest, Forms),
+                  TooLong} of
                 {{ok, _, _, _} = Checked, []} -> Checked;
                 {{ok, _, _, _}, _} -> {error, TooLong};
                 {{error, Diagnostics}, _} -> {error, lists:sort(TooLong ++ Diagnostics)}
@@ -487,6 +495,23 @@ kind_of([false, false, false]) -> none.
           {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
 check(Namespace, Parsed, Interfaces, SessionScope, Prelude) ->
     checked(Namespace, Parsed, Interfaces, SessionScope, Prelude, Namespace, undefined).
+
+%% Report §11.2, §4.2: an input at the prompt whose names the shell resolved
+%% through the session's `use`s, its scope's `uses`, and its own, which
+%% stand in Declarations, each holding the namespace its target resolved
+%% to (ern_resolve:resolved/3). A `use` of its own that §4.2 refuses ends
+%% the check and stands alone, as a module's does (check_resolved/7); the
+%% session's were checked at their own inputs. The errors of the names
+%% written longer than their shortest form, TooLong, stand beside the
+%% checker's, and the code a diagnostic writes takes its forms under both
+%% kinds of `use`, IsNamespace saying which namespaces hold a module; with
+%% neither, each form is the whole name, as at the root it is.
+-spec check([atom()], [tuple()], [#interface{}], session_scope(), env(),
+            [ern_diagnostic:diagnostic()], ern_resolve:is_namespace()) ->
+          {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
+check(Namespace, Declarations, Interfaces, SessionScope, Prelude, TooLong, IsNamespace) ->
+    used_checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Namespace, TooLong,
+                 IsNamespace).
 
 checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Forms) ->
     Seeded = (seeded(Interfaces, Prelude))#env{namespace = Namespace, shortest = Shortest},

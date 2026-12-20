@@ -26,9 +26,9 @@
 -module(ern_resolve).
 
 -export([resolved/3, uses/1, qualifiers/3, shortest/4, too_long/4, out_of_reach/5,
-         refused_use/4, name_span/2]).
+         out_of_reach/6, refused_use/4, name_span/2]).
 
--export_type([is_namespace/0, uses/0, resolution/0, named/0]).
+-export_type([is_namespace/0, uses/0, resolution/0, named/0, writer/0]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("shared/include/ern_diagnostic.hrl").
@@ -51,6 +51,10 @@
 %% Report §4.2: what a `use`'s target names, as the checker finds it in the
 %% tree and the interfaces it was given (refused_use/4).
 -type named() :: fun(([atom(), ...]) -> namespace | type | alias | constructor | none).
+
+%% Report §4.2, §11.2: whose `use`s a name is read under, which the help of
+%% a name a `use` hides names: a module's, or the shell's session's.
+-type writer() :: module | session.
 
 %% Report §4.2, §11.1: Parsed with each `use` holding the namespace its
 %% target resolves to and each qualified name's namespace the one it
@@ -418,15 +422,22 @@ too_long(Span, Written, Whole, Short) ->
 %% segment was found at the root asks nothing more.
 -spec out_of_reach(ern_diagnostic:diagnostic(), [atom()], [resolution()], is_namespace(),
                    fun((atom()) -> boolean())) -> ern_diagnostic:diagnostic().
+out_of_reach(Diagnostic, OwnNamespace, Resolved, IsNamespace, AtRoot) ->
+    out_of_reach(Diagnostic, OwnNamespace, Resolved, IsNamespace, AtRoot, module).
+
+%% Report §11.2: the same, the `use`s Writer's, a module's or the shell's
+%% session's, whose help of a name its `use` hides names `:forget`.
+-spec out_of_reach(ern_diagnostic:diagnostic(), [atom()], [resolution()], is_namespace(),
+                   fun((atom()) -> boolean()), writer()) -> ern_diagnostic:diagnostic().
 out_of_reach(#diagnostic{unknown_namespace = [_ | _] = Namespace, help = undefined,
                          unknown_qualified_name = QualifiedName} = Diagnostic,
-             OwnNamespace, Resolved, IsNamespace, AtRoot) ->
+             OwnNamespace, Resolved, IsNamespace, AtRoot, Writer) ->
     Uses = maps:from_list(lists:reverse([{lists:last(Target), Target}
                                          || {{use, _}, Target} <- Resolved])),
     case [Target || QualifiedName =/= undefined, Target <- maps:values(Uses),
                     lists:prefix(Target, Namespace)] of
         [Target | _] ->
-            use_hidden(Diagnostic, Target, {OwnNamespace, Uses, IsNamespace}, AtRoot);
+            use_hidden(Diagnostic, Target, {OwnNamespace, Uses, IsNamespace}, AtRoot, Writer);
         [] ->
             %% the shortest qualifier of the namespace, since a longer is
             %% an error of its own
@@ -452,7 +463,7 @@ out_of_reach(#diagnostic{unknown_namespace = [_ | _] = Namespace, help = undefin
                     Diagnostic
             end
     end;
-out_of_reach(Diagnostic, _OwnNamespace, _Resolved, _IsNamespace, _AtRoot) ->
+out_of_reach(Diagnostic, _OwnNamespace, _Resolved, _IsNamespace, _AtRoot, _Writer) ->
     Diagnostic.
 
 %% Report §4.2, §11.5: Diagnostic, a qualified name unknown under Target, a
@@ -461,12 +472,19 @@ out_of_reach(Diagnostic, _OwnNamespace, _Resolved, _IsNamespace, _AtRoot) ->
 %% segment: nearer than the root, with the name that reaches it, written
 %% after `..` for a fill's namespace, whose qualified name is the namespace
 %% whole, and at the root, where AtRoot finds a module, out of reach.
+%% Report §11.2: a `use` of the shell's session, Writer, whose namespace
+%% stands directly under the root, hides a module at the root alone, which
+%% `:forget` of its last segment reaches again.
 use_hidden(#diagnostic{unknown_namespace = Namespace,
                        unknown_qualified_name = QualifiedName} = Diagnostic, Target,
-           {OwnNamespace, _Uses, IsNamespace} = Place, AtRoot) ->
+           {OwnNamespace, _Uses, IsNamespace} = Place, AtRoot, Writer) ->
     Segment = lists:last(Target),
+    Whose = case Writer of
+                module -> "this module's";
+                session -> "the session's"
+            end,
     Head = atom_to_list(Segment) ++ " here is " ++ ern_namespace:text(Target)
-        ++ ", which this module's `use` names; ",
+        ++ ", which " ++ Whose ++ " `use` names; ",
     case climbed(Segment, OwnNamespace, IsNamespace, #{}) of
         {[_ | _] = Above, _} ->
             Hidden = Above ++ [Segment],
@@ -479,12 +497,13 @@ use_hidden(#diagnostic{unknown_namespace = Namespace,
             Diagnostic#diagnostic{help = Head ++ "write `" ++ Written ++ "` to reach "
                                          ++ ern_namespace:text(Hidden)};
         {[], _} ->
+            Reach = case Writer of
+                        module -> "drop the `use` to reach the root's ";
+                        session -> ":forget " ++ atom_to_list(Segment) ++ " reaches the root's "
+                    end,
             case AtRoot(Segment) of
-                true ->
-                    Diagnostic#diagnostic{help = Head ++ "drop the `use` to reach the root's "
-                                                 ++ atom_to_list(Segment)};
-                false ->
-                    Diagnostic
+                true -> Diagnostic#diagnostic{help = Head ++ Reach ++ atom_to_list(Segment)};
+                false -> Diagnostic
             end
     end.
 
