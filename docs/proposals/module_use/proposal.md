@@ -1,7 +1,8 @@
 # A module named by its last segment
 
-Status: proposed, 2026-12-20. Not in the plan. Three decisions are made, and one waits
-for the user (*To decide*). Nothing here is in the report.
+Status: proposed, 2026-12-20, its four decisions made with the user that day (*Decided*).
+Not in the plan, and not yet read against the owners it touches. Nothing here is in the
+report.
 
 ## The question
 
@@ -158,8 +159,9 @@ At the design's edges they differ:
   `ern doc`'s examples, the Emacs mode and the site's highlighter
   (`tools/site/code_block.ern`).
 - **The guide.** Its paragraph on `export` (`guide/language.md`) loses "There is no
-  `import`" and gains the `use`. `guide/style.md` says when a file writes one: where it names
-  a nested module, `Libsodium.SecretBox`, more than once.
+  `import`" and gains the `use`. `guide/style.md` gains, beside its paragraph on how a module
+  reads top-down: "A `use` names a nested module that the file names at more than one site,
+  and one named once is written whole."
 - **The packages.** A file without a `use` means what it meant, so nothing breaks. Each
   project's session adopts it at its own release.
 - **`docs/soundness.md` does not change.** A `use` is gone once names resolve, and the
@@ -198,8 +200,9 @@ the code starts.
    and Import at the Prompt*, 2026-11-29). The parser cannot tell a module from a type, so
    `import Libsodium.SecretBox.Key` is told to write a `use` that point 3 then refuses, a
    second step that names its own fix.
-
-## To decide
-
-4. **The style rule**: a file writes a `use` for a nested module, `Libsodium.SecretBox`,
-   that it names more than once.
+4. **A file writes a `use` for a nested module it names at more than one site**, and
+   writes one named once whole, decided with the user on 2026-12-20, as recommended. It is
+   the bar `guide/style.md` sets for a type alias, a shorthand earned by repetition. A
+   `use` for every nested module would cost a line at the head for a single call, and two
+   modules of one last segment would still need the full name. A search for
+   `SecretBox.seal` finds `Libsodium.SecretBox.seal` too, since a `use` renames nothing.
