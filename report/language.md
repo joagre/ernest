@@ -87,12 +87,7 @@ The grammar is Wirth-style EBNF. `=` defines, juxtaposition concatenates, `|` se
 
 Source text is Unicode in UTF-8; a leading byte-order mark (U+FEFF) is stripped. A source that is not UTF-8 is an error at its first byte that begins no character, before any other. Whitespace is space (U+0020), tab (U+0009), line feed (U+000A), and carriage return (U+000D); it separates tokens. Any other control character, U+0000 to U+001F and U+007F to U+009F, is an error wherever it stands, in a comment and a doc block as elsewhere, and so is a bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029. A string, an interpolation or a character literal writes each as an escape, `"a\u{202E}b"`.
 
-Besides ending a `//` comment (§2.2), a line break means more in four places:
-
-- the token after a `.` stands on the `.`'s line (Appendix A);
-- `type`, `abstract`, `foreign` or `export` after an expression begins a declaration only as the first token of its line (Appendix A);
-- a `///` stands on a line of its own (§2.2);
-- a blank line decides what a doc block documents (§2.2).
+A line break ends a `//` comment, and a `///` and a `//!` stand each on a line of its own (§2.2). Between two tokens a line break is whitespace as a space is, and so is a blank line.
 
 Outside a comment, a doc block, a literal and an interpolation, a character that begins no token is an error, `§`, and so is a `#` that no `(` follows.
 
@@ -100,9 +95,11 @@ Outside a comment, a doc block, a literal and an interpolation, a character that
 
 `//` to end of line and `/* ... */`, which nests, are removed by the lexer and take part in no grammar rule. A block comment's text is not tokenized: the `*/` that closes its outermost `/*` ends it, inside quotes or not. A line ends at a line feed.
 
-`///` to end of line, where the third `/` is not followed by a fourth, is a doc comment; `////` begins an ordinary comment. A `///` after a token on its line is an error: a doc comment stands on a line of its own, and a note after code is written `//`.
+`///` to end of line, where the third `/` is not followed by a fourth, is a doc comment, and `//!` to end of line is a module's doc comment; `////` begins an ordinary comment. A `///` or a `//!` after a token on its line is an error: a doc comment stands on a line of its own, and a note after code is written `//`.
 
-Consecutive `///` lines form a doc block, whose text is CommonMark 0.31. A doc block's text is its lines joined by line feeds. Each line is the text after its `///`, without one space directly after the `///` and without a carriage return at the line's end. A doc block immediately preceding a top-level declaration, a constructor, or a named field, with no blank line between, is its documentation, extractable by the toolchain, §11.4. The first doc block of a module, before its first `use` (§4.2) and its first declaration, with a blank line after it, is the module's documentation. A doc block anywhere else documents nothing and is an error, as a `///` after code is. Such are a doc block above a `fn` in a block, one directly before a `use`, one below the `use`s with a blank line after it, and a second before the first declaration.
+`///` lines with no token between them form one doc block, whatever blank lines and comments stand among them. A doc block's text is CommonMark 0.31, its lines joined by line feeds. Each line is the text after its `///`, without a space that stands directly after the `///` and without a carriage return at the line's end. A doc block documents the top-level declaration, the constructor or the named field that begins at the token after the block (§11.4). Where that token is the `|` before a constructor, the block documents that constructor. A doc block anywhere else documents nothing and is an error, as a `///` after code is: above a `fn` in a block, before a `use` (§4.2), and after a module's last declaration.
+
+The `//!` lines of a module that stand before its first token and its first `///` form the module's doc block. It documents the module, whatever token stands after it, and its text is read as the text of a `///` block is. A `//!` anywhere else is an error, and so is one in an input at the prompt or in a doc example (§11.2).
 
 ### 2.3 Identifiers
 
@@ -126,17 +123,17 @@ A qualified name is a sequence of uppercase-starting segments followed by a fina
 
 ### 2.4 Reserved words
 
-Thirteen words are reserved. Nine more are words only at the places below, and are identifiers everywhere else.
+Seventeen words are reserved. Five more are words only at the places below, and are identifiers everywhere else.
 
-| Role             | Reserved                                        | Read by position                                                     |
-|------------------|-------------------------------------------------|----------------------------------------------------------------------|
-| Declarations     | `fn`, `let`                                     | `type`, `alias`, `abstract`, `foreign`, `export`, `use`, `derives`, `needs` |
-| Types            |                                                 | `receiving`                                                          |
-| Pattern matching | `match`, `when`, `receive`, `after`, `as`, `or` |                                                                      |
-| Control flow     | `if`, `then`, `else`                            |                                                                      |
-| Literals         | `true`, `false`                                 |                                                                      |
+| Role             | Reserved                                             | Read by position                   |
+|------------------|------------------------------------------------------|------------------------------------|
+| Declarations     | `fn`, `let`, `type`, `abstract`, `foreign`, `export` | `alias`, `use`, `derives`, `needs` |
+| Types            |                                                      | `receiving`                        |
+| Pattern matching | `match`, `when`, `receive`, `after`, `as`, `or`      |                                    |
+| Control flow     | `if`, `then`, `else`                                 |                                    |
+| Literals         | `true`, `false`                                      |                                    |
 
-`type`, `abstract`, `foreign` and `export` are read among the words that begin a top-level declaration, before its name (§4); `alias` after `type` (§3.12); `derives` after a type declaration's last constructor (§3.5); `needs` after a `fn` declaration's parameters or result type (§4.9); and `receiving` after a function type's result (§3.4). `use` is read where a module's first declaration may begin (§4.2).
+`alias` is read after `type` (§3.12); `use` where a module's first declaration may begin (§4.2); `derives` after a type declaration's last constructor (§3.5); `needs` after a `fn` declaration's parameters or result type (§4.9); and `receiving` after a function type's result (§3.4).
 
 Some names have a meaning at a place, and each is an identifier everywhere else:
 
@@ -1550,15 +1547,13 @@ FieldPat    = ident "=" Pattern | "=" ident .
 - `(` a call or a parenthesized expression or pattern;
 - `<<` a bitstring.
 
-After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor. The token after a `.` stands on the `.`'s line, and one on a later line is refused (§11.5).
+After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor.
 
 A constructor's fields are positional or named by whether `=` or `:` follows the first identifier, or `=` stands before it. When a constructor name is immediately followed by a parenthesized constructor argument, one expression or fields, the parser consumes that argument in the constructor branch of `QName`; a single-positional construction has the semantics of calling the constructor's function value. Empty parentheses after a constructor name, or two expressions or more, are a call of its value (§5.6). `conname` and `typename` are one token class; which one a segment is follows from its position. A `Constructor` that lists more than one `Type` parses, and §3.1 or §3.5 refuses it. An `AbstractDecl` whose `TypeDecl` has no `=` parses, and §4.4 refuses it. `abstract` before an `AliasDecl` parses, and §11.5 refuses it. A constructor pattern that lists more than one `Pattern` parses, and §5.10 refuses it.
 
 A parenthesized list of types is an `FnType` when `->` follows its `)`, and otherwise a `ParenType` (§3). In a `ListedType`, a type variable followed by `=` is marked (§3). A `receiving` after a function type belongs to that type (§3), and a function type that ends in a `receiving` takes no second: a function's mailbox type after a result that is a function type is written after that type in parentheses, `(A) -> ((B) -> C receiving M) receiving N`, in a `Return` as in a type, `: ((A) -> B receiving M) receiving N`.
 
 In a `receive`, a `|` followed by `after` begins its `AfterClause`.
-
-At a module's top level, `type`, `abstract`, `foreign` or `export` straight after an expression begins a declaration only where it is the first token of its line. Anywhere else after an expression it is an identifier (§2.4), so `let y = f export` is refused as `f count` is, a name after an expression (§11.5). `fn` and `let`, which are no identifiers, begin a declaration wherever they stand.
 
 ## Appendix B. Examples
 
@@ -1691,8 +1686,8 @@ Every technical term this report introduces, with a gloss and the section that d
 - **detector** — the host's watch on a connection, which finds a silent peer by its ticks. §8.7, §12.6.
 - **diagnostic** — an error the toolchain reports at a place in the source: its error code, its message, the source with the span underlined, its labels, and at most one help line. §11.5.
 - **dial** — a node's opening of a connection to a peer, at the address its configuration lists. §8.7.
-- **doc block** — consecutive `///` lines, read as CommonMark. §2.2.
-- **doc comment** — `///`, not followed by a fourth `/`, to end of line; attached to the following declaration. §2.2.
+- **doc block** — the `///` lines before a declaration, a constructor or a named field, or a module's `//!` lines, read as CommonMark. §2.2.
+- **doc comment** — `///`, not followed by a fourth `/`, to end of line, or a module's `//!`. §2.2.
 - **effect polymorphism** — a mailbox type that is a type variable, an effect variable. §3.9.
 - **effect position** — the type after `receiving` in a function type. §3.9.
 - **effect variable** — a type variable that is a function type's mailbox type, bound at a call to a mailbox type or to none. §3.9.

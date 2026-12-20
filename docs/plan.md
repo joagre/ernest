@@ -41,40 +41,43 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   Guide, Built*); the sweep that gives the repository's Ernest its `use`s is item 328.
 
 - **326. No line break decides what code means** (the log's *No Line Break Decides What Code
-  Means*). Ernest reads no whitespace and no line break in code, the user's word of
-  2026-12-20. `type`, `export`, `abstract` and `foreign` are reserved again, by §2.4's rule
-  that a word that may stand straight after an expression is reserved. Appendix A and §2.1
-  lose the two rules of a line break: the token after a `.` on the `.`'s line, and a
-  declaration word after an expression only as the first token of its line. `Enter` at the
-  prompt still runs an input whose last token is a `.`.
+  Means* and *No Line Break's Sentences, Read Cold*). The report states it, read cold once:
+  §2.1, §2.2, §2.4, Appendix A, §11.2's paragraphs on an example, §11.4, four rows of
+  §11.5's table, §11.6 and the shell's **Inputs** and **Editing**. Since that commit
+  `make test` fails in `test-grammar`, which holds the code to §2.4 and Appendix A, until the
+  first build is in.
 
-  §11.2 reads an example as a module's `use`s and declarations followed by its body, which
-  begins at the first statement no declaration begins, where it read the example's
-  paragraphs. A `use` that an example writes after its declarations has the parser's help on
-  its case's line. The helps that §11.5's table chooses by a later line read the tokens
-  instead: a `use` before a type name after an expression has the help of a misplaced `use`,
-  and a pattern and its `->` after a clause's body the help of a missing `|`. At the prompt,
-  the refusal of what follows an input's `use`s lists no `let`, which such an input refuses,
-  where `use Lib.Box 1 + 1` lists one today.
+  The code is left, in three builds, each one agent's from the report's sentences and
+  committed on `make test`. They run one after another, since each changes the parser.
 
-  A module's documentation is written `//!`, its lines before the module's first `use` and
-  declaration, and the `///` lines before a declaration, a constructor or a field are its
-  documentation whatever blank lines stand among them, so no blank line decides what a doc
-  block documents. The repository's 51 module docs are written again; the projects adopt
-  it in their own sessions once 0.16.0 is out.
+  1. **The words and the helps.** The lexer reserves `type`, `export`, `abstract` and
+     `foreign` again. The parser loses the two rules of a line break and chooses the four
+     helps of §11.5 by the tokens. The formatter, the shell's reading of an input's first
+     token, the Emacs mode, the site's highlighter, the grammar test and the program
+     generator follow, and the catalog of diagnostics shows the refusals as they read then.
+     `Enter` at the prompt still runs an input whose last token is a `.`.
+  2. **Doc blocks.** A module's documentation is its `//!` lines, and `///` lines with no
+     token between them are one doc block whatever blank lines stand among them (§2.2):
+     the lexer, the parser, `ern doc`, the shell's `:doc`, the Emacs mode and the site's
+     highlighter. `ern format` lays a doc block out as §11.6 says, a comment above it one
+     blank line apart, and `make format` then moves the repository's Ernest. The build
+     writes the repository's 51 module docs again, which no formatter does, with
+     `docs/module_doc_template.md` and the guide's and the style guide's sentences on a
+     module's doc block.
+  3. **Examples.** `ern test` reads an example as §11.2 says, its `use`s and declarations
+     and then its body, by its tokens. A `use` that an exported declaration's example
+     writes after its first declaration has the parser's help on its case's line. At the
+     prompt, the refusal of what follows an input's `use`s lists no `let`.
 
-  The report first: §2.1, §2.2, §2.4, Appendix A, §11.2's paragraphs on an example, §11.5's
-  table of helps where a row reads a later line, and the shell's **Inputs** and **Editing**,
-  read cold once, since the grammar changes. Then the code: the lexer's reserved words, the
-  parser, the formatter, the shell's reading of an input, `ern test`'s reading of an
-  example, `ern doc`, the Emacs mode and the site's highlighter, and the module docs; then
-  the guide, the documents that name the two rules, and `CHANGES.md`'s line. Waits for
-  nothing.
+  Then the guide and the documents that name the two rules of a line break or the
+  thirteen reserved words, and `CHANGES.md`'s lines for 0.16.0: the four words reserved
+  again, a field named `type` among what that refuses, and `//!`. `make test-full` closes
+  the item. The projects adopt `//!` in their own sessions once 0.16.0 is out.
 
   To decide with the user: whether the parser's refusal at a module's head and at the start
   of an input, where a `use` may stand, names it, ``expected a `use` or a declaration
   (`export`, ...)``, where it lists the declarations alone (the log's *`use` in the Editor,
-  the Site and the Guide, Built*). Built with this item's parser where it is taken.
+  the Site and the Guide, Built*). Built with the first build where it is taken.
 
 - **327. The tracker's open issues**, 106 to 117, filed 2026-12-20. Every issue open on the
   tracker is answered in 0.16.0, the user's word of 2026-12-20. Each is read as
