@@ -8,9 +8,7 @@ A report is filed where a realistic program meets its defect in Ernest's hot pat
 
 A report to be filed is put to the user at once where something is lost or wrong, and otherwise waits in the queue below, one a month, so that no burst wears on OTP's maintainers (the log's *OTP's Reports Go One a Month*). A session that opens on or after a day whose report is not filed says so and hands the user the report's title and its body, and once the user has filed it writes the issue's number into the report's first line.
 
-| On or after | Report |
-|---|---|
-| 2027-01-28 | 42, `file:change_mode/2` sets a file's times |
+The queue holds no report.
 
 An answer of OTP's gets a thumbs-up and a question an answer, each by the user's hand: a session reads the issues, says which answer or question waits, and drafts a reply for the user to post.
 
@@ -1994,38 +1992,7 @@ OTP 29.1.3, erts 17.1.2, ssl 11.7.9, on Linux x86_64.
 
 ## To be filed
 
-### 42. `file:change_mode/2` sets a file's times, and a write of its times alone clears its setuid bit
-
-Not filed. Found on 2026-12-12 by the release review before 0.14.0, in `ern install`, which wrote every installed package's manual pages again, and reproduced with OTP alone the same day and again on 2026-12-18. Ernest meets it in `Fs.setMode`, whose section states the times (Appendix E.17), in `Fs.setModified`, and where a job gives a file its mode, which it now does only where the mode differs (`ern_installation:given_mode/3`).
-
-**Title:** file:write_file_info/2 sets atime and mtime when given a mode alone, and clears setuid when given times alone
-
-**Describe the bug**
-
-`file:write_file_info/2` is documented to write the fields of the record that are set. But `prim_file:write_file_info_1/3` fills an `undefined` `atime` with the current local time and an `undefined` `mtime` from `atime`, and it always calls `set_owner`, `set_permissions` and `set_time`.
-
-So `file:change_mode/2`, which only sets the mode, also sets both times to now, where `chmod` leaves them alone. Anything that compares modification times then sees the file as changed: a sync or install tool that fixes a file's mode finds it modified on its next run.
-
-The other way round, a call that sets only `atime` and `mtime` changes the owner to itself, `chown(path, -1, -1)`, and on Linux that clears the setuid bit of a regular file.
-
-**To Reproduce**
-
-```sh
-cd "$(mktemp -d)" && echo a > f && touch -d '2026-01-02 03:04:05' f && stat -c '%y %a' f
-erl -noshell -eval 'ok = file:change_mode("f", 8#600), halt().' && stat -c '%y %a' f
-chmod 4755 f && stat -c '%a' f
-erl -noshell -eval '{ok, I} = file:read_file_info("f", [raw, {time, posix}]), ok = file:write_file_info("f", {file_info, undefined, undefined, undefined, element(5, I), element(6, I), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined}, [raw, {time, posix}]), halt().' && stat -c '%a' f
-```
-
-The second line prints the current second where the first printed `2026-01-02 03:04:05`, and the last prints `755` where the line before printed `4755`.
-
-**Expected behavior**
-
-A field left `undefined` is not written: `change_mode/2` leaves the times as they were, and a write of the times leaves the owner and the mode.
-
-**Affected versions**
-
-OTP 29.1.3, kernel and erts as that release has them, on Linux x86_64.
+No report waits to be filed.
 
 ## No action planned from us
 
@@ -2551,6 +2518,41 @@ Both answer `{ok, ["d/a.txt"]}`: the directory member is left out, as one whose 
 **Affected versions**
 
 OTP 29.1.3, stdlib 8.1.2, on Linux x86_64.
+
+### 42. `file:change_mode/2` sets a file's times, and a write of its times alone clears its setuid bit
+
+Not filed, and no action is planned from us: on 2026-12-20 the user decided not to put it to OTP (the log's *Report 42 Not Filed*).
+
+Found on 2026-12-12 by the release review before 0.14.0, in `ern install`, which wrote every installed package's manual pages again, and reproduced with OTP alone the same day and again on 2026-12-18. Ernest meets it in `Fs.setMode`, whose section states the times (Appendix E.17), in `Fs.setModified`, and where a job gives a file its mode, which it now does only where the mode differs (`ern_installation:given_mode/3`).
+
+**Title:** file:write_file_info/2 sets atime and mtime when given a mode alone, and clears setuid when given times alone
+
+**Describe the bug**
+
+`file:write_file_info/2` is documented to write the fields of the record that are set. But `prim_file:write_file_info_1/3` fills an `undefined` `atime` with the current local time and an `undefined` `mtime` from `atime`, and it always calls `set_owner`, `set_permissions` and `set_time`.
+
+So `file:change_mode/2`, which only sets the mode, also sets both times to now, where `chmod` leaves them alone. Anything that compares modification times then sees the file as changed: a sync or install tool that fixes a file's mode finds it modified on its next run.
+
+The other way round, a call that sets only `atime` and `mtime` changes the owner to itself, `chown(path, -1, -1)`, and on Linux that clears the setuid bit of a regular file.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && echo a > f && touch -d '2026-01-02 03:04:05' f && stat -c '%y %a' f
+erl -noshell -eval 'ok = file:change_mode("f", 8#600), halt().' && stat -c '%y %a' f
+chmod 4755 f && stat -c '%a' f
+erl -noshell -eval '{ok, I} = file:read_file_info("f", [raw, {time, posix}]), ok = file:write_file_info("f", {file_info, undefined, undefined, undefined, element(5, I), element(6, I), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined}, [raw, {time, posix}]), halt().' && stat -c '%a' f
+```
+
+The second line prints the current second where the first printed `2026-01-02 03:04:05`, and the last prints `755` where the line before printed `4755`.
+
+**Expected behavior**
+
+A field left `undefined` is not written: `change_mode/2` leaves the times as they were, and a write of the times leaves the owner and the mode.
+
+**Affected versions**
+
+OTP 29.1.3, kernel and erts as that release has them, on Linux x86_64.
 
 ### 43. `re:run/3` checks a unicode subject's UTF-8 whole at each call from an offset, and its global search keeps a frame per match
 
