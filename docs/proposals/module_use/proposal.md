@@ -82,6 +82,7 @@ fn hello() : Option(String) = {
     and covers later inputs. A later `use` of the same last segment replaces it, as a later
     declaration of a name does. An input that begins with `use` is read as one that begins
     with `type` is. `:browse SecretBox` and completion after `SecretBox.` read the `use`.
+    `:bindings` lists it, and `:forget SecretBox` forgets it, as each does a declaration.
 13. **An example in a doc block sees the uses of the module it is compiled in.** An example
     compiled in a module of its own sees none, and may write its own before its
     declarations (§11.2).
