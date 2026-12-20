@@ -71,7 +71,9 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   paragraphs. A `use` that an example writes after its declarations has the parser's help on
   its case's line. The helps that §11.5's table chooses by a later line read the tokens
   instead: a `use` before a type name after an expression has the help of a misplaced `use`,
-  and a pattern and its `->` after a clause's body the help of a missing `|`.
+  and a pattern and its `->` after a clause's body the help of a missing `|`. At the prompt,
+  the refusal of what follows an input's `use`s lists no `let`, which such an input refuses,
+  where `use Lib.Box 1 + 1` lists one today.
 
   A module's documentation is written `//!`, its lines before the module's first `use` and
   declaration, and the `///` lines before a declaration, a constructor or a field are its
