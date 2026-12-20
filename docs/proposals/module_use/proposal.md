@@ -14,14 +14,20 @@ to read for them; the form would then be the alias, never an import."
 
 Packages spread them. A package owns its namespace (§11.9). So a caller writes three
 segments for each module of a package that has several. Names of three segments that end in
-a function or a value, counted on 2026-12-20:
+a function or a value, counted on 2026-12-20, in code and in comments apart:
 
-| Checkout | Lines of Ernest | Names of three segments |
+| Checkout | In code | In comments |
 |---|---|---|
-| ernest-libsodium | 26,111 | 1,620: 1,573 in the examples its pages give a caller, 46 in its example programs |
-| ernest-epx | 9,436 | 138, most of them under `Epx.Gc` and `Epx.Window` |
-| ernest-httpd | 22,923 | 60 |
-| Ernest's `src` | 28,488 | 59 |
+| ernest-libsodium | 46, in its 7 example programs | 1,574, nearly all in the examples its pages give a caller |
+| ernest-epx | 41, 35 of them in the 2,019 lines of its examples | 97 |
+| ernest-httpd | 3 | 57 |
+| Ernest's `src` | 58, 53 of them `Unpack.Rules` | 1 |
+
+The evidence is the shape §11.9 gives every caller, shown in a few hundred lines of the
+projects' own examples. It is no body of programs, and a count decides nothing (principle
+5). Ernest's 53 are `Unpack` naming its own child, the case of 2026-09-25. An example in a
+doc block compiles as a module of its own (§11.2), and most name their module once or twice,
+so most of the 1,574 stay whole under the style rule (*Decided*, 4).
 
 Five lines that seal and open a message write `Libsodium.SecretBox` four times. The package
 cannot fix that itself: §11.9 puts its 52 modules under `Libsodium`, and one module of all
@@ -42,13 +48,14 @@ fn hello() : Option(String) = {
 
 ## The design
 
-1. **A `use` names a namespace, and its last segment stands for it.** `use
-   Libsodium.SecretBox` makes `SecretBox.seal` name `Libsodium.SecretBox.seal`. It covers a
-   function, a value, a type, an alias and a constructor alike. The target is any namespace
-   §4.2's lookup finds, a directory's among them, `Libsodium.IpCrypt`.
+1. **A `use` names a module, and its last segment stands for the module's namespace.**
+   `use Libsodium.SecretBox` makes `SecretBox.seal` name `Libsodium.SecretBox.seal`. It
+   covers a function, a value, a type, an alias and a constructor alike, and a module under
+   it, as a first segment does (§4.2). A directory that holds no module is no target: `use
+   Libsodium.IpCrypt` is refused, and `use Libsodium.IpCrypt.Deterministic` is the form.
 2. **A `use` gives no name of its own.** A module reads the same in every file that uses
    it, so its page, a search and the reader agree on it.
-3. **No name comes in unqualified.** A `use` names a namespace and never a declaration:
+3. **No name comes in unqualified.** A `use` names a module and never a declaration:
    `use Libsodium.SecretBox.seal` is refused.
 4. **The uses stand first**, after the module's doc block and before every declaration, so
    a reader finds them at the file's head. A `use` covers the whole module. `export use` is
@@ -61,7 +68,7 @@ fn hello() : Option(String) = {
    `SecretBox.seal`.
 7. **A `use` that shortens nothing is refused**, as a form that can have no effect is
    (principle 3). That covers `use Io`, and `use Top.Shell.Command` in `Top.Shell`, where
-   `Command` already names it. A `use` of the module's own namespace is refused too.
+   `Command` already names it. A `use` of the module itself is refused too.
 8. **Two uses of one last segment are refused**, as two declarations of one name are. The
    second module is written in full.
 9. **A `use` is nearer than any module.** Its last segment is looked up before §4.2's walk
@@ -97,29 +104,53 @@ fn hello() : Option(String) = {
 | Gleam | `import gleam/io`, then `io.println` | the last segment | `import gleam/io as out` | `import gleam/option.{Some, None}` | no: every module used is imported |
 | Elixir | `alias Foo.Bar`, then `Bar.f()` | the last segment | `alias Foo.Bar, as: B` | `import Foo` | yes |
 | Standard ML | `structure SB = Lib.SecretBox` | none: a name is always given | the only form | `open Lib` | yes |
+| Rust | `use std::io;`, then `io::stdin()` | the last segment | `use std::io as x;` | `use std::io::stdin;`, and `*` | yes |
+| D | `import io = std.stdio;`, then `io.writeln(...)` | none: a plain `import` brings the names in unqualified | the only qualified short form | `import std.stdio;`, the default | no: every module used is imported, by `static import` for the full name |
 | Erlang, the host | none: a module's name is one flat atom, `lists:map` | none | none | `-import(lists, [map/2])` | yes |
 
-Four of the six name a module, or Java's class, by its last segment unless a name is given.
-This proposal takes that form alone, as Java's single-type import does, with no renaming and
-no unqualified names.
+Five of the eight name a module, or Java's class, by its last segment unless a name is
+given. OCaml, Standard ML and D give a module a short name only by renaming it. This
+proposal takes the last segment alone, as Java's single-type import does, with no renaming
+and no unqualified names.
+
+Rust's book makes this form its idiom for a function: "Specifying the parent module when
+calling the function makes it clear that the function isn't locally defined while still
+minimizing repetition of the full path." For a struct or an enum it brings in the item
+itself, and says "There's no strong reason behind this idiom." Ernest keeps the module at
+every name, a type's too (principle 3).
 
 At the design's edges they differ:
 
 - **At the head (point 4).** Java and Go require imports before every other declaration.
-  Elixir's `alias` may stand anywhere, even inside a function.
-- **Two of one name (point 8).** Java, Go and Gleam refuse two imports of one name.
+  Elixir, Rust and D let one stand anywhere, even inside a function.
+- **The target (point 5).** D's spec says "the order in which ImportDeclarations occur has
+  no significance". D's targets are written from the root, "not considered to be relative
+  to the module that imports them", and Rust's are relative to the current scope since its
+  2018 edition. A `use`'s target is relative, as every qualified name in Ernest is.
+- **One spelling (point 6).** After D's renamed import the full name is unknown, "std is
+  undefined", so the short name is the file's only spelling.
+- **Two of one name (point 8).** Java, Go, Gleam and Rust refuse two imports of one name. D
+  refuses a name used unqualified that two imports bring in.
 - **Hiding (point 9).** Java's import hides a type of the file's own package of that name.
-  Go refuses an import whose name the package declares.
-- **Unused (point 10).** Go refuses an unused import, Gleam and Elixir warn, and Java says
-  nothing. Ernest has no warning, and accepts what is only unused (principle 3).
+  Go refuses an import whose name the package declares. D finds the module's own
+  declarations before its imports, and its spec promises that "if a module C imports
+  modules A and B, any modifications to B will not silently change code in C that is
+  dependent on A". A `use` keeps the same promise (*Decided*, 2).
+- **Unused (point 10).** Go refuses an unused import, Gleam, Elixir and Rust warn, and Java
+  says nothing. Ernest has no warning, and accepts what is only unused (principle 3).
 
 ## The principles
 
 - **1, least surprise.** The reader knows SML and OCaml, and both give a module a short
-  name. So principle 2's second case admits a second spelling. Leaving out the renaming
-  refuses part of what the reader predicts, which principles 2 to 5 decide (§0).
-- **2, one way.** One spelling in a file, by §4.2's existing rule (point 6). A module reads
-  the same in every file (point 2).
+  name, `structure SB = Lib.SecretBox`. Asked to call a nested module at site after site,
+  that reader writes a short name, so the full name surprises.
+- **2, one way.** A `use` only shortens, and principle 2 keeps out a second spelling that
+  only shortens. It enters by principle 2's second case alone: the reader predicts it. What
+  the reader predicts is a name of the writer's choosing, and this form refuses that part.
+  A rule that only refuses what the reader predicts is decided by principles 2 to 5, and the
+  report states the departure (§0). Principle 2 decides it here: a module reads the same in
+  every file (point 2), and a file has one spelling of a name, by §4.2's existing rule
+  (point 6).
 - **3, nothing invisible.** Each use still names its module, and the file's head says which.
   No name arrives unqualified.
 - **4, simple to parse.** `use` opens a top-level declaration, read by its position, so the
@@ -137,6 +168,7 @@ At the design's edges they differ:
 | OCaml's form with the name required to be the last segment | It writes the name twice, `module SecretBox = Libsodium.SecretBox`. |
 | The word `alias` | It already follows `type` for a type alias (§3.12), so one word would mean two things. |
 | The word `import` | Erlang's `-import` brings names in unqualified, so the Erlang reader would predict the opposite. |
+| A `use` of a directory that holds no module, `use Libsodium.IpCrypt` | Nothing needs it: `use Libsodium.IpCrypt.Deterministic` is the direct form. A module has a page for `:browse` and `:doc` to show, and a directory has none. |
 | A package that flattens its modules | §11.9 places a package's modules under its name. One module of libsodium's 52 would hold hundreds of functions. |
 | A `use` anywhere in the file, as Elixir's alias | A `use` at line 300 would change line 10, which the reader has passed (principle 3). |
 | A `use` required for every nested module, as Go and Gleam require an import | One spelling in the whole program, but a file that names a module once pays a declaration for it, and two modules of one last segment (point 8) still need the full name. |
