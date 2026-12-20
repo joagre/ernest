@@ -351,7 +351,7 @@ example.ern:2:5: [detached-doc-block] a doc block documents nothing here
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > 1 )
 input 1:1:3: [unexpected-token] expected end of input instead of `)`
 1 | 1 )
@@ -362,7 +362,7 @@ input 1:1:3: [unexpected-token] expected end of input instead of `)`
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > type T
 type T
 > = A | B
@@ -376,7 +376,7 @@ input 2:1:1: [unexpected-token] expected an expression instead of `=`
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > fn g() : Int = 1 let x = 1
 input 1:1:18: [let-beside-declaration] a `let` at the prompt is an input of its own
 1 | fn g() : Int = 1 let x = 1
@@ -1406,7 +1406,7 @@ export fn size(rows : Mat3) : Int = List.size(rows)
 ```console
 $ ern build plain.ern
 $ ern shell plain.erc
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > fn f(m : Plain.Mat3) : Int = 0
 input 1:1:10: [private-name] Plain.Mat3 is an alias Plain keeps private
 1 | fn f(m : Plain.Mat3) : Int = 0
@@ -1426,7 +1426,7 @@ export fn one() : Int = 1
 ```console
 $ ern build plain.ern
 $ ern shell plain.erc
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > Plain.Secret(1)
 input 1:1:1: [private-name] Plain.Secret is a constructor of Plain.Secret, a type Plain keeps private
 1 | Plain.Secret(1)
@@ -1611,7 +1611,7 @@ example.ern:3:14: [constructor-named-as-type] constructor Size is named as the t
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > type Size = Small | Large
 type Size
 > type Shape = Size(Int)
@@ -1768,7 +1768,7 @@ example.ern:1:19: [unused-alias-parameter] the parameter t of Tagged occurs nowh
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > Fs.write(Path("counter.ern"), String.toUtf8("export type Msg = Inc(Int)\n"), 1000)
 Right(Unit) : Either(Io.Error, Unit)
 > :load Counter
@@ -1792,7 +1792,7 @@ input 6:1:23: [type-mismatch] the value does not have the declared type: expecte
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > let xs = []
 input 1:1:1: [unsettled-binding] the type of xs is not determined by this input; it is List(a)
 1 | let xs = []
@@ -2624,7 +2624,7 @@ example.ern:1:24: [abstract-constructor] Random.Seed is the constructor of an ab
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > export abstract type Box = Box(Int)
 abstract type Box
 > Box(1)
@@ -2894,7 +2894,7 @@ export fn arm() : Unit receiving Msg =
 ```console
 $ ern build plain.ern
 $ ern shell plain.erc
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > let message = { Plain.arm(); receive { message -> message } }
 message : Plain.Msg
 > message.amount
@@ -3380,7 +3380,7 @@ export fn arm() : Unit receiving Msg =
 ```console
 $ ern build plain.ern
 $ ern shell plain.erc
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > let message = { Plain.arm(); receive { message -> message } }
 message : Plain.Msg
 > type Box(a) = Box(inner : a)
@@ -3807,7 +3807,7 @@ example.ern:4:14: [no-equality] () -> Int, a function type, does not support equ
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > export abstract type Box = Box(Int)
 abstract type Box
 > fn same(a : Box, b : Box) : Bool = a == b
@@ -3878,7 +3878,7 @@ export abstract type Entry = Entry(key : Key.Key, count : Int) derives compare
 ```console
 $ ern build .
 $ ern shell entry.erc
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > fn same(a : Entry.Entry, b : Entry.Entry) : Bool = a == b
 input 1:1:52: [no-equality] `==` is not defined on Entry.Entry, an abstract type whose fields have no equality
 1 | fn same(a : Entry.Entry, b : Entry.Entry) : Bool = a == b
@@ -4219,7 +4219,7 @@ example.ern:2:5: [type-not-known-whole] the type List(a) is not known whole here
 
 ```console
 $ ern shell
-Ernest 0.15.0, session 1. :help for help.
+Ernest 0.16.0, session 1. :help for help.
 > OrderedSet.fromList
 input 1:1:1: [unnameable-requirement] OrderedSet.fromList needs a.compare, at a type variable no requirement can name
 1 | OrderedSet.fromList
