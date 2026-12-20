@@ -1,7 +1,7 @@
 # A module named by its last segment
 
-Status: proposed, 2026-12-20. Not in the plan. The word is decided, and three decisions
-wait for the user (*To decide*). Nothing here is in the report.
+Status: proposed, 2026-12-20. Not in the plan. The word and the hiding are decided, and
+two decisions wait for the user (*To decide*). Nothing here is in the report.
 
 ## The question
 
@@ -149,9 +149,10 @@ At the design's edges they differ:
   typename { "." typename } .` §11.1 names a `use` among what a module depends on.
   §11.2's **Inputs** reads `use` at the prompt, and its **Scope** makes it the session's.
   §11.5 gains the help of point 9. Appendix I gains a code for each new refusal.
-- **The help for `import` and `open`.** It now says there is none (§11.5's table). It names
-  `use` too: ``there is no `import`: a module is named where it is used, as `List.map`, and
-  `use Net.Http` lets `Http.get` name `Net.Http.get` ``.
+- **The help for `import` and `open`.** It now says there is none (§11.5's table). Where a
+  qualified name of two segments or more follows the word, the help writes the `use`:
+  ``there is no `import`: write `use Libsodium.SecretBox`, and `SecretBox` then names it``.
+  Anywhere else it stays as it is.
 - **The code.** The parser (`ern_parser.erl`), the resolver (`ern_resolve.erl`), the
   formatter, the shell's input reader, its scope and its completion, the compiling of
   `ern doc`'s examples, the Emacs mode and the site's highlighter
@@ -182,12 +183,16 @@ the code starts.
    so. But principle 1's reader knows Erlang, whose `-import` brings names in unqualified,
    and SML and OCaml, which have no `import`. The shell and a file now answer `import` with
    the help that there is none (§11.5), and `use` keeps that help true.
+2. **A `use` hides a module of its name** (point 9), and is not refused, decided with the
+   user on 2026-12-20, as recommended. A refusal would let a new module of the program, or
+   a library a later release adds, break a file that never named it. With the hiding,
+   nothing outside a file changes what its `use` names, so a reader learns it from the
+   file alone (principle 1). Its one silent case takes the writer's own edit: a file that
+   names its own `Box.f` gains `use Libsodium.Box`, and both modules hold an `f` of one
+   type.
 
 ## To decide
 
-2. **A `use` hides a module of its name** (point 9), rather than being refused. A refusal
-   would let a later library, or a new module of the program, break a file that never
-   named it. Hiding is §4.2's rule for the nearer namespace already.
-3. **The help for `import` and `open`** names `use`, as *What changes* writes it.
+3. **The help for `import` and `open`** writes the `use`, as *What changes* says.
 4. **The style rule**: a file writes a `use` for a nested module, `Libsodium.SecretBox`,
    that it names more than once.
