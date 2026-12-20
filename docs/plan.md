@@ -55,7 +55,10 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
      helps of §11.5 by the tokens. The formatter, the shell's reading of an input's first
      token, the Emacs mode, the site's highlighter, the grammar test and the program
      generator follow, and the catalog of diagnostics shows the refusals as they read then.
-     `Enter` at the prompt still runs an input whose last token is a `.`.
+     `Enter` at the prompt still runs an input whose last token is a `.`. Where a `use` may
+     stand, at a module's head and at the start of an input, the parser's refusal names it,
+     ``expected a `use` or a declaration (`export`, ...)`` (the log's *The Head's Refusal
+     Names `use`*).
   2. **Doc blocks.** A module's documentation is its `//!` lines, and `///` lines with no
      token between them are one doc block whatever blank lines stand among them (§2.2):
      the lexer, the parser, `ern doc`, the shell's `:doc`, the Emacs mode and the site's
@@ -73,11 +76,6 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   thirteen reserved words, and `CHANGES.md`'s lines for 0.16.0: the four words reserved
   again, a field named `type` among what that refuses, and `//!`. `make test-full` closes
   the item. The projects adopt `//!` in their own sessions once 0.16.0 is out.
-
-  To decide with the user: whether the parser's refusal at a module's head and at the start
-  of an input, where a `use` may stand, names it, ``expected a `use` or a declaration
-  (`export`, ...)``, where it lists the declarations alone (the log's *`use` in the Editor,
-  the Site and the Guide, Built*). Built with the first build where it is taken.
 
 - **327. The tracker's open issues**, 106 to 117, filed 2026-12-20. Every issue open on the
   tracker is answered in 0.16.0, the user's word of 2026-12-20. Each is read as
