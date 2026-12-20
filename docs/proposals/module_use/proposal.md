@@ -1,7 +1,7 @@
 # A module named by its last segment
 
 Status: proposed, 2026-12-20, its four decisions made with the user that day (*Decided*).
-Not in the plan, and not yet read against the owners it touches. Nothing here is in the
+Not in the plan. Read against its owners that day (*What changes*). Nothing here is in the
 report.
 
 ## The question
@@ -61,8 +61,8 @@ fn hello() : Option(String) = {
    a reader finds them at the file's head. A `use` covers the whole module. `export use` is
    refused, since a `use` is its module's alone.
 5. **A target is written as any qualified name is**, in its shortest resolving form from the
-   module's namespace (§4.2), and never through another `use`. So the order of the uses
-   changes nothing.
+   module's namespace (§4.2), resolved without the uses, its own among them. So the order of
+   the uses changes nothing.
 6. **A file has one spelling of a name.** With the `use` standing, `Libsodium.SecretBox.seal`
    is longer than its shortest resolving form. §4.2 already refuses it, and its help names
    `SecretBox.seal`.
@@ -92,7 +92,13 @@ fn hello() : Option(String) = {
     `:bindings` lists it, and `:forget SecretBox` forgets it, as each does a declaration.
 13. **An example in a doc block sees the uses of the module it is compiled in.** An example
     compiled in a module of its own sees none, and may write its own before its
-    declarations (§11.2).
+    declarations, since its declarations are the run that parses as a module's (§11.2). A
+    private declaration's example, compiled inside its module, has the module's uses and
+    writes none.
+14. **A `use` and a type of one name stand together**, as a type and a module of one name
+    already do (§4.2, **Type members**). With `type SecretBox` and `use
+    Libsodium.SecretBox` in one file, `SecretBox.seal` is the use's, and `fn SecretBox.+`
+    declares a member of the type.
 
 ## What the siblings do
 
@@ -176,13 +182,39 @@ At the design's edges they differ:
 
 ## What changes
 
-- **The report.** §2.4 adds `use` to the words read by position. §4.2 gains a paragraph,
-  **Uses**, of points 1 to 10. Its sentence "There is no export list and no `import`"
-  becomes "There is no export list, and a name of another module is never written
-  unqualified." Appendix A gains `Program = { Use } { Declaration } .` and `Use = "use"
-  typename { "." typename } .` §11.1 names a `use` among what a module depends on.
-  §11.2's **Inputs** reads `use` at the prompt, and its **Scope** makes it the session's.
-  §11.5 gains the help of point 9. Appendix I gains a code for each new refusal.
+Read against each owner on 2026-12-20, by the session.
+
+- **The language report.**
+  - §2.2: the module's doc block stands before the first `use`. A doc block directly before
+    a `use` documents nothing and is an error, as a doc block anywhere else is.
+  - §2.4: `use` joins the words read by position, at the start of a top-level line.
+  - §4.2: a paragraph, **Uses**, of points 1 to 10 and 14. **Qualified lookup** looks a
+    first segment up among the uses before it walks outward. "There is no export list and
+    no `import`" becomes "There is no export list, and a name of another module is never
+    written unqualified." "A module is hidden by a module of its namespace alone" gains the
+    `use`.
+  - §5.6: a fill's namespace may be a use's name, `Operations(..SecretBox)`, since a fill
+    names a namespace as a qualified name does.
+  - Appendix A gains `Program = { Use } { Declaration } .` and `Use = "use" typename { "."
+    typename } .` Appendix F gains an entry, **use**.
+  - §0, §8.7, §9 and Appendix H do not change. "Use site" stays in §0, §4.2 and §5.6: the
+    report writes the form in code, `use`, as it writes `type` beside the word type.
+- **The toolchain report.**
+  - §11.1: a module depends on a use's target. The `.erc` records the target among the
+    qualifiers it resolved, so a target that would now resolve elsewhere recompiles the
+    module, as any qualified name does.
+  - §11.2: point 13 in the paragraph on a doc example.
+  - §11.5: the help of point 9. Point 11's sentence on code a diagnostic writes holds as it
+    stands. An alias as a first segment is refused only where no `use` holds the name,
+    which follows, since the name is then a namespace.
+  - §11.6: `ern format` writes the uses one to a line, in the order written, with no blank
+    line between them and one after the last.
+  - Appendix I gains a code for each new refusal.
+- **The shell report.** **Inputs** reads `use` as it reads `type`. **Scope** looks a first
+  segment up among the session's uses before it resolves at the root. **Printing** prints a
+  `use` as written. `:bindings`, `:forget`, `:browse`, `:doc` and completion read it.
+  `:load` and `:reload` take a module's whole namespace, and a `use` does not reach them.
+- **The library and runtime reports** do not change.
 - **The help for `import` and `open`.** It now says there is none (§11.5's table). Where a
   qualified name of two segments or more follows the word, the help writes the `use`:
   ``there is no `import`: write `use Libsodium.SecretBox`, and `SecretBox` then names it``.
@@ -190,15 +222,25 @@ At the design's edges they differ:
 - **The code.** The parser (`ern_parser.erl`), the resolver (`ern_resolve.erl`), the
   formatter, the shell's input reader, its scope and its completion, the compiling of
   `ern doc`'s examples, the Emacs mode and the site's highlighter
-  (`tools/site/code_block.ern`).
-- **The guide.** Its paragraph on `export` (`guide/language.md`) loses "There is no
-  `import`" and gains the `use`. `guide/style.md` gains, beside its paragraph on how a module
-  reads top-down: "A `use` names a nested module that the file names at more than one site,
-  and one named once is written whole."
+  (`tools/site/code_block.ern`). The resolver holds a name to its shortest form only within
+  the writer's own tree (`held/4`), so point 6 extends it to a name a `use` shortens.
+- **The guide.** Its section on modules (`guide/language.md`) teaches the `use` where
+  `main.ern` names `Shop.Order` at three sites, which the style rule then writes `use
+  Shop.Order`. Its paragraph on `export` loses "There is no `import`". `guide/style.md`
+  gains, beside its paragraph on how a module reads top-down: "A `use` names a nested
+  module that the file names at more than one site, and one named once is written whole."
 - **The packages.** A file without a `use` means what it meant, so nothing breaks. Each
   project's session adopts it at its own release.
+- **The documents.** `docs/architecture.md`'s row for resolution, `docs/design/shell.md`'s
+  session maps, `docs/design/emacs_mode.md`, `docs/design/site.md`, where a code block's
+  qualified names link through the block's own uses, `docs/code_glossary.md`'s group for
+  the checker, which gains **Use**, and the catalog `docs/diagnostics.md`. The fixture
+  `test/fixtures/programs/modules/main.ern` says "there is no import" in a comment.
 - **`docs/soundness.md` does not change.** A `use` is gone once names resolve, and the
   argument reads resolved names.
+- **The log.** *Names Stay Qualified, Without Import or Alias* (2026-09-25) is marked
+  reversed by the entry that records this proposal. Nothing in `docs/known_issues.md` or
+  `docs/language_feedback.md` touches it.
 
 ## The cost
 
