@@ -680,7 +680,7 @@ Where the root package is the installation's, and a refusal of a module found no
 
 Under `ern run`, `ern test` and `ern shell` the root package's own `ebin` stands on the load path too, after the directories the options add and before the named packages' (§11.2): a `.beam` of the root package's is found before a named package's of the same name, and no job checks for one. The host takes the root package's directory's name, up to its first `-`, for the application's, and finds `priv` beside the `ebin` by it. A root package's `ebin` that is not there adds nothing, and one an option names too stands once, at the option's place. The manifest does not put the root package's own `build` on the load path; §11.1 and §11.2 place it, as they place any directory.
 
-No job compiles a package's Erlang. No job but `ern run`, `ern test` and `ern shell` runs code of a package.
+No job compiles a package's Erlang. No job but `ern run`, `ern test` and `ern shell` runs code of a package. A package's `ebin` and `priv` stand as they were built, and no job checks that the host can load what they hold. A call that reaches a module or native code the host cannot load faults as §12.3 says.
 
 **The namespaces.** A job that reads a manifest refuses an entry whose namespace is one §4.2 takes or one a library of the toolchain's own provides (Appendix G): `ern run: package.conf: the entry for io names Io, which no package may take`, and `ern run: package.conf: the entry for json names Json, which a library of the toolchain's own provides`.
 

@@ -3593,6 +3593,8 @@ No job chooses a version. To move to a new version of a package, edit its entry.
 
 So a checkout linked at `lib/leaf`, a package worked on beside its program, is built as it stands. A file changed after it was unpacked is built as it stands too. Removing `lib/leaf` and running `ern unpack` checks the digest again.
 
+**A package that calls C.** Its NIF or its port program stands in its `priv`, built on the machine that made its archive. No job builds a package's C, so the archive serves only a machine with the same processor and operating system, and system libraries no older. On any other machine, the first call that reaches the C faults, and the host says why it could not load the C (report §11.9, §12.3). Such a package says in its README which machines its archive serves. Elsewhere, build the package from its checkout as its README says, and link the checkout under `lib` at the package's name, as above.
+
 **Started from another directory.** A job reads the manifest of the directory it is started in, and looks for none in a directory above. Started elsewhere, it takes the installation's package, and the program finds no `leaf`: in *Installed once*, `ern uninstall leaf` took it out of the installation. A job started below a package's own directory, in its `examples` or its `src`, takes the installation's package too. It runs over the installed version of the package, not over the version in the checkout.
 
 ```console

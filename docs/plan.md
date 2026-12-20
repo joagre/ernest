@@ -58,6 +58,9 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
 - **320. Error codes, and an example that expects a refusal**, built (the log's *Error Codes,
   Decided*); issue 96 closes with 0.15.0.
 
+- **321. A package's native code serves the machine that built it**, built (the log's *A
+  Package's Native Code Serves the Machine That Built It*); issue 97 closes with 0.15.0.
+
 ## Milestone 0.16.0 (the map's square)
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone

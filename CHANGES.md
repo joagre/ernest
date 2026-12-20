@@ -18,6 +18,8 @@ What changed:
 - A doc example's last line read without the spaces and tabs it ends with, so that `// => 2` followed by a space expects `2`, where `// => v` and `// refused: c` took them as part of the value or the code: §11.2.
 - `ern build` and `ern doc` of a directory under which no `.ern` stands saying so, `ern build: src holds no .ern; nothing is compiled`, with status 0, and `ern doc` making no `_index.md` and no doc root there, where both said nothing and `ern doc` wrote an empty `_index.md`; a build's cleanup still removes the `.erc` of a source that is gone, after the line: §11.1, §11.4.
 
+- A package's `ebin` and `priv` stated to stand as they were built, with no job checking that the host can load them, so that a call into a NIF built for another machine faults as §12.3 says, where the report said nothing of which machines a package's native code serves; the guide's §9.6 says that such a package names them in its README: §11.9.
+
 ### The library
 
 - `Tcp.readLine(socket, limit, ms)` and `Tcp.readLineForever(socket, limit)`, the bytes through the next line feed as they arrived, a line longer than `limit` in parts of `limit` bytes and the last bytes before a close as a line, where a program joined `Tcp.read`'s pieces and found each line feed itself: Appendix E.18.

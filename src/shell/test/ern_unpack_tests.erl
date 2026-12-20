@@ -191,6 +191,70 @@ priv_beam() ->
     {ok, ern_leaf_priv, Beam} = compile:forms(Forms, []),
     Beam.
 
+%% report §11.9, §12.3, §11: a package's `ebin` and `priv` stand as they
+%% were built, and no job checks that the host can load them: a NIF in
+%% `priv` that is no shared object, as one built for another machine, is
+%% unpacked and built over in silence, and the program's call into it
+%% faults with the cause §12.3 gives a module whose `on_load` function
+%% failed. The host's report of that failure is written on standard error
+%% with its reason, twice, as the run loads the unit that calls the module
+%% and at the call, before or after the fault's line, so it is held by its
+%% count. The run goes through bin/ern, its standard error the user's, each
+%% line's time and each report's left out
+foreign_nif_test() ->
+    in_root(fun() ->
+        Archive = archive([{<<"leaf-1.2.0/package.conf">>, $0, 8#644, manifest_text([])},
+                           {<<"leaf-1.2.0/VERSION">>, $0, 8#644, <<"1.2.0\n">>},
+                           {<<"leaf-1.2.0/ebin/ern_leaf_nif.beam">>, $0, 8#644, nif_beam()},
+                           {<<"leaf-1.2.0/priv/ern_leaf_nif.so">>, $0, 8#644, <<"no ELF">>}]),
+        put_archive("leaf", "1.2.0", Archive),
+        manifest([{"leaf", "1.2.0", none, digest(Archive)}]),
+        ?assertEqual({0, <<>>}, unpack()),
+        write("given.ern", <<"foreign fn f() : Int =\n"
+                             "    \"ern_leaf_nif:f/0\"\n\n"
+                             "export fn main() : Unit = Io.println(Int.toString(f()))\n">>),
+        ?assertEqual({0, <<>>}, printed(["build", "given.ern"])),
+        {ok, Root} = file:get_cwd(),
+        Written = os:cmd(filename:join(ern_tree:tree(), "bin/ern")
+                         ++ " run given.erc 2>&1 >/dev/null; echo $?"),
+        Unstamped = re:replace(Written, "^\\d{4}-\\d\\d-\\d\\dT[0-9:.]{12}Z", "Z",
+                               [multiline, global, {return, binary}]),
+        Said = re:replace(Unstamped, "^(Z =WARNING REPORT====) .* ===$", "\\1",
+                          [multiline, global, {return, binary}]),
+        Report = iolist_to_binary(["Z =WARNING REPORT====\n"
+                                   "The on_load function for module ern_leaf_nif returned:\n"
+                                   "{error,{load_failed,\"Failed to load NIF library: '", Root,
+                                   "/lib/leaf/priv/ern_leaf_nif.so: file too short'\"}}\n"]),
+        ?assertEqual({2, <<"Z Given.main faulted: foreign function ern_leaf_nif:f/0:"
+                           " ern_leaf_nif's on_load function failed\n"
+                           "    ern_leaf_nif:f/0\n    Given.f:1\n    Given.main:4\n"
+                           "1\n">>},
+                     {length(binary:matches(Said, Report)),
+                      binary:replace(Said, Report, <<>>, [global])})
+    end).
+
+%% The module of the package's own NIF: its `on_load` function loads
+%% `ern_leaf_nif.so` from the package's `priv`, and its `f/0` stands until
+%% the NIF replaces it.
+nif_beam() ->
+    Forms = [{attribute, 1, module, ern_leaf_nif},
+             {attribute, 1, export, [{f, 0}]},
+             {attribute, 1, on_load, {load, 0}},
+             {function, 1, load, 0,
+              [{clause, 1, [], [],
+                [{call, 1, {remote, 1, {atom, 1, erlang}, {atom, 1, load_nif}},
+                  [{call, 1, {remote, 1, {atom, 1, filename}, {atom, 1, join}},
+                    [{call, 1, {remote, 1, {atom, 1, code}, {atom, 1, priv_dir}},
+                      [{atom, 1, leaf}]},
+                     {string, 1, "ern_leaf_nif"}]},
+                   {integer, 1, 0}]}]}]},
+             {function, 1, f, 0,
+              [{clause, 1, [], [],
+                [{call, 1, {remote, 1, {atom, 1, erlang}, {atom, 1, nif_error}},
+                  [{atom, 1, not_loaded}]}]}]}],
+    {ok, ern_leaf_nif, Beam} = compile:forms(Forms, []),
+    Beam.
+
 %% report §11.9: a file or a directory whose own name begins with a dot is
 %% unpacked as any other, a file of `src` and of `ebin`, and a directory of
 %% `priv` with a file in it, where the copy of `ern install dir` passes each
