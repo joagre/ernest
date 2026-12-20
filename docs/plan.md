@@ -50,3 +50,9 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   become loops, which covers every raise in a function `List` calls and leaves a program's
   own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
   against keeping no code only for speed.
+
+- **325. A module named by its last segment** (the log's *A Module Named by Its Last
+  Segment*). `use Libsodium.SecretBox` at the head of a file makes `SecretBox.seal` name
+  `Libsodium.SecretBox.seal`. The design, its six decisions and what each owner gains stand
+  in `docs/proposals/module_use/proposal.md`. The report's sentences come first, and get one
+  cold reading before the code starts. Waits for nothing.

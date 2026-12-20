@@ -1,8 +1,8 @@
 # A module named by its last segment
 
-Status: proposed, 2026-12-20, its six decisions made with the user that day (*Decided*).
-Not in the plan. Read against its owners that day (*What changes*). Nothing here is in the
-report.
+Status: ready, 2026-12-20, the plan's item 325 (the log's *A Module Named by Its Last
+Segment*). Its six decisions were made with the user that day (*Decided*), and it was read
+against its owners that day (*What changes*). Nothing here is in the report yet.
 
 ## The question
 
