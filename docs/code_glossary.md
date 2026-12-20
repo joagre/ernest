@@ -16,6 +16,7 @@ An entry gives the name, what it names and where the code holds it. The mechanis
 - **Context**: the emitter's, `#emit_context{}`, and nothing else. Not `Cx`, `C`. The formatter's state, the descriptor builder's, a message's prefix and a source line are each named for what they hold.
 - **QualifiedName**: §4.2's qualified name. Not `Q`, `QName`, `TQ`, `CQ`.
 - **Namespace**: §4.2's namespace, a qualified name's prefix among it, which the AST's `namespace` field holds; beside the module's own, which the checker's env holds, a name's is the `Namespace` and the module's the `OwnNamespace`. Not `Ns`, `Prefix`, `Path`, nor `Module` for a namespace.
+- **Use, Target**: §4.2's `use`, `#use{}` (`ern_ast.hrl`), and the namespace it names, its `target`, the type names as written, beside the `namespace` the target resolved to, which `ern_resolve` fills; a module's `use`s by their last segments are its `Uses`, `ern_resolve:uses/1`, and a session's its `SessionUses`. Elsewhere in the checker a `Use` is a place a name is used, which no `#use{}` is. Not `Import`, `Open`, nor `Alias`, which is §3.12's.
 - **Path**: §5.6's path in a record update, `#field_set{path}`, the segments after the field's name; a file's path is a `Path`, `SourcePath`, in the build and the runner alone. The indexes through a type's arguments to a variable, which a derived `compare` follows, are a `Route`.
 - **Pun**: §5.6's and §5.10's pun, `=seen`, which the parser reads as `seen = seen` and the formatter tells by its first token (`ern_format:is_pun/2`); the plain form where the names agree is a **long pair**. Not `Shorthand`, `Short`.
 - **Module**: an Ernest module (§4.1); the Erlang module it compiles to is its `ErlangModule`, `ern@io`, and a build's record of one a `#build_module{}`. Not `Mod`.
@@ -51,7 +52,7 @@ An entry gives the name, what it names and where the code holds it. The mechanis
 
 **The runtime and the command line**
 
-- **Address**: §6.5's address. Not `Addr`, `To`, `A`; an IP address is an `IpAddress`, and `Target` is `adapted`'s target (§6.5) and a link's (E.17) alone.
+- **Address**: §6.5's address. Not `Addr`, `To`, `A`; an IP address is an `IpAddress`, and `Target` is `adapted`'s target (§6.5), a link's (E.17) and a `use`'s (§4.2) alone.
 - **Pid**: the host's process; the Ernest value is a `Process` (E.21).
 - **ProcessNumber**: §12.5's process number, the operating system's number for a running program, which `ernest.pid` holds and a signal is sent to; the file's path is a `PidFile`. Not `Pid`, which is the host's process, nor `Process`, which is E.21's.
 - **Reply**: §6.6's reply. Not `Alias`, `Written`, `R`.

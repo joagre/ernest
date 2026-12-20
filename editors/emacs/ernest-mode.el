@@ -256,8 +256,10 @@ reserved word does; a name elsewhere, `f(receiving)'."
       ;; `abstract' before `type', `foreign' before `type' or `fn',
       ;; `export' before what it exports, `needs' before a member,
       ;; `derives' before `compare' or `equality', `alias' after `type',
-      ;; and `receiving' after a type and before one
+      ;; `receiving' after a type and before one, and `use' before its
+      ;; target's first type name (report §4.2)
       ("\\_<\\(type\\)[ \t]+\\(?:alias\\_>\\|[A-Z]\\)" 1 'font-lock-keyword-face)
+      ("\\_<\\(use\\)[ \t]+[A-Z]" 1 'font-lock-keyword-face)
       ("\\_<\\(abstract\\)[ \t]+type\\_>" 1 'font-lock-keyword-face)
       ("\\_<\\(foreign\\)[ \t]+\\(?:type\\|fn\\)\\_>" 1 'font-lock-keyword-face)
       ("\\_<\\(export\\)[ \t]+\\(?:type\\|abstract\\|foreign\\|fn\\|let\\)\\_>"
@@ -328,17 +330,28 @@ bar, so `| x -> {' anchors its body at `x'."
     (current-column)))
 
 (defun ernest--code-line-end ()
-  "The end of the code on this line, a trailing comment left out."
+  "The end of the code on this line, a trailing comment left out.
+A block comment that code follows on the line, `let y = /* a */ 1;',
+is passed over, so the code ends after it."
   (save-excursion
-    (let* ((start (line-beginning-position))
-           (limit (line-end-position))
-           (state (syntax-ppss start))
-           (end limit))
-      ;; `parse-partial-sexp' stops just inside the first comment to open,
+    (let* ((limit (line-end-position))
+           (state (syntax-ppss (line-beginning-position)))
+           (end nil))
+      (goto-char (line-beginning-position))
+      ;; `parse-partial-sexp' stops just inside the next comment to open,
       ;; and a string on the way is walked past
-      (setq state (parse-partial-sexp start limit nil nil state t))
-      (when (nth 4 state)
-        (setq end (nth 8 state)))
+      (while (null end)
+        (setq state (parse-partial-sexp (point) limit nil nil state t))
+        (if (not (nth 4 state))
+            (setq end limit)
+          (let ((comment (nth 8 state)))
+            (goto-char comment)
+            ;; a comment that runs to the line's end, or that does not
+            ;; close, ends the code
+            (if (or (not (forward-comment 1))
+                    (progn (skip-chars-forward " \t") (>= (point) limit)))
+                (setq end comment)
+              (setq state (syntax-ppss (point)))))))
       (goto-char end)
       (skip-chars-backward " \t")
       (point))))

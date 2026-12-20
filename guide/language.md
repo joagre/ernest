@@ -2041,14 +2041,16 @@ export fn parse(text : String) : Option(Order) =
 
 ```ernest
 // main.ern  (namespace Main)
+use Shop.Order
+
 export fn main() : Unit =
-    match Shop.Order.parse("apples 3") {
-        Some(Shop.Order.Order(=item, =count)) -> Io.println("\{count} \{item}")
+    match Order.parse("apples 3") {
+        Some(Order.Order(=item, =count)) -> Io.println("\{count} \{item}")
       | None -> Io.println("bad order")
     }
 ```
 
-`main.ern` stands at the root, so it names the constructor `Shop.Order.Order` by its whole name, as it names the function.
+`main.ern` stands at the root and names `Shop.Order` at more than one site, so it writes `use Shop.Order` at its head. `Order` then names `Shop.Order` throughout the module: `Order.parse` is the function `parse`, and `Order.Order` the constructor.
 
 Compile the whole tree into `build/` and run:
 
@@ -2063,7 +2065,7 @@ A module may export several entry points. `ern run` runs `export fn main`, and `
 ```ernest
 // main.ern, continued
 export fn check() : Unit =
-    Io.println(Io.show(Shop.Order.parse("pears two")))
+    Io.println(Io.show(Order.parse("pears two")))
 ```
 
 ```console
@@ -2084,11 +2086,13 @@ The namespace of a library that ships with the toolchain, such as `Json` (report
 
 **Declarations use local names.** In `shop/order.ern`, `export fn parse(...)` declares `parse`, which the code outside reaches as `Shop.Order.parse`, and the code inside by its plain name.
 
-**A qualified name resolves from the module's place.** Its first segment is looked up under the module itself, then beside it, then beside each namespace the module stands in, and last at the root. The segments after it descend from there. In `shop/cart.ern`, `Order.parse` is its sibling's `Shop.Order.parse`, `Item.price` is `Shop.Cart.Item.price` where `shop/cart/item.ern` stands, and `Io.println` is the standard library's. Where two namespaces hold the first segment, the nearer wins. The farther namespace is reached only by a name whose first segment is found above it. A farther namespace at the root is out of reach from the module. With `order.ern`, `shop/order.ern` and `shop/store/order.ern`, `Order.name` in `shop/store/cart.ern` is `Shop.Store.Order.name`, `Shop.Order.name` reaches `shop/order.ern`, and the root's `Order` is out of reach.
+**A qualified name resolves from the module's place.** Where no `use` names its first segment (below), that segment is looked up under the module itself, then beside it, then beside each namespace the module stands in, and last at the root. The segments after it descend from there. In `shop/cart.ern`, `Order.parse` is its sibling's `Shop.Order.parse`, `Item.price` is `Shop.Cart.Item.price` where `shop/cart/item.ern` stands, and `Io.println` is the standard library's. Where two namespaces hold the first segment, the nearer wins. The farther namespace is reached only by a name whose first segment is found above it. A farther namespace at the root is out of reach from the module. With `order.ern`, `shop/order.ern` and `shop/store/order.ern`, `Order.name` in `shop/store/cart.ern` is `Shop.Store.Order.name`, `Shop.Order.name` reaches `shop/order.ern`, and the root's `Order` is out of reach.
 
 A name is written in its shortest form: `Shop.Order.parse` in `shop/cart.ern` is an error whose help writes `Order.parse`. A trace and a site print a name whole, from the root (report §4.2); a diagnostic and `ern doc` print a module's own names plain (report §11.4, §11.5).
 
-**`export` marks the boundary.** A declaration with `export` is visible from other modules, and one without is the module's own. There is no `import` and no export list. The constructors of an exported type are exported with it; an abstract type's constructors are visible only in its own module (§7.2). An exported declaration's type, and the fields of an exported type that is not abstract, may name only exported types. A function's mailbox type is exempt, so an exported `main` may receive a private message type (report §4.2).
+**A `use` names a module by its last segment.** The `use`s stand at the head of the file, after the module's doc block and before its first declaration. Under `use Shop.Order`, `Order` names `Shop.Order` throughout the module, wherever a qualified name's first segment stands. A `use` brings no name in unqualified, so `parse` alone names nothing of `Shop.Order`. The shortest form holds under it too: `Shop.Order.parse` is an error whose help writes `Order.parse`. Two `use`s of one last segment, `use Shop.Order` and `use Billing.Order`, are an error. Report §4.2 has the rest: the module a `use` hides, a directory as a target, and the help that tells two modules of one last segment apart.
+
+**`export` marks the boundary.** A declaration with `export` is visible from other modules, and one without is the module's own. There is no export list. The constructors of an exported type are exported with it; an abstract type's constructors are visible only in its own module (§7.2). An exported declaration's type, and the fields of an exported type that is not abstract, may name only exported types. A function's mailbox type is exempt, so an exported `main` may receive a private message type (report §4.2).
 
 **A module's own name hides the prelude's.** A module may declare its own `Unknown`, and throughout the module `Unknown` then names that declaration. `Prelude.Unknown` still names the prelude's `Unknown`.
 

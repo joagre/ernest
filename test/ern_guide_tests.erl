@@ -1170,7 +1170,8 @@ used(Own, Seen) ->
                      not lists:keymember(Name, 1, Own),
                      lists:any(fun({_, OwnCode}) -> names_module(OwnCode, Name) end, Own)].
 
-%% Whether Code names the module of File, `placed.ern`'s `Placed.`.
+%% Whether Code names the module of File, `placed.ern`'s `Placed.`, or
+%% writes its `use`, `use Shop.Order` for `shop/order.ern` (report §4.2).
 names_module(Code, File) ->
     Segments = [string:titlecase(Segment)
                 || Segment <- string:split(filename:rootname(File), "/", all)],
@@ -1178,7 +1179,8 @@ names_module(Code, File) ->
                                                             || Word <- string:split(Segment, "_",
                                                                                     all)])
                                              || Segment <- Segments])),
-    binary:match(Code, <<Module/binary, ".">>) =/= nomatch.
+    binary:match(Code, <<Module/binary, ".">>) =/= nomatch
+        orelse re:run(Code, <<"^use \\Q", Module/binary, "\\E[ \t]*$">>, [multiline]) =/= nomatch.
 
 %% The files of a source tree, each the blocks that name it joined in order,
 %% after the file as it stood when its first block here continues it.

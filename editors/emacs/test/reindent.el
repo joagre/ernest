@@ -56,6 +56,20 @@ export fn main() : Unit = {
         = n + 1;
     Io.println(Int.toString(f() + g() + y + h(x) + long(1, 2)))
 }
+")
+    ;; a block comment that code follows on its line ends no line, and
+    ;; the `use's stand in column zero (report §11.6)
+    ("block-comments.ern" . "/// A module.
+
+use Net.Http
+use Lib.Box
+
+/// The sum.
+fn f() : Int = {
+    let y = /* a */ 1;
+    let z = 2 /* b */ + /* c */ 3;
+    y + z + Http.size(Box.open())
+}
 "))
   "Texts as `ern format' lays them out, each its name and its text.")
 

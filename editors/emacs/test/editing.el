@@ -87,6 +87,25 @@
                                                   ernest-imenu-generic-expression))))))
     (ernest-test-want "imenu's types" names '("Pair" "Quiet"))))
 
+;; a `use' is no declaration (report §4.2, Appendix A): imenu lists none,
+;; and declaration movement passes over it
+(with-temp-buffer
+  (insert "/// A module.\n\nuse Net.Http\nuse Lib.Box\n\nfn get() =\n    Http.get(Box.open())\n")
+  (ernest-mode)
+  (goto-char (point-min))
+  (search-forward "use Lib")
+  (ernest-test-want "the declaration at a use" (ernest-current-defun) nil)
+  (goto-char (point-max))
+  (ernest-test-want "C-M-a past the uses" (ernest-beginning-of-defun 2) nil)
+  (ernest-test-want "C-M-a stops at no use" (point) (point-min))
+  (goto-char (point-min))
+  (ernest-beginning-of-defun -1)
+  (ernest-test-want "C-M-a -1 over the uses" (looking-at-p "fn get") t)
+  (let ((index (imenu--generic-function ernest-imenu-generic-expression)))
+    (ernest-test-want "imenu over the uses" (mapcar #'car (cdr (assoc "Function" index)))
+                      '("get"))
+    (ernest-test-want "imenu's kinds over the uses" (mapcar #'car index) '("Function"))))
+
 ;; the diagnostic `ern build' prints, read the way `M-x compile' reads it
 (let* ((entry (assq 'ernest compilation-error-regexp-alist-alist))
        (re (nth 1 entry))

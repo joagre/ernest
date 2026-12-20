@@ -43,18 +43,19 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   and the shell's parts. What each owner gains stands in
   `docs/proposals/module_use/proposal.md`, under *What changes*. The parser and the
   formatter are built, then the resolver, the checker and the build, then the doc examples
-  of §11.2, and then the shell (the log's *`use` in the Parser and the Formatter, Built*,
-  *`use` in the Resolver, the Checker and the Build, Built*, *`use` in the Examples, Built*
-  and *`use` in the Shell, Built*). Left are two builds, an agent each, in this order, each
-  committed on `make test`:
+  of §11.2, then the shell, and then the Emacs mode, the site's highlighter, the guide and
+  the documents (the log's *`use` in the Parser and the Formatter, Built*, *`use` in the
+  Resolver, the Checker and the Build, Built*, *`use` in the Examples, Built*, *`use` in the
+  Shell, Built* and *`use` in the Editor, the Site and the Guide, Built*).
 
-  1. The Emacs mode, the site's highlighter, the guide and the documents that *What
-     changes* names but the shell's design note, which the shell's build wrote, and
-     `CHANGES.md`'s line.
-  2. The sweep, the user's word of 2026-12-20: every Ernest file of the repository, and
-     every Ernest example in a document, writes a `use` for a nested module that it names
-     at more than one site, as `guide/style.md` then says. The projects adopt it in their
-     own sessions once 0.16.0 is out.
+  Left is the sweep, the user's word of 2026-12-20, an agent's build committed on `make
+  test`: every Ernest file of the repository, and every Ernest example in a document, writes
+  a `use` for a nested module that it names at more than one site, as `guide/style.md` says.
+  The projects adopt it in their own sessions once 0.16.0 is out.
+
+  To decide with the user: whether the parser's refusal at a module's head, where a `use`
+  may stand, names it, ``expected a `use` or a declaration (`export`, ...)``, where it lists
+  the declarations alone.
 
   The item closes on `make test-full`. Waits for nothing.
 

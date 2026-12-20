@@ -434,6 +434,39 @@ example.ern:1:1: [unexpected-token] expected a declaration (`export`, `type`, `a
   | = help: there is no `import`: a module is named where it is used, as `List.map`
 ```
 
+### `unexpected-token`: `import` before a nested module's name (§4.2)
+
+```ernest-rejected
+import Shop.Order
+
+export fn main() : Unit = Unit
+```
+
+```console
+$ ern build example.ern
+example.ern:1:1: [unexpected-token] expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`) instead of the name `import`
+1 | import Shop.Order
+  | ^^^^^^
+  | = help: there is no `import`: write `use Shop.Order`, and `Order` then names it
+```
+
+### `unexpected-token`: A `use` after the module's first declaration (§4.2)
+
+```ernest-rejected
+type Coin = Coin(Int)
+
+use Shop.Order
+```
+
+```console
+$ ern build example.ern
+example.ern:3:1: [unexpected-token] expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`) instead of the name `use`
+2 |
+3 | use Shop.Order
+  | ^^^
+  | = help: a `use` stands before its module's first declaration
+```
+
 ### `arrow-result-type`: A `->` after a function's parameters (§4.5, §5.3)
 
 ```ernest-rejected

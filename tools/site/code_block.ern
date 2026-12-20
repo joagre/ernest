@@ -170,12 +170,13 @@ fn moduleButtons(lines : List(String)) : Buttons =
 
 // A paragraph of a block, its lines between blank lines, as `ern test`
 // reads an example's (report §11.2): a declaration where its first token is
-// `type`, `abstract`, `foreign` or `export`, or `fn` followed by a name; a
-// `let` followed by a name, `export let` among them, which is a declaration
-// too; or the body, any other. A paragraph whose first token stands past
-// the first column, or is a closing delimiter, continues the paragraph
-// before it, a blank line inside a body or a type, since the shell takes
-// the paste whole (report §11.2 *Inputs*).
+// `type`, `abstract`, `foreign` or `export`, or `fn` followed by a name, a
+// `use` counted as one, since an input holds its `use`s among its
+// declarations (report §11.2 *Inputs*); a `let` followed by a name, `export
+// let` among them, which is a declaration too; or the body, any other. A
+// paragraph whose first token stands past the first column, or is a closing
+// delimiter, continues the paragraph before it, a blank line inside a body
+// or a type, since the shell takes the paste whole (report §11.2 *Inputs*).
 type Paragraph = Declaration | LetDeclaration | Body | Continued
 
 // Whether the shell takes the block as one input (report §11.2): a `let`
@@ -220,6 +221,7 @@ fn paragraphKind(lines : List(String)) : Paragraph = {
       | [#(Reserved, "fn"), #(Name, _)] -> Declaration
       | [#(Reserved, "fn"), #(TypeName, _)] -> Declaration
       | #(Positional, word) :: _ when List.contains(declaring, word) -> Declaration
+      | #(Positional, "use") :: _ -> Declaration
       | _ -> Body
     }
 }
@@ -438,37 +440,92 @@ fn transcriptLine(line : String) : String =
     }
 
 // The code with each lexeme of a class in a span of it, as the lexer reads
-// the code, and each qualified name `links` holds a link; code the lexer
-// refuses, a fragment, is written as it is.
+// the code, and each qualified name `links` holds a link, read through the
+// block's own `use`s; code the lexer refuses, a fragment, is written as it
+// is.
 fn colored(code : String, links : Map(String, String)) : String =
     match tokens(code) {
-        Some(#(found, rest)) -> String.join(tokensHtml(found, links), "") <> written(rest)
-      | None -> written(code)
+        Some(#(found, rest)) ->
+            String.join(tokensHtml(found, links, usesOf(found)), "") <> written(rest)
+      | None ->
+            written(code)
     }
 
 // The tokens' HTML, a qualified name's in a link where `links` holds the
 // name: a type's or a module's name, then a `.` and a name, as many as
-// follow, nothing between them (report §4.2). A link begins after the text
-// before the name.
-fn tokensHtml(found : List(Token), links : Map(String, String)) : List(String) =
+// follow, nothing between them (report §4.2). A name whose first segment is
+// the last segment of one of the block's `use`s, `uses`, is looked up as its
+// target's whole name followed by the name's later segments, and never as
+// written (report §4.2 *Qualified lookup*); a `use`'s target is looked up as
+// written. A link begins after the text before the name.
+fn tokensHtml(found : List(Token),
+              links : Map(String, String),
+              uses : Map(String, String)) : List(String) =
     match found {
         [] ->
             []
+      | word :: target :: following when isUse(word) && target.kind == TypeName -> {
+            let #(name, later) = qualified(target, following);
+            let linked = nameHtml(name, Map.get(links, textOf(name)));
+            [tokenHtml(word)] <> linked <> tokensHtml(later, links, uses)
+        }
       | token :: following when token.kind == TypeName -> {
             let #(name, later) = qualified(token, following);
-            match #(name, Map.get(links, String.join(List.map(name, fn(each) = each.text), ""))) {
-                #(first :: rest, Some(address)) -> {
-                    let opened = written(first.before) <> "<a href=\"" <> written(address) <> "\">";
-                    let inside = List.map(Token(..first, before = "") :: rest, tokenHtml);
-                    [opened] <> inside <> ["</a>"] <> tokensHtml(later, links)
-                }
-              | _ ->
-                    List.map(name, tokenHtml) <> tokensHtml(later, links)
-            }
+            nameHtml(name, Map.get(links, usedName(name, uses))) <> tokensHtml(later, links, uses)
         }
       | token :: rest ->
-            tokenHtml(token) :: tokensHtml(rest, links)
+            tokenHtml(token) :: tokensHtml(rest, links, uses)
     }
+
+// A qualified name's tokens, in a link to the address where there is one.
+fn nameHtml(name : List(Token), address : Option(String)) : List(String) =
+    match #(name, address) {
+        #(first :: rest, Some(found)) -> {
+            let opened = written(first.before) <> "<a href=\"" <> written(found) <> "\">";
+            let inside = List.map(Token(..first, before = "") :: rest, tokenHtml);
+            [opened] <> inside <> ["</a>"]
+        }
+      | _ ->
+            List.map(name, tokenHtml)
+    }
+
+// The name a link is looked up by: under a `use` of its first segment, the
+// target's whole name and the name's later segments, `Libsodium.SecretBox.seal`
+// for `SecretBox.seal`; the name as written otherwise, one of one segment
+// among them, which no `use` names (report §4.2 *`use`*).
+fn usedName(name : List(Token), uses : Map(String, String)) : String =
+    match name {
+        first :: rest when rest != [] ->
+            match Map.get(uses, first.text) {
+                Some(target) -> target <> textOf(rest)
+              | None -> textOf(name)
+            }
+      | _ ->
+            textOf(name)
+    }
+
+// The block's `use`s, each target's whole name by its last segment.
+fn usesOf(found : List(Token)) : Map(String, String) =
+    match found {
+        word :: target :: following when isUse(word) && target.kind == TypeName -> {
+            let #(name, later) = qualified(target, following);
+            let last = match List.last(name) {
+                Some(token) -> token.text
+              | None -> fault("a name holds the token it begins with")
+            };
+            Map.put(usesOf(later), last, textOf(name))
+        }
+      | _ :: rest ->
+            usesOf(rest)
+      | [] ->
+            Map.empty
+    }
+
+fn isUse(token : Token) : Bool =
+    token.kind == Positional && token.text == "use"
+
+fn textOf(name : List(Token)) : String =
+    String.join(List.map(name, fn(each) = each.text), "")
 
 // The tokens of the name that begins with the first token, it and each `.`
 // and name after it with nothing between, and the tokens after them.
@@ -538,8 +595,9 @@ fn codeAfter(found : List(Token), count : Int) : List(#(Kind, String)) =
 // before it and those after it (report §2.4): `type` before a type's name
 // or `alias`, `abstract` before `type`, `foreign` before `type` or `fn`,
 // `export` before what it exports, `alias` after `type`, `derives` before
-// `compare` or `equality`, `needs` before a member, and `receiving` after a
-// type and before one.
+// `compare` or `equality`, `needs` before a member, `receiving` after a
+// type and before one, and `use` before a type's name, its target's first
+// (report §4.2).
 fn isPositional(previous : Option(#(Kind, String)),
                 word : String,
                 following : List(#(Kind, String))) : Bool =
@@ -555,6 +613,7 @@ fn isPositional(previous : Option(#(Kind, String)),
       | #("derives", #(Name, next) :: _) -> next == "compare" || next == "equality"
       | #("needs", #(Name, _) :: #(Symbol, ".") :: _) -> true
       | #("receiving", next :: _) -> endsType(previous) && beginsType(next)
+      | #("use", #(TypeName, _) :: _) -> true
       | _ -> false
     }
 
@@ -661,7 +720,8 @@ foreign fn lexed(code : String) : Option(List(Lexeme)) =
 let marksWordsByPosition =
     Test.Case(name = "marks a word read by its position where it stands alone", run = fn() = {
         let code =
-            String.join(["export abstract type Event = Event(type : String) derives equality",
+            String.join(["use Libsodium.SecretBox",
+                         "export abstract type Event = Event(type : String) derives equality",
                          "foreign type Pid",
                          "export foreign fn self() : Pid = \"erlang:self/0\"",
                          "type alias Pair(alias) = #(alias, alias)",
@@ -669,10 +729,20 @@ let marksWordsByPosition =
                          "fn f(g : (Int) -> Int receiving m) : Int receiving m needs m.compare =",
                          "    g(1)",
                          "fn h(receiving : Int) : Int =",
-                         "    receiving + needs.derives"],
+                         "    receiving + needs.derives",
+                         "let use = SecretBox.seal",
+                         "fn gleam() = { use x <- f(); x }"],
                         "\n");
         let words =
-            ["type", "alias", "abstract", "foreign", "export", "derives", "needs", "receiving"];
+            ["type",
+             "alias",
+             "abstract",
+             "foreign",
+             "export",
+             "derives",
+             "needs",
+             "receiving",
+             "use"];
         let found = match tokens(code) {
             Some(#(found, _)) -> found
           | None -> []
@@ -683,7 +753,8 @@ let marksWordsByPosition =
                                           Some(#(token.text, token.kind == Positional))
                                       else
                                           None),
-                   [#("export", true),
+                   [#("use", true),
+                    #("export", true),
                     #("abstract", true),
                     #("type", true),
                     #("type", false),
@@ -705,5 +776,35 @@ let marksWordsByPosition =
                     #("receiving", false),
                     #("receiving", false),
                     #("needs", false),
-                    #("derives", false)])
+                    #("derives", false),
+                    #("use", false),
+                    #("use", false)])
     })
+
+/// A qualified name in a block links through the block's own `use`s, its
+/// first segment looked up among them before anything else, and a `use`'s
+/// target links as its own whole name (report §4.2). A block's `use`s reach
+/// no other block.
+let linksThroughUses =
+    Test.Case(name = "links a qualified name through the block's own uses", run = fn() = {
+        let links =
+            Map.fromList([#("Libsodium.SecretBox", "/secret_box"),
+                          #("Libsodium.SecretBox.seal", "/secret_box#seal"),
+                          #("Libsodium.Box.open", "/box#open"),
+                          #("Box.open", "/root_box#open"),
+                          #("List.map", "/list#map")]);
+        let used =
+            String.join(["use Libsodium.SecretBox",
+                         "use Libsodium.Box",
+                         "",
+                         "let sealed = SecretBox.seal(Box.open(List.map([], f)), Box.Key)"],
+                        "\n");
+        Test.equal(#(addresses(colored(used, links)), addresses(colored("Box.open(1)", links))),
+                   #(["/secret_box", "/secret_box#seal", "/box#open", "/list#map"],
+                     ["/root_box#open"]))
+    })
+
+// The addresses a block's HTML links to, in order.
+fn addresses(html : String) : List(String) =
+    List.filterMap(List.drop(String.split(html, "<a href=\""), 1),
+                   fn(part) = Option.map(String.splitOnce(part, "\""), fn(#(address, _)) = address))

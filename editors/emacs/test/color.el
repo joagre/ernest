@@ -13,6 +13,9 @@
 (load (expand-file-name "test/check.el") nil t)
 
 (defconst ernest-color-sample "\
+use Libsodium.SecretBox
+use Net.Http
+
 /// A list in order, smallest first.
 type Shape = Dot | Circle(radius : Int)
 
@@ -42,6 +45,8 @@ export let answer = 42
 fn call(f : (Int) -> Int receiving m) : Int receiving m = f(1)
 type Event = Event(type : String, receiving : Int, export : Int, abstract : Int, foreign : Int)
 fn named(type : Int, x : receiving) : receiving = if type > 0 then receiving else x
+let use = SecretBox.seal
+fn gleam() = { use x <- f(); x }
 "
   "A buffer holding one of everything the keywords claim to paint.")
 
@@ -114,6 +119,14 @@ fn named(type : Int, x : receiving) : receiving = if type > 0 then receiving els
   (ernest-color-painted "receiving) :" nil)
   (ernest-color-painted "receiving =" nil)
   (ernest-color-painted "receiving else" nil)
+  ;; `use' is a word before its target alone (report §2.4, §4.2), and
+  ;; the target is painted as any qualified name of type names
+  (ernest-color-painted "use Libsodium" 'font-lock-keyword-face)
+  (ernest-color-painted "Libsodium.SecretBox" 'font-lock-type-face)
+  (ernest-color-painted "SecretBox\n" 'font-lock-type-face)
+  (ernest-color-painted "use Net" 'font-lock-keyword-face)
+  (ernest-color-painted "use =" 'font-lock-variable-name-face)
+  (ernest-color-painted "use x" nil)
   ;; neither the apostrophe in the comment above nor the backslash that
   ;; ends the raw string may leave the rest of the buffer inside a string
   (goto-char (point-min))
