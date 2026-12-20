@@ -35,12 +35,10 @@ before 0.14.2 as it stood at `06517cf9`.
 
 ---
 
-## Milestone 0.15.0 (a block's functions, lines from a socket and the map's square)
+## Milestone 0.15.0 (a block's functions, lines from a socket and error codes)
 
 0.15.0 is released when ernest-libsodium is ready for its first release, which builds on it
-for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libsodium*). Item
-167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
-(`docs/otp_bugs.md`).
+for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libsodium*).
 
 - **276. `Json.errorText`**, built (the log's *`Json.errorText`*); issue 77 closes with
   0.15.0.
@@ -60,9 +58,11 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
 - **320. Error codes, and an example that expects a refusal**, built (the log's *Error Codes,
   Decided*); issue 96 closes with 0.15.0.
 
+## Milestone 0.16.0 (the map's square)
+
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
-  (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000 texts that `String.toInt`
+  (`docs/otp_bugs.md`, report 28, not filed), so `List.map` over 80,000 texts that `String.toInt`
   refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
   cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
   log line.

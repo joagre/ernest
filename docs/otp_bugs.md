@@ -10,7 +10,6 @@ A report to be filed is put to the user at once where something is lost or wrong
 
 | On or after | Report |
 |---|---|
-| 2026-12-28 | 28, a caught error reads a run of frames whole |
 | 2027-01-28 | 42, `file:change_mode/2` sets a file's times |
 
 An answer of OTP's gets a thumbs-up and a question an answer, each by the user's hand: a session reads the issues, says which answer or question waits, and drafts a reply for the user to post.
@@ -1995,9 +1994,46 @@ OTP 29.1.3, erts 17.1.2, ssl 11.7.9, on Linux x86_64.
 
 ## To be filed
 
+### 42. `file:change_mode/2` sets a file's times, and a write of its times alone clears its setuid bit
+
+Not filed. Found on 2026-12-12 by the release review before 0.14.0, in `ern install`, which wrote every installed package's manual pages again, and reproduced with OTP alone the same day and again on 2026-12-18. Ernest meets it in `Fs.setMode`, whose section states the times (Appendix E.17), in `Fs.setModified`, and where a job gives a file its mode, which it now does only where the mode differs (`ern_installation:given_mode/3`).
+
+**Title:** file:write_file_info/2 sets atime and mtime when given a mode alone, and clears setuid when given times alone
+
+**Describe the bug**
+
+`file:write_file_info/2` is documented to write the fields of the record that are set. But `prim_file:write_file_info_1/3` fills an `undefined` `atime` with the current local time and an `undefined` `mtime` from `atime`, and it always calls `set_owner`, `set_permissions` and `set_time`.
+
+So `file:change_mode/2`, which only sets the mode, also sets both times to now, where `chmod` leaves them alone. Anything that compares modification times then sees the file as changed: a sync or install tool that fixes a file's mode finds it modified on its next run.
+
+The other way round, a call that sets only `atime` and `mtime` changes the owner to itself, `chown(path, -1, -1)`, and on Linux that clears the setuid bit of a regular file.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && echo a > f && touch -d '2026-01-02 03:04:05' f && stat -c '%y %a' f
+erl -noshell -eval 'ok = file:change_mode("f", 8#600), halt().' && stat -c '%y %a' f
+chmod 4755 f && stat -c '%a' f
+erl -noshell -eval '{ok, I} = file:read_file_info("f", [raw, {time, posix}]), ok = file:write_file_info("f", {file_info, undefined, undefined, undefined, element(5, I), element(6, I), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined}, [raw, {time, posix}]), halt().' && stat -c '%a' f
+```
+
+The second line prints the current second where the first printed `2026-01-02 03:04:05`, and the last prints `755` where the line before printed `4755`.
+
+**Expected behavior**
+
+A field left `undefined` is not written: `change_mode/2` leaves the times as they were, and a write of the times leaves the owner and the mode.
+
+**Affected versions**
+
+OTP 29.1.3, kernel and erts as that release has them, on Linux x86_64.
+
+## No action planned from us
+
 ### 28. A caught error reads a run of frames of one call site whole, whatever the backtrace depth
 
-Not filed. Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. On 2026-12-18 `gather_stacktrace` read the same in OTP-29.2 and on `maint`, a second search found no earlier issue, and the report was written around a reader of JSON Lines, since `json:decode` has no form that answers a bad line without a raise (the log's *OTP Is Sent Only What a Program Meets*). Ernest meets it wherever a primitive takes the host's raise beneath a recursion: `Json.parse` in `List.map` or in a program's own recursion, and `String.toInt` in `List.map`, which item 167 weighs.
+Not filed, and no action is planned from us: on 2026-12-20 the user decided not to put it to OTP (the log's *Report 28 Not Filed, and Item 167 Waits*).
+
+Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. On 2026-12-18 `gather_stacktrace` read the same in OTP-29.2 and on `maint`, a second search found no earlier issue, and the report was written around a reader of JSON Lines, since `json:decode` has no form that answers a bad line without a raise (the log's *OTP Is Sent Only What a Program Meets*). Ernest meets it wherever a primitive takes the host's raise beneath a recursion: `Json.parse` in `List.map` or in a program's own recursion, and `String.toInt` in `List.map`, which item 167 weighs.
 
 On 2026-12-20 a reader who knows the BEAM well judged it worth fixing, a wart more than a bug, whose reason OTP's maintainers should give, so the report opens with one raise's cost by the stack's shape and asks why the walk reads the run whole.
 
@@ -2113,41 +2149,6 @@ Measured on OTP 29.1.3 (erts 17.1.2, JIT) on Linux x86_64. `gather_stacktrace` i
 **Additional context**
 
 Only the entries above the run can stop the walk early, so a lower `backtrace_depth` hides the problem and a higher one doesn't help. With `erlang:system_flag(backtrace_depth, D)`, 80,000 lines with one in ten broken take about 15 ms for D up to 3, and about 290 ms for D from 4 to 64.
-
-### 42. `file:change_mode/2` sets a file's times, and a write of its times alone clears its setuid bit
-
-Not filed. Found on 2026-12-12 by the release review before 0.14.0, in `ern install`, which wrote every installed package's manual pages again, and reproduced with OTP alone the same day and again on 2026-12-18. Ernest meets it in `Fs.setMode`, whose section states the times (Appendix E.17), in `Fs.setModified`, and where a job gives a file its mode, which it now does only where the mode differs (`ern_installation:given_mode/3`).
-
-**Title:** file:write_file_info/2 sets atime and mtime when given a mode alone, and clears setuid when given times alone
-
-**Describe the bug**
-
-`file:write_file_info/2` is documented to write the fields of the record that are set. But `prim_file:write_file_info_1/3` fills an `undefined` `atime` with the current local time and an `undefined` `mtime` from `atime`, and it always calls `set_owner`, `set_permissions` and `set_time`.
-
-So `file:change_mode/2`, which only sets the mode, also sets both times to now, where `chmod` leaves them alone. Anything that compares modification times then sees the file as changed: a sync or install tool that fixes a file's mode finds it modified on its next run.
-
-The other way round, a call that sets only `atime` and `mtime` changes the owner to itself, `chown(path, -1, -1)`, and on Linux that clears the setuid bit of a regular file.
-
-**To Reproduce**
-
-```sh
-cd "$(mktemp -d)" && echo a > f && touch -d '2026-01-02 03:04:05' f && stat -c '%y %a' f
-erl -noshell -eval 'ok = file:change_mode("f", 8#600), halt().' && stat -c '%y %a' f
-chmod 4755 f && stat -c '%a' f
-erl -noshell -eval '{ok, I} = file:read_file_info("f", [raw, {time, posix}]), ok = file:write_file_info("f", {file_info, undefined, undefined, undefined, element(5, I), element(6, I), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined}, [raw, {time, posix}]), halt().' && stat -c '%a' f
-```
-
-The second line prints the current second where the first printed `2026-01-02 03:04:05`, and the last prints `755` where the line before printed `4755`.
-
-**Expected behavior**
-
-A field left `undefined` is not written: `change_mode/2` leaves the times as they were, and a write of the times leaves the owner and the mode.
-
-**Affected versions**
-
-OTP 29.1.3, kernel and erts as that release has them, on Linux x86_64.
-
-## No action planned from us
 
 ### 30. `inet:parse_strict_address/1` takes a sign in an IPv4 field
 
