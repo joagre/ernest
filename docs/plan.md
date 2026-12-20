@@ -68,12 +68,15 @@ for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libso
 - **323. Two refusals gain their help** (the log's *Two Refusals Gain Their Help*), issue
   104. §11.5 states both; the code is left.
 
-- **Issues 98, 102, 103 and 105, to decide with the user.** ernest-libsodium's review filed
-  them with 99 to 101 and 104. 98 asks for a module written once over its variants, 102
-  for a foreign function's own words for its raise, 103 for an install of a directory that
-  keeps the package's license files, and 105 for a return's cause that writes no bytes of a
-  binary. Issue 100 is answered in §12 (the log's *A Kill Waits for Native Code*) and 99
-  dropped (the log's *`Option.expect` Stays Out*).
+- **324. An install of a directory keeps the package's notices** (the log's *An Install of
+  a Directory Keeps the Package's Notices*), issue 103. §11.9 states it; the code is left.
+
+- **Issues 98, 99, 100, 102 and 105, answered.** ernest-libsodium's review filed them with
+  101, 103 and 104. 100 is answered in §12 (the log's *A Kill Waits for Native Code*), and
+  98, 99, 102 and 105 are dropped (the log's *Modules Are Not Written Over Their
+  Variants*, *`Option.expect` Stays Out*, *A Foreign Raise Keeps the Host's Words* and *A
+  Return's Cause Keeps the Host's Term*). The four dropped close with a comment once their
+  entries are pushed, and 100 closes with 0.15.0.
 
 ## Milestone 0.16.0 (the map's square)
 
