@@ -1,7 +1,7 @@
 # A module named by its last segment
 
-Status: proposed, 2026-12-20. Not in the plan. Four decisions wait for the user (*To
-decide*). Nothing here is in the report.
+Status: proposed, 2026-12-20. Not in the plan. The word is decided, and three decisions
+wait for the user (*To decide*). Nothing here is in the report.
 
 ## The question
 
@@ -174,14 +174,17 @@ outward, one lookup in a map. The run pays nothing (point 11).
 The grammar and a rule of §4 change, so the report's sentences get one cold reading before
 the code starts.
 
+## Decided
+
+1. **The word is `use`**, decided with the user on 2026-12-20, as recommended. It is read by
+   position as `type` is, and is Rust's word for this form. `alias` already belongs to a
+   type alias. `import` was the strong rival, since Java, Go and Gleam spell this very form
+   so. But principle 1's reader knows Erlang, whose `-import` brings names in unqualified,
+   and SML and OCaml, which have no `import`. The shell and a file now answer `import` with
+   the help that there is none (§11.5), and `use` keeps that help true.
+
 ## To decide
 
-1. **The word.** `use`, read by position as `type` is, and Rust's word for this form. Not
-   `alias`, which a type alias already holds. `import` is the strong rival: Java, Go and
-   Gleam spell this very form so. Against it, principle 1's reader knows Erlang, whose
-   `-import` brings names in unqualified, and SML and OCaml, which have no `import`. The
-   shell and a file now answer `import` with the help that there is none (§11.5), and
-   `use` keeps that help true.
 2. **A `use` hides a module of its name** (point 9), rather than being refused. A refusal
    would let a later library, or a new module of the program, break a file that never
    named it. Hiding is §4.2's rule for the nearer namespace already.
