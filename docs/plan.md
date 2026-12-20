@@ -37,7 +37,9 @@ before 0.14.2 as it stood at `06517cf9`.
 
 ## Milestone 0.15.0 (a block's functions, lines from a socket and the map's square)
 
-Item 167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
+0.15.0 is released when ernest-libsodium is ready for its first release, which builds on it
+for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libsodium*). Item
+167 waits for OTP's answer to report 28, to be filed on or after 2026-12-28
 (`docs/otp_bugs.md`).
 
 - **276. `Json.errorText`**, built (the log's *`Json.errorText`*); issue 77 closes with
