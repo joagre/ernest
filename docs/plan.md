@@ -22,61 +22,17 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.14.2 is the last release published**, of 2026-12-15, a patch of 0.14.0 after 0.14.1. The tag is `v0.14.2` at `a3b6cb1a`, published on GitHub with
-its archive (the log's *Ernest 0.14.2*). It went out with no post of its own.
-ernest-lang.org runs on it, with ernest-httpd 0.5.1 (the log's *The Site on Ernest
-0.14.2*).
-
-Ernest 0.15.0 is tagged, `v0.15.0` at `0871f5c1`, its archive written and tried (the log's
-*Ernest 0.15.0 Tagged*), and the checkout works toward 0.16.0. Once it is published, the
-milestone's items leave the plan, `history.md` gains its rows, and `docs/findings.md` is
-removed. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
-*Ernest Stays at 0.x*).
+**Ernest 0.15.0 is the last release**, of 2026-12-20, and the checkout works toward 0.16.0.
+The tag is `v0.15.0` at `0871f5c1`, published on GitHub with its archive (the log's *Ernest
+0.15.0*). ernest-lang.org runs on 0.14.2 with ernest-httpd 0.5.1 until ernest-httpd releases on
+0.15.0 and the site is deployed on it (the log's *The Site on Ernest 0.14.2*). Ernest stays
+at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
-`docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`, and
-before 0.14.2 as it stood at `06517cf9`.
+`docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
+before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10fbde`.
 
 ---
-
-## Milestone 0.15.0 (a block's functions, lines from a socket and error codes)
-
-0.15.0 is released when ernest-libsodium is ready for its first release, which builds on it
-for its examples that expect a refusal (the log's *0.15.0 Waits for ernest-libsodium*).
-
-- **276. `Json.errorText`**, built (the log's *`Json.errorText`*); issue 77 closes with
-  0.15.0.
-
-- **318. A build of nothing says so**, built (the log's *A Build of Nothing Says So*); issue 95
-  closes with 0.15.0.
-
-- **311. Lines from a socket**, built (the log's *A Socket Reads Lines*).
-
-- **270. `Os.run`'s keeper goes**, built (the log's *`Os.run`'s Keeper Goes*).
-
-- **271. A block's local functions, inferred as a module's**, built (the log's *A Block's
-  Functions Inferred as a Module's*).
-
-- **319. A call to oneself faults**, built (the log's *A Call to Oneself Faults*).
-
-- **320. Error codes, and an example that expects a refusal**, built (the log's *Error Codes,
-  Decided*); issue 96 closes with 0.15.0.
-
-- **321. A package's native code serves the machine that built it**, built (the log's *A
-  Package's Native Code Serves the Machine That Built It*); issue 97 closes with 0.15.0.
-
-- **322. A dependency that another build wrote is refused at the build**, built (the log's
-  *A Dependency That Another Build Wrote Is Refused at the Build, Built*); issue 101 closes
-  with 0.15.0.
-
-- **323. Two refusals gain their help**, built (the log's *Two Refusals Gain Their Help,
-  Built*); issue 104 closes with 0.15.0.
-
-- **324. An install of a directory keeps the package's notices**, built (the log's *An
-  Install of a Directory Keeps the Package's Notices, Built*); issue 103 closes with 0.15.0.
-
-- **Issue 100**, answered in §12 (the log's *A Kill Waits for Native Code*); it closes with
-  0.15.0.
 
 ## Milestone 0.16.0 (the map's square)
 
