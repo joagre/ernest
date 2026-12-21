@@ -787,8 +787,9 @@ ms({compute, _Alias, _Spawned, _Site, Ms}) ->
 %% not here, or whose function is not in it, each a #foreign_function{}
 %% whose names, its module and its function are text, then the first
 %% binding without its value here, each `{QualifiedName, Hash}`. The names
-%% are a peer's text, which makes no atom here where none is, and is
-%% written with its controls shown, as a foreign function's name a spawn
+%% are a peer's text, which makes no atom here where none is; a host module
+%% or function is written as the host writes its atom (host_name/1), and
+%% each name with its controls shown, as a foreign function's name a spawn
 %% gives is.
 -spec reach_lacked([{[binary()], binary()}], [#foreign_function{}]) -> iolist() | none.
 reach_lacked(Bindings, Foreigns) ->
@@ -814,8 +815,8 @@ reach_lacked(Bindings, Foreigns) ->
 -spec foreign_lacked(#foreign_function{}) -> iolist() | none.
 foreign_lacked(#foreign_function{qualified_name = QualifiedName, scheme = Scheme,
                                  host_module = HostModule, host_function = HostFunction}) ->
-    Module = ["the module ", ern_show:controls(HostModule, line), ", which ",
-              qualified_text(QualifiedName), " calls, "],
+    Module = ["the module ", host_name(HostModule), ", which ", qualified_text(QualifiedName),
+              " calls, "],
     case is_present(HostModule) andalso code:ensure_loaded(binary_to_atom(HostModule)) of
         {module, Loaded} ->
             Arity = ern_canonical:scheme_arity(Scheme),
@@ -836,8 +837,16 @@ foreign_lacked(#foreign_function{qualified_name = QualifiedName, scheme = Scheme
     end.
 
 no_function(HostFunction, Arity) ->
-    ["has no function ", ern_show:controls(HostFunction, line), "/", integer_to_list(Arity),
-     " here"].
+    ["has no function ", host_name(HostFunction), "/", integer_to_list(Arity), " here"].
+
+%% Report Appendix E.27, §12.3: a host module or function, a peer's text or
+%% the text of this node's atom, as the host writes the atom of that name,
+%% quoted where the host quotes one, `'Elixir.Foo'`, as a cause names it
+%% (ern_namespace:atom_text/1), making no atom; and on one line, its
+%% controls shown (§11.2): the host escapes a control in a quoted name,
+%% and writes a bidirectional control or a separator as itself.
+host_name(Name) ->
+    ern_show:controls(ern_namespace:atom_text(Name), line).
 
 %% A qualified name as a line writes it, its segments atoms of this node's
 %% or a peer's text, which may be any bytes, its controls shown, and a
@@ -953,8 +962,8 @@ lacked_module(Called, QualifiedName) ->
             case [HostModule || {_, HostModule, _} <- Implementations,
                                 not ern_code:present(HostModule)] of
                 [] -> none;
-                [HostModule | _] -> ["the module ", atom_to_binary(HostModule), ", which ", Named,
-                                     " calls, is not here"]
+                [HostModule | _] -> ["the module ", host_name(atom_to_binary(HostModule)),
+                                     ", which ", Named, " calls, is not here"]
             end
     end.
 
@@ -965,7 +974,7 @@ lacked_module(Called, QualifiedName) ->
 %% unit's code still calls the fault for.
 linked_to_fault(#foreign_function{host_module = HostModule} = Declaration, Named) ->
     case foreign_lacked(Declaration) of
-        none -> ["the module ", ern_show:controls(HostModule, line), ", which ", Named,
+        none -> ["the module ", host_name(HostModule), ", which ", Named,
                  " calls, was not here when its code arrived"];
         Lacked -> Lacked
     end.

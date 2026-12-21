@@ -8,6 +8,7 @@
 
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("checker/include/ern_canonical.hrl").
+-include_lib("emitter/include/ern_unit.hrl").
 -include_lib("runtime/include/ern_rt.hrl").
 
 %% Report §12.6: the milliseconds a spawn's or a compute's frame says its
@@ -370,6 +371,7 @@ program_lives_in_each_run_test() ->
         "export fn twice() : Unit = speak()\n"
         "foreign fn missing() : Unit = \"ern_peer_tests_absent:f/0\"\n"
         "export fn calls() : Unit = missing()\n"
+        "foreign fn quoted() : Unit = \"'Elixir.ErnPeerTests.Absent':'valid?'/0\"\n"
         "export fn later(n : Int) : Either(Io.Error, Address(Never)) =\n"
         "    Peer.spawn(\"p\", fn() = { let _ = n + 1; Unit }, 100)\n").
 
@@ -391,6 +393,10 @@ program_lives_in_each_run_test() ->
 %% not have, by its name as text, whose names make no atom here, the
 %% frame's reading hands to the exchange by the identity this node lacks,
 %% and answers nothing itself. Nothing is initialized because a peer asked
+%%
+%% Report Appendix E.27: the module is written as the host writes it,
+%% quoted where the host quotes an atom, `'Elixir.ErnPeerTests.Absent'`;
+%% that case written with the code
 spawn_by_identity_test() ->
     Unit = 'ern@peerreach',
     Hashes = loaded(['Peerreach'], ?REACHING),
@@ -411,7 +417,8 @@ spawn_by_identity_test() ->
                          Spawn(Identity(calls)),
                          Spawn({lambda, LambdaHash, Position, [41]}),
                          Spawn({restarting, {'RestartLimit', 1, 1000}, Identity(quiet)}),
-                         Spawn({foreign, [<<"Peerreach">>, <<"missing">>]})],
+                         Spawn({foreign, [<<"Peerreach">>, <<"missing">>]}),
+                         Spawn({foreign, [<<"Peerreach">>, <<"quoted">>]})],
                Wrong = ern_peer:frame(self(), {spawn, make_ref(),
                                                {lambda, LambdaHash, Position, []},
                                                <<"M.f:1">>, false, ?MS}),
@@ -429,17 +436,19 @@ spawn_by_identity_test() ->
         {spawned, Before, Wrong, Lacking, After} =
             receive {spawned, _, _, _, _} = Got -> Got end,
         Absent = "the module ern_peer_tests_absent, which Peerreach.missing calls, is not here",
-        ?assertMatch([{{spawned, _}, ok}, _, _, _, {{spawned, _}, ok}, {{spawned, _}, ok}, _],
+        Quoted = "the module 'Elixir.ErnPeerTests.Absent', which Peerreach.quoted calls, is not"
+                 " here",
+        ?assertMatch([{{spawned, _}, ok}, _, _, _, {{spawned, _}, ok}, {{spawned, _}, ok}, _, _],
                      Before),
         ?assertEqual([{{failed, {'NotLoaded', list_to_binary(Lacked)}},
                        {not_loaded, spawn, <<"M.f:1">>, Lacked}}
                       || Lacked <- ["the binding Peerreach.greeting has no value here",
                                     "the binding Peerreach.greeting has no value here",
-                                    Absent, Absent]],
+                                    Absent, Absent, Quoted]],
                      [{Answer, {not_loaded, spawn, Site,
                                 lists:flatten(io_lib:format("~ts", [Lacked]))}}
                       || {Answer, {not_loaded, spawn, Site, Lacked}}
-                             <- [lists:nth(Index, Before) || Index <- [2, 3, 4, 7]]]),
+                             <- [lists:nth(Index, Before) || Index <- [2, 3, 4, 7, 8]]]),
         ?assertError(badarg, binary_to_existing_atom(<<"Peernone">>)),
         ?assertEqual(unreadable, Wrong),
         ?assertEqual([{exchange, {function, <<7:256>>}}, {exchange, {lambda, <<8:256>>, 2}},
@@ -449,6 +458,40 @@ spawn_by_identity_test() ->
     after
         ern_helpers:unloaded(Unit)
     end.
+
+%% report Appendix E.27, §8.7: a module whose file this node's load path
+%% holds and its host refuses to load is lacked as here and refused, named
+%% as the host writes it, quoted where the host quotes an atom; the host's
+%% report of the file is taken here, so that this host writes none.
+%% Written with the code
+refused_quoted_module_test() ->
+    ern_helpers:tmp("ern_refused_", fun(Dir) ->
+        ok = file:write_file(filename:join(Dir, "Ern.PeerRefused.beam"), <<"not a beam file">>),
+        true = code:add_patha(Dir),
+        ok = logger:add_primary_filter(?MODULE, {fun refused_taken/2, self()}),
+        Scheme = {scheme, [], {arrow, [], none, {applied, {named, ['Unit']}, []}}, []},
+        Declaration = #foreign_function{qualified_name = [<<"Peerrefused">>, <<"valid">>],
+                                        scheme = Scheme, host_module = <<"Ern.PeerRefused">>,
+                                        host_function = <<"valid?">>},
+        try
+            ?assertEqual(<<"the module 'Ern.PeerRefused', which Peerrefused.valid calls, is here"
+                           " and the host refused it">>,
+                         iolist_to_binary(ern_peer:foreign_lacked(Declaration))),
+            ?assertEqual("Error loading module 'Ern.PeerRefused':\n  corrupt file header\n",
+                         receive {refused, Report} -> string:find(Report, "Error loading") end)
+        after
+            ok = logger:remove_primary_filter(?MODULE),
+            code:del_path(Dir)
+        end
+    end).
+
+%% The host's report of a load it refused, sent to Test as text and no
+%% further.
+refused_taken(#{msg := {"~s~n", ["beam/beam_load.c(" ++ _ = Report]}}, Test) ->
+    Test ! {refused, Report},
+    stop;
+refused_taken(_, _) ->
+    ignore.
 
 -define(HELD,
         "export type Ask = Ask(Reply(Either(Io.Error, Int)))\n"

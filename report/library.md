@@ -256,6 +256,8 @@ Output to standard output and standard error, and input from standard input, thr
 - `the module tpkhelp, which M.seven calls, is here and the host refused it`;
 - `the module tpkhelp, which M.seven calls, has no function seven/0 here`.
 
+`text` writes a host module and function as the host writes them, an atom quoted where the host quotes one, `the module 'Elixir.Foo', which M.f calls, is not here`, as a cause does (§12.3).
+
 `Other(text)` holds the host's description of its reason, `"address already in use"`. Where the host has no description, it holds the reason as the host writes it. Where the host writes a term for a file it refuses, it holds the file's name and what is wrong on one line, in Ernest's words for a reason the host names and else as the host writes it, but for a file of the host's own, which it holds as the host writes it (E.18). A line feed in the host's description, with the white space around it, is one space.
 
 For a request of `Fs`, `Tcp`, `Os` or `Terminal` that the host's table of processes leaves no room to serve, `Other(text)` holds `"error:system_limit"`, the host's class and reason (§12.5). On a peer, `Other(text)` is the `Reason` of a compute's process that ended before it answered, and a peer's reason for a reach it could not compile or load (§8.7).

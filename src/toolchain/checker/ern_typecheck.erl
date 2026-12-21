@@ -3606,7 +3606,7 @@ named(Module, Function, Arity) ->
         [] ->
             case Module of
                 "ern@" ++ _ ->
-                    {unit, lists:flatten(io_lib:format("~tw", [list_to_atom(Module)]))};
+                    {unit, unicode:characters_to_list(ern_namespace:atom_text(Module))};
                 _ ->
                     {ok, {list_to_atom(Module), list_to_atom(Function), Arity}}
             end
@@ -3631,25 +3631,13 @@ erlang_operators() ->
     ["!", "*", "+", "++", "-", "--", "/", "/=", "<", "=/=", "=:=", "=<", "==", ">", ">="].
 
 %% Report §8.4: the name of the atom Text begins with, as erl_scan reads
-%% it, and the text after it: bare, a lowercase letter and then letters,
-%% digits, `_` and `@`, Latin-1's letters among them, as a reserved word is
-%% too, or between single quotes, each escape read as erl_scan reads it.
+%% it, and the text after it: bare, as ern_namespace:unquoted_atom/1 reads
+%% one, a reserved word among them, or between single quotes, each escape
+%% read as erl_scan reads it.
 atom_name([$' | Text]) ->
     quoted(Text, []);
-atom_name([First | _] = Text) when First >= $a, First =< $z;
-                                   First >= 16#DF, First =< 16#FF, First =/= 16#F7 ->
-    {Name, Rest} = lists:splitwith(fun is_name_character/1, Text),
-    {ok, Name, Rest};
-atom_name(_) ->
-    error.
-
-%% A character of a bare atom after its first: Latin-1's letters but `×`
-%% and `÷` (16#D7 and 16#F7) among them.
-is_name_character(Character) ->
-    Character >= $a andalso Character =< $z orelse Character >= $A andalso Character =< $Z
-        orelse is_digit(Character) orelse Character =:= $_ orelse Character =:= $@
-        orelse Character >= 16#C0 andalso Character =< 16#FF
-               andalso Character =/= 16#D7 andalso Character =/= 16#F7.
+atom_name(Text) ->
+    ern_namespace:unquoted_atom(Text).
 
 quoted([$' | Rest], Name) ->
     {ok, lists:reverse(Name), Rest};

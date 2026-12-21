@@ -5,13 +5,14 @@
 %% word with its first letter uppercased and the `_` dropped. A word begins
 %% with a letter, so a segment's words begin at its uppercase letters and
 %% the mapping is one-to-one: `ordered_set` is `OrderedSet` and nothing else.
-%% Also a qualified name as the source writes it, which every stage prints.
+%% Also a qualified name as the source writes it, which every stage prints,
+%% and a name of the host's as the host writes it.
 -module(ern_namespace).
 
 -export([is_component/1, segment/1, component/1, namespace/1, module_path/1, path/1,
          erlang_module/1, erlang_module_text/1, host_name_limit/0, host_name_text/2,
-         host_function_text/3, text/1, printed_segment_text/1, printed_segments/1, site_text/2,
-         text_segments/1, text_segment/1]).
+         host_function_text/3, atom_text/1, unquoted_atom/1, text/1, printed_segment_text/1,
+         printed_segments/1, site_text/2, text_segments/1, text_segment/1]).
 
 %% Whether a path component has the shape §11.1 asks of a module's file.
 -spec is_component(string()) -> boolean().
@@ -131,6 +132,64 @@ component_or_lowered(Segment) ->
         {ok, Component} -> Component;
         error -> string:lowercase(Segment)
     end.
+
+%% Report §12.3, Appendix E.27: a name as the host writes the atom of that
+%% name, as io_lib:write_atom/1 does, made without the atom, since a
+%% peer's name makes none here (§12.7): bare where the whole name is an
+%% unquoted atom's (unquoted_atom/1) and no reserved word, and else between
+%% single quotes, a quote and a backslash escaped and a control below
+%% U+00A0 written as the host writes it, `\n` or three octal digits,
+%% `\001`, every other character as itself.
+-spec atom_text(unicode:chardata()) -> unicode:unicode_binary().
+atom_text(Name) ->
+    Characters = unicode:characters_to_list(Name),
+    Bare = unquoted_atom(Characters) =:= {ok, Characters, []}
+        andalso not lists:member(Characters, reserved_words()),
+    case Bare of
+        true -> unicode:characters_to_binary(Characters);
+        false -> unicode:characters_to_binary([$', [quoted(Char) || Char <- Characters], $'])
+    end.
+
+%% Erlang's reserved words, which the host quotes as atoms, the words of
+%% the features it enables by default among them, `maybe` and `else`; a
+%% test holds the list to the host's (erl_scan:reserved_word/1).
+reserved_words() ->
+    ["after", "and", "andalso", "band", "begin", "bnot", "bor", "bsl", "bsr", "bxor", "case",
+     "catch", "cond", "div", "else", "end", "fun", "if", "let", "maybe", "not", "of", "or",
+     "orelse", "receive", "rem", "try", "when", "xor"].
+
+%% A character of a quoted atom as io_lib:write_atom/1 writes it.
+quoted($') -> "\\'";
+quoted($\\) -> "\\\\";
+quoted(Char) when Char >= $\s, Char =< $~; Char >= 16#A0 -> [Char];
+quoted($\n) -> "\\n";
+quoted($\r) -> "\\r";
+quoted($\t) -> "\\t";
+quoted($\v) -> "\\v";
+quoted($\b) -> "\\b";
+quoted($\f) -> "\\f";
+quoted($\e) -> "\\e";
+quoted($\d) -> "\\d";
+quoted(Char) -> [$\\ | io_lib:format("~3.8.0B", [Char])].
+
+%% Report §8.4: the name of the unquoted atom Text begins with, as erl_scan
+%% reads one, and the text after it: a lowercase letter, Latin-1's but `÷`
+%% among them, then letters, digits, `_` and `@`, Latin-1's letters but `×`
+%% and `÷` among them, a reserved word too; or error where Text begins
+%% with no such letter. The checker reads an implementation's names by it
+%% (ern_typecheck), and atom_text/1 writes a name bare by it.
+-spec unquoted_atom(string()) -> {ok, string(), string()} | error.
+unquoted_atom([First | _] = Text) when First >= $a, First =< $z;
+                                       First >= 16#DF, First =< 16#FF, First =/= 16#F7 ->
+    {Name, Rest} = lists:splitwith(fun is_atom_char/1, Text),
+    {ok, Name, Rest};
+unquoted_atom(_) ->
+    error.
+
+is_atom_char(Char) ->
+    Char >= $a andalso Char =< $z orelse Char >= $A andalso Char =< $Z
+        orelse Char >= $0 andalso Char =< $9 orelse Char =:= $_ orelse Char =:= $@
+        orelse Char >= 16#C0 andalso Char =< 16#FF andalso Char =/= 16#D7 andalso Char =/= 16#F7.
 
 %% Report §4.2: a namespace or a qualified name as the source writes it,
 %% its segments joined by `.`, `Net.Http.get`. Report §12.7: a definition

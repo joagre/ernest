@@ -715,8 +715,20 @@ pool_test() ->
 %% which make no atom here; report §8.7, Appendix E.1: `NotLoaded(text)`
 %% carries the words the node writes after `was not loaded:`, each of the
 %% three
+%%
+%% Report Appendix E.27: a host module and function are written as the host
+%% writes them, quoted where the host quotes an atom, and a quoted name on
+%% one line, its controls shown, a control as the host escapes it and a
+%% bidirectional control as Ernest's escape; those cases written with the
+%% code
 not_loaded_from_reach_test() ->
+    Quoted = ern_helpers:loaded('Ern.ExchangeQuoted', ["'valid?'(Text) -> Text."]),
+    try not_loaded_from_reach() after ern_helpers:unloaded(Quoted) end.
+
+not_loaded_from_reach() ->
     Work = {function, <<3:256>>},
+    %% a module whose name holds a line feed and a bidirectional control
+    Shown = <<"Ern\nAbsent\x{202E}"/utf8>>,
     Scheme = {scheme, [], {arrow, [], none, {applied, {named, ['Unit']}, []}}, []},
     Self = self(),
     Main = fun() ->
@@ -742,6 +754,15 @@ not_loaded_from_reach_test() ->
                                      {[], [declaration([<<"Exabsent">>, <<"sorted">>],
                                                        <<"lists">>,
                                                        <<"ern_exchange_tests_unsorted">>, Scheme,
+                                                       {1, 1, none})]},
+                                     {[], [declaration([<<"Exabsent">>, <<"quoted">>],
+                                                       <<"Elixir.ErnExchangeTests.Absent">>,
+                                                       <<"valid?">>, Scheme, {1, 1, none})]},
+                                     {[], [declaration([<<"Exabsent">>, <<"valid">>],
+                                                       <<"Ern.ExchangeQuoted">>, <<"valid?">>,
+                                                       Scheme, {1, 1, none})]},
+                                     {[], [declaration([<<"Exabsent">>, <<"shown">>],
+                                                       Shown, <<"f">>, Scheme,
                                                        {1, 1, none})]}]],
                Self ! {answered, Answers}
            end,
@@ -750,14 +771,20 @@ not_loaded_from_reach_test() ->
     Lacked = [<<"the binding Exabsent.note has no value here">>,
               <<"the module ern_exchange_tests_absent, which Exabsent.only calls, is not here">>,
               <<"the module lists, which Exabsent.sorted calls, has no function"
-                " ern_exchange_tests_unsorted/0 here">>],
+                " ern_exchange_tests_unsorted/0 here">>,
+              <<"the module 'Elixir.ErnExchangeTests.Absent', which Exabsent.quoted calls, is"
+                " not here">>,
+              <<"the module 'Ern.ExchangeQuoted', which Exabsent.valid calls, has no function"
+                " 'valid?'/0 here">>,
+              <<"the module 'Ern\\nAbsent\\u{202E}', which Exabsent.shown calls, is not here">>],
     ?assertEqual({answered, [{{failed, {'NotLoaded', Text}}, []} || Text <- Lacked]},
                  receive {answered, _} = Got -> Got end),
     ?assertEqual([<<"the node nohost's spawn at M.f:1 was not loaded: ", Text/binary, "\n">>
                   || Text <- Lacked],
                  Said()),
     [?assertError(badarg, binary_to_existing_atom(Name))
-     || Name <- [<<"Exabsent">>, <<"ern_exchange_tests_unsorted">>]].
+     || Name <- [<<"Exabsent">>, <<"ern_exchange_tests_unsorted">>,
+                 <<"Elixir.ErnExchangeTests.Absent">>, Shown]].
 
 %% report §12.7: a frame the exchange cannot read is faulty, and the node
 %% ends the peer's connection and says so: a code frame whose bytes are not
