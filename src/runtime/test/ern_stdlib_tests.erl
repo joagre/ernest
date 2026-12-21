@@ -1438,8 +1438,8 @@ io_read_line_test() ->
 %% NotLoaded and of Other
 io_error_text_test() ->
     ErrorText = ern_named:function('ern@io', errorText),
-    ?assertEqual([<<"not found">>, <<"permission denied">>, <<"connection refused">>,
-                  <<"closed">>, <<"timed out">>, <<"not a terminal">>,
+    ?assertEqual([<<"no such file or directory">>, <<"permission denied">>,
+                  <<"connection refused">>, <<"closed">>, <<"timed out">>, <<"not a terminal">>,
                   <<"the wrong kind of file">>, <<"already exists">>, <<"not UTF-8">>,
                   <<"invalid argument">>, <<"not listed">>, <<"unreachable">>,
                   <<"not offered">>, <<"offered at another type">>,

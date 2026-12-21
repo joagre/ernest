@@ -77,9 +77,8 @@ on it.
 - **334. The shell names the floor among its causes**, built (the log's *The Shell Names the
   Floor Among Its Causes, Built*).
 
-- **335. `NotFound` reads `no such file or directory`** (the log's *`NotFound` Reads `no
-  such file or directory`*; issue 116). Appendix E.1 changes first, then `Io.errorText`
-  and every page, example and test that shows the words. Waits for nothing.
+- **335. `NotFound` reads `no such file or directory`**, built (the log's *`NotFound` Reads
+  `no such file or directory`*).
 
 - **336. An application both an option and a named package hold is refused** (the log's
   *An Application Both an Option and a Named Package Hold*; issue 118). `ern run`, `ern
@@ -111,9 +110,9 @@ on it.
   To decide with the user first, in a design session: which programs the second group gains,
   one with `Peer.compute`, one with a foreign function whose answer does not fit its type and
   one of a restart that a client notices being recommended, and one that ends in the
-  deadlock's report; what becomes of `lease_broker`; the group holds a
-  short program for each claim of *Why Ernest*, which links to it; and, on a rendered page, whether a program's opening
-  comment stands as the page's text.
+  deadlock's report, since the group is to hold a short program for each claim of *Why
+  Ernest*, which links to it; what becomes of `lease_broker`; and, on a rendered page,
+  whether a program's opening comment stands as the page's text.
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).
@@ -134,9 +133,8 @@ on it.
   gains a note, How it is written, which says the same of the shell and links its code. The
   site's footer says that Ernest programs write and serve the site. *Why Ernest* gains an
   eighth claim, that a restart keeps the address, and shows the tools under *Little else*.
-  The session's own
-  writing, the note and the footer looked at on a laptop's and a phone's width, committed on
-  `make test`. Waits for nothing.
+  The session's own writing, the note and the footer looked at on a laptop's and a phone's
+  width, committed on `make test`. Waits for nothing.
 
 ---
 

@@ -32,8 +32,7 @@ export fn textFromWorkingDirectory(path : Path) : String =
 /// elsewhere (Appendix E.1).
 export fn trouble(error : Io.Error) : String =
     match error {
-        Io.NotFound -> "no such file or directory"
-      | Io.Timeout -> "the file system did not answer"
+        Io.Timeout -> "the file system did not answer"
       | Io.Invalid -> "the path is not one the host can take"
       | _ -> Io.errorText(error)
     }

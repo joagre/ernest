@@ -83,7 +83,7 @@ wc() ->
     0 = build(?BUILD ++ "../examples/wc.ern"),
     ?assertEqual({0, <<"2 5 24 fixtures/input/two_lines.txt\n2 5 24 total\n">>},
                  sh("../bin/ern run build/wc.erc fixtures/input/two_lines.txt")),
-    ?assertEqual({1, <<"wc: fixtures/input/absent.txt: no such file\n"
+    ?assertEqual({1, <<"wc: fixtures/input/absent.txt: no such file or directory\n"
                        "2 5 24 fixtures/input/two_lines.txt\n2 5 24 total\n">>},
                  sh("../bin/ern run build/wc.erc fixtures/input/absent.txt"
                     " fixtures/input/two_lines.txt")),
@@ -190,7 +190,7 @@ word_frequency() ->
     ?assertEqual(<<"most frequent: the, on">>, Frequent),
     ?assertEqual({2, <<"usage: word_frequency file\n">>},
                  sh("../bin/ern run build/word_frequency.erc")),
-    ?assertEqual({1, <<"word_frequency: fixtures/input/absent.txt: not found\n">>},
+    ?assertEqual({1, <<"word_frequency: fixtures/input/absent.txt: no such file or directory\n">>},
                  sh("../bin/ern run build/word_frequency.erc fixtures/input/absent.txt")).
 
 %% report §6.10, §8.7, §11.1, Appendix E.28: the upgrade example's two

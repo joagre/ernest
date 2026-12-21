@@ -43,6 +43,7 @@ What changed:
 - `Json.RepeatedMember(name, at)`, the position of the `{` of the object that names the member twice, `the member "p" named twice in the object at line 1, column 23`, where it had no position: Appendix G.6.
 - `Json.parse` passing over a byte-order mark at the text's start and counting positions from the character after it, where it refused the text as `unexpected byte 0xEF at line 1, column 1`: Appendix G.6.
 - `NotLoaded`'s text writing a host module and function as the host writes them, quoted where the host quotes an atom, `the module 'Elixir.Foo', which M.f calls, is not here` and `has no function 'valid?'/1 here`, as a fault's cause names them, where it wrote each bare: Appendix E.27.
+- `Io.errorText(Io.NotFound)` reading `no such file or directory`, the host's own words and those of the toolchain's refusals, where it read `not found`, which for a file written into a missing directory said that the file had to be there: Appendix E.1.
 
 ### The guides
 

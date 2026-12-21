@@ -207,12 +207,11 @@ fn snapshot(entries : List(Fs.Entry)) : Map(Path, Int) =
 fn conflictPath(path : Path) : Path =
     Path("\{path}.conflict")
 
-// The errors the program says in its own words, and the rest in the
+// The error the program says in its own words, and the rest in the
 // library's.
 fn errorText(error : Io.Error) : String =
     match error {
-        Io.NotFound -> "no such file"
-      | Io.NotAFile -> "not a regular file"
+        Io.NotAFile -> "not a regular file"
       | _ -> Io.errorText(error)
     }
 

@@ -43,7 +43,7 @@
 /// Why an operation of a system module, or of `Peer`, failed. Each answers
 /// `Left` with one of these:
 ///
-/// - `NotFound`: the file or the host is not there.
+/// - `NotFound`: the file, the directory or the program is not there.
 /// - `Denied`: access was refused.
 /// - `Refused`, `Closed`: the connection was refused, or the connection, open
 ///   file or program has closed or ended.
@@ -339,9 +339,10 @@ export fn debug(value : a) : a needs a.show = {
     value
 }
 
-/// The error in words, to stand after a program's own words: `not found` for
-/// `NotFound`, `timed out` for `Timeout`, and `not UTF-8` for `NotUtf8`,
-/// without its bytes. `NotLoaded(text)` and `Other(text)` are their `text`.
+/// The error in words, to stand after a program's own words:
+/// `no such file or directory` for `NotFound`, `timed out` for `Timeout`, and
+/// `not UTF-8` for `NotUtf8`, without its bytes. `NotLoaded(text)` and
+/// `Other(text)` are their `text`.
 ///
 /// A program words the cases it cares about by its own `match` and leaves
 /// the rest to `errorText`.
@@ -356,7 +357,7 @@ export fn debug(value : a) : a needs a.show = {
 ///   | Left(error) -> "cannot read the file: " <> Io.errorText(error)
 ///   | Right(_) -> "read"
 /// }
-/// // => "cannot read the file: not found"
+/// // => "cannot read the file: no such file or directory"
 /// ```
 ///
 /// ```ernest
@@ -369,7 +370,7 @@ export fn errorText(error : Error) : String =
     // Report Appendix E.1: a clause for each constructor and no other, so
     // that a constructor added has words before the module compiles.
     match error {
-        NotFound -> "not found"
+        NotFound -> "no such file or directory"
       | Denied -> "permission denied"
       | Refused -> "connection refused"
       | Closed -> "closed"
