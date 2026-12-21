@@ -98,12 +98,10 @@ on it.
   host loads one`. §11.2 and §11.9 change first, read cold once. One agent's build,
   committed on `make test`. Waits for nothing.
 
-- **337. A `foreign fn` names a module Erlang quotes** (the log's *A `foreign fn` Names a
-  Module Erlang Quotes*; issue 119). An implementation's module or function is written as
-  Erlang writes an atom, bare or between single quotes with Erlang's escapes,
-  `'Elixir.String':'valid?'/1`; a reserved word of Erlang's stays bare, and an operator
-  is one `erlang` exports. `malformed-implementation`'s help names the quoting. §8.4 is
-  written and read cold. One agent's build, committed on `make test`. Waits for nothing.
+- **337. A `foreign fn` names a module Erlang quotes**, built (the log's *A `foreign fn`
+  Names a Module Erlang Quotes, Built*). Whether E.27's `NotLoaded` texts write a host
+  module and function as Erlang writes them, `the module 'Elixir.Foo', which M.f calls, is
+  not here`, waits for the user.
 
 ---
 

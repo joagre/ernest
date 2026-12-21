@@ -3198,19 +3198,86 @@ show_needs_a_known_type_test() ->
 %% report §8.4: a foreign function's implementation is named
 %% module:function/arity, the function as the host names it, an operator
 %% among them; a name of another form is refused. A regression test,
-%% written after the code: an operator was no name
+%% written after the code: an operator was no name. An operator stands
+%% bare only where `erlang` exports it, and quoted as any atom does,
+%% written with the code
 operator_implementation_test() ->
     ?assertEqual(ok, ok("foreign fn plus(a : Int, b : Int) : Int = \"erlang:+/2\"")),
     ?assertEqual(ok, ok("foreign fn same(a : Int, b : Int) : Bool = \"erlang:=:=/2\"")),
-    ?assertEqual("the implementation of plus is not written `module:function/arity`",
-                 refusal("foreign fn plus(a : Int, b : Int) : Int = \"erlang:+x/2\"")),
+    ?assertEqual(ok, ok("foreign fn over(a : Int, b : Int) : Int = \"erlang://2\"")),
+    ?assertEqual(ok, ok("foreign fn plus(a : Int, b : Int) : Int = \"erlang:'+'/2\"")),
+    Named = "the implementation of plus is not written `module:function/arity`",
+    ?assertEqual(Named, refusal("foreign fn plus(a : Int, b : Int) : Int = \"erlang:+x/2\"")),
+    ?assertEqual(Named, refusal("foreign fn plus(a : Int, b : Int) : Int = \"erlang:+++/2\"")),
+    ?assertEqual(Named, refusal("foreign fn plus(a : Int, b : Int) : Int = \"erlang:<-/2\"")),
     ?assertEqual("the implementation names arity 3, and plus has 2 parameters",
                  refusal("foreign fn plus(a : Int, b : Int) : Int = \"erlang:+/3\"")).
+
+%% report §8.4: of every one to three of the characters `-+*/=<>!:`, which
+%% the checker took bare as a function before, it takes exactly the
+%% operators `erlang` exports, the names of its exports that Erlang quotes
+%% and that are no reserved word. Written with the code
+erlang_operators_test() ->
+    Characters = "-+*/=<>!:",
+    Candidates = [[A] || A <- Characters] ++ [[A, B] || A <- Characters, B <- Characters]
+        ++ [[A, B, C] || A <- Characters, B <- Characters, C <- Characters],
+    Taken = [Candidate || Candidate <- Candidates,
+                          {ok, _} <- [ern_typecheck:foreign_implementation(
+                                          list_to_binary("erlang:" ++ Candidate ++ "/2"))]],
+    Exported = [atom_to_list(Name) || {Name, _} <- erlang:module_info(exports),
+                                      lists:flatten(io_lib:write_atom(Name))
+                                          =/= atom_to_list(Name),
+                                      not erl_scan:reserved_word(Name)],
+    ?assertEqual(lists:usort(Exported), lists:sort(Taken)).
+
+%% report §8.4: an implementation's module and function are each written
+%% as Erlang writes an atom, bare or between single quotes with Erlang's
+%% escapes, which read as erl_scan reads them, white space inside quotes
+%% being part of the name; a reserved word stands bare or quoted; an
+%% unterminated quote and a bad escape are refused. Report §11.1: the
+%% host's limit is held on the name, its quotes and escapes read, and a
+%% longer one is refused. Written with the code
+quoted_implementation_test() ->
+    Named = "the implementation of valid is not written `module:function/arity`",
+    Declared = fun(Implementation) ->
+                   "foreign fn valid(text : String) : Bool = `" ++ Implementation ++ "`"
+               end,
+    ?assertEqual(ok, ok(Declared("'Elixir.String':'valid?'/1"))),
+    ?assertEqual(ern_typecheck:foreign_implementation(<<"lists:reverse/1">>),
+                 ern_typecheck:foreign_implementation(<<"'lists':'reverse'/1">>)),
+    ?assertEqual({ok, {erlang, 'band', 2}},
+                 ern_typecheck:foreign_implementation(<<"erlang:band/2">>)),
+    ?assertEqual({ok, {erlang, 'band', 2}},
+                 ern_typecheck:foreign_implementation(<<"erlang:'band'/2">>)),
+    ?assertEqual({ok, {'a b', 'c\nd', 1}},
+                 ern_typecheck:foreign_implementation(<<"'a b':'c\nd'/1">>)),
+    [begin
+         {ok, [{atom, _, Atom}], _} = erl_scan:string(Quoted),
+         ?assertEqual({ok, {m, Atom, 1}}, ern_typecheck:foreign_implementation(
+                                              unicode:characters_to_binary(
+                                                  "m:" ++ Quoted ++ "/1")))
+     end
+     || Quoted <- ["'a\\nb'", "'\\101\\7\\18'", "'\\x41\\x{1F600}'", "'\\^a\\^?'",
+                   "'\\q\\s\\d\\e'", "'\\\\'", "'it\\'s'", "'\\x{000041}'"]],
+    [?assertEqual(Named, refusal(Declared(Implementation)))
+     || Implementation <- ["'Elixir.String':'valid?/1", "'Elixir.String:valid/1",
+                           "m:'\\x{110000}'/1", "m:'\\x{}'/1", "m:'\\xg1'/1", "m:'\\^1'/1",
+                           "m:'a''b'/1", "'m'n:f/1"]],
+    Escaped = fun(Count) -> "m:'" ++ lists:append(lists:duplicate(Count, "\\x41")) ++ "'/1" end,
+    ?assertEqual(ok, ok(Declared(Escaped(255)))),
+    ?assertEqual("the implementation's function name is 256 characters long, and the host's"
+                 " names are at most 255",
+                 refusal(Declared(Escaped(256)))),
+    ?assertEqual("the implementation's module name is 256 characters long, and the host's names"
+                 " are at most 255",
+                 refusal(Declared("'" ++ lists:duplicate(256, $\s) ++ "':f/1"))).
 
 %% report §11.1: a `foreign fn` whose implementation names a unit, a module
 %% `ern@` and a path, is refused at the string, since a unit's functions are
 %% named by their position and an Ernest function is called by its name; a
-%% module whose name merely holds `ern` is the host's. Written with the code
+%% module whose name merely holds `ern` is the host's. Written with the
+%% code. Report §8.4: a unit quoted is refused as a unit, written with the
+%% code that reads quotes
 unit_implementation_test() ->
     ?assertEqual("the implementation names ern@util, a unit of Ernest's, whose functions are"
                  " named by their position",
@@ -3218,6 +3285,9 @@ unit_implementation_test() ->
     ?assertEqual("the implementation names ern@net@http, a unit of Ernest's, whose functions"
                  " are named by their position",
                  refusal("foreign fn get(n : Int) : Int = \"ern@net@http:get/1\"")),
+    ?assertEqual("the implementation names ern@util, a unit of Ernest's, whose functions are"
+                 " named by their position",
+                 refusal("foreign fn twice(n : Int) : Int = \"'ern@util':twice/1\"")),
     ?assertEqual(ok, ok("foreign fn time() : Int = \"ern_rt:now/0\"")).
 
 %% report §8.4, Appendix E.12: `Foreign.term` gives its value by the type at
@@ -6182,15 +6252,20 @@ lambda_annotation_variables_test() ->
 %% report §8.4: a foreign fn's implementation is named module:function/arity,
 %% and the arity is its parameter count; either mistake is a compile error.
 %% A regression test: the checker conformed before it was written. It does
-%% not cover a module or function missing at run time.
+%% not cover a module or function missing at run time. The help names the
+%% quotes, white space outside quotes is refused and the arity is decimal
+%% digits alone, written with the code that reads quotes
 foreign_implementation_name_test() ->
     Named = "the implementation of tick is not written `module:function/arity`",
     %% the help gives the arity to write: a regression test
     ?assertEqual({Named, "write the host's module and function and the arity 1, as"
-                         " `module:function/1`"},
+                         " `module:function/1`, a name Erlang quotes between single quotes"},
                  refusal_and_help("foreign fn tick(n : Int) : Int = \"erlang:abs\"")),
     ?assertEqual(Named, refusal("foreign fn tick(n : Int) : Int = \"abs/1\"")),
     ?assertEqual(Named, refusal("foreign fn tick(n : Int) : Int = \"erlang:abs/x\"")),
+    [?assertEqual(Named, refusal("foreign fn tick(n : Int) : Int = \"" ++ Implementation ++ "\""))
+     || Implementation <- ["erlang:abs/16#1", "erlang:abs/1_0", "erlang: abs/1", " erlang:abs/1",
+                           "erlang :abs/1", "erlang:abs /1", "erlang:abs/ 1", "erlang:abs/1 "]],
     ?assertEqual("the implementation names arity 2, and tick has 1 parameter",
                  refusal("foreign fn tick(n : Int) : Int = \"erlang:abs/2\"")),
     %% a line feed after the arity is no part of the form; a regression

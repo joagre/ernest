@@ -3534,7 +3534,8 @@ check_value(#foreign_fn_declaration{span = Span, params = Params, implementation
                  "the implementation of " ++ declaration_name(Declaration)
                  ++ " is not written `module:function/arity`", [],
                  lists:flatten(io_lib:format("write the host's module and function and the"
-                                             " arity ~B, as `module:function/~B`",
+                                             " arity ~B, as `module:function/~B`, a name"
+                                             " Erlang quotes between single quotes",
                                              [Count, Count])))
     end,
     %% its type is its signature's, which signature_shape gave it
@@ -3562,31 +3563,176 @@ parameter_effect({tfn, _, {tvar, Id}, _}, Id) -> true;
 parameter_effect(_, _) -> false.
 
 %% Report §8.4: the implementation name of a foreign fn, module:function/arity,
-%% the function named as the host names it, a name or one of its operators.
-%% Report §11.1: a module or function name the host does not hold is
-%% answered `{too_long, Part, Name}` before any atom is made of it, and a
-%% module that is a unit, `ern@` and a path, `{unit, Module}`, since a
-%% unit's functions are named by their position and an Ernest function is
-%% called by its name.
+%% the module and the function each written as Erlang writes an atom
+%% (atom_name/1), the function an operator `erlang` exports too, with no
+%% white space outside quotes and the arity in decimal digits; the arity is
+%% read from the end, since an operator may hold a `/`.
+%%
+%% Report §11.1: a module or function name the host does not hold, its
+%% quotes and escapes read, is answered `{too_long, Part, Name}` before any
+%% atom is made of it, and a module that is a unit, `ern@` and a path,
+%% `{unit, Module}`, written as Erlang writes it, since a unit's functions
+%% are named by their position and an Ernest function is called by its
+%% name.
 -spec foreign_implementation(binary()) ->
           {ok, {atom(), atom(), non_neg_integer()}} | {too_long, string(), string()}
           | {unit, string()} | error.
 foreign_implementation(Implementation) ->
-    case re:run(Implementation,
-                "^([a-z][A-Za-z0-9_@]*):([a-z][A-Za-z0-9_]*|[-+*/=<>!:]{1,3})/([0-9]+)$",
-                %% `$` at the very end, not before a final line feed
-                [dollar_endonly, {capture, all_but_first, list}]) of
-        {match, ["ern@" ++ _ = Module, _, _]} ->
-            {unit, Module};
-        {match, [Module, Function, Arity]} ->
-            case [{Part, Name} || {Part, Name} <- [{"module", Module}, {"function", Function}],
-                                  length(Name) > ern_namespace:host_name_limit()] of
-                [] -> {ok, {list_to_atom(Module), list_to_atom(Function),
-                            list_to_integer(Arity)}};
-                [{Part, Name} | _] -> {too_long, Part, Name}
-            end;
-        nomatch -> error
+    maybe
+        [_ | _] = Text ?= unicode:characters_to_list(Implementation),
+        {ok, Module, ":" ++ Rest} ?= atom_name(Text),
+        {ok, FunctionText, Arity} ?= arity_parted(Rest),
+        {ok, Function} ?= function_name(FunctionText),
+        named(Module, Function, Arity)
+    else
+        _ -> error
     end.
+
+%% The text before an implementation's arity and the arity, the digits
+%% after its last `/`.
+arity_parted(Text) ->
+    case lists:splitwith(fun is_digit/1, lists:reverse(Text)) of
+        {[_ | _] = Arity, [$/ | Function]} ->
+            {ok, lists:reverse(Function), list_to_integer(lists:reverse(Arity))};
+        _ ->
+            error
+    end.
+
+named(Module, Function, Arity) ->
+    case [{Part, Name} || {Part, Name} <- [{"module", Module}, {"function", Function}],
+                          length(Name) > ern_namespace:host_name_limit()] of
+        [{Part, Name} | _] ->
+            {too_long, Part, Name};
+        [] ->
+            case Module of
+                "ern@" ++ _ ->
+                    {unit, lists:flatten(io_lib:format("~tw", [list_to_atom(Module)]))};
+                _ ->
+                    {ok, {list_to_atom(Module), list_to_atom(Function), Arity}}
+            end
+    end.
+
+%% Report §8.4: the function of an implementation, an operator `erlang`
+%% exports or an atom with nothing after it.
+function_name(Text) ->
+    case lists:member(Text, erlang_operators()) of
+        true ->
+            {ok, Text};
+        false ->
+            case atom_name(Text) of
+                {ok, Name, []} -> {ok, Name};
+                _ -> error
+            end
+    end.
+
+%% Report §8.4: the functions `erlang` exports whose names are operators,
+%% which an implementation names bare; a test holds the list to the host's.
+erlang_operators() ->
+    ["!", "*", "+", "++", "-", "--", "/", "/=", "<", "=/=", "=:=", "=<", "==", ">", ">="].
+
+%% Report §8.4: the name of the atom Text begins with, as erl_scan reads
+%% it, and the text after it: bare, a lowercase letter and then letters,
+%% digits, `_` and `@`, Latin-1's letters among them, as a reserved word is
+%% too, or between single quotes, each escape read as erl_scan reads it.
+atom_name([$' | Text]) ->
+    quoted(Text, []);
+atom_name([First | _] = Text) when First >= $a, First =< $z;
+                                   First >= 16#DF, First =< 16#FF, First =/= 16#F7 ->
+    {Name, Rest} = lists:splitwith(fun is_name_character/1, Text),
+    {ok, Name, Rest};
+atom_name(_) ->
+    error.
+
+%% A character of a bare atom after its first: Latin-1's letters but `×`
+%% and `÷` (16#D7 and 16#F7) among them.
+is_name_character(Character) ->
+    Character >= $a andalso Character =< $z orelse Character >= $A andalso Character =< $Z
+        orelse is_digit(Character) orelse Character =:= $_ orelse Character =:= $@
+        orelse Character >= 16#C0 andalso Character =< 16#FF
+               andalso Character =/= 16#D7 andalso Character =/= 16#F7.
+
+quoted([$' | Rest], Name) ->
+    {ok, lists:reverse(Name), Rest};
+quoted([$\\ | Text], Name) ->
+    case escaped(Text) of
+        {ok, Character, Rest} -> quoted(Rest, [Character | Name]);
+        error -> error
+    end;
+quoted([Character | Rest], Name) ->
+    case is_unicode(Character) of
+        true -> quoted(Rest, [Character | Name]);
+        false -> error
+    end;
+quoted([], _) ->
+    error.
+
+%% Report §8.4: the character an escape inside quotes stands for, read from
+%% the text after its `\` as erl_scan reads it: one to three octal digits,
+%% `x` and two hexadecimal digits or any number of them between braces, `^`
+%% and the character of a control, one of the nine letters that name a
+%% control, and else the character itself.
+escaped([Digit | _] = Text) when Digit >= $0, Digit =< $7 ->
+    {Digits, _} = lists:splitwith(fun is_octal/1, lists:sublist(Text, 3)),
+    {ok, list_to_integer(Digits, 8), lists:nthtail(length(Digits), Text)};
+escaped("x{" ++ Text) ->
+    maybe
+        {[_ | _] = Digits, "}" ++ Rest} ?= lists:splitwith(fun is_hexadecimal/1, Text),
+        %% a number past six digits after its zeros is no character, and
+        %% is never made
+        true ?= length(lists:dropwhile(fun(Digit) -> Digit =:= $0 end, Digits)) =< 6,
+        Character = list_to_integer(Digits, 16),
+        true ?= is_unicode(Character),
+        {ok, Character, Rest}
+    else
+        _ -> error
+    end;
+escaped([$x, High, Low | Rest]) ->
+    case is_hexadecimal(High) andalso is_hexadecimal(Low) of
+        true -> {ok, list_to_integer([High, Low], 16), Rest};
+        false -> error
+    end;
+escaped([$x | _]) ->
+    error;
+escaped([$^, $? | Rest]) ->
+    {ok, 16#7F, Rest};
+escaped([$^, Character | Rest]) when Character >= $@, Character =< $_;
+                                     Character >= $a, Character =< $z ->
+    {ok, Character band 16#1F, Rest};
+escaped([$^ | _]) ->
+    error;
+escaped([Character | Rest]) ->
+    case is_unicode(Character) of
+        true -> {ok, control(Character), Rest};
+        false -> error
+    end;
+escaped([]) ->
+    error.
+
+control($n) -> $\n;
+control($r) -> $\r;
+control($t) -> $\t;
+control($v) -> $\v;
+control($b) -> $\b;
+control($f) -> $\f;
+control($e) -> $\e;
+control($s) -> $\s;
+control($d) -> $\d;
+control(Character) -> Character.
+
+is_digit(Character) -> Character >= $0 andalso Character =< $9.
+
+is_octal(Character) -> Character >= $0 andalso Character =< $7.
+
+is_hexadecimal(Character) ->
+    is_digit(Character) orelse Character >= $a andalso Character =< $f
+        orelse Character >= $A andalso Character =< $F.
+
+%% A character erl_scan takes inside quotes: a code point but a surrogate,
+%% U+FFFE and U+FFFF.
+is_unicode(Character) ->
+    Character >= 0 andalso Character =< 16#10FFFF
+        andalso not (Character >= 16#D800 andalso Character =< 16#DFFF)
+        andalso Character =/= 16#FFFE andalso Character =/= 16#FFFF.
 
 %% Parameters bind pattern variables monomorphically; annotation variables
 %% are shared across the parameters and the result annotation.

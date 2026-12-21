@@ -3271,6 +3271,32 @@ foreign_lacked_test() ->
                    "40],<<\"a string here\">>,<<\"another string there\">>}">>,
                  cause_of(Long)).
 
+%% report §8.4, §12.3: a foreign fn names a module and functions that
+%% Erlang quotes, each between single quotes, and its call reaches them; a
+%% cause and a trace write each as Erlang writes it, quoted, of a function
+%% that raises and of one the module does not export. Written with the code
+foreign_quoted_names_test() ->
+    Module = ern_helpers:loaded('Ern.Quoted', ["'valid?'(Text) -> byte_size(Text) > 0.",
+                                               "'boom!'() -> erlang:error(boom)."]),
+    Declared = "foreign fn valid(text : String) : Bool = \"'Ern.Quoted':'valid?'/1\"\n"
+               "foreign fn boom() : Int = \"'Ern.Quoted':'boom!'/0\"\n"
+               "foreign fn none() : Int = \"'Ern.Quoted':'none?'/0\"\n"
+               "export fn main() : Unit = ",
+    try
+        ?assertEqual({ok, <<"true\nfalse\n">>},
+                     ern_program:run(Declared ++ "{\n    Io.println(Io.show(valid(\"x\")));\n"
+                                     "    Io.println(Io.show(valid(\"\")))\n}\n")),
+        ?assertEqual({fault, <<"foreign function 'Ern.Quoted':'boom!'/0 raised error:boom">>,
+                      <<"'Ern.Quoted':'boom!'/0:1\nM.boom:2\nM.main:4\n">>},
+                     outcome(Declared ++ "Io.println(Int.toString(boom()))\n")),
+        ?assertEqual({fault, <<"foreign function 'Ern.Quoted':'none?'/0: 'Ern.Quoted' exports no"
+                               " 'none?'/0">>,
+                      <<"'Ern.Quoted':'none?'/0\nM.none:3\nM.main:4\n">>},
+                     outcome(Declared ++ "Io.println(Int.toString(none()))\n"))
+    after
+        ern_helpers:unloaded(Module)
+    end.
+
 %% report §12.3: a module the load path holds and the host cannot load is
 %% lacked too: one whose on_load function fails faults the call naming
 %% that function, and one whose file is no compiled module naming the
@@ -3280,11 +3306,15 @@ foreign_lacked_test() ->
 %% which holds the host's reason, at the call and as the cause is worded;
 %% ern_program loads the unit as the host loads a module, not as a run
 %% does, which would refuse the file a third time. The test takes each
-%% such report the filter passes, so that this host writes none
+%% such report the filter passes, so that this host writes none.
+%%
+%% Report §12.3: of a module Erlang quotes the cause names the module
+%% quoted and the file unquoted, as the load path holds it,
+%% `Ern.Refused.beam`; that case written with the code
 foreign_unloadable_test() ->
     ern_helpers:tmp("ern_unloadable_", fun(Dir) ->
-        ok = file:write_file(filename:join(Dir, "ern_no_compiled_module.beam"),
-                             <<"not a beam file">>),
+        [ok = file:write_file(filename:join(Dir, File), <<"not a beam file">>)
+         || File <- ["ern_no_compiled_module.beam", "Ern.Refused.beam"]],
         failing_on_load(Dir, "ern_failing_on_load", "error"),
         Outcome = fun(Module) ->
                       {Result, _} = ern_program:run(
@@ -3306,6 +3336,17 @@ foreign_unloadable_test() ->
             [receive
                  {refused, Report} ->
                      ?assertEqual("Error loading module ern_no_compiled_module:\n"
+                                  "  corrupt file header\n",
+                                  string:find(Report, "Error loading"))
+             end
+             || _ <- lists:seq(1, 2)],
+            ?assertEqual({fault, <<"foreign function 'Ern.Refused':seven/0:"
+                                   " the host cannot load Ern.Refused.beam">>,
+                          <<"'Ern.Refused':seven/0\nM.seven:1\nM.main:2\n">>},
+                         Outcome("'Ern.Refused'")),
+            [receive
+                 {refused, Report} ->
+                     ?assertEqual("Error loading module 'Ern.Refused':\n"
                                   "  corrupt file header\n",
                                   string:find(Report, "Error loading"))
              end

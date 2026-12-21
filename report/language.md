@@ -1192,7 +1192,7 @@ A type variable in a call's answer type matches any value in a reply foreign cod
 
 **What the checks do.** The checks confine nothing: what foreign code does within the runtime, beyond what crosses, is not checked.
 
-How each value crosses, the host's term for it and the term a process ends with, is §12.2's, fixed and documented (§10). A `foreign fn` implementation is named `module:function/arity`, the arity its parameter count. The function is named by its name, or an operator by the operator itself: `erlang:+/2`. A name not of that form, or whose arity is not the parameter count, is a compile-time error. A module or function the host lacks when the call is made faults the call with the cause §12.3 gives.
+How each value crosses, the host's term for it and the term a process ends with, is §12.2's, fixed and documented (§10). A `foreign fn`'s string names its implementation, `module:function/arity`, with no white space outside quotes and the arity in decimal digits. A module or a function is written as Erlang writes an atom, bare or between single quotes with Erlang's escapes: `'Elixir.String':'valid?'/1`. A reserved word of Erlang's may stand bare too, `erlang:band/2`, and so may an operator that `erlang` exports, as the function: `erlang:+/2`. An implementation written otherwise, or whose arity is not the declaration's parameter count, is a compile-time error. A module or function the host lacks when the call is made faults the call with the cause §12.3 gives.
 
 ### 8.5 Initialization
 

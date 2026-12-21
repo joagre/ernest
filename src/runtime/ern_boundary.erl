@@ -111,7 +111,9 @@ lacked(_, _, _, Class, Error, _) ->
 %% on_load function, which failed as the call loaded the module, or a file
 %% the host refuses, whose reason only the emulator's report of it holds,
 %% which a job writes, one more for this wording (§11); any other answer
-%% is the raise's.
+%% is the raise's. The module is written as the host writes it, quoted
+%% where the host quotes it, and the file as the load path holds it, the
+%% module's name unquoted and `.beam`, `Elixir.Foo.beam`.
 unloaded_text(HostModule) ->
     case code:prepare_loading([HostModule]) of
         {error, [{HostModule, nofile}]} ->
@@ -119,7 +121,7 @@ unloaded_text(HostModule) ->
         {error, [{HostModule, on_load_not_allowed}]} ->
             io_lib:format(": ~tw's on_load function failed", [HostModule]);
         {error, [{HostModule, badfile}]} ->
-            io_lib:format(": the host cannot load ~tw.beam", [HostModule]);
+            io_lib:format(": the host cannot load ~ts.beam", [atom_to_list(HostModule)]);
         _ ->
             raise_text(error, undef)
     end.
