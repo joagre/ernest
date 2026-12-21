@@ -319,9 +319,11 @@ anchored(Heads) ->
 %% docs/code_style.md, docs/development.md "The layout of the repository": a document that says
 %% where things are names things that are there, from the repository's root
 %% or, as src/shell/README.md does, from its own directory. The report and the
-%% guide name paths a program might have, `net/http.ern`, the plan and a
-%% proposal paths not yet written, and the findings' lists the paths of the tree
-%% their readers read, so every other document is checked. A regression
+%% guide name paths a program might have, `net/http.ern`, and so does
+%% site/packages.md, whose steps name those of a reader's own program, the
+%% plan and a proposal paths not yet written, and the findings' lists the
+%% paths of the tree their readers read, so every other document is
+%% checked. A regression
 %% test for the paths a document writes from its own directory, which went
 %% unchecked once src/shell/ and docs/proposals/ left the top of the
 %% repository
@@ -789,7 +791,7 @@ documents() ->
 %% The documents that describe the repository as it is.
 described() ->
     [File || File <- documents() -- (?REPORT ++ ["docs/plan.md", "docs/history.md",
-                                                  "docs/findings.md"]),
+                                                  "docs/findings.md", "site/packages.md"]),
              not lists:prefix("docs/proposals/", File)].
 
 %% The directories at the repository's top that hold a tracked file, each

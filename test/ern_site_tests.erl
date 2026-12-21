@@ -97,11 +97,13 @@ generated_test_() ->
 %% words it reads without the script; and the 404 page and the page at
 %% /projects/, each its fixed body.
 %%
-%% Packages, a package a line with its icon, its project linked and its
-%% purpose, and what stands below the list under it: a package whose release
-%% the manifest names with a link to its manual pages and the line of its
-%% release, its least Ernest, its need and its license, which holds its
-%% entry on one line, and one whose release it does not name with neither.
+%% Packages, its headings anchored and in its sidebar, its blocks with Copy
+%% alone, a package a line with its icon, its project linked and its
+%% purpose, and what stands below the list there, a list of its own among
+%% it: a package whose release the manifest names with the line of its
+%% release, its least Ernest, its need, its platform, its license and links
+%% to its manual pages and its archive, which holds its entry on one line,
+%% and one whose release it does not name with none.
 %% A package's contents page, its release linked under its heading, and its
 %% modules' pages, one at a nested path, each written as a library's is,
 %% its book its project, its footer naming its source in the package's
@@ -381,27 +383,32 @@ unread() ->
     ?assertMatch({_, _}, binary:match(Output, <<"cannot read site/lib/epx/package.conf: ">>)).
 
 %% docs/design/site.md *The other pages*: a line of site/packages.md of
-%% another form than `[project](its repository), license: purpose` is
-%% refused with the form, one with no license, one that names another project
-%% than its link does and one whose link is no repository on GitHub; and so
-%% is a document that holds a second list, or none.
+%% another form than `[project](its repository), license: purpose` or
+%% `..., license, platform: purpose` is refused with the two forms: one with
+%% no license, one whose license or platform is empty, one with a third
+%% term, one that names another project than its link does and one whose
+%% link is no repository on GitHub. A document with no heading *The
+%% packages*, or with something else than a list right under it, is refused,
+%% though it holds other lists.
 misformed() ->
     Form = <<"site/packages.md: a package's line is `[project](https://github.com/<owner>/"
-             "<project>), license: purpose`">>,
+             "<project>), license: purpose` or `..., license, platform: purpose`">>,
+    None = <<"site/packages.md holds no list under The packages">>,
     [begin
          Changed = fun(Bytes) -> replaced(Bytes, Old, New) end,
          {Status, Output} = varied("build/site/misformed", [{"site/packages.md", Changed}]),
          ?assertEqual(1, Status),
          ?assertMatch({_, _}, binary:match(Output, Said))
      end || {Old, New, Said}
-                <- [{<<"/ernest-epx), 0BSD: ">>, <<"/ernest-epx): ">>, Form},
+                <- [{<<"/ernest-httpd), 0BSD: ">>, <<"/ernest-httpd): ">>, Form},
+                    {<<"0BSD, Linux on x86-64: ">>, <<", Linux on x86-64: ">>, Form},
+                    {<<"0BSD, Linux on x86-64: ">>, <<"0BSD, : ">>, Form},
+                    {<<"0BSD, Linux on x86-64: ">>, <<"0BSD, Linux on x86-64, macOS: ">>, Form},
                     {<<"[ernest-epx]">>, <<"[epx]">>, Form},
                     {<<"https://github.com/joagre/ernest-epx">>,
                      <<"https://example.org/joagre/ernest-epx">>, Form},
-                    {<<"What stands below the list">>, <<"Below.\n\n- What stands below the list">>,
-                     <<"site/packages.md holds one list, its packages'">>},
-                    {<<"\n- [">>, <<"\n[">>,
-                     <<"site/packages.md holds one list, its packages'">>}]].
+                    {<<"## The packages">>, <<"## Packages">>, None},
+                    {<<"## The packages">>, <<"## The packages\n\nThese are they.">>, None}]].
 
 %% docs/design/site.md *The generation*: a package in another owner's
 %% repository is listed as any is, its module's page naming its source there
@@ -754,25 +761,46 @@ site_refusals_test() ->
     ?assertEqual(2, Before),
     ?assertMatch({_, _}, binary:match(Refused, <<"v0.9.0 holds no site/">>)).
 
-%% docs/design/site.md *The other pages*: each line of
-%% site/packages.md is a package's project linked to its repository, whose
-%% name it is, `, ` and its license, `: ` and its purpose in one sentence,
-%% and the package's icon stands under site/root/assets/img/packages/ by its
-%% project, a PNG of 128 by 128. It holds the lines' form, and not that a
-%% license is the repository's or that a purpose says what its README does,
-%% which a reader judges.
+%% docs/design/site.md *The other pages*: each line of site/packages.md
+%% under *The packages* is a package's project linked to its repository, whose
+%% name it is, `, ` and its license, `, ` and its platform where it has one,
+%% `: ` and its purpose in one sentence, and the package's icon stands under
+%% site/root/assets/img/packages/ by its project, a PNG of 128 by 128.
+%% It holds the lines' form, and not that a license is the repository's,
+%% that a platform is its archive's or that a purpose says what its README
+%% does, which a reader judges.
 packages_test() ->
     Lines = package_lines(),
     ?assert(length(Lines) >= 2),
     ?assertEqual([], [Line || Line <- Lines, not is_package(Line)]).
 
+%% docs/design/site.md *The other pages*: what `ern unpack` says on
+%% site/packages.md, in *Use a package*, stands word for word in the
+%% guide's §9.6, whose consoles ern_guide_tests:packages_test_ runs, so
+%% that the page shows what the tool says.
+unpack_said_test() ->
+    Said = fun(Text) ->
+               [Line || Line <- binary:split(Text, <<"\n">>, [global]),
+                        binary:match(Line, <<"ern unpack: ">>) =:= {0, 12}]
+           end,
+    Guide = read("../guide", "language.md"),
+    [_, From] = binary:split(Guide, <<"\n### 9.6 ">>),
+    [Section | _] = binary:split(From, [<<"\n### ">>, <<"\n## ">>]),
+    Shown = Said(read("../site", "packages.md")),
+    ?assertNotEqual([], Shown),
+    ?assertEqual([], Shown -- Said(Section)).
+
+%% The lines of the list right under site/packages.md's heading *The
+%% packages*, and of no other list of it.
 package_lines() ->
-    [Line || Line <- binary:split(read("../site", "packages.md"), <<"\n">>, [global]),
+    [_, Under] = binary:split(read("../site", "packages.md"), <<"\n## The packages\n\n">>),
+    [List | _] = binary:split(Under, <<"\n\n">>),
+    [Line || Line <- binary:split(List, <<"\n">>, [global]),
              binary:match(Line, <<"- ">>) =:= {0, 2}].
 
 is_package(Line) ->
     Form = "^- \\[([^]]+)\\]\\((https://github\\.com/[^/)]+/([^/)]+))\\),"
-           " [A-Za-z0-9.+ -]+: ([A-Z].*)$",
+           " [A-Za-z0-9.+ -]+(?:, [A-Za-z0-9.+_ -]+)?: ([A-Z].*)$",
     case re:run(Line, Form, [unicode, {capture, all_but_first, binary}]) of
         {match, [Name, _, Name, Purpose]} -> is_sentence(Purpose) andalso is_icon(Name);
         _ -> false

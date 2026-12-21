@@ -997,6 +997,10 @@ h2:hover .anchor,
     color: var(--muted);
 }
 
+.packages .meta a {
+    white-space: nowrap;
+}
+
 
 /* Tables
    ---------------------------------------------------------------------- */

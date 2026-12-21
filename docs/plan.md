@@ -105,7 +105,8 @@ on it.
   returns to the session. One agent's build, committed on `make test-full`, which runs the
   shell's tests. Waits for nothing.
 
-- **339. Projects becomes Packages**, built (the log's *Projects Becomes Packages, Built*).
+- **339. Projects becomes Packages**, built (the log's *Projects Becomes Packages, Built*
+  and *The Packages Page Says the Steps*).
   The packages' READMEs name their pages at `/packages/<project>/`, and ernest-template's
   `docs/release.md` gives that address, once ernest-lang.org is deployed on 0.16.0, since
   the old addresses then lead nowhere.

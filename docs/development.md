@@ -40,7 +40,7 @@ site/              the website's own files, which tools/site.ern reads, with REA
                    each binds; root/, the assets laid out as served, but the icons'
                    file, which the generator gathers from the icons; example.md,
                    the homepage's example, which ern_tour_tests runs on two nodes;
-                   packages.md, the Packages page's list, a package a line, each
+                   packages.md, the Packages page, its list a package a line, each
                    with its icon under root/assets/img/packages/, which a test holds
                    to its form; unrunnable.md, the blocks a bare shell cannot
                    run, which a test holds equal to what it finds; and deploy/,

@@ -10,11 +10,11 @@
 // where it has two headings for it or more.
 //
 // Packages, site/packages.md, at /packages/, is such a document whose list
-// is the packages', each line through a fragment of its own: the package's
-// icon, its project linked to its repository, and its purpose, followed,
-// where site/package.conf names its release, by a link to its manual pages
-// and by the line of what a program needs to know to take it (site.md *The
-// other pages*).
+// right under *The packages* is the packages', each line through a fragment
+// of its own: the package's icon, its project linked to its repository, and
+// its purpose, followed, where site/package.conf names its release, by the
+// line of what a program needs to know to take it, which ends in links to
+// its manual pages and its archive (site.md *The other pages*).
 //
 
 // A document of one page: its source, the header's room it stands in,
@@ -60,10 +60,19 @@ export fn written(run : Run.Run) : Either(String, Unit) = {
                   heading = None,
                   section = None,
                   placing = CodeBlock.copied)];
-    List.tryForEach(documents, fn(document) = documentWritten(run, document))
+    List.tryForEach(documents,
+                    fn(document) =
+                        documentWritten(run,
+                                        document,
+                                        fn(linked, shift) = Right(Html.body(linked, shift))))
 }
 
-fn documentWritten(run : Run.Run, document : Document) : Either(String, Unit) = {
+// A document's page, its body the HTML `body` gives of its blocks, linked,
+// and of how many levels its headings move up, as `Html.body` takes them.
+fn documentWritten(run : Run.Run,
+                   document : Document,
+                   body : (List(CodeBlock.Placed), Int) -> Either(String, List(Template.Line)))
+    : Either(String, Unit) = {
     let source = document.source;
     let address <- Either.fromOption(Links.address(source), "\{source} has no page of the site");
     let blocks <- Run.documentOf(run.root, source);
@@ -80,6 +89,7 @@ fn documentWritten(run : Run.Run, document : Document) : Either(String, Unit) = 
         Some(name) -> [Markdown.Text(name)]
       | None -> heading
     };
+    let shown <- body(linked, level - 1);
     let main <-
         Run.filled(run,
                    "page.html",
@@ -87,7 +97,7 @@ fn documentWritten(run : Run.Run, document : Document) : Either(String, Unit) = 
                     #("contents_html", Template.Markup(sidebar)),
                     #("book_html", Template.Markup([])),
                     #("heading_html", Run.headingHtml(shownHeading, None)),
-                    #("body_html", Template.Markup(Html.body(linked, level - 1))),
+                    #("body_html", Template.Markup(shown)),
                     #("page_nav_html", Template.Markup([]))]);
     let description <- Run.described(source, List.map(own, fn(each) = each.block));
     Run.pageWritten(run,
@@ -147,131 +157,121 @@ fn entries(level : Int, own : List(CodeBlock.Placed)) : List(Run.Entry) =
 
 // A package's line of site/packages.md: its project, the name of its
 // repository on GitHub, which names its icon under
-// site/root/assets/img/packages/ too, its repository, its license, and its
-// purpose, one sentence.
+// site/root/assets/img/packages/ too, its repository, its license, the
+// platform its archive serves where it holds compiled C, and its purpose,
+// one sentence.
 type Package =
     Package(project : String,
             repository : String,
             license : String,
+            platform : Option(String),
             purpose : List(Markdown.Inline))
 
-// site/packages.md as the page reads it: its title, the blocks after it,
-// its opening before its list, the packages its list names, and the blocks
-// below the list.
+// What site/packages.md holds: the blocks above the packages' list, its
+// heading the last of them, the packages the list names, and the blocks
+// below it. The blocks above and below may hold lists of their own.
 type Listed =
-    Listed(heading : List(Markdown.Inline),
-           rest : List(Markdown.Block),
-           opening : List(Markdown.Block),
-           packages : List(Package),
-           below : List(Markdown.Block))
+    Listed(above : List(CodeBlock.Placed), packages : List(Package), below : List(CodeBlock.Placed))
 
 // The packages' list's path from the repository's root.
 let packagesSource : String = "site/packages.md"
 
 /// The repositories site/packages.md links, a package's line each.
-export fn repositories(root : Path) : Either(String, List(String)) =
-    Either.map(listedOf(root), fn(read) = List.map(read.packages, fn(package) = package.repository))
-
-fn listedOf(root : Path) : Either(String, Listed) = {
-    let source = packagesSource;
-    let document <- Run.documentOf(root, source);
-    let #(heading, rest) <- Run.titleOf(source, document);
-    let #(opening, listed) = List.splitWhile(rest, fn(block) = !isList(block));
-    let #(items, below) <- match listed {
-        Markdown.Items(=items) :: below when !List.any(below, isList) -> Right(#(items, below))
-      | _ -> Left("\{source} holds one list, its packages'")
-    };
-    let packages <- List.tryMap(items, fn(item) = packageOf(source, item));
-    Right(Listed(=heading, =rest, =opening, =packages, =below))
+export fn repositories(root : Path) : Either(String, List(String)) = {
+    let blocks <- Run.documentOf(root, packagesSource);
+    let read <- listed(CodeBlock.copied(blocks));
+    Right(List.map(read.packages, fn(package) = package.repository))
 }
 
-fn isList(block : Markdown.Block) : Bool =
-    match block {
-        Markdown.Items() -> true
+fn listed(placed : List(CodeBlock.Placed)) : Either(String, Listed) = {
+    let #(above, found) = List.splitWhile(placed, fn(each) = !isPackagesHeading(each));
+    let #(heading, items, below) <- match found {
+        heading :: CodeBlock.Placed(block = Markdown.Items(=items)) :: below ->
+            Right(#(heading, items, below))
+      | _ ->
+            Left("\{packagesSource} holds no list under The packages")
+    };
+    let packages <- List.tryMap(items, packageOf);
+    Right(Listed(above = above <> [heading], =packages, =below))
+}
+
+fn isPackagesHeading(placed : CodeBlock.Placed) : Bool =
+    match placed.block {
+        Markdown.Heading(level = 2, =text) -> Markdown.text(text) == "The packages"
       | _ -> false
     }
 
-/// The page of the packages, site/packages.md: its title, its opening, its
-/// list, a package a line, and what stands below the list. A package whose
-/// release site/package.conf names has a link to its manual pages and the
-/// line of what a program needs to know to take it.
+/// The page of the packages, site/packages.md, the packages' list a package a
+/// line. A package whose release site/package.conf names has the line of
+/// what a program needs to know to take it, with links to its manual pages
+/// and its archive.
 export fn packagesWritten(run : Run.Run,
                           releases : List(Manifest.Release)) : Either(String, Unit) = {
-    let source = packagesSource;
-    let address <- Either.fromOption(Links.address(source), "\{source} has no page of the site");
-    let read <- listedOf(run.root);
-    let page <- Run.linkPage(run, source, address, CodeBlock.copied(read.rest));
-    let opening <- Run.linkedAll(run, CodeBlock.copied(read.opening), page);
-    let below <- Run.linkedAll(run, CodeBlock.copied(read.below), page);
-    let lines <- List.tryMap(read.packages, fn(package) = {
-        let purpose <- Links.inlinesLinked(package.purpose, page);
-        let #(pages, line) <-
-            match List.find(releases,
-                            fn(release) = Manifest.repository(release) == package.repository) {
-                Some(release) -> releaseLines(run, package, release)
-              | None -> Right(#([], []))
-            };
-        Run.filled(run,
-                   "fragments/package.html",
-                   [#("icon", Template.Plain("/assets/img/packages/\{package.project}.png")),
-                    #("href", Template.Plain(package.repository)),
-                    #("name", Template.Plain(package.project)),
-                    #("purpose_html", Run.inlined(purpose)),
-                    #("pages_html", Template.Markup(pages)),
-                    #("release_html", Template.Markup(line))])
-    });
-    let list <- Run.filled(run, "fragments/package-list.html", [#("rows_html", Run.markup(lines))]);
-    let body = Html.body(opening, 0) <> list <> Html.body(below, 0);
-    let main <-
-        Run.filled(run,
-                   "page.html",
-                   [#("layout", Run.layout([])),
-                    #("contents_html", Template.Markup([])),
-                    #("book_html", Template.Markup([])),
-                    #("heading_html", Run.headingHtml(read.heading, None)),
-                    #("body_html", Template.Markup(body)),
-                    #("page_nav_html", Template.Markup([]))]);
-    let description <- Run.described(source, read.opening);
-    Run.pageWritten(run,
-                    Run.Output(=address,
-                               title = Run.titled(Markdown.text(read.heading)),
-                               =description,
-                               room = Some("Packages"),
-                               =main,
-                               source = Some(Run.Own(source))))
+    let document =
+        Document(source = packagesSource,
+                 room = Some("Packages"),
+                 heading = None,
+                 section = None,
+                 placing = CodeBlock.copied);
+    documentWritten(run, document, fn(linked, shift) = {
+        let read <- listed(linked);
+        let lines <- List.tryMap(read.packages, fn(package) = packageHtml(run, releases, package));
+        let list <-
+            Run.filled(run, "fragments/package-list.html", [#("rows_html", Run.markup(lines))]);
+        Right(Html.body(read.above, shift) <> list <> Html.body(read.below, shift))
+    })
 }
 
-// What a package's line shows of its release: the link to its manual pages,
-// after its purpose, and the line under it, which carries the package's
-// entry for the script's button (site.md *The templates*).
-fn releaseLines(run : Run.Run,
-                package : Package,
-                release : Manifest.Release)
-    : Either(String, #(List(Template.Line), List(Template.Line))) = {
-    let needs <- Manifest.needs(run.root, release);
-    let pages <-
-        Run.filled(run,
-                   "fragments/package-pages.html",
-                   [#("href", Template.Plain("/packages/\{release.project}/"))]);
+fn packageHtml(run : Run.Run,
+               releases : List(Manifest.Release),
+               package : Package) : Either(String, List(Template.Line)) = {
     let line <-
-        Run.filled(run,
-                   "fragments/package-release.html",
-                   [#("entry", Template.Plain(entryText(release))),
-                    #("release", Template.Plain(releaseText(release, needs, package.license)))]);
-    Right(#(pages, line))
+        match List.find(releases,
+                        fn(release) = Manifest.repository(release) == package.repository) {
+            Some(release) -> releaseHtml(run, package, release)
+          | None -> Right([])
+        };
+    Run.filled(run,
+               "fragments/package.html",
+               [#("icon", Template.Plain("/assets/img/packages/\{package.project}.png")),
+                #("href", Template.Plain(package.repository)),
+                #("name", Template.Plain(package.project)),
+                #("purpose_html", Run.inlined(package.purpose)),
+                #("release_html", Template.Markup(line))])
+}
+
+// The line of a package's release, under its purpose: what a program needs
+// to know to take it, and the links to its manual pages and its archive. It
+// carries the package's entry for the script's button (site.md *The
+// templates*).
+fn releaseHtml(run : Run.Run,
+               package : Package,
+               release : Manifest.Release) : Either(String, List(Template.Line)) = {
+    let needs <- Manifest.needs(run.root, release);
+    Run.filled(run,
+               "fragments/package-release.html",
+               [#("entry", Template.Plain(entryText(release))),
+                #("release", Template.Plain(releaseText(release, needs, package))),
+                #("pages", Template.Plain("/packages/\{release.project}/")),
+                #("archive", Template.Plain(release.url))])
 }
 
 // What a program needs to know to take a package: its version, the least
-// release of Ernest it is written for, the packages it needs, and its
-// license, `0.6.0 · Ernest 0.15.0 or later · 0BSD`.
-fn releaseText(release : Manifest.Release, needs : Manifest.Needs, license : String) : String = {
+// release of Ernest it is written for, the packages it needs, its platform,
+// where it has one, and its license,
+// `0.6.0 · Ernest 0.15.0 or later · Linux on x86-64 · 0BSD`.
+fn releaseText(release : Manifest.Release, needs : Manifest.Needs, package : Package) : String = {
     let packages =
         String.join(List.map(needs.packages, fn(#(name, version)) = "\{name} \{version} or later"),
                     ", ");
     let parts =
         [release.version, "Ernest \{needs.ernest} or later"]
             <> (if packages == "" then [] else ["needs \{packages}"])
-            <> [license];
+            <> (match package.platform {
+                    Some(platform) -> [platform]
+                  | None -> []
+                })
+            <> [package.license];
     String.join(parts, " · ")
 }
 
@@ -293,18 +293,27 @@ fn entryText(release : Manifest.Release) : String = {
 }
 
 // A package's line, its project linked to its repository, `, `, its
-// license, `: `, and its purpose.
-fn packageOf(source : String, item : List(Markdown.Block)) : Either(String, Package) = {
+// license, `, ` and its platform where it has one, `: `, and its purpose.
+fn packageOf(item : List(Markdown.Block)) : Either(String, Package) = {
     let found = match item {
         [Markdown.Paragraph(Markdown.Link(=text, =url) :: Markdown.Text(following) :: rest)] -> {
             let project = Markdown.text(text);
-            let #(license, first) <-
+            let #(terms, first) <-
                 Option.andThen(String.stripPrefix(following, ", "),
-                               fn(licensed) = String.splitOnce(licensed, ": "));
-            if isRepository(url, project) && license != "" then
+                               fn(termed) = String.splitOnce(termed, ": "));
+            let #(license, platform) <- match String.split(terms, ", ") {
+                [license] when license != "" ->
+                    Some(#(license, None))
+              | [license, platform] when license != "" && platform != "" ->
+                    Some(#(license, Some(platform)))
+              | _ ->
+                    None
+            };
+            if isRepository(url, project) then
                 Some(Package(=project,
                              repository = url,
                              =license,
+                             =platform,
                              purpose = Markdown.Text(first) :: rest))
             else
                 None
@@ -313,9 +322,9 @@ fn packageOf(source : String, item : List(Markdown.Block)) : Either(String, Pack
             None
     };
     Either.fromOption(found,
-                      "\{source}: a package's line is "
+                      "\{packagesSource}: a package's line is "
                           <> "`[project](\{Manifest.repositoriesOrigin}<owner>/<project>), "
-                          <> "license: purpose`")
+                          <> "license: purpose` or `..., license, platform: purpose`")
 }
 
 // Whether a url is the repository on GitHub of a project.
@@ -331,8 +340,9 @@ fn isRepository(url : String, project : String) : Bool =
 //
 
 /// The line under a package's purpose names each package it needs with its
-/// least version, two joined by `, `, and says nothing of needs where there
-/// are none; and its entry stands on one line, its fields in their order.
+/// least version, two joined by `, `, and its platform, and says nothing of
+/// either where there is none; and its entry stands on one line, its fields
+/// in their order.
 let writesReleases =
     Test.Case(name = "writes what a program needs to know of a release", run = fn() = {
         let release =
@@ -343,15 +353,25 @@ let writesReleases =
                              owner = "ada",
                              project = "ernest-tree",
                              tag = "v0.2.0");
+        let package =
+            Package(project = "ernest-tree",
+                    repository = "https://github.com/ada/ernest-tree",
+                    license = "MIT",
+                    platform = None,
+                    purpose = []);
         let needing =
-            fn(packages) =
-                releaseText(release, Manifest.Needs(ernest = "0.15.0", =packages), "MIT");
-        Test.equal(#(needing([]),
-                     needing([#("http", "0.3.0"), #("leaf", "1.2.0")]),
+            fn(packages, platform) =
+                releaseText(release,
+                            Manifest.Needs(ernest = "0.15.0", =packages),
+                            Package(..package, =platform));
+        Test.equal(#(needing([], None),
+                     needing([], Some("Linux on x86-64")),
+                     needing([#("http", "0.3.0"), #("leaf", "1.2.0")], Some("Linux on x86-64")),
                      entryText(release)),
                    #("0.2.0 · Ernest 0.15.0 or later · MIT",
+                     "0.2.0 · Ernest 0.15.0 or later · Linux on x86-64 · MIT",
                      "0.2.0 · Ernest 0.15.0 or later · needs http 0.3.0 or later, leaf 1.2.0 or "
-                         <> "later · MIT",
+                         <> "later · Linux on x86-64 · MIT",
                      "{\"name\": \"tree\", \"version\": \"0.2.0\", \"url\": "
                          <> "\"https://example.org/tree.tar.gz\", \"sha256\": \"0c4a\"}"))
     })

@@ -77,6 +77,7 @@
 -define(WHY, "../guide/why.md").
 -define(FAQ, "../guide/faq.md").
 -define(DEPLOYMENT, "../guide/deployment.md").
+-define(PACKAGES_PAGE, "../site/packages.md").
 %% Report §11.2: the time before a line a node writes where its stream is
 %% no terminal, which the guide leaves out.
 -define(STAMP, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z ").
@@ -672,6 +673,36 @@ packages() ->
                  Replayed#replay{dir = filename:join(Start, "leaf")}),
     ok = file:del_dir_r(Base).
 
+%% docs/design/site.md *The other pages*: the program of *Use a package* on
+%% site/packages.md, in a project whose manifest is the page's, builds as
+%% the page says and prints each word once. The package is the
+%% guide's §9.6's, made as its first two blocks make it and put under `lib`
+%% by hand, and the manifest's `…` are filled with a url and a digest of
+%% their form, so it does not cover the page's `ern unpack`, which §9.6
+%% shows and packages/0 runs.
+packages_page_test_() ->
+    ern_harness:counted_test({waits, 5}, fun packages_page/0).
+
+packages_page() ->
+    [Made, Leaf | _] = section_blocks(?PACKAGES),
+    Page = section_blocks(?PACKAGES_PAGE, <<"## Use a package">>),
+    [Manifest] = [Code || #block{info = <<"json">>, code = Code} <- Page],
+    [Before, Between, After] = binary:split(join(Manifest), <<"…"/utf8>>, [global]),
+    [Main] = [Code || #block{info = <<"ernest">>, code = Code} <- Page],
+    Base = tmp(),
+    Project = filename:join(Base, "project"),
+    ok = filelib:ensure_path(filename:join(Project, "lib")),
+    lists:foldl(fun replayed/2,
+                #replay{start = Project, dir = Project, path = os:getenv("PATH")}, [Made, Leaf]),
+    ok = file:rename(filename:join(Project, "leaf-1.2.0"), filename:join(Project, "lib/leaf")),
+    ok = write(filename:join(Project, "package.conf"),
+               [Before, "https://example.org/leaf/leaf-1.2.0.tar.gz", Between,
+                lists:duplicate(64, $0), After]),
+    ok = write(filename:join(Project, "src/main.ern"), join(Main)),
+    ran(Project, "build src", []),
+    ran(Project, "run build/main.erc", [<<"to be or not">>]),
+    ok = file:del_dir_r(Base).
+
 %% A block of §9.6 replayed: a console's commands run, a module and the
 %% manifest written.
 replayed(#block{info = <<"console">>, code = Code}, Replay) ->
@@ -793,9 +824,13 @@ node_consoles(Heading) ->
     recorded(?GUIDE, [Number || #block{line = Number} <- Consoles]),
     [commands(Code) || #block{code = Code} <- Consoles].
 
-%% The blocks under the guide's heading that begins with Heading, in order.
+%% The blocks under the guide's heading that begins with Heading, or
+%% another document's, in order.
 section_blocks(Heading) ->
-    [Block || #block{heading = Under} = Block <- blocks(numbered(?GUIDE)),
+    section_blocks(?GUIDE, Heading).
+
+section_blocks(Document, Heading) ->
+    [Block || #block{heading = Under} = Block <- blocks(numbered(Document)),
               is_under(Heading, Under)].
 
 %% Whether a block's heading, Under, begins with Heading; a block before

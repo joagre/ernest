@@ -9,7 +9,7 @@
     <meta property="og:description" content="The fixture's own list, which the generator reads in the place of the site's, each line naming a package whose icon the site holds.">
     <meta property="og:image" content="https://ernest-lang.org/assets/ernest-social-light.png">
     <link rel="icon" href="/assets/ernest-avatar-64.png">
-    <link rel="stylesheet" href="/assets/css/site.e591b656.css">
+    <link rel="stylesheet" href="/assets/css/site.61243d56.css">
     <script src="/assets/js/site.215cf8a0.js" data-icons="/assets/img/icons.bcccdde0.svg" defer></script>
 </head>
 <body>
@@ -47,16 +47,26 @@
     </header>
 
     <main id="main" class="wrap">
-        <div class="doc-single">
+        <div class="doc-layout">
+            <nav class="contents" aria-label="On this page">
+                <details open>
+                    <summary>On this page</summary>
+                    <ol>
+                        <li><a href="#the-packages">The packages</a></li>
+                        <li><a href="#use-a-package">Use a package</a></li>
+                    </ol>
+                </details>
+            </nav>
             <article class="article">
                 <h1>Packages</h1>
-                <p>The fixture's own list, which the generator reads in the place of the site's, each line naming a package whose icon the site holds.</p>
+                <p>The fixture's own list, which the generator reads in the place of the site's, each line naming a package whose icon the site holds. A second sentence, which describes no page.</p>
+                <h2 id="the-packages">The packages<a class="anchor" href="#the-packages" aria-label="Link to this section">#</a></h2>
                 <ul class="packages">
                     <li>
                         <img src="/assets/img/packages/ernest-epx.png" alt="" width="40" height="40">
                         <a class="package" href="https://github.com/joagre/ernest-epx">ernest-epx</a>
-                        <p>A library the fixture names, whose purpose cites <a href="/report/language.html#5">§5</a>. <a href="/packages/ernest-epx/">Manual pages</a></p>
-                        <p class="meta" data-entry="{&quot;name&quot;: &quot;epx&quot;, &quot;version&quot;: &quot;0.5.0&quot;, &quot;url&quot;: &quot;https://github.com/joagre/ernest-epx/releases/download/v0.5.0/epx-0.5.0.tar.gz&quot;, &quot;sha256&quot;: &quot;0c4aaabb3c50767d1126bc0435f41d5fc205b9e576fa7b11df206f3dd0081c29&quot;}">0.5.0 · Ernest 0.15.0 or later · needs http 0.3.0 or later · 0BSD</p>
+                        <p>A library the fixture names, whose purpose cites <a href="/report/language.html#5">§5</a>.</p>
+                        <p class="meta" data-entry="{&quot;name&quot;: &quot;epx&quot;, &quot;version&quot;: &quot;0.5.0&quot;, &quot;url&quot;: &quot;https://github.com/joagre/ernest-epx/releases/download/v0.5.0/epx-0.5.0.tar.gz&quot;, &quot;sha256&quot;: &quot;0c4aaabb3c50767d1126bc0435f41d5fc205b9e576fa7b11df206f3dd0081c29&quot;}">0.5.0 · Ernest 0.15.0 or later · needs http 0.3.0 or later · Linux on x86-64 · 0BSD · <a href="/packages/ernest-epx/">Manual pages</a> · <a href="https://github.com/joagre/ernest-epx/releases/download/v0.5.0/epx-0.5.0.tar.gz">Download</a></p>
                     </li>
                     <li>
                         <img src="/assets/img/packages/ernest-httpd.png" alt="" width="40" height="40">
@@ -64,7 +74,14 @@
                         <p>A program the fixture names, its purpose holding a <code>code</code> span.</p>
                     </li>
                 </ul>
-                <p>What stands below the list, whose link the page leads to <a href="/guide/1.html#1">the guide's chapter</a> as it leads the opening's.</p>
+                <h2 id="use-a-package">Use a package<a class="anchor" href="#use-a-package" aria-label="Link to this section">#</a></h2>
+                <p>What stands below the list, whose link the page leads to <a href="/guide/1.html#1">the guide's chapter</a>, and a block with Copy alone, though a shell could take it:</p>
+                <pre class="code"><code><span class="tok-keyword">export</span> <span class="tok-keyword">fn</span> main() : <span class="tok-type">Unit</span> =
+    <span class="tok-type">Io</span>.println(<span class="tok-string">&quot;below&quot;</span>)</code></pre>
+                <ul>
+                    <li>A list of the page's own, whose lines are no packages.</li>
+                    <li>A second line of it.</li>
+                </ul>
             </article>
         </div>
     </main>
