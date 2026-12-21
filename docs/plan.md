@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 345 close, the release review's effort is decided with the user, and
+Once items 330 to 346 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -132,6 +132,14 @@ on it.
   the homepage, the questions, the guide and their links follow, and a test holds *Little
   else*'s count of reserved words to §2.4. The session's own writing, read cold, committed on
   `make test-full`. Waits for nothing.
+
+- **346. A TLS listener's refused file is said** (the log's *The TLS Handshake Test's Flake,
+  Diagnosed*). Where the host refuses a listener's certificate or key file, a handshake fails
+  with `closed` and a read that waits on it answers `Left(Closed)`, where E.18 has the host's
+  reason, so a server whose renewed file is refused is not told which file. The item reads
+  first what the host logs and offers. It brings the user the choice between a narrower E.18,
+  with a line the node writes that names the file, and a mechanism that carries the reason to
+  the read. The report changes first. Waits for nothing.
 
 ---
 
