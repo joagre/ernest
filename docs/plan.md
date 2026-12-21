@@ -115,11 +115,8 @@ on it.
 - **342. A program in a directory named as a package**, built (the log's *A Program in a
   Directory Named as a Package*).
 
-- **343. The homepage shows a refused send** (the log's *The Homepage Shows a Refused
-  Send*). The session on the homepage gains `send(far, "five")` and the shell's refusal of it,
-  and Try it moves up under the opening's text. The design note `docs/design/site.md` changes
-  with the page. One agent's build, looked at on a laptop's and a phone's width before it is
-  committed on `make test`. Waits for nothing.
+- **343. The homepage shows a refused send**, built (the log's *The Homepage Shows a Refused
+  Send*).
 
 - **344. What the front pages leave out** (the log's *What the Front Pages Leave Out*). *Why
   Ernest* says under *Code travels* that the shell is an Ernest program, which crosses to a

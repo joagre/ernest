@@ -396,11 +396,19 @@ main:has(> .home-intro) {
 }
 
 
-/* The homepage: the example, its Try it and the doors
+/* The homepage: Try it, the example and the doors
    ---------------------------------------------------------------------- */
 
+/* Try it, under the opening's text at its left edge. */
+.run {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: .9rem 0 0;
+}
+
 /* The example in the page's two columns: the counter with the tour's
-   sentence under it, and the session with Try it under it at the right. */
+   sentence under it, and the session. */
 .home-use .example {
     margin-top: 1.5rem;
     align-items: start;
@@ -410,26 +418,16 @@ main:has(> .home-intro) {
     margin: .75rem 0 0;
 }
 
-.run {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin: 1.25rem 0 0;
-}
-
-.session-column .run {
-    margin-top: .75rem;
-    justify-content: flex-end;
-}
-
-.run span {
-    color: var(--muted);
+/* The session's lines wrap as a terminal's do, the refusal's being longer
+   than its block. */
+.session-column pre {
+    white-space: pre-wrap;
 }
 
 /* Narrower than the page's full width, 70rem with a margin of 1.5rem on
    each side, so in a window under 70 + 2 × 1.5 = 73em, the example's parts
-   stand one under the other: the counter, Try it, the session and the
-   tour's sentence, so that Try it stays on the first screen. */
+   stand one under the other: the counter, the session and the tour's
+   sentence. */
 @media (width < 73em) {
     .home-use .example {
         display: flex;
@@ -443,21 +441,12 @@ main:has(> .home-intro) {
         display: contents;
     }
 
-    .counter-column .block {
-        order: 1;
-    }
-
-    .session-column .run {
-        order: 2;
-        margin: .75rem 0 1.25rem;
-    }
-
-    .session-column .block {
-        order: 3;
+    .home-use .session-column .block {
+        margin-top: 1.25rem;
     }
 
     .home-use .next {
-        order: 4;
+        order: 1;
         margin: 1rem 0 0;
     }
 }
@@ -519,7 +508,8 @@ pre code {
 }
 
 /* A long run of inline code breaks where it would leave its line; a
-   block keeps its lines and scrolls sideways. */
+   block keeps its lines and scrolls sideways, all but the homepage's
+   session. */
 :not(pre) > code {
     overflow-wrap: break-word;
     padding: .08em .22em;
@@ -561,6 +551,12 @@ pre.rejected {
 .tok-output,
 .prompt {
     color: var(--muted);
+}
+
+/* The carets under what a diagnostic refuses. */
+.tok-caret {
+    color: var(--brown);
+    font-weight: 600;
 }
 
 /* A block's Copy and Paste, always shown as small buttons: over its upper

@@ -9,8 +9,8 @@
     <meta property="og:description" content="Start a process on another node, and its code goes with it.">
     <meta property="og:image" content="https://ernest-lang.org/assets/ernest-social-light.png">
     <link rel="icon" href="/assets/ernest-avatar-64.png">
-    <link rel="stylesheet" href="/assets/css/site.5ac97cdf.css">
-    <script src="/assets/js/site.215cf8a0.js" data-icons="/assets/img/icons.bcccdde0.svg" defer></script>
+    <link rel="stylesheet" href="/assets/css/site.59446f8b.css">
+    <script src="/assets/js/site.2c75176d.js" data-icons="/assets/img/icons.bcccdde0.svg" defer></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -53,6 +53,7 @@
                 <h1 id="intro-title">Start a process on another node, and its code goes with it</h1>
                 <p class="lead">The node is sent the code it lacks, and nothing of the program needs to be installed there first. <a href="/why/">Why Ernest</a> gives the whole argument.</p>
                 <p class="lead">The counter below is typed into a shell and started on a bare node named <code>foo</code>. The Try it button gives you that shell and a <code>foo</code> of your own in your browser. Change the counter, and <code>foo</code> runs your change.</p>
+                <p class="run" data-shell="start"><a href="/shell/">Run it yourself in the shell</a></p>
             </div>
             <div class="claims">
                 <h2>What Ernest adds</h2>
@@ -88,9 +89,13 @@
 <span class="tok-output">the peer foo connected</span>
 <span class="tok-output">far : Address(CounterMsg)</span>
 <span class="input"><span class="prompt">&gt; </span>send(far, Inc(5))</span>
+<span class="input"><span class="prompt">&gt; </span>send(far, &quot;five&quot;)</span>
+<span class="tok-output">input 5:1:11: [type-mismatch] the argument does not fit send: expected CounterMsg, found String</span>
+<span class="tok-output">1 | send(far, &quot;five&quot;)</span>
+<span class="tok-output">  | ---- send : (Address(a), a) -&gt; Unit</span>
+<span class="tok-output">  |           <span class="tok-caret">^^^^^^</span></span>
 <span class="input"><span class="prompt">&gt; </span>Address.call(far, Get, 1000)</span>
 <span class="tok-output">Some(5) : Option(Int)</span></code></pre>
-                    <p class="run" data-shell="start"><a href="/shell/">Run it yourself in the shell</a></p>
                 </div>
             </div>
         </section>

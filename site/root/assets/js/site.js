@@ -815,7 +815,7 @@ function addInputPastes(pre) {
 // the panel's bar starts and stops the session. On a phone the code waits
 // on the shell's own page.
 function addStart(run) {
-    const code = run.closest("section").querySelector("pre.code");
+    const code = run.closest("main").querySelector("pre.code");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button primary";

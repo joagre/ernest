@@ -458,8 +458,9 @@ fn typesDeclared(found : List(Token)) : List(String) =
 /// A code block's `<pre>`, its class saying what it holds and its
 /// `data-shell` the buttons it gets: an Ernest block colored, with each
 /// qualified name of `links` a link, a block the compiler refuses marked
-/// so, a transcript with its inputs and the shell's output each marked, and
-/// a console or another language's block as written.
+/// so, a transcript with its inputs and the shell's output each marked, a
+/// console as written but for a diagnostic's carets, marked in a transcript
+/// too, and another language's block as written.
 export fn html(info : String,
                lines : List(String),
                given : Buttons,
@@ -472,7 +473,7 @@ export fn html(info : String,
       | "ernest-prelude" -> pre("code", given, colored(code, links))
       | "ernest-rejected" -> pre("code rejected", given, colored(code, links))
       | "console" when isTranscript(lines) -> pre("transcript", given, transcript(lines))
-      | "console" -> pre("console", given, Template.escaped(code))
+      | "console" -> pre("console", given, String.join(List.map(lines, printed), "\n"))
       | _ -> pre("code", given, Template.escaped(code))
     }
 }
@@ -502,8 +503,8 @@ fn pre(class : String, given : Buttons, body : String) : List(Template.Line) = {
 fn isTranscript(lines : List(String)) : Bool =
     List.any(lines, isShellCommand) || beginsWithInput(lines)
 
-// Each input, its prompt marked, and each line the shell printed; a console
-// is plain monospace, its colors the live shell's alone.
+// Each input, its prompt marked, and each line the shell printed; the
+// shell's colors are the live shell's alone.
 fn transcript(lines : List(String)) : String =
     String.join(List.map(lines, transcriptLine), "\n")
 
@@ -516,8 +517,24 @@ fn transcriptLine(line : String) : String =
       | None when line == "" ->
             ""
       | None ->
-            "<span class=\"tok-output\">" <> Template.escaped(line) <> "</span>"
+            "<span class=\"tok-output\">" <> printed(line) <> "</span>"
     }
+
+// A line a command or the shell printed, a diagnostic's carets marked.
+fn printed(line : String) : String =
+    match String.splitOnce(line, "^") {
+        Some(#(margin, carets)) when Regex.contains(line, caretLine) ->
+            margin <> span("tok-caret", "^\{carets}")
+      | _ ->
+            written(line)
+    }
+
+// The line under a diagnostic's source line that marks what is refused,
+// its margin's bar, spaces and carets (report §11.5).
+let caretLine : Regex.Pattern = match Regex.compile(`^ *\| +\^+$`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
 
 // The code with each lexeme of a class in a span of it, as the lexer reads
 // the code, and each qualified name `links` holds a link, read through the
@@ -954,6 +971,27 @@ let linksThroughUses =
                    #(["/secret_box", "/secret_box#seal", "/box#open", "/list#map"],
                      ["/root_box#open"]))
     })
+
+/// The carets under a diagnostic's source line (report §11.5) are painted,
+/// in a console and in a transcript, and no other `^` is: a source line's,
+/// a label's line's, or an input's.
+let paintsCarets = Test.Case(name = "paints a diagnostic's carets alone", run = fn() = {
+    let painted = "<span class=\"tok-caret\">^^^</span>";
+    let diagnostic =
+        ["2 | a ^^^", "  | --- a : ^^^", "  |     ^^^", "  | ^^^", "  | = help: ^^^", "^^^"];
+    let shown =
+        ["2 | a ^^^",
+         "  | --- a : ^^^",
+         "  |     \{painted}",
+         "  | \{painted}",
+         "  | = help: ^^^",
+         "^^^"];
+    Test.equal(#(html("console", diagnostic, CopyAlone, Map.empty),
+                 transcript([">   | ^^^", "  | ^^^"])),
+               #(pre("console", CopyAlone, String.join(shown, "\n")),
+                 "<span class=\"input\"><span class=\"prompt\">&gt; </span>  | ^^^</span>\n"
+                     <> "<span class=\"tok-output\">  | \{painted}</span>"))
+})
 
 // The addresses a block's HTML links to, in order.
 fn addresses(html : String) : List(String) =

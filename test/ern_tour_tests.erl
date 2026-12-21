@@ -170,12 +170,12 @@ readme(Base) ->
 %% A regression test, written after the example; what each declaration
 %% prints, which the example does not show, is written here. It does not
 %% cover the Paste of a browser, which brings the code as one input, nor
-%% the shell at a terminal. Its limit is the sum of its sixteen waits, each
+%% the shell at a terminal. Its limit is the sum of its seventeen waits, each
 %% bounded by the harness's time for one wait: four `ern config` jobs,
-%% `foo`'s listening, the shell's start, two declarations, three inputs, the
+%% `foo`'s listening, the shell's start, two declarations, four inputs, the
 %% shell's end and what it said, the stop, `foo`'s end and what it said.
 home_example_test_() ->
-    ern_harness:nodes_test({waits, 16}, fun home_example/1).
+    ern_harness:nodes_test({waits, 17}, fun home_example/1).
 
 home_example(Base) ->
     [{CodeLine, _, <<"ernest">>, Code}, {ConsoleLine, _, <<"console">>, Console}] =

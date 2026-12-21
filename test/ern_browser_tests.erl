@@ -87,6 +87,7 @@ checks() ->
      {"two starts while the terminal loads", fun started_twice/1},
      {"a terminal whose stylesheet loads last", fun styled/1},
      {"the shell's page and a phone", fun pages/1},
+     {"the homepage on a phone", fun home_on_phone/1},
      {"a module's page on a phone", fun module_page/1},
      {"the contents list on a phone and beside its page", fun contents_list/1},
      {"every page on a phone", fun phone/1}].
@@ -143,34 +144,37 @@ pastes(#{page := Page, url := Url}) ->
     ?assertEqual([true, true, true], Edge),
     stop(Page, Session).
 
-%% docs/design/site.md *The homepage*: the example's button,
-%% Try it, puts the example's code into the shell, opening the panel and
-%% starting a session, and its label never changes.
+%% docs/design/site.md *The homepage*: the example's button, Try it, under
+%% the opening's text, puts the example's code into the shell, opening the
+%% panel and starting a session, and its label never changes.
 example(#{page := Page, url := Url}) ->
     fresh(Page, Url ++ "/", {1440, 900}),
     Code = eval(Page, "document.querySelector('.home-use pre.code').textContent"),
-    eval(Page, "[...document.querySelectorAll('button')].find((button) => button.textContent"
-               " === 'Try it').click()"),
+    eval(Page, "document.querySelector('.opening .run button').click()"),
     Session = connected(Page, 0),
     ?assert(eval(Page, "document.body.classList.contains('panel-beside')")),
-    Typed = binary:replace(string:trim(Code, trailing), <<"\n">>, <<"\r">>, [global]),
-    ?assertEqual(<<"\e[200~", Typed/binary, "\e[201~">>, keys(Page, Session, <<"\e[201~">>)),
-    ?assert(eval(Page, "[...document.querySelectorAll('button')].some((button) =>"
-                       " button.textContent === 'Try it')")),
+    ?assertEqual(bracketed(Code), keys(Page, Session, <<"\e[201~">>)),
+    ?assertEqual(<<"Try it">>, eval(Page, "document.querySelector('.opening .run button')"
+                                          ".textContent")),
     stop(Page, Session).
+
+%% A block's text as a Paste sends it, one input, bracketed.
+bracketed(Code) ->
+    Typed = binary:replace(string:trim(Code, trailing), <<"\n">>, <<"\r">>, [global]),
+    <<"\e[200~", Typed/binary, "\e[201~">>.
 
 %% docs/design/site.md *The homepage*: the repository's own
 %% homepage at three sizes of the page, each the page's own after the
 %% browser's and the system's bars. At 1366 by 650 its first screen holds
-%% the heading, the opening and the four claims; at 1536 by 730 the
-%% counter's code, the session and Try it as well, the counter's block
-%% ending under it by less than its own padding; and at 1920 by 950 that
-%% block whole and the tour's sentence as well. A part is held by its
-%% lower edge.
+%% the heading, the opening, Try it and the four claims; at 1536 by 730
+%% the refusal's message, under the session's third input, as well; and at
+%% 1920 by 950 both blocks whole and the tour's sentence as well. A part is
+%% held by its lower edge.
 first_screen(#{page := Page, repository := Url}) ->
-    Sizes = [{{1366, 650}, ["#intro-title", ".opening .lead:last-child", ".claims ol"]},
-             {{1536, 730}, [".counter-column code", ".session-column .block", ".run button"]},
-             {{1920, 950}, [".counter-column .block", ".next"]}],
+    Sizes = [{{1366, 650}, ["#intro-title", ".opening .lead + .lead", ".opening .run button",
+                            ".claims ol"]},
+             {{1536, 730}, [".session-column :nth-child(3 of .input) + .tok-output"]},
+             {{1920, 950}, [".counter-column .block", ".session-column .block", ".next"]}],
     lists:foldl(fun({Size, Parts}, Held) ->
                         fresh(Page, Url ++ "/", Size),
                         drawn(Page),
@@ -217,21 +221,37 @@ placing(Block) ->
     " end <= at.left]; })()".
 
 %% docs/design/site.md *The homepage*: on a page of 960 by 950, narrower
-%% than the page's full width, the repository's homepage stands the
-%% example's parts one under the other, the counter, Try it, the session
-%% and the tour's sentence; neither block scrolls sideways; and Try it is
-%% on the first screen.
+%% than the page's full width, the repository's homepage stands Try it over
+%% the example and the example's parts one under the other, the counter,
+%% the session and the tour's sentence, with a gap between each two; neither
+%% block scrolls sideways; and Try it is on the first screen.
 narrower(#{page := Page, repository := Url}) ->
     fresh(Page, Url ++ "/", {960, 950}),
     drawn(Page),
-    Parts = [".counter-column .block", ".run button", ".session-column .block", ".next"],
+    Parts = [".opening .run button", ".counter-column .block", ".session-column .block",
+             ".next"],
     Edges = eval(Page, selectors(Parts) ++ ".map((part) => { const box ="
                        " document.querySelector(part).getBoundingClientRect(); return [box.top,"
                        " box.bottom]; })"),
-    ?assertEqual([], overlapping(Parts, Edges)),
+    ?assertEqual([], touching(Parts, Edges)),
     ?assertEqual([0, 0], [lists:nth(2, eval(Page, overflow(Block)))
                           || Block <- [".counter-column pre", ".session-column pre"]]),
-    ?assertEqual([], below_first_screen(Page, [".run button"])).
+    ?assertEqual([], below_first_screen(Page, [".opening .run button"])).
+
+%% docs/design/site.md *The homepage*: on a phone the session's lines wrap
+%% where they are longer than its block, the refusal's among them, so that
+%% the block does not scroll sideways; and Try it opens the shell's page,
+%% where the example's code arrives.
+home_on_phone(#{cdp := Cdp, url := Url}) ->
+    Phone = page(Cdp, {390, 844}, true),
+    fresh(Phone, Url ++ "/", {390, 844}),
+    ?assertEqual(0, lists:nth(2, eval(Phone, overflow(".session-column pre")))),
+    Code = eval(Phone, "document.querySelector('.home-use pre.code').textContent"),
+    eval(Phone, "document.querySelector('.opening .run button').click()"),
+    arrived(Phone, "location.pathname === '/shell/' && document.readyState === 'complete'"),
+    Session = connected(Phone, 0),
+    ?assertEqual(bracketed(Code), keys(Phone, Session, <<"\e[201~">>)),
+    stop(Phone, Session).
 
 %% The parts, by their selectors, whose lower edge stands below the first
 %% screen, each with that edge in pixels from the page's top.
@@ -240,12 +260,12 @@ below_first_screen(Page, Parts) ->
                ".getBoundingClientRect().bottom + document.scrollingElement.scrollTop])"
                ".filter(([, edge]) => edge > innerHeight)").
 
-%% The parts, each with the one after it, where the one after begins above
-%% the lower edge of the one before, by their edges, each its top and its
-%% bottom.
-overlapping([Upper, Lower | Parts], [[_, Bottom], [Top, _] = Edge | Edges]) ->
-    [{Upper, Lower} || Top < Bottom] ++ overlapping([Lower | Parts], [Edge | Edges]);
-overlapping(_, _) ->
+%% The parts, each with the one after it, where the one after begins no
+%% lower than the lower edge of the one before, by their edges, each its top
+%% and its bottom.
+touching([Upper, Lower | Parts], [[_, Bottom], [Top, _] = Edge | Edges]) ->
+    [{Upper, Lower} || Top =< Bottom] ++ touching([Lower | Parts], [Edge | Edges]);
+touching(_, _) ->
     [].
 
 %% The selectors as a list in the page's script.

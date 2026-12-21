@@ -23,6 +23,11 @@ Ernest 0.16.0, session 1. :help for help.
 the peer foo connected
 far : Address(CounterMsg)
 > send(far, Inc(5))
+> send(far, "five")
+input 5:1:11: [type-mismatch] the argument does not fit send: expected CounterMsg, found String
+1 | send(far, "five")
+  | ---- send : (Address(a), a) -> Unit
+  |           ^^^^^^
 > Address.call(far, Get, 1000)
 Some(5) : Option(Int)
 ```
