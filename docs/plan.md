@@ -74,10 +74,8 @@ on it.
 - **333. A failed `on_load` is reported once**, built (the log's *A Failed `on_load` Is
   Reported Once, Built*).
 
-- **334. The shell names the floor among its causes** (the log's *The Shell Names the
-  Floor Among Its Causes*; issue 114). `ern shell: the peer srv is unreachable, or refused
-  this node's key or its floor`. §11.2's attached shell changes first, and the deployment
-  guide's section 2.2 and its table of messages with it. Waits for nothing.
+- **334. The shell names the floor among its causes**, built (the log's *The Shell Names the
+  Floor Among Its Causes, Built*).
 
 - **335. `NotFound` reads `no such file or directory`** (the log's *`NotFound` Reads `no
   such file or directory`*; issue 116). Appendix E.1 changes first, then `Io.errorText`

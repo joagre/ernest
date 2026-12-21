@@ -5951,6 +5951,38 @@ attach_refused(Base) ->
     ok = gen_tcp:close(Hole),
     ern_deployment_tests:cataloged(Refused("nowhere"), "5", "is not listed", [{"b", "nowhere"}]).
 
+%% report §11.2 *The attached shell*, §12.5: a shell whose node stands on
+%% another floor than the node it attaches to is refused with status 1, its
+%% line naming the floor among the causes and nothing else said there,
+%% since the node dialed alone sees the handshake fail, and says so. The
+%% shell runs from a release made from this tree under Base, of the minor
+%% after VERSION's, and the node from the tree itself
+attach_other_floor_test_() ->
+    ern_harness:nodes_test({waits, 5}, fun attach_other_floor/1).
+
+attach_other_floor(Base) ->
+    {ok, Text} = file:read_file(filename:join(ern_tree:tree(), "VERSION")),
+    [Major, Minor, _] = string:split(string:trim(binary_to_list(Text)), ".", all),
+    Later = lists:concat([Major, ".", list_to_integer(Minor) + 1, ".0"]),
+    Ern = released(filename:join(Base, "later"), ern_tree:build("shell"), Later),
+    Node = ern_harness:made(Base, "node", 0),
+    Ops = ern_harness:made(Base, "ops", none),
+    ern_harness:lists(Node, [{"ops", Ops, none}]),
+    {_, WaitNode} = ern_harness:launched(Node, [?ERN, " run --config-dir ", Node]),
+    ern_harness:lists(Ops, [{"node", Node, ern_harness:bound_port(Node)}]),
+    Home = Ops ++ ".home",
+    ok = filelib:ensure_path(Home),
+    {_, WaitShell} = ern_harness:launched(Ops,
+                                          ["HOME=", Home, " ", Ern, " shell --config-dir ", Ops,
+                                           " --attach node"]),
+    ?assertEqual(1, WaitShell()),
+    ?assertEqual({"", "ern shell: the peer node is unreachable, or refused this node's key or its"
+                      " floor\n"},
+                 ern_harness:said(Ops)),
+    ern_harness:says(Node, "the peer ops was refused: it stands on another floor, another release"
+                           " or build of ern or another major release of OTP"),
+    ern_harness:stop(Node, WaitNode).
+
 %% report §11.2 *The attached shell*, §11.8, §12.6: an attach to a node
 %% that takes the connection and answers nothing over it is refused once
 %% twice a dial's time has passed, saying that the peer did not answer in

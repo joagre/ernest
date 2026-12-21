@@ -2332,15 +2332,16 @@ fn holdKeys() : Option(Terminal.Size) receiving LocalMsg =
 // (§12.7), which the shell says as it is, and one that lacks a module the
 // shell calls answers `NotLoaded(text)` (§8.7), `text` what it lacked, which
 // the shell says so too. A spawn answers no other error. A peer that
-// refused this node's key answers as one nothing answers, since the dial
-// is the host's (§12.5), so the unreachable peer's line names both.
+// refused this node's key or its floor answers as one nothing answers,
+// since the dial is the host's (§12.5), so the unreachable peer's line
+// names all three.
 fn refusal(name : String, error : Io.Error) : String = {
     let peer = "ern shell: the peer " <> Refusal.controlFree(name);
     match error {
         Io.NotListed ->
             "\{peer} is not listed"
       | Io.Unreachable ->
-            "\{peer} is unreachable, or refused this node's key"
+            "\{peer} is unreachable, or refused this node's key or its floor"
       | Io.Timeout ->
             "\{peer} did not answer in time"
       | Io.Other(text) or Io.NotLoaded(text) ->
