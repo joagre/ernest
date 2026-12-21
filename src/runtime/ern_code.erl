@@ -56,8 +56,8 @@
 %% every run of the host: `ern test` over a directory runs many (§11.2).
 -module(ern_code).
 
--export([ensure_loaded/1, own_loaded/1, own_file/1, own_builds/0, load_runtime/0, own_modules/0,
-         load/4, documented/1, chunk/1,
+-export([ensure_loaded/1, own_loaded/1, own_file/1, own_builds/0, load_runtime/0,
+         without_application/1, own_modules/0, load/4, documented/1, chunk/1,
          chunks/0, loaded/2, loaded/3, unloaded/1, spawnable/1, holders/1, linkable/1, valued/1,
          holder/1, ground/1, grounded/1, forms/1, recorded/2, definitions/2, decoded/1,
          called/1, absent_binding/1, absent_binding/2, foreign/2, declared/1, declared/2,
@@ -187,13 +187,13 @@ own_builds() ->
 %% a reason's text (file:format_error/1) and a term's (io_lib:format/2's
 %% `~p`). The compiler, the shell, the host's TLS and what a foreign module
 %% calls are loaded at their first call. The libraries' shims are on the
-%% host's code path from here, first after the toolchain's own, as the
-%% runner puts them (ern_cli:host_path/1). The toolchain's own modules,
-%% which tell the host's apart here, are found here for the host's life
-%% (own_modules/0).
+%% host's code path from here, first after the toolchain's own and before
+%% the load path's other directories (ern_cli:host_path/1). The toolchain's
+%% own modules, which tell the host's apart here, are found here for the
+%% host's life (own_modules/0).
 -spec load_runtime() -> ok.
 load_runtime() ->
-    ok = code:add_pathsz(ern_tree:libraries()),
+    ok = code:add_pathsz([without_application(Library) || Library <- ern_tree:libraries()]),
     Files = ern_tree:run_code(),
     Own = own_modules(),
     Host = [Called || File <- Files, Called <- absent_calls(File), not is_map_key(Called, Own)],
@@ -201,6 +201,19 @@ load_runtime() ->
                                      || File <- Files]),
     _ = code:ensure_modules_loaded(lists:usort([calendar, erl_posix_msg, io_lib_pretty | Host])),
     ok.
+
+%% Report §11.2: the load path's directory Dir as the host's code path takes
+%% it where it holds no application: a library's of the toolchain's, and one
+%% that gives up its name (ern_build:gives_up_application/2). The host takes
+%% every directory of its code path for an application's, named by the
+%% directory, or by the one before a trailing `ebin`, up to its first `-`
+%% (code_server's get_name/1), and the first directory of a name keeps it,
+%% so that a program in a directory `matrix` would take the application
+%% `matrix` from its package. A directory whose last segment is `.` gives
+%% none, and its `.beam` files are found as before.
+-spec without_application(file:filename()) -> file:filename().
+without_application(Dir) ->
+    filename:join(Dir, ".").
 
 %% Report §10, Appendix E.21, §8.6: the modules of the toolchain's own
 %% Erlang (ern_tree:own_code/0), which hold no test's, so that a test's own

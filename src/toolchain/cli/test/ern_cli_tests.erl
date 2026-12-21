@@ -1860,15 +1860,20 @@ libs_dir_test() ->
 %% report §11.2: the host finds an application's `priv` beside its `ebin`
 %% under `--libs-dir`, and beside a directory named `ebin` that
 %% `--load-path` names, the application named by the directory that holds
-%% it; a `--load-path` directory of another name has none. A foreign
-%% function of each application's asks the host for its `priv`, an
-%% application's name apart for each, since the host holds a job's path
-%% while it runs. Written after the code
+%% it; a `--load-path` directory of another name has none by the name of the
+%% directory that holds it, and one by its own, `plum`, where no `ebin` has
+%% that name. The build of a library of the toolchain's holds none, so that
+%% a program's application of its name, `json`, is found. A foreign function
+%% of each application's asks the host for its `priv`, an application's name
+%% apart for each, since the host holds a job's path while it runs. Written
+%% after the code, but for `json`, a regression test
 priv_beside_ebin_test() ->
     Dir = tmp(),
     Applications = [{"apple", "lib/apple-1.0/ebin", ["--libs-dir", Dir ++ "/lib"]},
+                    {"json", "lib/json-1.0/ebin", ["--libs-dir", Dir ++ "/lib"]},
                     {"pear", "pear/ebin", ["--load-path", Dir ++ "/pear/ebin"]},
-                    {"quince", "quince/beams", ["--load-path", Dir ++ "/quince/beams"]}],
+                    {"quince", "quince/beams", ["--load-path", Dir ++ "/quince/beams"]},
+                    {"plum", "flat/plum", ["--load-path", Dir ++ "/flat/plum"]}],
     [begin
          Ebin = filename:join(Dir, Beams),
          compiled_erlang(Ebin, "ern_cli_priv_" ++ Name, "dir/0",
@@ -1876,16 +1881,35 @@ priv_beside_ebin_test() ->
                           "        {error, Error} -> atom_to_binary(Error);\n"
                           "        Priv -> list_to_binary(Priv)\n    end."]),
          ok = filelib:ensure_path(filename:join(filename:dirname(Ebin), "priv")),
-         write(Dir, "src/" ++ Name ++ ".ern",
+         write(Dir, "src/priv_" ++ Name ++ ".ern",
                ["foreign fn dir() : String = \"ern_cli_priv_", Name, ":dir/0\"\n"
                 "export fn main() : Unit = Io.println(dir())\n"])
      end || {Name, Beams, _} <- Applications],
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual([{0, iolist_to_binary([Dir, "/lib/apple-1.0/priv\n"])},
+                  {0, iolist_to_binary([Dir, "/lib/json-1.0/priv\n"])},
                   {0, iolist_to_binary([Dir, "/pear/priv\n"])},
-                  {0, <<"bad_name\n">>}],
-                 [said(["run" | Option] ++ [Dir ++ "/build/" ++ Name ++ ".erc"])
+                  {0, <<"bad_name\n">>},
+                  {0, iolist_to_binary([Dir, "/flat/plum/priv\n"])}],
+                 [said(["run" | Option] ++ [Dir ++ "/build/priv_" ++ Name ++ ".erc"])
                   || {Name, _, Option} <- Applications]).
+
+%% report §11.2: a module of the host's beside the program's, in a load path
+%% directory whose name no `ebin` has, is named by the host by the
+%% directory's own path, so that one that goes two directories up from
+%% code:which/1 finds the `priv` beside the directory. A regression test: a
+%% form of the directory that names no application, given to the host for
+%% each, put a segment `.` in the path, and the module landed one too deep
+directory_above_a_beam_test() ->
+    Dir = tmp(),
+    compiled_erlang(Dir ++ "/build", "ern_cli_above", "dir/0",
+                    "dir() -> list_to_binary(filename:dirname(filename:dirname("
+                    "code:which(?MODULE))))."),
+    write(Dir, "src/main.ern",
+          "foreign fn dir() : String = \"ern_cli_above:dir/0\"\n"
+          "export fn main() : Unit = Io.println(dir())\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual({0, iolist_to_binary([Dir, "\n"])}, said(["run", Dir ++ "/build/main.erc"])).
 
 %% report §11.1, §11.2, Appendix G: the build of each library of the
 %% toolchain's own ends the load path, so that a program using
@@ -13835,6 +13859,75 @@ package_root_ebin() ->
     ?assertEqual([Cwd, In("lib/rt_epx/ebin"), In("ebin"), In("lib/rt_epx/build")
                   | ern_tree:libraries()],
                  ern_build:directories(ern_build:load_path())).
+
+%% report §11.2, §11.9: a named package finds its `priv` by its name where
+%% a directory before its `ebin` on the load path has that name too: the
+%% program's own, `pnapp` and `pnapp-demo`, and one that `--load-path`
+%% gives, `flat/pnflat`, neither named `ebin`, which give the name up.
+%% Regression tests: the host took the first directory of a name for the
+%% application's
+package_priv_beside_its_name_test_() ->
+    {timeout, 60, fun package_priv_beside_its_name/0}.
+
+package_priv_beside_its_name() ->
+    Flat = filename:join(tmp(), "flat/pnflat"),
+    ok = filelib:ensure_path(Flat),
+    Asked = fun() ->
+                {0, <<>>} = said(["build", "priv_main.ern"]),
+                said(["run", "--load-path", Flat, "priv_main.erc"])
+            end,
+    Found = {0, <<"lib/pnapp/priv lib/pnflat/priv\n">>},
+    ?assertEqual([{"pnapp", Found}, {"pnapp-demo", Found}],
+                 [{Directory,
+                   in_directory(program_of_packages(Directory, ["pnapp", "pnflat"]), Asked)}
+                  || Directory <- ["pnapp", "pnapp-demo"]]).
+
+%% report §11.9, §11.2: where the root package's directory has the name of
+%% a named package that has an `ebin`, the application of that name is the
+%% named package's, and the root package's own `ebin` holds none, while a
+%% `.beam` there is still found before the named package's; the program's
+%% root is `build`, so that the root package's `ebin` alone has the name. A
+%% regression test: the application was the root package's
+package_priv_beside_the_root_ebin_test_() ->
+    {timeout, 60, fun package_priv_beside_the_root_ebin/0}.
+
+package_priv_beside_the_root_ebin() ->
+    in_directory(program_of_packages("prapp", ["prapp"]),
+                 fun() ->
+                     compiled_erlang("lib/prapp/ebin", "ern_cli_root_first", "n/0", "n() -> 1."),
+                     compiled_erlang("ebin", "ern_cli_root_first", "n/0", "n() -> 42."),
+                     write(".", "first_main.ern",
+                           "foreign fn native() : Int = \"ern_cli_root_first:n/0\"\n\n"
+                           "export fn main() : Unit =\n"
+                           "    Io.println(Int.toString(native()))\n"),
+                     [?assertEqual({0, <<>>}, said(["build", "--build-root", "build", Source]))
+                      || Source <- ["priv_main.ern", "first_main.ern"]],
+                     ?assertEqual({0, <<"lib/prapp/priv\n">>},
+                                  said(["run", "build/priv_main.erc"])),
+                     ?assertEqual({0, <<"42\n">>}, said(["run", "build/first_main.erc"]))
+                 end).
+
+%% A root package in a fresh directory named Directory, which it answers,
+%% with the named packages Names, and `priv_main.ern`, which prints where a
+%% module in the `ebin` of each finds its `priv`, from the root package's
+%% directory.
+program_of_packages(Directory, Names) ->
+    Root = filename:join(tmp(), Directory),
+    [begin
+         Package = named_package(Root, Name, "1.0.0", Name),
+         compiled_erlang(filename:join(Package, "ebin"), "ern_cli_priv_of_" ++ Name, "dir/0",
+                         ["dir() ->\n"
+                          "    {ok, Root} = file:get_cwd(),\n"
+                          "    Priv = code:priv_dir(", Name, "),\n"
+                          "    list_to_binary(string:replace(Priv, Root ++ \"/\", \"\"))."])
+     end || Name <- Names],
+    write(Root, "package.conf", manifest_of([{Name, "1.0.0"} || Name <- Names])),
+    write(Root, "priv_main.ern",
+          [[["foreign fn ", Name, "() : String = \"ern_cli_priv_of_", Name, ":dir/0\"\n"]
+            || Name <- Names],
+           "\nexport fn main() : Unit =\n    Io.println(",
+           lists:join(" <> \" \" <> ", [[Name, "()"] || Name <- Names]), ")\n"]),
+    Root.
 
 %% report §11.9, §11.1, §11.2, Appendix E.28: the build of each named
 %% package stands on the load path in the manifest's order, after the

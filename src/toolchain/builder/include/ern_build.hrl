@@ -42,11 +42,13 @@
 %% order, `roots`, which the host's code path and a node's start take
 %% whole, the named packages, `named`, in the manifest's order, each of
 %% whose namespaces is found under its build alone, which provides no other,
-%% and the roots that a `--load-path` alone puts there, `given_alone`, which
+%% the roots that a `--load-path` alone puts there, `given_alone`, which
 %% a refusal of a module found out of its place names leaving out
-%% (ern_build:found_out_of_place/4). ern_build makes and reads it
+%% (ern_build:found_out_of_place/4), and the root package's own `ebin`,
+%% `root_ebin`, or none, whose application a named package's may be
+%% (ern_build:gives_up_application/2). ern_build makes and reads it
 %% (load_path/1, looked_in/3); no other module looks inside it.
--record(load_path, {roots = [], named = [], given_alone = []}).
+-record(load_path, {roots = [], named = [], given_alone = [], root_ebin = none}).
 
 %% The entry point a program is run from (report §8.1): the unit, the
 %% function of it that holds the entry point, named by its number (report

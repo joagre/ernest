@@ -91,6 +91,7 @@ A line leaves by its kind (the log's *What Becomes of a Known Issue*). Where the
 - A regular file standing at `share/man` beneath the prefix passes the test `ern install` makes before it writes, and the job is refused after its build, `…/share/man/man3: no such file or directory`, the package installed. Built by hand by the release review before 0.14.0, *E2 2*, 2026-12-12.
 - The test `ern install` and `ern uninstall` make of a directory they may not write changes its mode to its own, which sets its times to the second and, by chmod(2), clears the setgid bit of a directory the user owns in a group the user is not of. Read by the same review, *C5 6*, and not shown, since making such a directory takes root.
 - Where `ern install` or `ern uninstall` cannot remove the copy it kept aside once the build has passed or its change stands, it refuses with status 1 though the new package stands, and each later job on that name is refused at the leftover until it is removed by hand. It takes a mode changed by hand inside the installation's package. Shown by the release review before 0.13.0, *E2 3*, 2026-12-05 (the log's *The Review's Installation Family*).
+- Where a program's directory has the name of a package it uses, a `.beam` of the program's own that goes two directories up from `code:which/1` to find its `priv` lands one too deep, since the host is given that directory as `dir/.` (§11.2).
 
 ## The toolchain's other jobs and the editor
 

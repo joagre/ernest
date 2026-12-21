@@ -2058,15 +2058,21 @@ shaped_under(File, Relative) ->
 %% The working directory, which the host puts on its code path, is neither,
 %% unless it is a root of the load path; start/0 has taken it off. A
 %% library's shim is the toolchain's and so the host's own, which the
-%% library's build, ahead of the program's roots, keeps found first; ahead of
-%% the host's would take the name `crypto` from the host's application, whose
-%% library the host then does not find.
+%% library's build, put ahead of the program's roots at the run's start
+%% (ern_code:load_runtime/0), keeps found first, and which is not put there
+%% again. A directory that gives up the application of its name
+%% (ern_build:gives_up_application/2) is given in the form by which the host
+%% names none.
 %% Appendix E.28: the load path is kept, where Code.load finds the modules
 %% a module it loads uses (ern_build:load_path/0).
 host_path(LoadPath) ->
     ern_build:set_load_path(LoadPath),
     Libraries = ern_tree:libraries(),
-    ok = code:add_pathsz(Libraries ++ (ern_build:directories(LoadPath) -- Libraries)).
+    ok = code:add_pathsz([case ern_build:gives_up_application(Dir, LoadPath) of
+                              true -> ern_code:without_application(Dir);
+                              false -> Dir
+                          end || Dir <- ern_build:directories(LoadPath),
+                                 not lists:member(Dir, Libraries)]).
 
 %% Report §11.2: the interfaces of the modules loaded, which the shell puts
 %% in the session's scope, each with the hash of the source it was compiled

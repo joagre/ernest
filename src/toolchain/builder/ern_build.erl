@@ -23,9 +23,9 @@
          module_taken/3, at_root/3,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
-         directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
-         compiler_build/0, another_build/2, is_version/1, interface_chunk/1, sweep_documents/5,
-         compile_source/6]).
+         directories/1, gives_up_application/2, looked_in/3, compiled_on/1, is_compiled_against/4,
+         compiler_modules/0, compiler_build/0, another_build/2, is_version/1, interface_chunk/1,
+         sweep_documents/5, compile_source/6]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -2872,7 +2872,8 @@ load_path(Options) ->
         ++ Libraries,
     Others = [Dir || {libs_dir, Dir} <- Added] ++ Packaged ++ Libraries,
     #load_path{roots = Roots, named = Named,
-               given_alone = [Dir || {load_path, Dir} <- Added, not lists:member(Dir, Others)]}.
+               given_alone = [Dir || {load_path, Dir} <- Added, not lists:member(Dir, Others)],
+               root_ebin = proplists:get_value(root_ebin, Options, none)}.
 
 %% The load path of the directories Roots, in their order, which names no
 %% package.
@@ -2905,11 +2906,35 @@ with_root(Root, #load_path{roots = Roots, given_alone = Alone} = LoadPath) ->
     LoadPath#load_path{roots = [Root | Roots],
                        given_alone = [Dir || Dir <- Alone, Dir =/= Absolute]}.
 
-%% Report §11.2: the load path's directories in order, which the host's
-%% code path takes.
+%% Report §11.2: the load path's directories in order.
 -spec directories(load_path()) -> [file:filename()].
 directories(#load_path{roots = Roots}) ->
     Roots.
+
+%% Report §11.2, §11.9: whether the root Root of the load path gives up the
+%% application of its name: one not named `ebin` to any `ebin` of the load
+%% path, and the root package's own `ebin` to a named package's. The host is
+%% given such a root in a form that names no application
+%% (ern_code:without_application/1), and only there, since code:which/1
+%% then answers a path that holds a `.`, from which a module that goes two
+%% directories up to find its `priv` lands one too deep.
+-spec gives_up_application(file:filename(), load_path()) -> boolean().
+gives_up_application(Root, #load_path{root_ebin = Root, named = Named}) ->
+    is_held_by_ebin(Root, [Other || #named_package{roots = Roots} <- Named, Other <- Roots]);
+gives_up_application(Root, #load_path{roots = Roots}) ->
+    filename:basename(Root) =/= "ebin" andalso is_held_by_ebin(Root, Roots).
+
+%% Whether one of Roots named `ebin` has the application Root has.
+is_held_by_ebin(Root, Roots) ->
+    lists:member(host_application(Root), [host_application(Ebin)
+                                          || Ebin <- Roots, filename:basename(Ebin) =:= "ebin"]).
+
+%% The application the host names by a directory of its code path.
+host_application(Dir) ->
+    application_name(case filename:basename(Dir) of
+                         "ebin" -> filename:basename(filename:dirname(Dir));
+                         Name -> Name
+                     end).
 
 %% Report §11.1, §11.2, §11.9, §4.2: where the module at the path Path,
 %% `epx/window`, is looked for: the source root SourceRoot, or none, and the

@@ -118,12 +118,8 @@ on it.
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).
 
-- **342. A program in a directory named as a package** (the log's *A Program in a Directory
-  Named as a Package*). The host takes a load path directory's name for an application's, so a
-  program in a directory `matrix`, or `matrix-demo`, hides the package `matrix`'s `priv`. A
-  directory not named `ebin` is given to the host so that it names no application, and a
-  named package's application is its own. §11.2 and §11.9 change first. One agent's build,
-  before item 336, committed on `make test-full`. Waits for nothing.
+- **342. A program in a directory named as a package**, built (the log's *A Program in a
+  Directory Named as a Package*).
 
 - **343. The homepage shows a refused send** (the log's *The Homepage Shows a Refused
   Send*). The session on the homepage gains `send(far, "five")` and the shell's refusal of it,

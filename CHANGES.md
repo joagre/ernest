@@ -34,6 +34,7 @@ What changed:
 - `ern install` given a word that begins with `https://` or `http://` refused as it was given with what to do, `ern install: https://example.org/epx/epx-0.3.0.tar.gz: ern install reads no network; download the archive and name the file`, where it was taken for a path, `https:/example.org/epx/epx-0.3.0.tar.gz: no such file or directory`: §11.9.
 - The host's warning of a module whose `on_load` function failed written once, and again only where it says something new, as when a missing `.so` is put there and is refused as `file too short`; and, where the function raised, the host's crash report of the process that ran it not written, where a run wrote each at the unit's load and at every call: §11, §12.3.
 - An attach that no connection answers saying `ern shell: the peer foo is unreachable, or refused this node's key or its floor`, where it named the key alone, though a node on another floor refuses the shell too: §11.2, §12.5.
+- A program in a directory `matrix` or `matrix-demo` finding the `priv` of the package `matrix`, where `code:priv_dir(matrix)` answered a `priv` beside the program: a load path directory not named `ebin` gives up its name to an `ebin` that has it, and the root package's own `ebin` to a named package's; and a program's application `json`, `time` or `uri`, each a name of the toolchain's libraries, finding its own `priv`, where Ernest's own tree was looked in: §11.2, §11.9.
 
 ### The library
 
