@@ -49,12 +49,8 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   that build are items 330 to 335. Every issue open on the tracker is answered in 0.16.0,
   the user's word of 2026-12-20.
 
-- **328. The repository's Ernest writes its `use`s** (the log's *A Module Named by Its Last
-  Segment*). Every Ernest file of the repository, and every Ernest example in a document,
-  writes a `use` for a nested module that it names at more than one site, as
-  `guide/style.md` says, the user's word of 2026-12-20. One agent's build, committed on
-  `make test`. The projects adopt it in their own sessions once 0.16.0 is out. Waits for
-  nothing.
+- **328. The repository's Ernest writes its `use`s**, built (the log's *The Repository's
+  `use`s, Built*). The projects adopt it in their own sessions once 0.16.0 is out.
 
 - **329. The known issues' report sentences and texts** (the log's *The Known Issues' Batch,
   Item 329*). Twelve lines of `docs/known_issues.md` whose kind has its way out (the log's

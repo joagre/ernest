@@ -11,15 +11,17 @@
 // tag's export that `make site` builds the site from.
 //
 
+use Site.Manifest
+
 export fn main() : Unit =
     match Os.arguments {
         [root] ->
-            match Site.Manifest.read(Path(root)) {
+            match Manifest.read(Path(root)) {
                 Right(releases) ->
                     List.forEach(releases,
                                  fn(release) =
                                      Io.println(String.join([release.url,
-                                                             Site.Manifest.archive(release),
+                                                             Manifest.archive(release),
                                                              release.name,
                                                              release.project],
                                                             " ")))

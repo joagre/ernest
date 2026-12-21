@@ -16,6 +16,8 @@
 //! one, holds the lock and knows its own modules; the rest is Ernest over
 //! `Fs` and `Crypto`.
 
+use Shell.Refusal
+
 // What stands at an entry's name under `lib`: its package at the entry's
 // version, nothing, a link the unpacking replaces, or what is refused and
 // left as it is, with its refusal.
@@ -46,7 +48,7 @@ export fn main() : Unit = {
       | Right(_) -> passes(named)
     };
     List.forEach(refusals, fn(refusal) = {
-        let written = Shell.Refusal.controlFree(refusal);
+        let written = Refusal.controlFree(refusal);
         Io.printlnError("ern unpack: \{written}")
     });
     if List.isEmpty(refusals) then Unit else Os.exit(1)
@@ -298,7 +300,7 @@ fn unpackedOne(judged : Judged) : List(String) =
 // Report §11.9, §11: a line of the job's on standard error, written as the
 // job writes a text.
 fn say(line : String) : Unit =
-    Io.printlnError(Shell.Refusal.controlFree(line))
+    Io.printlnError(Refusal.controlFree(line))
 
 // A line `--verbose` writes on standard error, and nothing without it.
 fn sayVerbose(line : String) : Unit =
