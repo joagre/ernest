@@ -333,7 +333,9 @@ job(Job, Spec, Positional, Args, Work, ErrorDevice) ->
 %% attached shell's file is refused with `--attach` (attachable/2), and so
 %% is its `--main`. Report §8.1, §11.2: `--main` names a function of the
 %% file, so it is refused where none is given, and a bare node has no
-%% entry point.
+%% entry point. Report §11.6, §11.9: `ern format` given no path, or `-`
+%% beside a path, is refused so, before its test of the manifest's
+%% `ernest`.
 counted(Job, Options, Arguments) ->
     case {Job, Arguments} of
         {"build", [_]} -> ok;
@@ -353,6 +355,13 @@ counted(Job, Options, Arguments) ->
             ok;
         {"unpack", [_ | _]} ->
             usage_fail(none_taken(Arguments));
+        {"format", []} ->
+            usage_fail("a file, a directory or - is required");
+        {"format", [_, _ | _]} ->
+            %% report §11.6: `-` reads standard input, and stands alone
+            lists:member(standard_input, Arguments)
+                andalso usage_fail("- stands alone, for standard input"),
+            ok;
         {"install", [_, _ | _]} ->
             usage_fail(too_many("one directory or archive, or none", Arguments));
         {"uninstall", [_]} ->
@@ -404,7 +413,14 @@ file_options(_Job, _Spec, _Options, _Arguments) ->
 %% arguments lie under it, none naming a path outside, or else the
 %% installation's package where the installation holds one, but for `ern
 %% unpack`; an attached shell reads none. The look for the manifest's name
-%% follows no link, and is all a job pays where there is none.
+%% follows no link, and is all a job pays where there is none. `ern
+%% format` reads no root package: where the working directory holds the
+%% name `package.conf`, whatever paths it is given, the running `ern` is
+%% held to the manifest's `ernest` alone (ern_package:release_held/1), and
+%% a look that fails is no manifest.
+root_package("format", Options, _Arguments) ->
+    holds_manifest(".") andalso ern_package:release_held("."),
+    Options;
 root_package(Job, Options, Arguments) ->
     case {reads_manifest(Job), lists:keymember(attach, 1, Options),
           proplists:get_value(package_dir, Options)} of
@@ -1071,17 +1087,21 @@ format_options() ->
      verbose_option(), help_option()].
 
 %% Report §11.6: each module named, and every module under each directory
-%% named, laid out in place; with --check, each one not laid out named on
-%% standard output and none changed, the status 1 when there was one; with
-%% `-`, standard input laid out onto standard output (resolved_arguments/2);
-%% with --verbose, each module written back said on standard error,
-%% `formatted src/x.ern`. A module that does not parse is left as it is and
-%% its diagnostic written, the status 1.
+%% named, laid out in place; with --check, none changed and nothing written
+%% to standard output, each one not in the layout said on standard error
+%% with the command that lays it out (not_in_layout/1), the status 1 when
+%% there was one; with `-`, standard input laid out onto standard output
+%% (resolved_arguments/2); with --verbose, each module written back said
+%% on standard error, `formatted src/x.ern`. A module that does not parse
+%% is left as it is and its diagnostic written, the status 1. No path, and
+%% `-` beside a path, are refused with the command line (counted/3), and
+%% the running `ern` is held to the working directory's manifest before
+%% any path is judged (root_package/3).
 format(Options, [standard_input], ErrorDevice) ->
     Text = read_input(open_input(), []),
     case ern_format:format(Text) of
-        {ok, Text} -> format_result(Options, Text, same);
-        {ok, Output} -> format_result(Options, Output, changed);
+        {ok, Text} -> format_result(Options, Text, same, ErrorDevice);
+        {ok, Output} -> format_result(Options, Output, changed, ErrorDevice);
         %% report §11.6: a module that does not parse is written back as
         %% it is, since standard output stands for the file it came from
         {error, Diagnostic} ->
@@ -1089,11 +1109,7 @@ format(Options, [standard_input], ErrorDevice) ->
             lists:member(check, Options) orelse io:put_chars(Text),
             1
     end;
-format(_Options, [], _ErrorDevice) ->
-    usage_fail("a file, a directory or - is required");
 format(Options, Paths, ErrorDevice) ->
-    %% report §11.6: `-` reads standard input, and stands alone
-    lists:member(standard_input, Paths) andalso usage_fail("- stands alone, for standard input"),
     lists:foreach(fun(Path) ->
                       Kind = ern_job:path_kind(Path),
                       Kind =:= regular orelse Kind =:= directory
@@ -1150,19 +1166,31 @@ shaped(File, Directory) ->
     Shown = ern_job:shown(File),
     lists:foreach(fun(Component) -> ern_build:shape(Shown, Component) end, Components).
 
-format_result(Options, Output, Same) ->
+%% Report §11.6: standard input laid out, Output, written to standard
+%% output; with --check nothing written there, and a module not in the
+%% layout said on standard error as `-` (not_in_layout/1), the status 1.
+format_result(Options, Output, Same, ErrorDevice) ->
     case {lists:member(check, Options), Same} of
         {false, _} -> io:put_chars(Output), 0;
         {true, same} -> 0;
-        {true, changed} -> io:format("-~n"), 1
+        {true, changed} ->
+            io:format(ErrorDevice, "ern format: ~ts~n", [not_in_layout(standard_input)]),
+            1
     end.
 
+%% Report §11.6: a module laid out and written back where its layout
+%% changed, and said so with --verbose; with --check none written back and
+%% nothing written to standard output, a module not in the layout said on
+%% standard error (not_in_layout/1); a module that does not parse left as
+%% it is, its diagnostic written.
 format_file(Options, File, Text, ErrorDevice) ->
     case ern_format:format(Text) of
         {ok, Text} -> ok;
         {ok, Output} ->
             case lists:member(check, Options) of
-                true -> io:format("~ts~n", [ern_job:path_text(File)]), changed;
+                true ->
+                    io:format(ErrorDevice, "ern format: ~ts~n", [not_in_layout(File)]),
+                    changed;
                 false ->
                     ok = ern_job:write_whole(File, Output),
                     Say = ern_build:verbose(Options, ErrorDevice),
@@ -1173,6 +1201,18 @@ format_file(Options, File, Text, ErrorDevice) ->
                       [ern_diagnostic:format(ern_job:path_text(File), Text, Diagnostic)]),
             error
     end.
+
+%% Report §11.6, §11.7: what `--check` says of a module not in the layout,
+%% its path as §11.5 writes one and the command that lays it out, which
+%% names the path as a help writes one into a command and is left out
+%% where the path holds a character the job escapes; the module on
+%% standard input is `-`, which the command names as it is, since `./-`
+%% would name a file.
+not_in_layout(standard_input) ->
+    "-: not in the layout; ern format - lays it out";
+not_in_layout(File) ->
+    ern_job:path_text(File) ++ ": not in the layout"
+        ++ ern_job:command_clause("; ern format ", ern_job:shown(File), " lays it out").
 
 %% Standard input to its end, through a port on its descriptor, since
 %% `bin/ern` starts the host with -noinput.

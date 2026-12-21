@@ -140,15 +140,14 @@ with_temporary(Temporary, Run) ->
 %%
 
 %% report §11.6: ern format lays out a module in place, every module under
-%% a directory, and with --check names each one not laid out, changing
+%% a directory, and with --check says each one not laid out, changing
 %% none, the status 1; a module that does not parse is left as it is, its
 %% diagnostic written. Regression test; the layout is ern_format_tests'.
 format_lays_out_in_place_test() ->
     Dir = tmp(),
     Loose = write(Dir, "loose.ern", "fn f(x) = x+1\n"),
     Neat = write(Dir, "neat.ern", "fn g(y) =\n    y\n"),
-    ?assertEqual(1, ern_err(["format", "--check", Dir])),
-    ?assertEqual(Loose ++ "\n", binary_to_list(captured())),
+    ?assertEqual({1, not_in_layout(Loose)}, said(["format", "--check", Dir])),
     ?assertEqual({ok, <<"fn f(x) = x+1\n">>}, file:read_file(Loose)),
     ?assertEqual(0, ern_err(["format", "--check", Neat])),
     ?assertEqual(0, ern_err(["format", Loose, Neat])),
@@ -160,7 +159,7 @@ format_lays_out_in_place_test() ->
     ?assertMatch({_, _}, said_text(<<"broken.ern:1:">>)),
     ?assertEqual(1, ern_err(["format"])).
 
-%% report §11.6: --check names a module whose clauses start their bodies in
+%% report §11.6: --check says a module whose clauses start their bodies in
 %% two places, as the layout before the clauses of a construct were laid
 %% out alike had them, and ern format lays every body of the construct on
 %% the line after its arrow, a block's brace kept on its own
@@ -169,8 +168,7 @@ format_check_clauses_test() ->
     Before = "fn f(x) =\n    match x {\n        Some(y) -> {\n            let z = y;\n"
              "            z\n        }\n      | None -> 0\n    }\n",
     Module = write(Dir, "clauses.ern", Before),
-    ?assertEqual(1, ern_err(["format", "--check", Module])),
-    ?assertEqual(Module ++ "\n", binary_to_list(captured())),
+    ?assertEqual({1, not_in_layout(Module)}, said(["format", "--check", Module])),
     ?assertEqual({ok, list_to_binary(Before)}, file:read_file(Module)),
     ?assertEqual(0, ern_err(["format", Module])),
     ?assertEqual({ok, <<"fn f(x) =\n    match x {\n        Some(y) -> {\n            let z = y;\n"
@@ -178,15 +176,14 @@ format_check_clauses_test() ->
                  file:read_file(Module)),
     ?assertEqual(0, ern_err(["format", "--check", Module])).
 
-%% report §11.6: --check names a module that holds a field given or matched
+%% report §11.6: --check says a module that holds a field given or matched
 %% by its own name alone, which is not in the layout, and ern format writes
 %% the field as a pun
 format_check_pun_test() ->
     Dir = tmp(),
     Before = "fn f(seen) =\n    Snapshot(seen = seen)\n",
     Module = write(Dir, "pun.ern", Before),
-    ?assertEqual(1, ern_err(["format", "--check", Module])),
-    ?assertEqual(Module ++ "\n", binary_to_list(captured())),
+    ?assertEqual({1, not_in_layout(Module)}, said(["format", "--check", Module])),
     ?assertEqual({ok, list_to_binary(Before)}, file:read_file(Module)),
     ?assertEqual(0, ern_err(["format", Module])),
     ?assertEqual({ok, <<"fn f(seen) =\n    Snapshot(=seen)\n">>}, file:read_file(Module)),
@@ -236,7 +233,7 @@ format_no_source_test() ->
         ?assertEqual({0, Line}, said(["format", "--check", "empty"])),
         ?assertEqual({0, <<"ern format: notes holds no .ern\n">>},
                      said(["format", "--check", "--verbose", "notes"])),
-        ?assertEqual({1, <<Line/binary, "src/x.ern\n">>},
+        ?assertEqual({1, <<Line/binary, (not_in_layout("src/x.ern"))/binary>>},
                      said(["format", "--check", "empty", "src"])),
         ?assertEqual({ok, <<"fn f(x)=x\n">>}, file:read_file("src/x.ern")),
         Outside = filename:absname("empty"),
@@ -273,6 +270,42 @@ format_keeps_a_led_alternative_test() ->
     Loose = write(Dir, "u.ern", "type T =\n/// The one.\nA(x : Int)\n"),
     ?assertEqual(0, ern_err(["format", Loose])),
     ?assertEqual({ok, list_to_binary(Source)}, file:read_file(Loose)).
+
+%% The line `ern format --check` says of the module at Path, not in the
+%% layout, where Path is a word a shell reads as it is written.
+not_in_layout(Path) ->
+    list_to_binary(["ern format: ", Path, ": not in the layout; ern format ", Path,
+                    " lays it out\n"]).
+
+%% report §11.6, §11.7: `--check` writes nothing to standard output, and
+%% says each module not in the layout on standard error, a line each, with
+%% the command that lays it out: the path as §11.5 writes one, and in the
+%% command as §11.7 writes a path a help writes into a command, between
+%% single quotes where it holds a space or a quote, and with `./` before
+%% it where it begins with `-`. Written before the code, which wrote the
+%% path alone on standard output
+format_check_says_why_test() ->
+    in_directory(tmp(), fun() ->
+        write(".", "src/main.ern", "fn f(x) = x+1\n"),
+        write(".", "src/neat.ern", "fn g(y) =\n    y\n"),
+        write(".", "my dir/x.ern", "fn f(x) = x+1\n"),
+        write(".", "it's/x.ern", "fn f(x) = x+1\n"),
+        write(".", "-w/x.ern", "fn f(x) = x+1\n"),
+        ?assertEqual({1, <<>>, <<"ern format: src/main.ern: not in the layout; ern format"
+                                 " src/main.ern lays it out\n">>},
+                     streams_of(["format", "--check", "src"])),
+        ?assertEqual({0, <<>>, <<>>}, streams_of(["format", "--check", "src/neat.ern"])),
+        ?assertEqual({1, <<>>, <<"ern format: my dir/x.ern: not in the layout; ern format"
+                                 " 'my dir/x.ern' lays it out\n">>},
+                     streams_of(["format", "--check", "my dir/x.ern"])),
+        ?assertEqual({1, <<>>, <<"ern format: it's/x.ern: not in the layout; ern format"
+                                 " 'it'\\''s/x.ern' lays it out\n">>},
+                     streams_of(["format", "--check", "it's/x.ern"])),
+        ?assertEqual({1, <<>>, <<"ern format: -w/x.ern: not in the layout; ern format"
+                                 " ./-w/x.ern lays it out\n">>},
+                     streams_of(["format", "--check", "./-w"])),
+        ?assertEqual({ok, <<"fn f(x) = x+1\n">>}, file:read_file("src/main.ern"))
+    end).
 
 %% report §11.1: a module whose Erlang name, `ern@` and its path, passes
 %% the host's 255 characters is refused at its file. A regression test:
@@ -660,11 +693,13 @@ verbose_control_written_test() ->
                  said(["build", "--verbose", "--source-root", Dir ++ "/v\ev",
                        Dir ++ "/v\ev/m.ern"])).
 
-%% report §11, §11.6, §2.1: a line of `ern format --check` writes its path so
+%% report §11, §11.6, §11.7, §2.1: a line of `ern format --check` writes
+%% its path so, and, since the path holds a character the job escapes, no
+%% command that lays the module out
 format_check_control_written_test() ->
     Dir = tmp(),
     write(Dir ++ "/f\tf", "m.ern", "export let x : Int =  1\n"),
-    ?assertEqual({1, list_to_binary(Dir ++ "/f\\x09f/m.ern\n")},
+    ?assertEqual({1, list_to_binary(["ern format: ", Dir, "/f\\x09f/m.ern: not in the layout\n"])},
                  said(["format", "--check", Dir ++ "/f\tf"])).
 
 %% report §11.1, §11.5, §2.1: `--emit-erl`'s first line names the source as
@@ -12123,9 +12158,9 @@ format_given_paths_test() ->
     Loose = <<"fn f(x) = x+1\n">>,
     linked(fun() ->
                    write(".", "loose/loose.ern", Loose),
-                   ?assertEqual({1, <<"loose/loose.ern\n">>},
+                   ?assertEqual({1, not_in_layout("loose/loose.ern")},
                                 said(["format", "--check", "link/../loose"])),
-                   ?assertEqual({1, <<"loose/loose.ern\n">>},
+                   ?assertEqual({1, not_in_layout("loose/loose.ern")},
                                 said(["format", "--check", "link/../loose/loose.ern"])),
                    ?assertEqual({0, <<>>}, said(["format", "link/../loose/loose.ern"])),
                    ?assertEqual({ok, <<"fn f(x) =\n    x + 1\n">>},
@@ -13481,6 +13516,77 @@ package_release_met_test() ->
                       end
                       || Ernest <- [element(1, running_release()), "0.1.0"]]
                  end).
+
+%% report §11.9, §11.6: `ern format` started in a directory that holds a
+%% manifest refuses a running `ern` of a release earlier than its `ernest`
+%% names, in the other jobs' words, whatever paths it is given, `-` among
+%% them, and whatever the manifest's other faults, and says nothing of its
+%% paths: not one that is not there, nor a module not in the layout, which
+%% it leaves as it is. Written before the code, which read no manifest, so
+%% that an older `ern` laid a newer package's modules out
+format_later_release_test() ->
+    in_directory(tmp(), fun() ->
+        Later = later_release(),
+        write(".", "src/main.ern", "fn f(x) = x+1\n"),
+        Refused = refusal("format", written_for_line("package.conf", Later)),
+        [begin
+             write(".", "package.conf", Manifest),
+             [?assertEqual(Refused, said(["format" | Given]))
+              || Given <- [["src"], ["--check", "src"], ["src/main.ern"], ["-"],
+                           ["--check", "-"], ["none"], ["--verbose", "src", "none.ern"]]]
+         end || Manifest <- [manifest_for(Later, []),
+                             ["{\"ernest\": \"", Later, "\", \"x\": 1, \"packages\":"
+                              " [{\"name\": \"leaf\", \"version\": \"1.0.0\"}]}\n"]]],
+        ?assertEqual({ok, <<"fn f(x) = x+1\n">>}, file:read_file("src/main.ern"))
+    end).
+
+%% report §11.9, §11.6, §11.7: `ern format` refuses first what its command
+%% line alone shows, no path, `-` beside a path and an option it does not
+%% take, and says then nothing of the manifest's `ernest`
+format_later_release_command_line_test() ->
+    in_directory(tmp(), fun() ->
+        write(".", "package.conf", manifest_for(later_release(), [])),
+        ?assertEqual({1, <<"ern format: a file, a directory or - is required; ern format"
+                           " --help describes the job\n">>},
+                     said(["format"])),
+        ?assertEqual({1, <<"ern format: - stands alone, for standard input; ern format"
+                           " --help describes the job\n">>},
+                     said(["format", "src", "-"])),
+        {1, Option} = said(["format", "--package-dir", ".", "src"]),
+        ?assertMatch(<<"ern format: --package-dir is not an option of ern format", _/binary>>,
+                     Option),
+        ?assertEqual(nomatch, binary:match(Option, <<"written for">>))
+    end).
+
+%% report §11.9, §11.6: `ern format` reads nothing of the manifest but its
+%% `ernest`: one that is not JSON, one it cannot read, a directory or a
+%% link to nothing, one that names no `ernest` or one not of its form, one
+%% whose `ernest` names the running release and whose named package is
+%% not under `lib`, in a directory every user may write that has the sticky
+%% bit, is no refusal, and the job lays its modules out as before
+format_reads_no_package_test() ->
+    in_sticky_root(8#1777, fun() ->
+        Running = element(1, running_release()),
+        Laid = fun() ->
+                       write(".", "src/main.ern", "fn f(x) = x+1\n"),
+                       ?assertEqual({0, <<>>}, said(["format", "src"])),
+                       ?assertEqual({ok, <<"fn f(x) =\n    x + 1\n">>},
+                                    file:read_file("src/main.ern"))
+               end,
+        [begin
+             write(".", "package.conf", Manifest),
+             Laid()
+         end || Manifest <- ["not json\n", "{\"packages\": []}\n",
+                             "{\"ernest\": \"0.x\", \"packages\": []}\n",
+                             "{\"ernest\": 17, \"packages\": []}\n",
+                             manifest_for(Running, [{"leaf", "1.0.0"}])]],
+        ok = file:delete("package.conf"),
+        ok = file:make_dir("package.conf"),
+        Laid(),
+        ok = file:del_dir("package.conf"),
+        ok = file:make_symlink("nowhere", "package.conf"),
+        Laid()
+    end).
 
 %% report §11.9, §11.7, §11.2: `--package-dir dir` of `ern run`, `ern test`
 %% and `ern shell` makes `dir` the root package, whose manifest the job

@@ -26,6 +26,8 @@ What changed:
 - `ern format` taking out the blank lines among a doc block's lines, which now join one block, and setting a comment above a doc block one blank line apart from it: §11.6.
 - The Emacs mode and the site's code painting `type`, `export`, `abstract` and `foreign` as reserved words wherever they stand, and `//!` as a doc comment: §2.4, §2.2.
 - `ern install` and `ern uninstall` ending the line of an installed package written for a later release than the running `ern` with the command that removes it, `ern install: leaf 1.0.0 is written for ern from 0.15.0, and this is ern 0.14.2; ern uninstall leaf`, but for the package the job entered, where the line named no way out: §11.9.
+- `ern format` started in a directory whose manifest names a later release than the running `ern` refusing it, as the other jobs do, `ern format: package.conf: written for ern from 0.17.0, and this is ern 0.16.0`, whatever paths it is given, where it laid the modules out in the older `ern`'s layout; it reads nothing else of the manifest: §11.9.
+- `ern format --check` saying each module not in the layout on standard error with the command that lays it out, `ern format: src/main.ern: not in the layout; ern format src/main.ern lays it out`, and writing nothing to standard output, where it wrote the module's path alone there: §11.6.
 
 ### The guides
 

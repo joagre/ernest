@@ -60,13 +60,9 @@ on it.
 - **329. The known issues' report sentences and texts**, built (the log's *The Known
   Issues' Batch, Built*).
 
-- **330. `ern format` holds its floor, and its check says why** (the log's *`ern format`
-  Holds Its Floor, and Its Check Says Why*; issues 106 and 107). `ern format`, started in
-  a root package, refuses an `ern` earlier than the manifest's `ernest` and reads nothing
-  else of it. `--check` writes each module not in the layout on standard error, `ern
-  format: src/main.ern: not in the layout; ern format src/main.ern lays it out`, and
-  nothing on standard output. §11.6 and §11.9 change first. One agent's build, committed
-  on `make test`. Waits for nothing.
+- **330. `ern format` holds its floor, and its check says why**, built (the log's *`ern
+  format` Holds Its Floor, and Its Check Says Why, Built*). The projects' `make test` drop
+  the line they add after `--check`'s once 0.16.0 is out.
 
 - **331. `Json`'s errors name what the text holds** (the log's *`Json`'s Errors Name What
   the Text Holds*; issues 108, 111 and 112). A number the host cannot hold is quoted as

@@ -19,14 +19,17 @@
 %% namespace it takes by its tests (entries_read/1, named_in/1, is_name/1,
 %% ern_build:is_version/1, taken_by/1).
 %%
+%% `ern format` reads no root package, and holds the running `ern` to the
+%% `ernest` of its working directory's manifest alone (release_held/1).
+%%
 %% Whether a directory holds a manifest, the look, is the job's
 %% (ern_cli:root_package/3), so that a job started where there is none
 %% loads nothing of this module.
 -module(ern_package).
 
--export([read/4, is_sticky_open/1, written_earlier/1, packages/1, entries/1, entries_read/1,
-         named_in/1, built_order/1, said/1, version_held/1, version_of/1, is_name/1,
-         taken_by/1, running_release/0]).
+-export([read/4, release_held/1, is_sticky_open/1, written_earlier/1, packages/1, entries/1,
+         entries_read/1, named_in/1, built_order/1, said/1, version_held/1, version_of/1,
+         is_name/1, taken_by/1, running_release/0]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
@@ -177,6 +180,18 @@ held_to_release(false, Shown, Ernest) ->
         [] -> ok;
         Lines -> throw({cli_errors, [ern_job:control_free(Line) || Line <- Lines]})
     end.
+
+%% Report §11.9: `ern format`'s test, started in the directory Dir, which
+%% holds the name `package.conf`: the running `ern` held to the release the
+%% manifest's `ernest` names, where it is of its form, the refusal thrown
+%% as a root package's (held_to_release/3), and nothing else of the
+%% manifest refused. A manifest the job cannot read, one that is not JSON,
+%% and one whose `ernest` is not there or not of its form hold it to none.
+-spec release_held(file:filename()) -> ok.
+release_held(Dir) ->
+    Manifest = filename:join(Dir, "package.conf"),
+    #form{ernest = Ernest} = manifest(Manifest),
+    held_to_release(false, ern_job:shown(Manifest), Ernest).
 
 %% Report §11.9: the line a job says where a module of the root package,
 %% its manifest Shown, does not compile and the manifest's `ernest`,

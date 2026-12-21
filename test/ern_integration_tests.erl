@@ -2846,19 +2846,22 @@ private_mailbox_printed(Name) ->
     sh("../bin/ern run " ++ Build ++ "/" ++ Name ++ ".erc").
 
 %% report §11.6: `ern format -` lays out standard input onto standard
-%% output; with --check it names `-` if the module is not laid out; a
+%% output; with --check it writes nothing there, and says on standard
+%% error that `-` is not in the layout, with the command that lays it out; a
 %% module that does not parse gives its diagnostic under the name `-` on
 %% standard error, itself as it came on standard output, and the status 1;
 %% and `-` stands alone. A regression test, written after the code, and of
 %% the module that did not parse, which wrote nothing to standard output,
 %% and of `- x.ern`, which was refused as a missing file `-`.
 format_input_test_() ->
-    ern_harness:counted_test({waits, 5}, fun format_input/0).
+    ern_harness:counted_test({waits, 6}, fun format_input/0).
 
 format_input() ->
     Loose = "sh -c 'printf \"fn f(x) = x+1\\n\" | ../bin/ern format ",
     ?assertEqual({0, <<"fn f(x) =\n    x + 1\n">>}, sh(Loose ++ "-'")),
-    ?assertEqual({1, <<"-\n">>}, sh(Loose ++ "--check -'")),
+    ?assertEqual({1, <<>>}, sh(Loose ++ "--check - 2>/dev/null'")),
+    ?assertEqual({1, <<"ern format: -: not in the layout; ern format - lays it out\n">>},
+                 sh(Loose ++ "--check - >/dev/null'")),
     Broken = "sh -c 'printf \"fn h( = 1\\n\" | ../bin/ern format -",
     ?assertMatch({1, <<"-:1:7: [unexpected-token] expected a pattern instead of `=`\n", _/binary>>},
                  sh(Broken ++ " >/dev/null'")),
