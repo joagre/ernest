@@ -196,11 +196,12 @@ priv_beam() ->
 %% `priv` that is no shared object, as one built for another machine, is
 %% unpacked and built over in silence, and the program's call into it
 %% faults with the cause §12.3 gives a module whose `on_load` function
-%% failed. The host's report of that failure is written on standard error
-%% with its reason, twice, as the run loads the unit that calls the module
-%% and at the call, before or after the fault's line, so it is held by its
-%% count. The run goes through bin/ern, its standard error the user's, each
-%% line's time and each report's left out
+%% failed. The host's warning of that failure is written on standard error
+%% with its reason, once, as the run loads the unit that calls the module,
+%% before or after the fault's line, so it is held by its count; the
+%% warning of the call repeats it and is dropped. The run goes through
+%% bin/ern, its standard error the user's, each line's time and each
+%% report's left out
 foreign_nif_test() ->
     in_root(fun() ->
         Archive = archive([{<<"leaf-1.2.0/package.conf">>, $0, 8#644, manifest_text([])},
@@ -225,7 +226,7 @@ foreign_nif_test() ->
                                    "The on_load function for module ern_leaf_nif returned:\n"
                                    "{error,{load_failed,\"Failed to load NIF library: '", Root,
                                    "/lib/leaf/priv/ern_leaf_nif.so: file too short'\"}}\n"]),
-        ?assertEqual({2, <<"Z Given.main faulted: foreign function ern_leaf_nif:f/0:"
+        ?assertEqual({1, <<"Z Given.main faulted: foreign function ern_leaf_nif:f/0:"
                            " ern_leaf_nif's on_load function failed\n"
                            "    ern_leaf_nif:f/0\n    Given.f:1\n    Given.main:4\n"
                            "1\n">>},

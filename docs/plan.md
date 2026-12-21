@@ -71,10 +71,8 @@ on it.
 - **332. A linked checkout, and an option kept from before an install**, built (the log's
   *A Linked Checkout, and an Option Kept From Before an Install, Built*).
 
-- **333. A failed `on_load` is reported once** (the log's *A Failed `on_load` Is Reported
-  Once*; issues 113 and 117). The job's logger filter writes a module's `on_load` warning
-  once in a run, and drops the crash report of the process that ran the function. §11 and
-  §12.3 change first. One agent's build, committed on `make test`. Waits for nothing.
+- **333. A failed `on_load` is reported once**, built (the log's *A Failed `on_load` Is
+  Reported Once, Built*).
 
 - **334. The shell names the floor among its causes** (the log's *The Shell Names the
   Floor Among Its Causes*; issue 114). `ern shell: the peer srv is unreachable, or refused

@@ -3323,7 +3323,8 @@ foreign_unloadable_test() ->
                       Result
                   end,
         true = code:add_patha(Dir),
-        ok = logger:add_primary_filter(?MODULE, {fun refused_taken/2, self()}),
+        Warned = ets:new(ern_warned, [public]),
+        ok = logger:add_primary_filter(?MODULE, {fun refused_taken/2, {self(), Warned}}),
         try
             ?assertEqual({fault, <<"foreign function ern_failing_on_load:seven/0:"
                                    " ern_failing_on_load's on_load function failed">>,
@@ -3357,19 +3358,19 @@ foreign_unloadable_test() ->
         end
     end).
 
-%% The filter of a job's reports (ern_cli:said_otherwise/2), but that the
-%% emulator's report of a refused load it passes is sent to Test as text
-%% and goes no further.
-refused_taken(#{msg := {"~s~n", ["beam/beam_load.c(" ++ _ = Report]}} = Event, Test) ->
-    case ern_cli:said_otherwise(Event, []) of
+%% The filter of a job's reports (ern_cli:said_otherwise/2) with a table of
+%% the test's, but that the emulator's report of a refused load it passes is
+%% sent to Test as text and goes no further.
+refused_taken(#{msg := {"~s~n", ["beam/beam_load.c(" ++ _ = Report]}} = Event, {Test, Warned}) ->
+    case ern_cli:said_otherwise(Event, Warned) of
         stop ->
             stop;
         ignore ->
             Test ! {refused, Report},
             stop
     end;
-refused_taken(Event, _Test) ->
-    ern_cli:said_otherwise(Event, []).
+refused_taken(Event, {_Test, Warned}) ->
+    ern_cli:said_otherwise(Event, Warned).
 
 %% report §12.3: a cause is worded without a further load of the module:
 %% the on_load function of a module whose load fails runs once, as the

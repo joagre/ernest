@@ -1633,12 +1633,11 @@ foreign_beam_on_load_path_test() ->
 
 %% report §12.3, §11: what reaches standard error where a foreign
 %% function's module is on the load path and the host cannot load it. Of
-%% one whose on_load function fails, the host's report of the failure
-%% twice, as the run loads the unit that calls the module and at the call,
-%% the cause worded without a further load, and the fault with its trace,
-%% a raise's; the report of the call comes before or after the fault's
-%% line, as the host's process that logs it runs, so it is held by its
-%% count.
+%% one whose on_load function fails, the host's warning of the failure
+%% once, as the run loads the unit that calls the module, that of the call
+%% being a repeat, and the fault with its trace, a raise's. The function of
+%% one answers an error and that of the other raises, whose process's crash
+%% report is not written; that case written with the code.
 %%
 %% Of a file the host refuses, the emulator's report of the refusal, which
 %% holds the host's reason, as the run loads the unit, at the call and as
@@ -1659,14 +1658,16 @@ foreign_unloadable_said() ->
     compiled_erlang(Beams, "ern_cli_on_load", "seven/0",
                     "-on_load(init/0).\ninit() -> {error, {load_failed, \"no NIF here\"}}.\n"
                     "seven() -> 7."),
+    compiled_erlang(Beams, "ern_cli_raising", "seven/0",
+                    "-on_load(init/0).\ninit() -> error(no_library).\nseven() -> 7."),
     write(Beams, "ern_cli_junk.beam", "not a beam file"),
     compiled_erlang(Dir ++ "/real", "ern_cli_real", "seven/0", "seven() -> 7."),
     {ok, _} = file:copy(Dir ++ "/real/ern_cli_real.beam", Beams ++ "/ern_cli_copy.beam"),
     [write(Dir, "src/" ++ Name ++ ".ern",
            ["foreign fn seven() : Int = \"", Module, ":seven/0\"\n"
             "export fn main() : Unit = Io.println(Int.toString(seven()))\n"])
-     || {Name, Module} <- [{"failing", "ern_cli_on_load"}, {"junk", "ern_cli_junk"},
-                           {"copy", "ern_cli_copy"}]],
+     || {Name, Module} <- [{"failing", "ern_cli_on_load"}, {"raising", "ern_cli_raising"},
+                           {"junk", "ern_cli_junk"}, {"copy", "ern_cli_copy"}]],
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     Said = fun(Name) ->
                Written = os:cmd("bin/ern run --load-path " ++ Beams ++ " " ++ Dir ++ "/build/"
@@ -1678,16 +1679,21 @@ foreign_unloadable_said() ->
                re:replace(Headed, "^beam/beam_load\\.c\\(\\d+\\)", "beam/beam_load.c(N)",
                           [multiline, global, {return, binary}])
            end,
-    Report = <<"Z =WARNING REPORT====\n"
-               "The on_load function for module ern_cli_on_load returned:\n"
-               "{error,{load_failed,\"no NIF here\"}}\n">>,
-    Failing = Said("failing"),
-    ?assertEqual({2, <<"Z Failing.main faulted: foreign function ern_cli_on_load:seven/0:"
-                       " ern_cli_on_load's on_load function failed\n"
-                       "    ern_cli_on_load:seven/0\n    Failing.seven:1\n    Failing.main:2\n"
-                       "1\n">>},
-                 {length(binary:matches(Failing, Report)),
-                  binary:replace(Failing, Report, <<>>, [global])}),
+    %% a report's further lines begin with a space, as the host lays a term out
+    [?assertEqual({1, iolist_to_binary(["Z ", Main, ".main faulted: foreign function ", Module,
+                                        ":seven/0: ", Module, "'s on_load function failed\n"
+                                        "    ", Module, ":seven/0\n    ", Main, ".seven:1\n"
+                                        "    ", Main, ".main:2\n1\n"])},
+                  {length(binary:matches(Written, <<"=WARNING REPORT====">>)),
+                   re:replace(Written, ["^Z =WARNING REPORT====\n"
+                                        "The on_load function for module ", Module, " returned:\n",
+                                        Reason, ".*\n( .*\n)*"],
+                              "", [multiline, global, {return, binary}])})
+     || {Name, Main, Module, Reason} <- [{"failing", "Failing", "ern_cli_on_load",
+                                          "{error,{load_failed,\"no NIF here\"}}"},
+                                         {"raising", "Raising", "ern_cli_raising",
+                                          "{no_library,\\["}],
+        Written <- [Said(Name)]],
     Refused = fun(Module, Reason) ->
                       iolist_to_binary(["Z =ERROR REPORT====\nbeam/beam_load.c(N): Error loading"
                                         " module ", Module, ":\n  ", Reason, "\n"])
@@ -1703,6 +1709,118 @@ foreign_unloadable_said() ->
                                           "module name in object code is ern_cli_real"}],
         Written <- [Said(Name)],
         Refusal <- [Refused(Module, Reason)]].
+
+%% report §11, §12.3: a module's `on_load` warning is written where it says
+%% something new, a text written before the last among them, and dropped
+%% where it repeats the last. The module's function answers what a file
+%% holds, which the test changes between the program's calls: a call waits
+%% for a line of standard input, and the test gives the next once it has
+%% read the warning of the last, so that they come in one order. Each call
+%% stands in a process of its own, which faults. The last call's warning
+%% repeats, with nothing to wait for. Written with the code
+failed_on_load_anew_test_() ->
+    {timeout, 60, fun failed_on_load_anew/0}.
+
+failed_on_load_anew() ->
+    Dir = tmp(),
+    Beams = Dir ++ "/beams",
+    Fails = fun(Reason) -> write(Dir, "reason", Reason) end,
+    compiled_erlang(Beams, "ern_cli_changing", "seven/0",
+                    ["-on_load(init/0).\n"
+                     "init() ->\n    {ok, Reason} = file:read_file(\"", Dir, "/reason\"),\n"
+                     "    {error, {load_failed, binary_to_list(Reason)}}.\n"
+                     "seven() -> 7."]),
+    write(Dir, "src/changing.ern",
+          "foreign fn seven() : Int = \"ern_cli_changing:seven/0\"\n"
+          "\n"
+          "fn called() : Unit = Io.println(Int.toString(seven()))\n"
+          "\n"
+          "export fn main() : Unit receiving Down =\n"
+          "    match Io.readLine() {\n"
+          "        Some(\"call\") -> {\n"
+          "            monitor(Process.fromAddress(spawn(called)), fn(down) = down);\n"
+          "            receive { _ -> main() }\n"
+          "        }\n"
+          "      | _ -> Unit\n"
+          "    }\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    Fails("first"),
+    Run = open_port({spawn_executable, "bin/ern"},
+                    [{args, ["run", "--load-path", Beams, Dir ++ "/build/changing.erc"]},
+                     exit_status, stderr_to_stdout, binary]),
+    Loaded = warned(Run, <<>>, ["first"]),
+    Fails("second"),
+    true = port_command(Run, "call\n"),
+    Changed = warned(Run, Loaded, ["first", "second"]),
+    Fails("first"),
+    true = port_command(Run, "call\n"),
+    Back = warned(Run, Changed, ["first", "second", "first"]),
+    true = port_command(Run, "call\nend\n"),
+    {Status, Written} = ended(Run, Back),
+    Faults = binary:matches(Written, <<"ern_cli_changing's on_load function failed\n">>),
+    ?assertEqual({0, ["first", "second", "first"], 3},
+                 {Status, warnings(Written), length(Faults)}).
+
+%% What Run wrote, Written its beginning, once it holds the warnings of
+%% Reasons, or more; a run that ends before fails the test.
+warned(Run, Written, Reasons) ->
+    case warnings(Written) of
+        Warnings when length(Warnings) >= length(Reasons) ->
+            ?assertEqual(Reasons, Warnings),
+            Written;
+        _ ->
+            receive
+                {Run, {data, Data}} -> warned(Run, <<Written/binary, Data/binary>>, Reasons);
+                {Run, {exit_status, Status}} -> error({ended, Status, Written})
+            end
+    end.
+
+%% The status Run ended with, and all it wrote, Written its beginning.
+ended(Run, Written) ->
+    receive
+        {Run, {data, Data}} -> ended(Run, <<Written/binary, Data/binary>>);
+        {Run, {exit_status, Status}} -> {Status, Written}
+    end.
+
+%% The reason in each of the host's warnings of ern_cli_changing's failed
+%% `on_load`, in their order.
+warnings(Written) ->
+    case re:run(Written, "=WARNING REPORT==== .* ===\n"
+                         "The on_load function for module ern_cli_changing returned:\n"
+                         "{error,{load_failed,\"(.*)\"}}\n",
+                [global, {capture, all_but_first, list}]) of
+        {match, Warnings} -> [Reason || [Reason] <- Warnings];
+        nomatch -> []
+    end.
+
+%% report §11: the filter of a job's reports answers two warnings of one
+%% text that two processes log at once as one, `ignore` being the handlers'
+%% to write; writes a warning where the job's table has ended, and raises
+%% nothing, which would take the filter out; and drops no crash of the
+%% host's loader's own but the one of an `on_load` function's process.
+%% Written with the code
+failed_on_load_filter_test() ->
+    Warning = #{msg => {report, #{label => {error_logger, warning_msg},
+                                  format => "The on_load function for module ~s returned:~n~P\n",
+                                  args => [ern_cli_gone, {error, gone}, 10]}}},
+    Warned = ets:new(warned, [public]),
+    Loggers = [spawn_monitor(fun() ->
+                                 receive go -> exit(ern_cli:said_otherwise(Warning, Warned)) end
+                             end) || _ <- lists:seq(1, 50)],
+    [Logger ! go || {Logger, _} <- Loggers],
+    Answers = [receive {'DOWN', Ref, process, _, Answer} -> Answer end || {_, Ref} <- Loggers],
+    ?assertEqual([ignore | lists:duplicate(49, stop)], lists:sort(Answers)),
+    Crash = fun(Function) ->
+                ern_cli:said_otherwise(
+                    #{msg => {"Error in process ~p with exit value:~n~p~n",
+                              [self(), {boom, [{ern_cli_gone, init, 0, []},
+                                               {code_server, Function, 1, []}]}]},
+                      meta => #{error_logger => #{emulator => true}}}, Warned)
+            end,
+    ?assertEqual([stop, ignore],
+                 [Crash('-schedule_on_load/4-fun-0-'), Crash('-handle_call/3-fun-0-')]),
+    true = ets:delete(Warned),
+    ?assertEqual(ignore, ern_cli:said_otherwise(Warning, Warned)).
 
 %% report §11.2, §8.4: `--libs-dir dir` adds the `ebin` directory of each
 %% application under `dir`, one named `name-version` and one `name`, so

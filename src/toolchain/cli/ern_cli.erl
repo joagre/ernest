@@ -282,8 +282,12 @@ job(Job, Spec, Positional, Args, Work, ErrorDevice) ->
     %% report §11: the host's report of an outcome said otherwise, which the
     %% program sees as a value or a fault or the job says in a line of its
     %% own, is not written, nor what the host logs as it ends the job, in
-    %% every job (said_otherwise/2)
-    _ = logger:add_primary_filter(?MODULE, {fun ?MODULE:said_otherwise/2, []}),
+    %% every job (said_otherwise/2). The job's process owns the filter's
+    %% table, and ends with the host. Each job makes the table anew, since a
+    %% test's host runs many jobs and none drops a warning another wrote
+    _ = ets:whereis(ern_warned) =/= undefined andalso ets:delete(ern_warned),
+    ern_warned = ets:new(ern_warned, [named_table, public]),
+    _ = logger:add_primary_filter(?MODULE, {fun ?MODULE:said_otherwise/2, ern_warned}),
     Name = "ern " ++ Job,
     {Own, Program} = case Job of
                          "run" -> program_words(Spec, Args, []);
@@ -2140,7 +2144,13 @@ quiet_signals() ->
 %% way, are dropped: the host's line says it. The filter runs in that
 %% process as it ends, before any process can see the loss, and the job's
 %% end waits for the host's from then on (host_end/0).
--spec said_otherwise(logger:log_event(), term()) -> logger:filter_return().
+%%
+%% Report §11, §12.3: of a module's `on_load` function that failed, the
+%% host's warning is dropped where it repeats the last one written of the
+%% module, which Warned holds (is_new_warning/3). Where the function raised,
+%% the emulator's report of the process that ran it, whose outermost frame
+%% is the host's loader's, is dropped: the warning holds the raise too.
+-spec said_otherwise(logger:log_event(), ets:table()) -> logger:filter_return().
 said_otherwise(#{msg := {report, #{label := {gen_server, terminate}, name := net_kernel,
                                    reason := {system_limit, _}}}}, _) ->
     persistent_term:put({?MODULE, host_ends}, true),
@@ -2160,7 +2170,26 @@ said_otherwise(#{msg := {"Error in process " ++ _, [_ | Args]},
         {system_limit, [{erlang, Spawn, _, _} | _]}
           when Spawn =:= spawn; Spawn =:= spawn_link; Spawn =:= spawn_opt;
                Spawn =:= spawn_monitor -> stop;
+        {_, Frames} when length(Frames) > 0 ->
+            case is_on_load_runner(lists:last(Frames)) of
+                true -> stop;
+                false -> ignore
+            end;
         _ -> ignore
+    end;
+said_otherwise(#{msg := {report, #{label := {error_logger, warning_msg},
+                                   format := "The on_load function for module " ++ _,
+                                   args := [Module, Reason, Depth]}}}, Warned) ->
+    %% the text the reader sees after the module's name, bounded by the
+    %% host's depth, and never the whole reason
+    try is_new_warning(Warned, Module,
+                       iolist_to_binary(io_lib:format("~P", [Reason, Depth]))) of
+        true -> ignore;
+        false -> stop
+    catch
+        %% the host takes out a filter that raises, as this one would where
+        %% a job's table has ended with the job's process, in a test's host
+        error:_ -> ignore
     end;
 said_otherwise(#{msg := {report, #{label := {erl_prim_loader, file_error}}}}, _) ->
     stop;
@@ -2172,6 +2201,26 @@ said_otherwise(#{msg := {"~s~n", ["beam/beam_load.c(" ++ Report]},
     end;
 said_otherwise(_Event, _) ->
     ignore.
+
+%% Report §11, §12.3: whether a stack's outermost frame is of the function
+%% in which the host's loader runs a module's `on_load` function, known by
+%% the loader's function that holds it, since the compiler makes the rest
+%% of its name, `'-schedule_on_load/4-fun-0-'`. The host keeps a stack's
+%% innermost eight frames before a launch and 64 from it (ern_rt:run_main/3),
+%% so one that raises beneath more has its report written.
+is_on_load_runner({code_server, Function, _, _}) when is_atom(Function) ->
+    lists:prefix("-schedule_on_load/", atom_to_list(Function));
+is_on_load_runner(_Frame) ->
+    false.
+
+%% Report §11: whether Text differs from the last warning written of Module,
+%% and it is then the last. The host logs each warning in a process of its
+%% own, so two may ask at once, and one operation on the table answers each:
+%% of two with one new text, one is written.
+is_new_warning(Warned, Module, Text) ->
+    ets:insert_new(Warned, {Module, Text})
+        orelse ets:select_replace(Warned, [{{Module, '$1'}, [{'=/=', '$1', Text}],
+                                            [{{Module, Text}}]}]) =:= 1.
 
 %% Report §11.1, §12.3: whether the emulator's report of a refused load
 %% names a unit, a module `ern@`. The emulator names the module it was
