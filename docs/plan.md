@@ -111,13 +111,11 @@ on it.
   the new one. A line gains the package's version, its least Ernest, the packages it needs and
   its license, and a button that copies its entry of `package.conf`. Two sentences below the
   list say how to write a package and how to have it listed. `site/package.conf` names epx
-  0.6.0 and matrix 0.3.0. `docs/design/site.md` changes first, with every document that links
-  the page. One agent's build, committed on `make test`.
+  0.6.0 and matrix 0.3.0. The homepage gains a fourth row after Report, Install, "Put it on
+  my machine." (the log's *An Install Row on the Homepage*). `docs/design/site.md` changes
+  first, with every document that links the page. One agent's build, committed on `make test`.
 
   To decide with the user before the build, each on its own:
-  - **An Install row on the homepage**, since only the header leads to Install today.
-    Recommended: last, after Report, with the text "Put it on my machine.", and no command to
-    copy, since Ernest needs OTP 29 first.
   - **From a finished package to a release others can take**, the steps in the guide's §9.6:
     the archive, its digest, the entry a reader copies, and what an archive with native code
     serves. The page will invite packages, and §9.6 says what one is and not how one is
