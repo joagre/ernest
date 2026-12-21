@@ -72,6 +72,7 @@ checks() ->
      {"a block's tools placed by its first line", fun tools_placed/1},
      {"the homepage on a narrower page", fun narrower/1},
      {"the header on one line", fun header/1},
+     {"a list of modules", fun modules/1},
      {"a package's Copy", fun entry/1},
      {"the navigation that keeps the panel", fun navigation/1},
      {"an address whose fragment is no percent-encoding", fun unencoded/1},
@@ -86,6 +87,8 @@ checks() ->
      {"two starts while the terminal loads", fun started_twice/1},
      {"a terminal whose stylesheet loads last", fun styled/1},
      {"the shell's page and a phone", fun pages/1},
+     {"a module's page on a phone", fun module_page/1},
+     {"the contents list on a phone and beside its page", fun contents_list/1},
      {"every page on a phone", fun phone/1}].
 
 %% docs/design/site.md *The live shell*: no panel opens until
@@ -281,6 +284,117 @@ header(#{page := Page, url := Url}) ->
     ?assert(eval(Page, "document.body.classList.contains('panel-beside')")),
     ?assertEqual(Fits, [Measured(Width) || Width <- Widths]),
     ?assert(eval(Page, "document.body.classList.contains('panel-below')")).
+
+%% docs/design/site.md *The other pages*: in a list of modules a name
+%% breaks after a dot and never inside a segment. From 56.25em, 900 pixels,
+%% each purpose begins at one place, right of every name; under it a
+%% purpose begins below its name. The fixture's names are short, so its
+%% line of a name with a dot is put in twice more under longer names: one
+%% the column widens for, and one longer than the column's 17.5rem, the
+%% only one that breaks.
+modules(#{page := Page, url := Url}) ->
+    fresh(Page, Url ++ "/packages/ernest-epx/", {1366, 900}),
+    eval(Page, "[...document.querySelectorAll('.modules li')].filter((line) =>"
+               " line.querySelector('wbr')).forEach((line) => { for (const last of"
+               " ['Aegis128L', 'SecretstreamXchacha20poly1305']) { const longer ="
+               " line.cloneNode(true); (" ++ renamed() ++ ")(longer.querySelector('code'),"
+               " ['Libsodium.', last]); line.after(longer); } })"),
+    ?assertEqual(4, eval(Page, "document.querySelectorAll('.modules li').length")),
+    Measure = "(() => { const lines = [...document.querySelectorAll('.modules li')].map("
+              "(line) => { const name = (" ++ named() ++ ")(line.querySelector('code'));"
+              " const purpose = document.createRange(); purpose.selectNodeContents("
+              "line.querySelector('span')); return { ...name, purpose:"
+              " purpose.getClientRects()[0] }; }); const names = (kept) =>"
+              " lines.filter(kept).map((line) => line.text); const starts = lines.map((line) =>"
+              " line.purpose.left); const right = Math.max(...lines.map((line) => line.right));"
+              " return [names((line) => line.cut), names((line) => line.broken),"
+              " new Set(starts).size === 1 && starts[0] > right,"
+              " lines.every((line) => line.purpose.top >= line.bottom)]; })()",
+    Measured = fun(Width) ->
+                   resized(Page, {Width, 900}),
+                   drawn(Page),
+                   {Width, eval(Page, Measure)}
+               end,
+    %% the names cut inside a segment, the names over several lines, whether
+    %% the purposes stand in a column of their own, and whether each is below
+    Beside = [[], [<<"Libsodium.SecretstreamXchacha20poly1305">>], true, false],
+    Below = [[], [], false, true],
+    Expected = [{1366, Beside}, {900, Beside}, {899, Below}, {500, Below}],
+    ?assertEqual(Expected, [Measured(Width) || {Width, _} <- Expected]).
+
+%% docs/design/site.md *The other pages*: on a phone a module's name breaks
+%% after a dot in its page's title and in its declarations' headings; a
+%% segment wider than its line is cut where the line ends; and the page is
+%% no wider than the screen under either. The fixture's module's name is
+%% put longer in the two places.
+module_page(#{cdp := Cdp, url := Url}) ->
+    Phone = page(Cdp, {390, 844}, true),
+    open(Phone, Url ++ "/packages/ernest-epx/epx/gc.html", {390, 844}),
+    Places = "['.article h1', 'h2.declaration code']"
+             ".map((place) => document.querySelector(place))",
+    Measured = fun(Segments) ->
+                   eval(Phone, Places ++ ".forEach((name) => (" ++ renamed() ++ ")(name, "
+                               ++ Segments ++ "))"),
+                   drawn(Phone),
+                   eval(Phone, "[document.documentElement.scrollWidth <="
+                               " document.documentElement.clientWidth, ..." ++ Places
+                               ++ ".map((" ++ named() ++ ")).map((name) =>"
+                               " [name.broken, name.cut])]")
+               end,
+    %% whether the page fits, and whether each name breaks and is cut
+    ?assertEqual([true, [true, false], [true, false]],
+                 Measured("['Libsodium.', 'KeyEncapsulation.', 'KeyDerivation.',"
+                          " 'generateKeyPair']")),
+    ?assertEqual([true, [true, true], [true, true]],
+                 Measured("['Libsodium.', 'OneTimeAuthentication'.repeat(4) + '.', 'create']")).
+
+%% docs/design/site.md *The look*: on a phone the contents list is folded
+%% under its label, so that a page with a long one, the library's `List`,
+%% has its title on the first screen, and a tap on the label opens it; on a
+%% desktop the list is shown and its label is not, and the script marks the
+%% section being read in it, its link in view.
+contents_list(#{cdp := Cdp, repository := Url}) ->
+    Shown = "['.contents summary', '.contents li a'].map((part) =>"
+            " document.querySelector(part).checkVisibility())",
+    Phone = page(Cdp, {390, 844}, true),
+    open(Phone, Url ++ "/man/stdlib/list.html", {390, 844}),
+    ?assertEqual([true, false], eval(Phone, Shown)),
+    ?assertEqual([], below_first_screen(Phone, [".article h1"])),
+    [X, Y] = eval(Phone, "(() => { const box = document.querySelector('.contents summary')"
+                         ".getBoundingClientRect(); return [box.left + 20,"
+                         " (box.top + box.bottom) / 2]; })()"),
+    tap(Phone, X, Y),
+    until(Phone, "document.querySelector('.contents li a').checkVisibility()"),
+    Wide = page(Cdp, {1366, 768}, false),
+    open(Wide, Url ++ "/man/stdlib/list.html", {1366, 768}),
+    ?assertEqual([false, true], eval(Wide, Shown)),
+    eval(Wide, "[...document.querySelectorAll('h2.declaration')].at(-1).scrollIntoView()"),
+    until(Wide, "(() => { const link = document.querySelector('.contents"
+                " [aria-current=\"location\"]'); if (link === null) return false; const at ="
+                " link.getBoundingClientRect(); const box = link.closest('details')"
+                ".getBoundingClientRect(); return at.height > 0 && at.top >= box.top"
+                " && at.bottom <= box.bottom; })()").
+
+%% The page's function that writes a name's element longer, as the generator
+%% wrote it: the segments given in place of its own, each but the last with
+%% a place to break after it. A name the generator gave no such place is
+%% left as it is.
+renamed() ->
+    "(name, segments) => { const place = name.querySelector('wbr'); if (place !== null) {"
+    " name.replaceChildren(...segments.flatMap((segment, index) => index === 0 ? [segment] :"
+    " [place.cloneNode(), segment])); } }".
+
+%% The page's function that reads a name's element as it is drawn: its text;
+%% whether a segment, a text between two places to break, is over several
+%% lines, and whether the name is; and its right and lower edges.
+named() ->
+    "(name) => { const segments = [...name.childNodes].filter((node) => node.nodeType ==="
+    " Node.TEXT_NODE).map((node) => { const range = document.createRange();"
+    " range.selectNodeContents(node); return [...range.getClientRects()]; }); const boxes ="
+    " segments.flat(); return { text: name.textContent, cut: segments.some((segment) =>"
+    " segment.length > 1), broken: new Set(boxes.map((box) => box.top)).size > 1, right:"
+    " Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) =>"
+    " box.bottom)) }; }".
 
 %% docs/design/site.md *The other pages*: the line of a package's release
 %% ends in a button that copies the package's entry of package.conf laid out
@@ -844,6 +958,11 @@ key(Page, Key, Code) ->
                windowsVirtualKeyCode => Code, nativeVirtualKeyCode => Code},
     call(Page, <<"Input.dispatchKeyEvent">>, Common#{type => <<"keyDown">>}),
     call(Page, <<"Input.dispatchKeyEvent">>, Common#{type => <<"keyUp">>}).
+
+tap(Page, X, Y) ->
+    call(Page, <<"Input.dispatchTouchEvent">>,
+         #{type => <<"touchStart">>, touchPoints => [#{x => X, y => Y}]}),
+    call(Page, <<"Input.dispatchTouchEvent">>, #{type => <<"touchEnd">>, touchPoints => []}).
 
 click(Page, X, Y) ->
     [call(Page, <<"Input.dispatchMouseEvent">>,

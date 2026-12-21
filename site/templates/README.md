@@ -23,8 +23,8 @@ A list's item takes its look from a fragment under `fragments/`, one file an ite
 | `package-source.html` | the footer's part that names the source of a package's module's page, in the package's repository at its release's tag, with no date | `repository`, `project`, `tag`, `path` |
 | `claim.html` | a homepage's claim, from Why | `anchor`, `name`, `sentence_html` |
 | `book.html` | the book's title above a chapter's heading, linking to its contents | `href`, `book` |
-| `contents.html` | a page's sidebar, its headings two levels deep | `summary`, `entries_html` |
-| `declarations.html` | a module's page's sidebar, its declarations by their short names under the module's | `summary`, `entries_html` |
+| `contents.html` | a page's sidebar, its headings two levels deep | `entries_html` |
+| `declarations.html` | a module's page's sidebar, its declarations by their short names | `entries_html` |
 | `contents-entry.html` | a sidebar's heading | `anchor`, `label_html` |
 | `contents-group.html` | a sidebar's heading with the headings under it | `anchor`, `label_html`, `entries_html` |
 | `page-nav.html` | previous and next at a chapter's end | `label`, `previous_html`, `next_html` |
@@ -36,7 +36,7 @@ A list's item takes its look from a fragment under `fragments/`, one file an ite
 | `chapter-line.html` | a contents page's chapter with its own line, the tour's | `href`, `label_html`, `line_html` |
 | `modules.html` | the library's group of modules under its name | `id`, `group_html`, `list_html` |
 | `module-list.html` | a list of modules, a group's or a library's | `rows_html` |
-| `module.html` | a module of a list, with the purpose its page opens with | `href`, `name`, `purpose_html` |
+| `module.html` | a module of a list, with the purpose its page opens with | `href`, `name_html`, `purpose_html` |
 | `toolchain.html` | the library's line naming the toolchain's section | `line_html` |
 | `version.html` | a report file's version line, a module's `since` line, or the line under a package's heading naming its release, above its text | `version_html` |
 | `margin-line.html` | the guide's sections that cite a report section, under its heading | `links_html` |
@@ -52,6 +52,7 @@ A test, `test/ern_site_tests.erl`, holds each file here to the tokens its row li
 - A plain token is escaped. A `*_html` token takes only HTML the generator makes, as the design note says; `layout` takes one of `doc-layout`, `doc-single`, where the page has no heading for a sidebar, and `fixed-page`, the 404 page's and that at `/projects/`.
 - `heading_html` is the page's `h1` whole, its anchor its number where it has one.
 - A value of several lines stands alone on its token's line, and is indented as that line is, so that the page reads as its template does; a fragment's last line feed is dropped. A `<pre>`'s body is written as it is, from the line's start.
+- A module's name, in a list, in its page's `h1` and in its declarations' headings, takes a `<wbr>` after each dot, so that it breaks there first.
 - A link names a directory by its own form, `/guide/`. `stylesheet`, `script` and `icons` are the files' names with their digests, `/assets/js/site.3f9a2c1e.js`, and the script finds the icons' name on its own element, `data-icons`.
 - `origin` is the site's, `https://ernest-lang.org`, under which the head names the image a shared link shows.
 - An icon is a `<use>` of its symbol in the icons' file, `{{icons}}#copy`. The generator gathers the file from `site/root/assets/img/icons/`, a symbol for each icon by its file's name, with the icon's `viewBox` and `fill` and its children as they are; the stylesheet's `.icon` gives its line and its size.

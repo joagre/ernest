@@ -694,11 +694,19 @@ pre.rejected {
     overflow-y: auto;
 }
 
-/* On a desktop the sidebar is plainly the page's sections, and its label
-   says nothing; on a phone the label opens the fold. */
+/* The page holds the list folded, and on a phone its label opens it. On a
+   desktop the sidebar is plainly the page's sections, the list shown and
+   its label hidden; a browser that cannot show it from here keeps both the
+   label and the fold. */
 @media (width > 47.5em) {
-    .contents summary {
-        display: none;
+    @supports selector(::details-content) {
+        .contents summary {
+            display: none;
+        }
+
+        .contents details::details-content {
+            content-visibility: visible;
+        }
     }
 }
 
@@ -739,9 +747,12 @@ pre.rejected {
     color: var(--ink);
 }
 
+/* A word wider than its line, a module's name in a title or a long number,
+   is cut where the line ends, so that no page is wider than the screen. */
 .article {
     min-width: 0;
     max-width: 78ch;
+    overflow-wrap: break-word;
 }
 
 /* A document too short for a sidebar: its text alone. */
@@ -910,8 +921,13 @@ h2:hover .anchor,
 }
 
 
-/* The library's contents: a module a line, its name and its purpose. */
+/* A list of modules: a module a line, its name and its purpose. The columns
+   are the list's, so that every line takes the width of the longest name,
+   and a name longer than the column breaks after a dot, at its <wbr>. */
 .modules {
+    display: grid;
+    grid-template-columns: fit-content(17.5rem) minmax(0, 1fr);
+    column-gap: 1.25rem;
     margin: 0 0 2rem;
     padding: 0;
     list-style: none;
@@ -920,13 +936,14 @@ h2:hover .anchor,
 
 .modules li {
     display: grid;
-    grid-template-columns: 9rem minmax(0, 1fr);
-    gap: 1rem;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     padding: .45rem 0;
     border-bottom: 1px solid var(--line);
 }
 
 .modules .module {
+    min-width: 9rem;
     text-decoration: none;
 }
 
@@ -944,6 +961,15 @@ h2:hover .anchor,
 .modules span {
     color: var(--muted);
     font-size: .95rem;
+}
+
+/* A narrower page: the purpose below the name. */
+@media (width < 56.25em) {
+    .modules,
+    .modules li,
+    .modules span {
+        display: block;
+    }
 }
 
 .toolchain {
@@ -1136,6 +1162,12 @@ td.right {
     .contents {
         border-bottom: 1px solid var(--line);
         padding-bottom: 1rem;
+    }
+
+    /* A title that is a module's name of several segments, smaller, so that
+       a long segment stands whole on its line. */
+    .article h1:has(wbr) {
+        font-size: 1.4rem;
     }
 
     .door {

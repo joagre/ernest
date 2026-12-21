@@ -31,8 +31,12 @@ export type Placed =
 export type Anchor = Anchor(id : String, label : String)
 
 /// What a top-level heading carries beside its text: its anchor, where it
-/// has one, and its class, where its page gives it one.
-export type Headed = Headed(anchor : Option(Anchor), class : Option(String))
+/// has one, and what it heads.
+export type Headed = Headed(anchor : Option(Anchor), kind : HeadingKind)
+
+/// What a heading heads: a section of its page's text, a declaration of a
+/// module's page, whose qualified name it is, or a declaration's examples.
+export type HeadingKind = SectionHeading | DeclarationHeading | ExamplesHeading
 
 // A lexeme, as the generator's helper gives the lexer's token: its kind,
 // where it begins, and the place after its last character.

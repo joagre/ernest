@@ -210,7 +210,7 @@ And the names that recur across the site generator's modules, `Site` and those u
 - **Run**: what every page is written with, the repository's files, where the site goes, the release, the tag, the templates and the assets, `Site.Run.Run`, a value of it `run`.
 - **Output**: a page as it is written, its address, title, description, room, own part and source, `Site.Run.Output`. Not `Page`, which is the links'.
 - **Entry**, **Neighbor**: a heading of a page's sidebar, `Site.Run.Entry`, and a page before or after another in its book, `Site.Run.Neighbor`.
-- **Anchor**, **Headed**: a heading's anchor and the name of its link to itself, `Site.CodeBlock.Anchor`, and what a heading carries beside its text, its anchor and its class, `Site.CodeBlock.Headed`.
+- **Anchor**, **Headed**: a heading's anchor and the name of its link to itself, `Site.CodeBlock.Anchor`, and what a heading carries beside its text, its anchor and what it heads, `Site.CodeBlock.Headed`.
 - **Taught**: the report's sections the guide's sections cite, each with the guide's sections that cite it, a margin line's, `Site.Book.Taught`.
 - **Declaration**: a declaration of the library a qualified name links to, a heading of a module's page that `make doc` writes, its namespace, its page's address and its anchor, `Site.Links.Declaration`, the run's and the page's `declarations`; the types a page's own code declares, whose members it links to none of, are its `declared`. Not `Entry`, which is a sidebar's.
 - **Library**: the pages `make doc` writes under `build/`, as the generator reads them, its contents' opening and lines and each group's modules with their pages, `Site.Library.Library`.

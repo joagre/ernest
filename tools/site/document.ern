@@ -84,7 +84,7 @@ fn documentWritten(run : Run.Run,
     let sidebar <- if List.size(found) < 2 then
         Right([])
     else
-        Run.sidebar(run, "fragments/contents.html", "On this page", found);
+        Run.sidebar(run, "fragments/contents.html", found);
     let shownHeading = match document.heading {
         Some(name) -> [Markdown.Text(name)]
       | None -> heading

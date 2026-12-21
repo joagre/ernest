@@ -48,6 +48,7 @@ What changed:
 - The language guide's §9.6 saying how a package is worked on beside its program: its checkout linked as `lib/leaf`, its entry the checkout's version with no `url` or `sha256`, and the program's build writing the checkout's `build`: `guide/language.md`.
 - The language guide's §9.6 saying how a package is released: its version committed and tagged, its archive made from the tag by `git archive` under the package's own name, since `ern unpack` refuses the archive GitHub makes of a tag, and never replaced once it is published: `guide/language.md`.
 - The site's page of projects becomes Packages, at `/packages/` and in the header, where it was reached from the footer: each package with its version, the least Ernest it is written for, the packages it needs, the platform of its compiled C, its license, a link to its archive and a button that copies its entry of `package.conf`, with the steps that take a package into a project and those that begin one of your own; the packages' module pages under `/packages/` too; and the homepage leading to Install after the tour, the guide and the report: §11.9, `site/packages.md`.
+- The site on a phone showing a page's title first, its contents list folded until it is tapped, and no page wider than the screen; and a module's long name breaking after a dot, in the lists of modules and in its page's title: §11.4, `site/`.
 
 ## 0.15.0, 2026-12-20
 

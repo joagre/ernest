@@ -224,7 +224,7 @@ fn chapterWritten(run : Run.Run,
     : Either(String, Unit) = {
     let #(earlier, chapter, later) = neighbors;
     let address = "\{book.home}\{chapter.number}.html";
-    let sidebar <- Run.sidebar(run, "fragments/contents.html", "On this page", sections(chapter));
+    let sidebar <- Run.sidebar(run, "fragments/contents.html", sections(chapter));
     let titled <-
         Run.filled(run,
                    "fragments/book.html",

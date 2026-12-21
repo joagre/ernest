@@ -124,8 +124,7 @@ fn fileWritten(run : Run.Run,
     let linked <- Run.linkedAll(run, copied, page);
     let placed = Links.partsLinked(linked, parts, file.address);
     let lines <- List.tryMap(placed, fn(each) = blockLines(run, taught, each));
-    let sidebar <-
-        Run.sidebar(run, "fragments/contents.html", "On this page", entries(file.blocks));
+    let sidebar <- Run.sidebar(run, "fragments/contents.html", entries(file.blocks));
     let titled <-
         Run.filled(run,
                    "fragments/book.html",

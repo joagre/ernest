@@ -150,8 +150,10 @@ export fn titled(heading : String) : String =
 
 /// The page's `h1`, its heading's text, with its anchor where it has one.
 export fn headingHtml(text : List(Markdown.Inline),
-                      anchor : Option(CodeBlock.Anchor)) : Template.Value =
-    Template.Markup([Template.Line(Html.heading(1, text, CodeBlock.Headed(=anchor, class = None)))])
+                      anchor : Option(CodeBlock.Anchor)) : Template.Value = {
+    let headed = CodeBlock.Headed(=anchor, kind = CodeBlock.SectionHeading);
+    Template.Markup([Template.Line(Html.heading(1, text, headed))])
+}
 
 /// A page's layout: its sidebar beside its text, or, where it has no
 /// sidebar, its text alone.
@@ -159,19 +161,16 @@ export fn layout(sidebar : List(Template.Line)) : Template.Value =
     Template.Plain(if sidebar == [] then "doc-single" else "doc-layout")
 
 /// The sidebar, a page's headings two levels deep, each of the second level
-/// in a group under the first before it, through the fragment `fragment`
-/// under `summary`; none where the page has no heading for it.
+/// in a group under the first before it, through the fragment `fragment`;
+/// none where the page has no heading for it.
 export fn sidebar(run : Run,
                   fragment : String,
-                  summary : String,
                   entries : List(Entry)) : Either(String, List(Template.Line)) =
     if entries == [] then
         Right([])
     else {
         let lines <- sidebarEntries(run, entries);
-        filled(run,
-               fragment,
-               [#("summary", Template.Plain(summary)), #("entries_html", markup(lines))])
+        filled(run, fragment, [#("entries_html", markup(lines))])
     }
 
 fn sidebarEntries(run : Run, entries : List(Entry)) : Either(String, List(List(Template.Line))) =
@@ -448,6 +447,10 @@ export fn isHeadingOf(wanted : Int, block : Markdown.Block) : Bool =
 /// since the label stands in a link of its own.
 export fn labeled(text : List(Markdown.Inline)) : Template.Value =
     Template.Markup([Template.Line(Html.label(text))])
+
+/// A module's name as a value, breaking as `Html.qualified` says.
+export fn qualified(name : String) : Template.Value =
+    Template.Markup([Template.Line(Html.qualified(name))])
 
 /// The inlines' HTML, one line, as a value.
 export fn inlined(inlines : List(Markdown.Inline)) : Template.Value =

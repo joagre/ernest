@@ -169,7 +169,9 @@ export fn anchored(path : String, placed : List(CodeBlock.Placed)) : List(CodeBl
     let #(_, given) = List.mapFold(placed, anchors, fn(left, each) = match #(each.block, left) {
         #(Markdown.Heading(), anchor :: rest) ->
             #(rest,
-              CodeBlock.Placed(..each, headed = Some(CodeBlock.Headed(=anchor, class = None))))
+              CodeBlock.Placed(..each,
+                               headed = Some(CodeBlock.Headed(=anchor,
+                                                              kind = CodeBlock.SectionHeading))))
       | _ ->
             #(left, each)
     });

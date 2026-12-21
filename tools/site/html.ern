@@ -23,9 +23,9 @@ export fn body(blocks : List(CodeBlock.Placed), shift : Int) : List(Template.Lin
             html(block, shift, each.links)
     })
 
-// What a heading carries that its page gives nothing: neither an anchor nor
-// a class.
-let unheaded : CodeBlock.Headed = CodeBlock.Headed(anchor = None, class = None)
+// What a heading carries that its page gives nothing: no anchor, and a
+// section under it.
+let unheaded : CodeBlock.Headed = CodeBlock.Headed(anchor = None, kind = CodeBlock.SectionHeading)
 
 // A block's lines, its code's qualified names that `links` holds made
 // links; a code block in another block gets no button but Copy.
@@ -87,28 +87,34 @@ fn unlinked(inlines : List(Markdown.Inline)) : List(Markdown.Inline) =
       | _ -> [inline]
     })
 
-/// A heading's element, at its level, with its class, and with its anchor
-/// and a link to itself where it has one (docs/design/site.md
-/// *Anchors*).
+/// A module's name, or a declaration's qualified by it, which a line may
+/// break after each of its dots (docs/design/site.md *The other pages*).
+export fn qualified(name : String) : String =
+    String.replace(Template.escaped(name), ".", ".<wbr>")
+
+/// A heading's element, at its level, with the class of what it heads, and
+/// with its anchor and a link to itself where it has one
+/// (docs/design/site.md *Anchors*).
 export fn heading(level : Int, text : List(Markdown.Inline), headed : CodeBlock.Headed) : String = {
     let tag = "h" <> Int.toString(Int.min(Int.max(level, 1), 6));
-    let class = match headed.class {
-        Some(name) -> " class=\"\{name}\""
-      | None -> ""
+    let #(class, textHtml) = match headed.kind {
+        CodeBlock.SectionHeading ->
+            #("", inlinesHtml(text))
+      | CodeBlock.DeclarationHeading ->
+            #(" class=\"declaration\"", "<code>" <> qualified(Markdown.text(text)) <> "</code>")
+      | CodeBlock.ExamplesHeading ->
+            #(" class=\"examples\"", inlinesHtml(text))
     };
     match headed.anchor {
         Some(CodeBlock.Anchor(=id, =label)) -> {
             let escapedId = Template.escaped(id);
-            let textHtml = inlinesHtml(text);
             let escapedFragment = Template.escaped(fragment(id));
             let escapedLabel = Template.escaped(label);
             "<\{tag} id=\"\{escapedId}\"\{class}>\{textHtml}<a class=\"anchor\" "
                 <> "href=\"#\{escapedFragment}\" aria-label=\"\{escapedLabel}\">#</a></\{tag}>"
         }
-      | None -> {
-            let textHtml = inlinesHtml(text);
+      | None ->
             "<\{tag}\{class}>\{textHtml}</\{tag}>"
-        }
     }
 }
 
