@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 346 close, the release review's effort is decided with the user, and
+Once items 330 to 347 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -134,6 +134,14 @@ on it.
   first what the host logs and offers. It brings the user the choice between a narrower E.18,
   with a line the node writes that names the file, and a mechanism that carries the reason to
   the read. The report changes first. Waits for nothing.
+
+- **347. A file's error in a text reads as words** (the log's *`NotFound` Reads `no such file
+  or directory`*). Where a `Left(Other(text))` carries a file's error, the text writes the
+  constructor: `listenTls` gives `cert.pem: NotFound`, `cert.pem: Denied` or `cert.pem:
+  NotAFile` (E.18), and `Os.start` gives `build: NotFound` for its working directory (E.23).
+  Each takes `Io.errorText`'s words, `cert.pem: no such file or directory` among them, as a
+  program's own message does since item 335. The report changes first, then `tcp.ern`,
+  `os.ern`, the runtime behind them and their tests. The user's word, 2026-12-22.
 
 ---
 
