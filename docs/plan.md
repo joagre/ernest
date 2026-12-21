@@ -115,8 +115,9 @@ on it.
   the page. One agent's build, committed on `make test`.
 
   To decide with the user before the build, each on its own:
-  - **An Install row on the homepage**, beside Tour, Guide and Report, since only the header
-    leads to Install today. Recommended.
+  - **An Install row on the homepage**, since only the header leads to Install today.
+    Recommended: last, after Report, with the text "Put it on my machine.", and no command to
+    copy, since Ernest needs OTP 29 first.
   - **From a finished package to a release others can take**, the steps in the guide's §9.6:
     the archive, its digest, the entry a reader copies, and what an archive with native code
     serves. The page will invite packages, and §9.6 says what one is and not how one is
