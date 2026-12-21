@@ -6059,7 +6059,9 @@ package_load() ->
 %% `--load-path` root and under the source root, where `:load` finds a
 %% compiled form first, and a module `:load` compiles that uses it, which
 %% the session finds as `:load` finds the module it names and does not
-%% load, in the words of the build's refusal at the file found
+%% load, in the words of the build's refusal at the file found; under the
+%% `--load-path` root, which that option alone puts there, the refusal
+%% first names leaving it out, the root written as §11.5 writes a path
 package_load_found_elsewhere_test_() ->
     ern_harness:counted_test({waits, 3}, fun package_load_found_elsewhere/0).
 
@@ -6092,16 +6094,17 @@ package_load_found_elsewhere() ->
     {0, Output} = line_session(" --package-dir " ++ Pkg ++ " --source-root "
                                ++ filename:join(Pkg, "src") ++ " --load-path " ++ Decoy,
                                ":load SfLeaf\n:load SfLeaf.Inner\n:load SfUser\n"),
-    Refused = fun(Root, File, Name) ->
+    Refused = fun(Root, File, Name, WayOut) ->
                   <<(shown(Root, File))/binary, ": ", Name/binary, " is the package sf_leaf's,"
                     " which ", (shown(Pkg, "package.conf"))/binary,
-                    " names; give sf_leaf another name\n">>
+                    " names; ", WayOut/binary, "give sf_leaf another name\n">>
               end,
-    Leaf = Refused(Decoy, "sf_leaf.erc", <<"SfLeaf">>),
+    LeaveOut = <<"leave out --load-path ", (shown(Decoy, "."))/binary, ", or ">>,
+    Leaf = Refused(Decoy, "sf_leaf.erc", <<"SfLeaf">>, LeaveOut),
     has(Output, <<"> ", Leaf/binary, "> ",
                   (Refused(filename:join(Pkg, "src"),
                            "sf_leaf/inner.erc",
-                           <<"SfLeaf.Inner">>))/binary,
+                           <<"SfLeaf.Inner">>, <<>>))/binary,
                   "> ", Leaf/binary,
                   "SfUser is not loaded, since it uses SfLeaf,"
                   " which failed\n">>).

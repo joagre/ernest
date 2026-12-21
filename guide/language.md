@@ -3597,7 +3597,7 @@ No job chooses a version. To move to a new version of a package, edit its entry.
 
 **What a digest promises.** `ern unpack` unpacks only an archive whose SHA-256 is its entry's, so what it puts under `lib` is what that archive holds. The digest promises nothing of a `lib` filled by hand or changed since. A build reads `lib` as it stands and checks only a named package's `VERSION`. `ern unpack` skips a package that stands at its entry's version.
 
-So a checkout linked at `lib/leaf`, a package worked on beside its program, is built as it stands. A file changed after it was unpacked is built as it stands too. Removing `lib/leaf` and running `ern unpack` checks the digest again.
+So a file changed after it was unpacked is built as it stands, and so is a checkout linked as `lib/leaf` (below). Removing `lib/leaf` and running `ern unpack` checks the digest again.
 
 **A package that calls C.** Its NIF or its port program stands in its `priv`, built on the machine that made its archive. No job builds a package's C, so the archive serves only a machine with the same processor and operating system, and system libraries no older. On any other machine, the first call that reaches the C faults, and the host says why it could not load the C (report §11.9, §12.3). Such a package says in its README which machines its archive serves, and how it is built and installed on another.
 
@@ -3612,6 +3612,30 @@ to be or not
 ```
 
 `--package-dir dir`, of `ern run`, `ern test` and `ern shell`, names the root package in place of the directory the job is started in. A program installed on a machine is started so: its launcher, or its service manager's unit, names the directory that holds its `package.conf` and its `lib` (the deployment guide's [section 1.5](deployment.md#15-under-a-service-manager)).
+
+**A package worked on beside its program.** Its checkout is linked under the project's `lib` at the package's name, in place of the unpacked package. Here a copy of the package made above stands in for the checkout:
+
+```console
+$ cd chart
+$ cp -r ../leaf-1.2.0 ../leaf
+$ rm -r lib/leaf
+$ ln -s ../../leaf lib/leaf
+$ ern build src
+$ ern run build/main.erc
+to be or not
+```
+
+The entry names the package and the version the checkout's `VERSION` holds. It needs no `url` and no `sha256`, `{"name": "leaf", "version": "1.2.0"}`, since `ern unpack` skips a package that stands at its entry's version. `ern build src` writes the checkout's own `build`, `../leaf/build`, before the program's, so an edit in the checkout is in the program's next build.
+
+When the checkout's `VERSION` moves on, the build refuses the link until the entry follows it:
+
+```console
+$ echo 1.3.0 > ../leaf/VERSION
+$ ern build src
+ern build: package.conf: the entry for leaf says 1.2.0, and lib/leaf holds 1.3.0; the entry says 1.3.0 to build the link
+```
+
+Once 1.3.0 is released, the entry gains its archive's `url` and `sha256`, and removing the link lets `ern unpack` unpack the archive in its place.
 
 ## 10. From Erlang
 

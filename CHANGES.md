@@ -29,6 +29,8 @@ What changed:
 - `ern install` and `ern uninstall` ending the line of an installed package written for a later release than the running `ern` with the command that removes it, `ern install: leaf 1.0.0 is written for ern from 0.15.0, and this is ern 0.14.2; ern uninstall leaf`, but for the package the job entered, where the line named no way out: §11.9.
 - `ern format` started in a directory whose manifest names a later release than the running `ern` refusing it, as the other jobs do, `ern format: package.conf: written for ern from 0.17.0, and this is ern 0.16.0`, whatever paths it is given, where it laid the modules out in the older `ern`'s layout; it reads nothing else of the manifest: §11.9.
 - `ern format --check` saying each module not in the layout on standard error with the command that lays it out, `ern format: src/main.ern: not in the layout; ern format src/main.ern lays it out`, and writing nothing to standard output, where it wrote the module's path alone there: §11.6.
+- A named package linked as `lib/leaf` at another version than its entry's refused with the edit that builds it, `the entry for leaf says 1.2.0, and lib/leaf holds 1.3.0; the entry says 1.3.0 to build the link`, where it named `ern unpack`, which refuses while the link stands: §11.9.
+- A compiled module at a named package's namespace, found under a root that only a `--load-path` adds, refused with leaving the option out first, `leave out --load-path /home/ada/src/epx/build, give epx another name, or start the job in a directory that holds a package.conf`, where it named only a rename: §11.9.
 
 ### The library
 
@@ -43,6 +45,7 @@ What changed:
 - The language guide's §7.1 teaching `use`, its `main.ern` naming `Shop.Order` through one, and the style guide's rule that a file writes a `use` for a nested module it names at more than one site, and one it names once whole: `guide/language.md`, `guide/style.md`.
 - Ernest code on the site linking a qualified name through its block's own `use`s, `SecretBox.seal` under `use Libsodium.SecretBox` to the declaration of `Libsodium.SecretBox.seal`: §4.2, `site/`.
 - The language guide naming seventeen reserved words and five read by position, saying that a field for JSON's `type` takes another name, writing a module's documentation `//!`, and saying where a doc example's body begins: `guide/language.md`, `guide/style.md`.
+- The language guide's §9.6 saying how a package is worked on beside its program: its checkout linked as `lib/leaf`, its entry the checkout's version with no `url` or `sha256`, and the program's build writing the checkout's `build`: `guide/language.md`.
 
 ## 0.15.0, 2026-12-20
 

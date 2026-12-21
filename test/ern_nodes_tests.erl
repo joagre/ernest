@@ -7322,7 +7322,9 @@ verbose_node_start(Base) ->
 %% found: one the program uses under the loaded module's root, though the
 %% package's build holds it too, and one no module uses under a
 %% `--load-path` root, which only the node's start reads, a plain run
-%% looking for none of its own
+%% looking for none of its own; under that root, which the option alone
+%% puts there, the refusal first names leaving it out, the root written as
+%% §11.5 writes a path
 package_node_start_test_() ->
     ern_harness:nodes_test({waits, 7}, fun package_node_start/1).
 
@@ -7366,31 +7368,32 @@ package_node_start(Base) ->
     Read = unicode:characters_to_binary(["read NsLeaf from ", Build, "/ns_leaf.erc\n"]),
     ?assertMatch({_, _}, binary:match(Said, Read)),
     ?assertEqual(nomatch, binary:match(Said, <<"NsOther">>)),
-    Refused = fun(Found, Name) ->
+    Refused = fun(Found, Name, WayOut) ->
                   {ok, Bytes} = file:read_file(Err),
                   ?assertEqual(iolist_to_binary(["ern run: ", ern_job:shown(Found), ": ", Name,
                                                  " is the package ns_leaf's, which ",
-                                                 ern_job:shown(Manifest),
-                                                 " names; give ns_leaf another name\n"]),
+                                                 ern_job:shown(Manifest), " names; ", WayOut,
+                                                 "give ns_leaf another name\n"]),
                                Bytes)
               end,
     InRoot = filename:join(Root, "ns_leaf.erc"),
     Copy(filename:join(Elsewhere, "ns_leaf.erc"), InRoot),
     ?assertEqual({1, ""}, Run(Node)),
-    Refused(InRoot, "NsLeaf"),
+    Refused(InRoot, "NsLeaf", ""),
     ok = file:delete(InRoot),
     InDecoy = filename:join(Decoy, "ns_leaf/extra.erc"),
     Copy(filename:join(Elsewhere, "ns_leaf/extra.erc"), InDecoy),
     ?assertEqual({0, "package\n"}, Run("")),
     ?assertEqual({1, ""}, Run(Node)),
-    Refused(InDecoy, "NsLeaf.Extra").
+    Refused(InDecoy, "NsLeaf.Extra", ["leave out --load-path ", ern_job:shown(Decoy), ", or "]).
 
 %% report §11.9, §8.7: a node started where the working directory holds no
 %% manifest takes the installation's package as its root package, and its
 %% start reads the module of a named package installed there from that
 %% package's build, though the program uses none, which a plain run does
 %% not read; and it refuses a compiled module at that package's namespace
-%% under a `--load-path` root, before anything runs, naming both ways out
+%% under a `--load-path` root, before anything runs, naming the three ways
+%% out, leaving that option out first
 installation_package_node_start_test_() ->
     ern_harness:nodes_test({waits, 6}, fun installation_package_node_start/1).
 
@@ -7432,9 +7435,9 @@ installation_package_node_start(Base) ->
                  finished(["cd ", Work, " && ", Tree, "/bin/ern run --load-path ", Decoy,
                            " main.erc"])),
     ?assertEqual({1, iolist_to_binary(["ern run: ", Stray, ": NiEpx is the package ni_epx's,"
-                                       " which ", Manifest, " names; give ni_epx another name,"
-                                       " or start the job in a directory that holds a"
-                                       " package.conf\n"])},
+                                       " which ", Manifest, " names; leave out --load-path ",
+                                       Decoy, ", give ni_epx another name, or start the job in"
+                                       " a directory that holds a package.conf\n"])},
                  begin
                      {Status, ""} = finished(["cd ", Work, " && ", Tree, "/bin/ern run",
                                               " --config-dir ", E, " --load-path ", Decoy,

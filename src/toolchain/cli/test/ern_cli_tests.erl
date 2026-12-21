@@ -13936,7 +13936,12 @@ package_namespace_lookup() ->
 %% a file, before anything runs; under the root of the module built or run,
 %% which is the build root too, and under a `--load-path` root. Each source
 %% it was compiled from stands where it records it, so that it is not stale
-%% (package_namespace_stale_passed_over/0)
+%% (package_namespace_stale_passed_over/0).
+%%
+%% report §11.9, §11.5: where a `--load-path` alone puts the root there,
+%% the refusal first names leaving that option out, the root written as
+%% §11.5 writes a path; where the build root or the module's root is that
+%% directory too, it does not
 package_namespace_found_elsewhere_test_() ->
     {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_found_elsewhere/0) end}.
 
@@ -13963,11 +13968,13 @@ package_namespace_found_elsewhere() ->
             {"test", "nf_checked.erc"}, {"shell", "nf_main.erc"}],
     [?assertEqual(refusal(Job, "nf_leaf.erc: NfLeaf is the package nf_leaf's, which package.conf"
                                " names; give nf_leaf another name"),
-                  said([Job, Given]))
-     || {Job, Given} <- Jobs],
+                  said([Job | Words]))
+     || {Job, Given} <- Jobs,
+        Words <- [[Given] | [["--load-path", ".", Given] || lists:member(Job, ["build", "run"])]]],
     ok = file:delete("nf_leaf.erc"),
     [?assertEqual(refusal(Job, "decoy/nf_leaf/inner.erc: NfLeaf.Inner is the package nf_leaf's,"
-                               " which package.conf names; give nf_leaf another name"),
+                               " which package.conf names; leave out --load-path decoy, or give"
+                               " nf_leaf another name"),
                   said([Job, "--load-path", "decoy", Given]))
      || {Job, Given} <- Jobs].
 
@@ -14342,7 +14349,7 @@ package_build_rules_said() ->
     ?assertEqual(Before, held()).
 
 %% report §11.9: where a named package's directory is a link, the version
-%% line ends `; ern unpack puts 1.2.0 there`
+%% line ends `; the entry says 1.3.0 to build the link`
 package_build_linked_version_test() ->
     Elsewhere = tmp(),
     in_directory(Elsewhere, fun() -> whole_package("leaf", "1.3.0", []) end),
@@ -14353,8 +14360,8 @@ package_build_linked_version_test() ->
                      write(".", "package.conf", manifest_of([{"leaf", "1.2.0"}])),
                      write(".", "main.ern", hello()),
                      ?assertEqual(refusal("build", "package.conf: the entry for leaf says 1.2.0,"
-                                                   " and lib/leaf holds 1.3.0; ern unpack puts"
-                                                   " 1.2.0 there"),
+                                                   " and lib/leaf holds 1.3.0; the entry says"
+                                                   " 1.3.0 to build the link"),
                                   said(["build", "main.ern"]))
                  end).
 
@@ -15881,7 +15888,10 @@ installation_package_under_lib() ->
 %% both ways out: a source, which `ern build` and `ern doc` refuse, a
 %% compiled module given, and one found under another root of the load
 %% path, which `ern run`, `ern test` and `ern shell` given a file refuse
-%% before anything runs
+%% before anything runs; and one found under a root that a `--load-path`
+%% alone puts there, which `ern build` and `ern run` refuse, names the
+%% three, leaving the option out first, the root written whole outside the
+%% working directory, as §11.5 writes a path
 installation_package_namespace_test_() ->
     {timeout, 120, fun installation_package_namespace/0}.
 
@@ -15908,7 +15918,17 @@ installation_package_namespace() ->
     [?assertEqual(Refusal(Job, "ip_epx.erc", "IpEpx"),
                   installed_ern(Tree, Work, Job ++ " " ++ Given))
      || {Job, Given} <- [{"run", "ip_main.erc"}, {"test", "ip_checked.erc"},
-                         {"shell", "ip_main.erc"}, {"run", "ip_epx.erc"}]].
+                         {"shell", "ip_main.erc"}, {"run", "ip_epx.erc"}]],
+    ok = file:delete(filename:join(Work, "ip_epx.erc")),
+    Decoy = tmp(),
+    compiled_elsewhere(Elsewhere, "ip_epx.ern", Source, filename:join(Decoy, "ip_epx.erc")),
+    Found = filename:join(Decoy, "ip_epx.erc"),
+    [?assertEqual({1, "", lines(["ern " ++ Job ++ ": " ++ Found ++ ": IpEpx is the package"
+                                 " ip_epx's, which " ++ Manifest ++ " names; leave out"
+                                 " --load-path " ++ Decoy ++ ", give ip_epx another name, or"
+                                 " start the job in a directory that holds a package.conf"])},
+                  installed_ern(Tree, Work, Job ++ " --load-path " ++ Decoy ++ " " ++ Given))
+     || {Job, Given} <- [{"build", "ip_main.ern"}, {"run", "ip_main.erc"}]].
 
 %% report §11.9, §11.1, §11.2, §11.5: where the root package is the
 %% installation's, a build removes a program's stale compiled module at a

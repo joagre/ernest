@@ -68,13 +68,8 @@ on it.
   Name What the Text Holds, Built*). ernest-httpd's tests of its configuration build
   `Json.RepeatedMember` without its position, and change once 0.16.0 is out.
 
-- **332. A linked checkout, and an option kept from before an install** (the log's *A
-  Linked Checkout, and an Option Kept From Before an Install*; issues 109, 110 and 115).
-  The guide's §9.6 gains a paragraph on a checkout linked under `lib`, written by the
-  session. §11.9's refusal of a link at another version ends `; the entry says 0.3.0 to
-  build the link`. The refusal of a module at a package's namespace names leaving out the
-  `--load-path` that gave its root, first. §11.9 changes first. One agent's build,
-  committed on `make test`. Waits for nothing.
+- **332. A linked checkout, and an option kept from before an install**, built (the log's
+  *A Linked Checkout, and an Option Kept From Before an Install, Built*).
 
 - **333. A failed `on_load` is reported once** (the log's *A Failed `on_load` Is Reported
   Once*; issues 113 and 117). The job's logger filter writes a module's `on_load` warning

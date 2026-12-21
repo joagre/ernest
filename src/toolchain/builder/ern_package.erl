@@ -759,9 +759,11 @@ named_manifest(Words, Package) ->
     end.
 
 %% Report §11.9: a named package's `VERSION` of its form, which says its
-%% entry's version; where the package's directory under `lib` is a link,
-%% the version line does not ask for it to be removed. The job that puts it
-%% there is the one a refusal of a package not under `lib` names.
+%% entry's version. Where the package's directory under `lib` holds another
+%% version, the line asks for a directory to be removed and put there by
+%% the job a refusal of a package not under `lib` names; for a link, which
+%% the job did not put there, it names the version the entry says to build
+%% the link, the one the link holds, in every job's words alike.
 version_rule(Words, Name, Version, Package) ->
     Said = said_by(Words),
     case version_held(Package) of
@@ -773,13 +775,15 @@ version_rule(Words, Name, Version, Package) ->
         {version, Version} ->
             [];
         {version, Held} ->
-            Removed = case file:read_link_info(Package, [raw]) of
-                          {ok, #file_info{type = symlink}} -> "";
-                          _ -> "remove it, and "
-                      end,
+            WayOut = case file:read_link_info(Package, [raw]) of
+                         {ok, #file_info{type = symlink}} ->
+                             ["the entry says ", Held, " to build the link"];
+                         _ ->
+                             ["remove it, and ", placer(element(1, Words) =:= installed),
+                              " puts ", Version, " there"]
+                     end,
             [lists:flatten([Said, "the entry for ", Name, " says ", Version, ", and ",
-                            ern_job:shown(Package), " holds ", Held, "; ", Removed,
-                            placer(element(1, Words) =:= installed), " puts ", Version, " there"])]
+                            ern_job:shown(Package), " holds ", Held, "; ", WayOut])]
     end.
 
 %% Report §11.9: what the root package's manifest, RootForm, lacks of an

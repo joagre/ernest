@@ -40,11 +40,13 @@
 
 %% A job's load path (report §11.1, §11.2, §11.9): its directories in
 %% order, `roots`, which the host's code path and a node's start take
-%% whole, and the named packages, `named`, in the manifest's order, each of
-%% whose namespaces is found under its build alone, which provides no other.
-%% ern_build makes and reads it (load_path/1, looked_in/3); no other module
-%% looks inside it.
--record(load_path, {roots = [], named = []}).
+%% whole, the named packages, `named`, in the manifest's order, each of
+%% whose namespaces is found under its build alone, which provides no other,
+%% and the roots that a `--load-path` alone puts there, `given_alone`, which
+%% a refusal of a module found out of its place names leaving out
+%% (ern_build:found_out_of_place/4). ern_build makes and reads it
+%% (load_path/1, looked_in/3); no other module looks inside it.
+-record(load_path, {roots = [], named = [], given_alone = []}).
 
 %% The entry point a program is run from (report §8.1): the unit, the
 %% function of it that holds the entry point, named by its number (report

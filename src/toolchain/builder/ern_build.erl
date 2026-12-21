@@ -719,17 +719,20 @@ form_out_of_place(File, Namespace, #load_path{named = Named}) ->
 %% File, found by its namespace, Namespace, under the root Root of the load
 %% path LoadPath (looked_in/3), where Namespace is a named package's or
 %% under it and Root is not that package's build, in the words of the
-%% build's refusal at the file found (packages_namespace/3), whether or not
-%% the package's build holds the module too; none for any other.
+%% build's refusal at the file found (packages_namespace/4), whether or not
+%% the package's build holds the module too; none for any other. Where a
+%% `--load-path` alone puts Root on the load path, the refusal first names
+%% leaving that option out, which takes the root away; where anything else
+%% puts it there too, leaving the option out would not, and it is not named.
 -spec found_out_of_place(file:filename(), file:filename(), [atom()], load_path()) ->
           none | string().
 found_out_of_place(_Root, _File, _Namespace, #load_path{named = []}) ->
     none;
-found_out_of_place(Root, File, Namespace, #load_path{named = Named}) ->
+found_out_of_place(Root, File, Namespace, #load_path{named = Named, given_alone = Alone}) ->
     case package_at(ern_namespace:module_path(Namespace), Named) of
         none -> none;
         #named_package{build = Root} -> none;
-        Package -> packages_namespace(File, Namespace, Package)
+        Package -> packages_namespace(File, Namespace, Package, [Root || lists:member(Root, Alone)])
     end.
 
 %% Report §11.9: the refusal of the module of Namespace at File, a source
@@ -741,12 +744,27 @@ found_out_of_place(Root, File, Namespace, #load_path{named = Named}) ->
 %% name, a file's or a directory's. Where the root package is the
 %% installation's, the refusal names the other way out too, a root package
 %% of the job's own.
+packages_namespace(File, Namespace, Package) ->
+    packages_namespace(File, Namespace, Package, []).
+
+%% The same, where Given holds the root of the load path the module was
+%% found under where a `--load-path` alone puts it there, whose leaving out
+%% the refusal names first, the root written as §11.5 writes a path: `;
+%% leave out --load-path /home/ada/src/leaf/build, or give leaf another
+%% name`.
 packages_namespace(File, Namespace, #named_package{name = Name, installation = Installed} =
-                                        Package) ->
+                                        Package, Given) ->
+    WaysOut = [["leave out --load-path ", ern_job:shown(Root)] || Root <- Given]
+        ++ [["give ", Name, " another name"]]
+        ++ ["start the job in a directory that holds a package.conf" || Installed],
     lists:flatten([ern_job:shown(File), ": ", ern_namespace:text(Namespace), " is ",
-                   packages_own(Package), "; give ", Name, " another name",
-                   [", or start the job in a directory that holds a package.conf"
-                    || Installed]]).
+                   packages_own(Package), "; ", ways_out(WaysOut)]).
+
+%% Report §11.9: the ways out of a refusal in their order, the last after
+%% `or`, `A, or B` and `A, B, or C`.
+ways_out([Last]) -> Last;
+ways_out([First, Last]) -> [First, ", or ", Last];
+ways_out([First | Rest]) -> [First, ", ", ways_out(Rest)].
 
 %% Report §11.9: whose a refused module's namespace is, `the package epx's,
 %% which package.conf names`.
@@ -2837,15 +2855,24 @@ changed(_, _, _, _) ->
 %% toolchain's own (Appendix G), so that a program names none of them. A
 %% named package's build provides its package's namespaces alone,
 %% whichever place it stands at.
+%%
+%% The roots that a `--load-path` puts there and that no `--libs-dir`, the
+%% root package's `ebin`, a named package or a library puts there too are
+%% kept apart, since a refusal names leaving that option out
+%% (found_out_of_place/4).
 -spec load_path([term()]) -> load_path().
 load_path(Options) ->
-    Added = lists:append([added(Option) || Option <- Options]),
+    Added = [{element(1, Option), Dir} || Option <- Options, Dir <- added(Option)],
+    AddedRoots = [Dir || {_, Dir} <- Added],
     Named = [Package || {named_package, Package} <- Options],
     Packaged = [Root || {root_ebin, Root} <- Options]
         ++ [Root || #named_package{roots = PackageRoots} <- Named, Root <- PackageRoots],
-    Roots = Added ++ [Root || Root <- Packaged, not lists:member(Root, Added)]
-        ++ ern_tree:libraries(),
-    #load_path{roots = Roots, named = Named}.
+    Libraries = ern_tree:libraries(),
+    Roots = AddedRoots ++ [Root || Root <- Packaged, not lists:member(Root, AddedRoots)]
+        ++ Libraries,
+    Others = [Dir || {libs_dir, Dir} <- Added] ++ Packaged ++ Libraries,
+    #load_path{roots = Roots, named = Named,
+               given_alone = [Dir || {load_path, Dir} <- Added, not lists:member(Dir, Others)]}.
 
 %% The load path of the directories Roots, in their order, which names no
 %% package.
@@ -2870,10 +2897,13 @@ load_path() ->
 
 %% Report §11.1, §11.2: the load path with the root Root first, a build's
 %% build root or a loaded module's root; a named package's build provides
-%% no other namespace there either (§11.9, looked_in/3).
+%% no other namespace there either (§11.9, looked_in/3). A `--load-path`
+%% that gives Root too no longer puts it there alone (found_out_of_place/4).
 -spec with_root(file:filename(), load_path()) -> load_path().
-with_root(Root, #load_path{roots = Roots} = LoadPath) ->
-    LoadPath#load_path{roots = [Root | Roots]}.
+with_root(Root, #load_path{roots = Roots, given_alone = Alone} = LoadPath) ->
+    Absolute = ern_job:absolute(Root),
+    LoadPath#load_path{roots = [Root | Roots],
+                       given_alone = [Dir || Dir <- Alone, Dir =/= Absolute]}.
 
 %% Report §11.2: the load path's directories in order, which the host's
 %% code path takes.
