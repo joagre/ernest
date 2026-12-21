@@ -1,0 +1,11 @@
+name: Package
+description: A package written in Ernest, to be listed on ernest-lang.org's page of packages.
+body:
+  - type: input
+    id: repository
+    attributes:
+      label: The package's repository
+      description: Its address on GitHub, where a release holds the package's archive, made as the guide's §9.6 says.
+      placeholder: https://github.com/ada/ernest-leaf
+    validations:
+      required: true

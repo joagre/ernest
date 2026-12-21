@@ -124,13 +124,13 @@ The log's *The Pages Read Against the Principles*, *The Site's Proposal Read* an
 - Under the purpose one line says what a program needs to know to take the package: its version, the least release of Ernest it is written for, each package it needs with its least version, and its license, `0.6.0 · Ernest 0.15.0 or later · needs http 0.3.0 or later · 0BSD`. The version is `site/package.conf`'s, and the least release and the needs are the manifest's of the package's own archive, `site/lib/<name>/package.conf` once unpacked.
 - That line ends in a button that copies the package's entry of `package.conf`, its name, its version, its url and its digest, as the guide's §9.6 lays one out. The line's HTML holds the entry, and the script makes the button (*The templates*).
 - A line whose release `site/package.conf` does not name has neither the link nor the line under its purpose. A test holds that every package listed has a release there, and the generator refuses an entry whose repository `site/packages.md` does not link.
-- The list is edited by hand, and `ern` never reads it: the page is no registry.
+- The list is edited by hand, and `ern` never reads it: the page is no registry. A package's listing is asked for by an issue, and the page links to the issue's form, `.github/ISSUE_TEMPLATE/package.yml`.
 - The shell page is the heading, one line, and the panel in the page's frame, with no hide and no header buttons. The terminal takes most of the space, with the panel's controls above it and the warning banner when it comes (*The live shell*). There is no Examples control: the pages' blocks are the examples.
 - Beneath the frame stand two short columns, the session's limits as a list and the privacy line: no accounts, one cookie, the layout kept in the browser, what the server logs, nothing kept. Without the script the frame says to install Ernest and run `ern shell`.
 - The limits' numbers are the running server's, which the script writes from the server's client: a time in its largest whole unit, `5 minutes`, and a count in digits. Without the script each sentence of the list reads whole, a word in its number's place. The list's other sentences and the privacy line are true of ernest-lang.org's server as *The deployment* runs it, which the page is written for.
 - On the shell page a dropped connection and an expired session are told apart, nothing is erased silently on a reconnect, and nothing runs but by the visitor's act. Nothing starts until the visitor presses Start or a Paste brings an input.
 
-The log's *Projects, a Page of Their Own*, *Projects Becomes Packages*, *The Release's Note, Written Once* and *The Site's Proposal Read* argue them.
+The log's *Projects, a Page of Their Own*, *Projects Becomes Packages*, *A Form for a Package's Listing*, *The Release's Note, Written Once* and *The Site's Proposal Read* argue them.
 
 ## The look
 

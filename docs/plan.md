@@ -110,9 +110,6 @@ on it.
   `docs/release.md` gives that address, once ernest-lang.org is deployed on 0.16.0, since
   the old addresses then lead nowhere.
 
-  To decide with the user: how a stranger asks for a package's listing. The page sends them
-  to an issue, and the tracker takes no blank one, only a defect's form and a feedback's.
-
 - **340. A cookbook of what is Ernest's own** (the log's *A Cookbook of What Is Ernest's
   Own*). A page of short complete programs, each named by the task it does. Each does what is
   specific to Ernest, and the page says so: none fetches a page or reads a file from the
