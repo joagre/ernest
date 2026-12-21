@@ -8,6 +8,8 @@ What a release runs to be ready, and nothing else. Between releases an item clos
 - of step 2, `make sections`, and each other check only where the patch changed what that check runs;
 - of step 3, K over the report's diff, C over each part where the patch added a process, a protocol or a table of state, S over what changed in the places its brief names, W over what changed in what it measures, and the round.
 
+**A minor** runs step 3's reader of the known issues whatever else its review runs, the patch rule's steps among them (the log's *The Known Issues Read at Each Minor*).
+
 Where no bench runs, neither does `make bench-release`: the minor's release run stays the reference, and the figure in `guide/why.md` stands.
 
 1. **A fresh clone builds and passes:** `git clone`, then `make` and `make test-full`, in a directory of its own, on a machine running nothing else, before the readers start. `make test-full` installs into a scratch prefix and from the release archive, and runs from there (`installation_test_`, [`design/install.md`](../design/install.md)). In that clone `make sizes` lists each module's lines and its growth, `make clones` the code repeated, `make restated` the comments that restate the report, and `make slowest` the slowest tests, which the code's readers start from. `make lengths`, `make terms`, `make citations`, `make unchecked` and `make edits` are made there too, and each listing is handed to the readers whose brief starts from it, since a reader runs no `make` target.

@@ -74,6 +74,24 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   item 326, which rewrites the heads and the examples this item writes in, so that each is
   written once.
 
+- **329. The known issues' report sentences and texts** (the log's *The Known Issues' Batch,
+  Item 329*). Twelve lines of `docs/known_issues.md` whose kind has its way out (the log's
+  *What Becomes of a Known Issue*). Nine where the report is silent or promises more than
+  the code does: which of two declaration errors is reported (§11.5); a library's request
+  to the caller's own process (§6.6); `NotLoaded` where a peer lacks several things
+  (§8.7); `ern config --peer-dir` on port 0 (§11.3); `Tcp.listenTls` given two bad files
+  (E.18); `Fs.close` of an adapted address that is no open file (E.17); the shell's line
+  for an owner that bound several names (§11.2); a linked checkout's `build` (§11.9); and
+  `ern install` passing over a file whose mode it cannot change (§11.9). Three texts that
+  mislead: `ern_parser:describe/1`'s words, the refusal after a downgrade, and
+  `Json.errorText` of a byte outside 0 to 255.
+
+  Each line is read against the code first, and one no longer true goes. The report then
+  states what the code does, a narrower promise before a fix, read cold once. One agent's
+  build mends the texts and makes any fix, committed on `make test`, and each line leaves
+  the known issues in the commit that answers it. A new text goes to the user first.
+  Waits for nothing.
+
 ---
 
 ## Milestone 0.17.0 (the map's square)
