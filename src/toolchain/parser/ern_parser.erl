@@ -3015,7 +3015,7 @@ token_help(_Place, _Expr, {ident, _, Name}, [{typename, _, _} | _])
     no_module_word_help(Name);
 token_help(declaration, _Expr, {ident, _, alias} = Token, Rest) ->
     case alias_help(Rest) of
-        undefined -> operand_help(declaration, Token);
+        undefined -> operand_help(declaration, [Token | Rest]);
         Help -> Help
     end;
 token_help(_Place, _Expr, {ident, _, use}, [{typename, _, _} | _]) ->

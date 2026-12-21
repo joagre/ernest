@@ -9,17 +9,28 @@ What changed:
 ### The language and the report
 
 - `use Libsodium.SecretBox` before a module's first declaration, the target's last segment then naming it throughout the module, `SecretBox.seal` for `Libsodium.SecretBox.seal`, where a module that no namespace around the writer holds was named whole at every site; a `use` that shortens nothing, `use-shortens-nothing`, one whose target is a type, an alias or a constructor, `use-of-declaration`, and two of one last segment, `duplicate-use`, refused; under a `use` the whole name refused as longer than its shortest form, with the help ``write `SecretBox.seal` ``; and `import`, `open` and `alias` before a nested module's name refused with the help that writes the `use`, ``there is no `import`: write `use Libsodium.SecretBox`, and `SecretBox` then names it``, where `import` and `open` said only that there is none: §4.2, §11.5, Appendix A, Appendix I.
+- `type`, `export`, `abstract` and `foreign` reserved again, seventeen words in all, so that none names a variable, a parameter or a field, a field `type` among them, which takes another name such as `kind`, where each was a name wherever no declaration began: §2.4.
+- No line break deciding what code means: the token after a `.` read on any line, `config.` and then `port` selecting `config.port`, where one on a later line was refused, and `type`, `abstract`, `foreign` or `export` after an expression beginning a declaration wherever it stands, where it did only as the first token of its line: §2.1, Appendix A.
+- The helps of a closing `.`, a misplaced `use`, a missing `|` and a declaration's word in a block chosen by the tokens, so that `match x { 1 -> 10 2 -> 20 }` on one line has the help of a missing `|`, where it had the help for a call there and the one for clauses on two lines: §11.5.
+- A module's documentation written `//!`, on lines before its first `use` and declaration, and the `///` lines before a declaration one doc block across the blank lines and comments among them, so that a `///` block first in a file documents the first declaration, where a blank line after it gave it to the module and a blank line between a doc block and its declaration was refused; a `//!` anywhere else refused as `detached-doc-block`: §2.2.
 
 ### The toolchain and the shell
 
 - The shell reading a `use` at the prompt, which names its target in that input's declarations and in every later input, a later `use` of its last segment replacing it; `:bindings` listing the session's `use`s; `:forget SecretBox` forgetting one, and the `:forget` of every declaration forgetting them too; `:browse`, `:doc` and completion reading a first segment through them; and `:browse Net`, where `Net` is no module's namespace, listing the modules in scope under it, where it answered `no module Net is in scope`: §11.2.
 - `ern format` writing a module's `use`s one to a line, in the order written, with no blank line among them and one after the last, and a private declaration's doc example that writes a `use` refused with the help ``an example of a private declaration has its module's `use`s``: §11.6, §11.2.
 - The Emacs mode painting `use` as a word before its target and as a name elsewhere, `let use = 1`, and keeping in its column the line after a `let` whose value follows a block comment, where a reindent moved it a step in: §2.4, §11.6.
+- `ern test` reading a doc example by its tokens, its `use`s and declarations and then its body, which begins at the first statement that begins no declaration, where a blank line ended its declarations; a body that opens with `(` or `-` straight after a `fn` or a `let` takes a `;` after it, an example with no body is refused with the help ``write the body after the declarations, and end a `fn` or a `let` before it with `;` ``, and an unfinished body is refused at its own end: §11.2.
+- A doc example's failed line writing the diagnostic's help after its message and `; ` wherever it has one, where it wrote one only to qualify a name the module exports: §11.2.
+- A call given an argument whose callee is a call that answers `Unit`, the shape a missing `;` makes before a line that opens with `(`, given the help ``statements are separated by `;` ``: §11.5.
+- A `receive` whose message type is not determined, in an input at the prompt or a doc example's body, naming no function and given the annotation's help, and a requirement no variable can name given the prompt's help in an example's body too, where each named `$input` or the function the example is compiled into: §4.8, §4.9.
+- `ern format` taking out the blank lines among a doc block's lines, which now join one block, and setting a comment above a doc block one blank line apart from it: §11.6.
+- The Emacs mode and the site's code painting `type`, `export`, `abstract` and `foreign` as reserved words wherever they stand, and `//!` as a doc comment: §2.4, §2.2.
 
 ### The guides
 
 - The language guide's §7.1 teaching `use`, its `main.ern` naming `Shop.Order` through one, and the style guide's rule that a file writes a `use` for a nested module it names at more than one site, and one it names once whole: `guide/language.md`, `guide/style.md`.
 - Ernest code on the site linking a qualified name through its block's own `use`s, `SecretBox.seal` under `use Libsodium.SecretBox` to the declaration of `Libsodium.SecretBox.seal`: §4.2, `site/`.
+- The language guide naming seventeen reserved words and five read by position, saying that a field for JSON's `type` takes another name, writing a module's documentation `//!`, and saying where a doc example's body begins: `guide/language.md`, `guide/style.md`.
 
 ## 0.15.0, 2026-12-20
 

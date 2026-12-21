@@ -3520,6 +3520,20 @@ alias_before_a_namespace_test() ->
     ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
                  help("fn f() = { alias A.B; 1 }")).
 
+%% report §11.5: the name `alias` after a declaration's body, on its line
+%% or the next, before no type names joined by `.`, has the help any other
+%% name has there, and the declaration's refusal before a number. A
+%% regression test: the parser crashed, reading its help
+alias_after_a_declaration_test() ->
+    Refused = {"the name `alias` cannot follow an expression",
+               "a call is written `f(x)`, and statements are separated by `;`"},
+    ?assertEqual(Refused, refusal_and_help("fn f() : Int = 1 alias x")),
+    ?assertEqual(Refused, refusal_and_help("fn f() : Int = 1\nalias x")),
+    ?assertEqual(Refused, refusal_and_help("fn f() : Int = 1 alias 3")),
+    ?assertEqual({"expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`,"
+                  " `foreign`) instead of the name `alias`", undefined},
+                 refusal_and_help("alias 3")).
+
 %% report §2.2: the module's doc block, its `//!` lines, stands before its
 %% first `use`; a `///` block before a `use`, or below the `use`s with no
 %% declaration after it, documents nothing and is an error, and one below

@@ -40,25 +40,9 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   Segment* and its builds' entries after it, the last *`use` in the Editor, the Site and the
   Guide, Built*); the sweep that gives the repository's Ernest its `use`s is item 328.
 
-- **326. No line break decides what code means** (the log's *No Line Break Decides What Code
-  Means* and *No Line Break's Sentences, Read Cold*). The report states it, read cold once:
-  §2.1, §2.2, §2.4, Appendix A, §11.2's paragraphs on an example, §11.4, four rows of
-  §11.5's table, §11.6 and the shell's **Inputs** and **Editing**.
-
-  The code is built in three builds, each one agent's from the report's sentences and
-  committed on `make test`. They run one after another, since each changes the parser.
-
-  1. **The words and the helps**, built (the log's *No Line Break's Words and Helps,
-     Built*).
-  2. **Doc blocks**, built (the log's *No Line Break's Doc Blocks, Built*).
-  3. **Examples**, built (the log's *An Example's Seam and Its Refusals* and *No Line
-     Break's Examples, Built*).
-
-  Then the guide and the documents that name the two rules of a line break or the
-  thirteen reserved words, and `CHANGES.md`'s lines for 0.16.0: the four words reserved
-  again, a field named `type` among what that refuses, `//!`, an example read by its
-  tokens, its case's line writing every help, and the helps of a missing `;`. `make test-full` closes
-  the item. The projects adopt `//!` in their own sessions once 0.16.0 is out.
+- **326. No line break decides what code means**, built (the log's *No Line Break Decides
+  What Code Means* and its builds' entries after it, the last *No Line Break's Examples,
+  Built*). The projects adopt `//!` in their own sessions once 0.16.0 is out.
 
 - **327. The tracker's open issues**, 106 to 117, filed 2026-12-20. Every issue open on the
   tracker is answered in 0.16.0, the user's word of 2026-12-20. Each is read as
@@ -71,8 +55,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   writes a `use` for a nested module that it names at more than one site, as
   `guide/style.md` says, the user's word of 2026-12-20. One agent's build, committed on
   `make test`. The projects adopt it in their own sessions once 0.16.0 is out. Waits for
-  item 326, which rewrites the heads and the examples this item writes in, so that each is
-  written once.
+  nothing.
 
 - **329. The known issues' report sentences and texts** (the log's *The Known Issues' Batch,
   Item 329*). Twelve lines of `docs/known_issues.md` whose kind has its way out (the log's
