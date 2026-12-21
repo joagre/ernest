@@ -1724,7 +1724,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **host** — the host runtime Ernest runs on, a rule of which is Ernest's only where the report states it as Ernest's own. §0.
 - **identity** — what a reference to a definition names: a function's or a type's hash, a binding's qualified name with its definition's hash. §8.7.
 - **inferred restriction** — the equality constraint or process-only, inferred from a body; where there is none, written on a foreign type's parameter or given by §4.7 and §9. §3.9.
-- **installation's package** — the package an installation of Ernest holds in its own tree, which `ern install` and `ern uninstall` alone write, and the root package of a job that reads no manifest of a directory. §11.9.
+- **installation's package** — the package an installation of Ernest holds in its own tree, which `ern install` and `ern uninstall` write, and the root package of a job that reads no manifest of a directory. §11.9.
 - **interpolation** — a string between double quotes that holds a hole at least, an expression of type `String` and no literal. §2.5, Appendix H.
 - **interrupt** — the host's signal `SIGINT`, which ends the Ernest program at once; sent to a running program by `Os.signal`. §8.6, Appendix E.23.
 - **irrefutable pattern** — a pattern that cannot fail. §5.10.
