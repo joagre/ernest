@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 337 close, the release review's effort is decided with the user, and
+Once items 330 to 339 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -96,6 +96,34 @@ on it.
 - **337. A `foreign fn` names a module Erlang quotes**, built (the log's *A `foreign fn`
   Names a Module Erlang Quotes, Built* and *`NotLoaded` Writes a Host Name as the Host Does,
   Built*).
+
+- **338. A session's cost counted in reductions** (the log's *A Session's Cost Counted in
+  Reductions*). `ern_shell_tests:input_cost_flat_test_` compares the host's count of
+  reductions over the two halves in place of their times, which the load moves. Its bound is
+  set by the build, near the 1.03 measured, and the build shows it red with a walk of the
+  session's units put back at each input. Where reductions do not show that walk, the item
+  returns to the session. One agent's build, committed on `make test-full`, which runs the
+  shell's tests. Waits for nothing.
+
+- **339. Projects becomes Packages** (the log's *Projects Becomes Packages*). The site's page
+  is `site/packages.md`, at `/packages/`, in the header and its menu after Library, and no
+  longer in the footer. ernest-template leaves the list, and one page at `/projects/` leads to
+  the new one. A line gains the package's version, its least Ernest, the packages it needs and
+  its license, and a button that copies its entry of `package.conf`. Two sentences below the
+  list say how to write a package and how to have it listed. `site/package.conf` names epx
+  0.6.0 and matrix 0.3.0. `docs/design/site.md` changes first, with every document that links
+  the page. One agent's build, committed on `make test`.
+
+  To decide with the user before the build, each on its own:
+  - **An Install row on the homepage**, beside Tour, Guide and Report, since only the header
+    leads to Install today. Recommended.
+  - **From a finished package to a release others can take**, the steps in the guide's §9.6:
+    the archive, its digest, the entry a reader copies, and what an archive with native code
+    serves. The page will invite packages, and §9.6 says what one is and not how one is
+    released. Recommended.
+  - **A cookbook**, short complete programs named by their task. The site shows none of
+    `examples/`, whose README lists larger programs. Recommended for after 0.16.0, as an item
+    of its own.
 
 ---
 
