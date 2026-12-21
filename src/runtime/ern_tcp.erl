@@ -47,10 +47,10 @@
 %% Report Appendix E.18: a listener's and a socket's loops end only in an
 %% exit, however they end, so the fun `opened` spawns never returns, which
 %% Dialyzer would report.
--dialyzer({nowarn_function, opened/7}).
+-dialyzer({nowarn_function, opened/6}).
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
--receives({own_process, [serve/2, counted_request/2, watched_request/3, opened/7, listener_loop/1,
+-receives({own_process, [serve/2, counted_request/2, watched_request/3, opened/6, listener_loop/1,
                          listener_closed/1, socket_process/6, writing/3, handshake_failed/2,
                          socket_loop/1, closer/1, waited/4, waiter/3]}).
 
@@ -67,12 +67,15 @@
 %% writes to it, its owner and the owner's monitor, the reads waiting,
 %% oldest first, the writes the writer holds, oldest first, the bytes no
 %% read has taken, how many of their first bytes are searched and hold no
-%% line feed, and whether the connection is open or closed, or, for a socket
-%% over TLS that accept answered, handshaking until its handshake ends. The
-%% host's socket is asked for bytes only while the oldest read waits, so a
-%% program that stops reading holds the far end back.
+%% line feed, whether the connection is open or closed, or, for a socket
+%% over TLS that accept answered, handshaking until its handshake ends, and
+%% the failure of a handshake that failed with no read or write waiting,
+%% until a read or write answers it, `none` where there is none. The host's
+%% socket is asked for bytes only while the oldest read waits, so a program
+%% that stops reading holds the far end back.
 -record(connection, {transport, socket, writer, owner, monitor_ref, waiting = [],
-                     writes = [], buffer = <<>>, searched = 0, state = open}).
+                     writes = [], buffer = <<>>, searched = 0, state = open,
+                     failure = none}).
 
 %% A read waiting: its kind, `piece` for a read or a readForever and
 %% `{line, Limit}` for a line read, its reply, the reference of its
@@ -221,9 +224,10 @@ watched_request(Work, Reply, Accepts) ->
 %% before its address is given out (report §8.6), by Record, under the
 %% function that opened it, and as started by its owner (Appendix E.18),
 %% whom it watches from before then too, so that what an owner holds is
-%% what watches it (ern_rt:evaluate/3). Loop is given the monitor, and
-%% what Made made in the process before its address is given out, a
-%% socket's writer, once the host's socket is the process's. Report §7.4,
+%% what watches it (ern_rt:evaluate/3). Handover gives the process the
+%% host's socket, and Loop is given the monitor, what Made made in the
+%% process before its address is given out, a socket's writer, and what
+%% Handover answered, once it has answered. Report §7.4,
 %% §12.5: where the host's table of processes is full, so that the process
 %% or what Made makes cannot be made, the host's error is raised here,
 %% before the address is given out (held_open/3).
@@ -243,7 +247,7 @@ watched_request(Work, Reply, Accepts) ->
 %% accept the listener drops as it opens the accept's socket, which the
 %% listener kills (dropped_accept/2): what Made made ends with it, and the
 %% host closes the host's socket with the process that held it last.
-opened(Tcp, Transport, Socket, Made, Loop, Record, Owner) ->
+opened(Tcp, Handover, Made, Loop, Record, Owner) ->
     Opener = erlang:self(),
     Pid = erlang:spawn(fun() ->
                            process_flag(trap_exit, true),
@@ -254,9 +258,9 @@ opened(Tcp, Transport, Socket, Made, Loop, Record, Owner) ->
                                Held ->
                                    Opener ! {erlang:self(), watching},
                                    receive
-                                       go ->
+                                       {go, Handed} ->
                                            erlang:demonitor(OpenerRef, [flush]),
-                                           Loop(MonitorRef, Held);
+                                           Loop(MonitorRef, Held, Handed);
                                        {'DOWN', OpenerRef, process, _, _} ->
                                            exit({ern, killed})
                                    end
@@ -270,9 +274,16 @@ opened(Tcp, Transport, Socket, Made, Loop, Record, Owner) ->
     end,
     Record(Pid),
     ern_rt:opened_now(Pid),
-    _ = Transport:controlling_process(Socket, Pid),
-    Pid ! go,
+    Pid ! {go, Handover(Pid)},
     Pid.
+
+%% The handover of a listener's host Socket to the listener's process Pid,
+%% which tells the process nothing more.
+handed(Transport, Socket) ->
+    fun(Pid) ->
+        _ = Transport:controlling_process(Socket, Pid),
+        handed
+    end.
 
 %% Report Appendix E.18: a listener on the interface the host's name or
 %% address names, over TCP or over TLS, whose certificate and key the
@@ -306,15 +317,15 @@ listened(Tcp, {ok, IpAddress}, Port, Kind, Owner) ->
                 {ok, Socket} ->
                     %% report §6.9, Appendix E.18: owned by the process that
                     %% opened it, with which it ends
-                    Loop = fun(MonitorRef, none) ->
+                    Loop = fun(MonitorRef, none, handed) ->
                                listener_loop(#listener{tcp = Tcp, transport = Transport,
                                                        socket = Socket,
                                                        monitor_ref = MonitorRef})
                            end,
                     Record = fun(Pid) -> ern_rt:opened_listener(Pid, Site, Owner) end,
                     Open = fun(Listening) ->
-                               opened(Tcp, Transport, Listening, fun() -> none end, Loop, Record,
-                                      Owner)
+                               opened(Tcp, handed(Transport, Listening), fun() -> none end, Loop,
+                                      Record, Owner)
                            end,
                     held_open(Open, Transport, Socket);
                 {error, Error} ->
@@ -324,7 +335,7 @@ listened(Tcp, {ok, IpAddress}, Port, Kind, Owner) ->
 
 %% What Open answers with the listener or the socket it opens over the
 %% host's Socket. Report §7.4, §12.5: where the host's table of processes
-%% is full, so that its process cannot be made (opened/7), the host's
+%% is full, so that its process cannot be made (opened/6), the host's
 %% socket is closed, and the request answers as at a full table
 %% (ern_io:limited/0).
 held_open(Open, Transport, Socket) ->
@@ -414,15 +425,15 @@ public_key_of(Der) ->
 %% among them (file_error/2).
 regular_file(Path) ->
     case binary:match(Path, <<0>>) of
-        nomatch ->
-            File = unicode:characters_to_list(Path),
-            case file:read_file_info(File, [raw]) of
-                {ok, #file_info{type = regular}} -> {ok, File};
-                {ok, _} -> {error, ern_io:path_error(File, 'NotAFile')};
-                {error, Error} -> {error, file_error(File, Error)}
-            end;
-        _ ->
-            {error, 'Invalid'}
+        nomatch -> regular(unicode:characters_to_list(Path));
+        _ -> {error, 'Invalid'}
+    end.
+
+regular(File) ->
+    case file:read_file_info(File, [raw]) of
+        {ok, #file_info{type = regular}} -> {ok, File};
+        {ok, _} -> {error, ern_io:path_error(File, 'NotAFile')};
+        {error, Error} -> {error, file_error(File, Error)}
     end.
 
 in_range(Port) ->
@@ -838,7 +849,7 @@ worker_ended(Reply, Accepts) ->
 %% leaves none (ern_rt:source_dropped/1). A connection the worker took as
 %% the drop came is closed with it, or, where the worker has opened its
 %% socket, the socket is its caller's, as one opened for that caller is
-%% (opened/7). The worker stays among the accepts until it has ended, so
+%% (opened/6). The worker stays among the accepts until it has ended, so
 %% that a close waits for it. One answered first, or dropped already, is
 %% not dropped again.
 dropped_accept(Reply, Accepts) ->
@@ -996,23 +1007,48 @@ accepted(Result) ->
 %% Report Appendix E.18: a socket is its owner's, the process that opened
 %% it until one is given it, and is killed when its owner dies; a monitor of
 %% an owner that has already ended fires at once. Its writer is made with
-%% it, before its address is given out, and its closer at its end
+%% it, before its address is given out, and starts from what the handover
+%% answers (handed_over/4), and its closer is made at its end
 %% (close_socket/3).
 socket_process(Tcp, Transport, Socket, State, Owner, Site) ->
     Made = fun() ->
                Self = erlang:self(),
                erlang:spawn_link(fun() ->
-                                     receive go -> writer(Transport, Socket, Self, State) end
+                                     receive
+                                         {go, Start} -> writer(Transport, Socket, Self, Start)
+                                     end
                                  end)
            end,
-    Loop = fun(MonitorRef, Writer) ->
+    Loop = fun(MonitorRef, Writer, Start) ->
                ern_rt:writes_through(Writer),
-               Writer ! go,
+               Writer ! {go, Start},
                socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
                                        owner = Owner, monitor_ref = MonitorRef, state = State})
            end,
     Record = fun(Pid) -> ern_rt:opened(Pid, Site, Owner) end,
-    opened(Tcp, Transport, Socket, Made, Loop, Record, Owner).
+    Handover = fun(Pid) -> handed_over(Transport, Socket, Pid, State) end,
+    opened(Tcp, Handover, Made, Loop, Record, Owner).
+
+%% Report Appendix E.18: the host's socket handed to the socket's process
+%% Pid, and what the socket's writer starts from: the socket's State, or,
+%% over TLS where accept answered the socket and the host refuses the
+%% handover, the handshake's answer, `{shaken, Answer}`, which the worker
+%% that accepted the socket asks for, the host's socket its own still. The
+%% host's ssl refuses the handover only where its process of the
+%% connection could not read or refused a listener's file as it started,
+%% and holds the reason, or where that process has ended; in both it
+%% answers a handshake at once, whoever asks, with the reason or `closed`.
+%% Asked by the writer, the handshake would meet the connection the host
+%% ends as the worker ends, and answer `closed`, the reason lost (the log's
+%% *A TLS Listener's Refused File Is Said*).
+handed_over(ssl, Socket, Pid, handshaking) ->
+    case ssl:controlling_process(Socket, Pid) of
+        {error, closed} -> {shaken, ssl:handshake(Socket, infinity)};
+        _ -> handshaking
+    end;
+handed_over(Transport, Socket, Pid, State) ->
+    _ = Transport:controlling_process(Socket, Pid),
+    State.
 
 %% Report Appendix E.18: a socket's writes, one after another in the order
 %% they came, in a process of their own, so that a write the far end holds
@@ -1024,19 +1060,23 @@ socket_process(Tcp, Transport, Socket, State, Owner, Site) ->
 %% Report Appendix E.18: a socket over TLS that accept answered shakes
 %% hands here first, so that the writes given meanwhile wait for the
 %% handshake and the socket's process answers reads, a close and the rest
-%% while it runs; the writer tells the socket's process how it ended.
+%% while it runs; the writer tells the socket's process how it ended. A
+%% handshake the accept's worker asked for comes with its answer
+%% (handed_over/4).
 writer(ssl, Socket, SocketProcess, handshaking) ->
-    case ssl:handshake(Socket, infinity) of
-        {ok, _} ->
-            SocketProcess ! {handshaken, ok},
-            writing(ssl, Socket, SocketProcess);
-        {error, Error} ->
-            Failure = io_error(ssl, Error),
-            SocketProcess ! {handshaken, Failure},
-            handshake_failed(Failure, SocketProcess)
-    end;
+    shaken(ssl:handshake(Socket, infinity), Socket, SocketProcess);
+writer(ssl, Socket, SocketProcess, {shaken, Answer}) ->
+    shaken(Answer, Socket, SocketProcess);
 writer(Transport, Socket, SocketProcess, open) ->
     writing(Transport, Socket, SocketProcess).
+
+shaken({ok, _}, Socket, SocketProcess) ->
+    SocketProcess ! {handshaken, ok},
+    writing(ssl, Socket, SocketProcess);
+shaken({error, Error}, _, SocketProcess) ->
+    Failure = io_error(ssl, Error),
+    SocketProcess ! {handshaken, Failure},
+    handshake_failed(Failure, SocketProcess).
 
 writing(Transport, Socket, SocketProcess) ->
     receive
@@ -1105,8 +1145,7 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
             socket_loop(Connection);
         %% report Appendix E.18: a write after the connection has closed
         {'Write', _, _, Reply} when State =:= closed ->
-            ern_rt:answer(Reply, {'Left', 'Closed'}),
-            socket_loop(Connection);
+            socket_loop(answered_closed(Reply, Connection));
         {'Write', Bytes, Ms, Reply} ->
             socket_loop(send(Writer, Bytes, Ms, Reply, Connection));
         {deadline, {write, Reply}} ->
@@ -1121,9 +1160,10 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
         {handshaken, ok} ->
             socket_loop(handshaken(Connection));
         %% report Appendix E.18: a handshake that fails closes the
-        %% connection, and the reads waiting answer its failure
+        %% connection, and the reads and writes waiting answer its failure,
+        %% or where none waits the first given after
         {handshaken, Failure} ->
-            socket_loop(closed(Failure, Connection));
+            socket_loop(failed_handshake(Failure, Connection));
         {'Give', Owner} ->
             socket_loop(given_to(Owner, Connection));
         %% report §6.9: the restart of the process that opened it, in the
@@ -1591,8 +1631,9 @@ written(#connection{writes = [#write{timer = Timer} | Rest]} = Connection) ->
     Connection#connection{writes = Rest}.
 
 %% Report Appendix E.18: a read of Kind is answered from the bytes no read
-%% has taken where they answer it (taken_count/4), or `Left(Closed)` once
-%% the connection has closed and they are read, or else waits until its
+%% has taken where they answer it (taken_count/4), or once the connection
+%% has closed and they are read `Left(Closed)` or a failed handshake's
+%% failure (answered_closed/2), or else waits until its
 %% deadline, or without one, the host's socket asked for bytes where it is
 %% the oldest to wait on an open connection. A read behind one that waits
 %% waits too, so that the reads are answered in the order they came. One
@@ -1602,8 +1643,7 @@ read(Kind, Deadline, Reply, #connection{waiting = [], buffer = Buffer, searched 
                                         state = State} = Connection) ->
     case taken_count(Kind, Buffer, Searched, State) of
         {none, _} when State =:= closed ->
-            ern_rt:answer(Reply, {'Left', 'Closed'}),
-            Connection;
+            answered_closed(Reply, Connection);
         {none, Searched1} ->
             asked(waiting(Kind, Deadline, Reply, Connection#connection{searched = Searched1}));
         {Count, Searched1} ->
@@ -1785,13 +1825,40 @@ arm(Kind, Deadline) ->
 %% holds, a line read answered those with no line feed as its line
 %% (served/1); each read left answers `Left(Closed)`, or a failed
 %% handshake's `Left`, and each read after is answered from the bytes and
-%% then `Left(Closed)`, the socket living on until Close. Report Appendix
-%% E.28: the socket is spent once its connection has closed, marked so the
-%% first time alone, since a write's failure can close it again.
+%% then as answered_closed/2 says, the socket living on until Close. Report
+%% Appendix E.28: the socket is spent once its connection has closed, marked
+%% so the first time alone, since a write's failure can close it again.
 closed(Error, #connection{owner = Owner, state = State} = Connection) ->
     Ended = ended_reads(Error, served(Connection#connection{state = closed})),
     State =:= closed orelse ern_rt:spent(Owner),
     Ended.
+
+%% Report Appendix E.18: a handshake that fails closes the connection, the
+%% reads waiting answering its failure (closed/2) and each write the
+%% writer holds answered it by the writer (handshake_failed/2). Where none
+%% waits, a write that has answered `Left(Timeout)` waiting no longer, the
+%% failure is kept for the first read or write given after, so that it is
+%% answered whichever reaches the socket's process first, the request or
+%% the writer's word of the failure.
+failed_handshake(Failure, #connection{waiting = Waiting, writes = Writes} = Connection) ->
+    Closed = closed(Failure, Connection),
+    IsWaited = Waiting =/= [] orelse
+        lists:any(fun(#write{timer = Timer}) -> Timer =/= expired end, Writes),
+    case IsWaited of
+        true -> Closed;
+        false -> Closed#connection{failure = Failure}
+    end.
+
+%% Report Appendix E.18: a read given once the connection has closed and
+%% the bytes the socket held are read, or a write given once it has closed,
+%% answered the failure of a failed handshake that no read or write has
+%% answered, which it answers once, and else `Left(Closed)`.
+answered_closed(Reply, #connection{failure = none} = Connection) ->
+    ern_rt:answer(Reply, {'Left', 'Closed'}),
+    Connection;
+answered_closed(Reply, #connection{failure = Failure} = Connection) ->
+    ern_rt:answer(Reply, {'Left', Failure}),
+    Connection#connection{failure = none}.
 
 %% Each read waiting answered `Left(Error)`, and the connection closed.
 ended_reads(Error, #connection{waiting = Waiting} = Connection) ->
@@ -1846,7 +1913,7 @@ is_lax_address(Text) ->
 %% ssl answers of its own, a file it cannot read, an option it refuses or
 %% an alert, in its words. A certificate, a key or a CA file the host
 %% cannot read or refuses is read from the option the host names, since
-%% its words for it are the term (file_error/2, docs/otp_bugs.md, 9). An
+%% its words for it are the term (refused_file/3, docs/otp_bugs.md, 9). An
 %% alert's words end in a line feed, which ends the host's report of it
 %% and no part of the reason, so the white space that ends ssl's text is
 %% left out; a line feed within it, `Bad Certificate\n selfsigned_peer`,
@@ -1862,10 +1929,10 @@ io_error(gen_tcp, Error) -> ern_io:host_error(Error, fun inet:format_error/1);
 io_error(ssl, Error) when is_atom(Error) -> ern_io:host_error(Error, fun inet:format_error/1);
 io_error(ssl, {options, {Option, {File, Reason}}})
   when Option =:= certfile; Option =:= keyfile; Option =:= cacertfile ->
-    file_error(File, Reason);
+    refused_file(Option, file_name(File), Reason);
 io_error(ssl, {options, {Option, File, Reason}})
   when Option =:= certfile; Option =:= keyfile; Option =:= cacertfile ->
-    file_error(File, Reason);
+    refused_file(Option, file_name(File), Reason);
 io_error(ssl, Error) ->
     try ssl:format_error(Error) of
         Text -> {'Other', ern_io:folded(unicode:characters_to_binary(string:trim(Text, trailing)))}
@@ -1874,21 +1941,74 @@ io_error(ssl, Error) ->
     end.
 
 %% Report Appendix E.1, E.18: a certificate's, a key's or a CA file's
+%% failure as the host names it at a listen, a connect or a handshake,
+%% which is what `listenTls` answers for the file. For a key the host
+%% cannot decode, its `wrong_password`, `not a key`. For a certificate's
+%% the host finds no certificate in, `no certificate` where listenTls can
+%% read the file, since at a handshake the host reads only the file's
+%% information and answers so for one it cannot read too. For one the host
+%% could not read, by its code, bare or in its `error`, what Fs answers for
+%% the path as listenTls finds the file (unread/2).
+%%
+%% Report Appendix E.18: for a key's file that holds none or two, `not one
+%% key`, by the keys the host read at a handshake, and for any other reason
+%% of a key's `not a key`, never the host's reason, which may hold the key.
+%% Else as file_error/2 writes it.
+refused_file(keyfile, File, wrong_password) ->
+    file_other(File, "not a key");
+refused_file(_, File, no_certs) ->
+    case readable(File) of
+        ok -> file_other(File, "no certificate");
+        {error, Error} -> Error
+    end;
+refused_file(_, File, {error, Code}) when is_atom(Code) ->
+    unread(File, Code);
+refused_file(_, File, Code) when is_atom(Code) ->
+    unread(File, Code);
+refused_file(keyfile, File, Keys) when is_list(Keys) ->
+    file_other(File, "not one key");
+refused_file(keyfile, File, {unexpected_content, {missing_single_key, _}}) ->
+    file_other(File, "not one key");
+refused_file(keyfile, File, _) ->
+    file_other(File, "not a key");
+refused_file(_, File, Reason) ->
+    file_error(File, Reason).
+
+%% Report Appendix E.18: the name of a file the host names, which it gives
+%% as the bytes of the name in the encoding of the host's file names, read
+%% back as the name's characters, as listenTls writes the name.
+file_name(File) ->
+    unicode:characters_to_list(list_to_binary(File), file:native_name_encoding()).
+
+%% Report Appendix E.18: what listenTls answers for a file the host could
+%% not read for Code: what Fs answers for the path where it is no regular
+%% file the host can reach (regular/1), and else for Code.
+unread(File, Code) ->
+    case regular(File) of
+        {ok, _} -> file_error(File, Code);
+        {error, Error} -> Error
+    end.
+
+%% Report Appendix E.18: whether a file is one listenTls can read, a regular
+%% file the host may open, and else what listenTls answers for it.
+readable(File) ->
+    case regular(File) of
+        {ok, _} ->
+            case file:open(File, [read, raw]) of
+                {ok, Opened} -> file:close(Opened);
+                {error, Code} -> {error, file_error(File, Code)}
+            end;
+        Error ->
+            Error
+    end.
+
+%% Report Appendix E.1, E.18: a certificate's, a key's or a CA file's
 %% failure, Other(text), the file's name and what is wrong on one line: for
 %% a file the host cannot read, the answer Fs gives for the path, by the
-%% host's code, `cert.pem: Denied`, so that it is told from the port's;
-%% for one it refuses, Ernest's words for the reasons the host names, and
-%% for a key that is not the certificate's, which the host takes and
-%% listening/1 refuses (`another_key`); and else the host's reason as it
-%% writes it.
-file_error(File, {error, Reason}) ->
-    file_error(File, Reason);
-file_error(File, no_certs) ->
-    file_other(File, "no certificate");
-file_error(File, {unexpected_content, {missing_single_key, _}}) ->
-    file_other(File, "not one key");
-file_error(File, {unexpected_content, _}) ->
-    file_other(File, "not a key");
+%% host's code, `cert.pem: Denied`, so that it is told from the port's; for
+%% a key that is not the certificate's, which the host takes and
+%% listening/1 refuses (`another_key`), Ernest's words; and else the host's
+%% reason as it writes it.
 file_error(File, another_key) ->
     file_other(File, "not the certificate's key");
 file_error(File, Reason) when is_atom(Reason) ->

@@ -757,12 +757,14 @@ A socket is a process: its address can be sent like any other, and its process k
 
 Where `listenTls` cannot read or refuses each of the two files, the answer names one of them.
 
-A key is found not the certificate's by a signature made with it that the key of the file's first certificate does not verify, which costs that signature and its verification, once at each `listenTls` (§10). A key the host cannot sign with, and a certificate whose key it cannot verify by, are not checked, and such a pair that is not one fails each handshake. The host looks at the two files every 2 minutes, and reads one modified since its last look, or one it cannot find, again at the next handshake: a listener serves a pair written over its files within 2 minutes, with no restart. A pair so read is not checked, and one that is not one fails each handshake. A file the host then cannot read or refuses fails each handshake as it begins, and the far end reads the connection's close.
+A key is found not the certificate's by a signature made with it that the key of the file's first certificate does not verify, which costs that signature and its verification, once at each `listenTls` (§10). A key the host cannot sign with, and a certificate whose key it cannot verify by, are not checked, and such a pair that is not one fails each handshake.
+
+The host looks at the two files every 2 minutes, and reads one modified since its last look, or one it cannot find, again at the next handshake: a listener serves a pair written over its files within 2 minutes, with no restart. A pair so read is not checked, and one that is not one fails each handshake. A file the host then cannot read or refuses fails each handshake as it begins, and the far end reads the connection's close. Such a handshake fails with what `listenTls` answers for the file, `Left(Other("key.pem: Denied"))` among them; where both files are wrong, the answer names one of them.
 
 A socket `accept` answers on such a listener is accepted before its handshake, which runs in the socket's own process:
 
 - the first read or `write` waits for it within its own milliseconds, a `Left(Timeout)` leaving the handshake under way;
-- a handshake that fails closes the connection, the read or write waiting answering `Left(Other(text))`, the host's reason, and later ones `Left(Closed)`;
+- a handshake that fails closes the connection, the read or write waiting answering `Left(Other(text))`, the host's reason, or where none waits the first read or write given after the failure, and later ones `Left(Closed)`;
 - a handshake the far end closes before it is done answers `Left(Closed)`.
 
 A `readForever` or a `readLineForever` waits for the handshake without a limit.

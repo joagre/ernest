@@ -127,13 +127,8 @@ on it.
 - **345. The claims, consistent and strong**, built (the log's *The Claims, Consistent and
   Strong, Built* and *Three Claims Read Again*).
 
-- **346. A TLS listener's refused file is said** (the log's *The TLS Handshake Test's Flake,
-  Diagnosed*). Where the host refuses a listener's certificate or key file, a handshake fails
-  with `closed` and a read that waits on it answers `Left(Closed)`, where E.18 has the host's
-  reason, so a server whose renewed file is refused is not told which file. The item reads
-  first what the host logs and offers. It brings the user the choice between a narrower E.18,
-  with a line the node writes that names the file, and a mechanism that carries the reason to
-  the read. The report changes first. Waits for nothing.
+- **346. A TLS listener's refused file is said**, built (the log's *A TLS Listener's Refused
+  File Is Said*).
 
 - **347. A file's error in a text reads as words** (the log's *`NotFound` Reads `no such file
   or directory`*). Where a `Left(Other(text))` carries a file's error, the text writes the

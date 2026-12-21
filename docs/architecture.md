@@ -225,7 +225,7 @@ Each chunk is read through `ern_chunk`. A name a shell session declares is writt
 | a courier of faults | the reaper (`subscribed_to_faults/3`) | the reaper (`reaper_held/2`) | applies one subscriber's wrap to its fault reports (E.21) |
 | a request's worker | `fs` | | does one `Fs` request (E.17) |
 | an open file's process | an open's worker (`opened/4`) | `ern_held`, as opened, and a link to `fs` | holds one raw file of the host's, which it alone may read (E.17) |
-| a listener's or a socket's process | `tcp` (`opened/7`) | `ern_held`, as opened | a listener or a socket (E.18) |
+| a listener's or a socket's process | `tcp` (`opened/6`) | `ern_held`, as opened | a listener or a socket (E.18) |
 | a connect's or an accept's worker | `tcp` (`counted_request/2`) | `ern_held`, as a source | one connect or accept (E.18) |
 | a socket's writer | a socket's process, before its address is given out (`socket_process/6`) | a link to the socket | makes the socket's writes one after another, and is collected before it waits (`writer/4`, `sending/5`, E.18) |
 | a closer | a socket as it ends (`close_socket/3`) | | closes a host socket once the far end has taken its bytes (`lingering/4`, E.18) |

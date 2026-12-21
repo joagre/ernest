@@ -3759,6 +3759,70 @@ tls_handshake_fails_test() ->
     ?assertMatch({'Left', {'Other', _}}, ern_waits:wait(wrote)),
     ?assertEqual([{'Left', 'Closed'}, {'Left', 'Closed'}], ern_waits:wait(later)).
 
+%% report Appendix E.18, E.0 shape rule 8: a handshake that fails with no
+%% read or write waiting on it answers its failure to the first read or
+%% write given after: a client that writes plain text to a TLS listener,
+%% and the socket `accept` answered read only once its process has taken
+%% the failure. A read given no time answers `Left(Timeout)` first, as it
+%% does before any other answer, the next read `Left(Other(text))`, the
+%% host's reason, and a write and a read after it `Left(Closed)`. Written
+%% before the code, a regression test: the read answered `Left(Closed)`, as
+%% one did wherever the socket's process took the failure before it
+tls_failure_answers_the_first_read_after_it_test() ->
+    #{server := Server} = pki(),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Server),
+               {'Right', Port} = port(Listener),
+               %% a wait in the host's code, the deadlock detector's foreign code
+               {ok, Client} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
+               {'Right', Accepted} = accept(Listener, 5000),
+               ok = gen_tcp:send(Client, <<"GET / HTTP/1.0\r\n\r\n">>),
+               ok = failure_taken(Accepted),
+               Self ! {after_failure, [read(Accepted, 0), read(Accepted, 5000),
+                                       write(Accepted, <<"x">>), read(Accepted, 5000)]},
+               gen_tcp:close(Client)
+           end),
+    ?assertMatch([{'Left', 'Timeout'}, {'Left', {'Other', _}}, {'Left', 'Closed'},
+                  {'Left', 'Closed'}],
+                 ern_waits:wait(after_failure)).
+
+%% report Appendix E.18: a handshake that fails with a write waiting on it
+%% answers its failure to that write alone: a client that writes plain text
+%% to a TLS listener once a write waits on the socket `accept` answered,
+%% the write answering `Left(Other(text))`, and a read given once the
+%% socket's process has taken the failure `Left(Closed)`. Written before
+%% the code, and passing before it
+tls_failure_answered_to_the_write_waiting_test() ->
+    #{server := Server} = pki(),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Server),
+               {'Right', Port} = port(Listener),
+               %% a wait in the host's code, the deadlock detector's foreign code
+               {ok, Client} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
+               {'Right', Accepted} = accept(Listener, 5000),
+               EntryProcess = self(),
+               Writer = ern_rt:spawn(fun() -> EntryProcess ! {wrote, write(Accepted, <<"x">>)} end,
+                                     <<"writer">>),
+               ok = ern_waits:waiting(ern_rt:process_of(Writer)),
+               %% the socket has taken the write before the handshake fails
+               SocketPid = ern_rt:process_of(Accepted),
+               ok = ern_waits:until(SocketPid,
+                                    fun() ->
+                                        erlang:process_info(SocketPid, message_queue_len)
+                                            =:= {message_queue_len, 0}
+                                    end),
+               ok = gen_tcp:send(Client, <<"GET / HTTP/1.0\r\n\r\n">>),
+               Wrote = receive {wrote, Answer} -> Answer end,
+               ok = failure_taken(Accepted),
+               Self ! {answers, [Wrote, read(Accepted, 5000)]},
+               gen_tcp:close(Client)
+           end),
+    ?assertMatch([{'Left', {'Other', _}}, {'Left', 'Closed'}], ern_waits:wait(answers)).
+
 %% report Appendix E.18: after a fatal alert of its own the host closes a
 %% connection over TLS at once, so that a socket whose handshake failed, its
 %% client over TCP having written plain text and holding its connection
@@ -4113,68 +4177,123 @@ tls_takes_a_pair_written_over_unchecked_test() ->
                  ern_waits:wait(shaken)),
     ?assertEqual('Right', ern_waits:wait(port)).
 
-%% report Appendix E.18: a file the host reads again and then refuses, or
-%% cannot find, fails each handshake as it begins, and the far end reads
-%% the connection's close: with the certificate's file emptied, and with
-%% the key's file removed, the host's cache cleared, the client's connect
-%% answers `Left(Closed)`, and the server's first write on one connection
-%% and its first read on the next, each made once the socket has taken its
-%% handshake's failure, answer `Left(Closed)` as reads and writes after a
-%% failed handshake do; and the listener lives. Written after the code,
-%% which gives the host the files' paths. It does not hold a read or a
-%% write that reaches the socket before the failure, which answers the
-%% failure, the host's refusal of the file, `Left(Other(text))`, as one
-%% that waits on a failed handshake does
+%% report Appendix E.18: a file the host reads again and then cannot read
+%% or refuses fails each handshake as it begins, the far end reading the
+%% connection's close, with what `listenTls` answers for the file: the
+%% first read or write given once `accept` has answered answers what a
+%% `listenTls` over the two files answers then, and the next read
+%% `Left(Closed)`; and the listener lives. So for the certificate's file
+%% removed, emptied, unreadable and a directory, and the key's removed,
+%% emptied, unreadable, holding its key twice, garbled and a directory,
+%% `ssl:clear_pem_cache/0` standing in for the host's look every 2 minutes,
+%% each file's name holding a letter beyond ASCII.
+%%
+%% Each answer is the file's name and one of E.18's words, so that none
+%% holds the key, a certificate's file the host may not read
+%% `cert.pem: Denied` among them. The first is a read, a line read, a
+%% `readForever`, a `readLineForever` or, for the key's removed file, a
+%% write.
+%%
+%% Written before the code, a regression test: each first read and write
+%% answered `Left(Closed)`, since the host's ssl refuses the handover of
+%% such a connection to the socket's process, and closes it as the worker
+%% that accepted it ends
 tls_fails_each_handshake_over_a_file_it_refuses_test() ->
     #{dir := Dir, self_signed := Pair} = pki(),
-    {Emptied, _} = Refused = copied(Dir, "refused", Pair),
-    {_, Removed} = Missing = copied(Dir, "missing", Pair),
-    Changes = [{Refused, fun() -> file:write_file(Emptied, <<>>) end},
-               {Missing, fun() -> file:delete(Removed) end}],
+    {ok, KeyPem} = file:read_file(element(2, Pair)),
+    Read = fun(Socket) -> read(Socket, 5000) end,
+    Unreadable = fun(File) -> file:change_mode(File, 8#000) end,
+    Emptied = fun(File) -> file:write_file(File, <<>>) end,
+    Breaks = [{"cert_removed", certificate, fun file:delete/1, Read},
+              {"cert_emptied", certificate, Emptied,
+               fun(Socket) -> read_line(Socket, 100, 5000) end},
+              {"cert_unreadable", certificate, Unreadable, Read},
+              {"cert_directory", certificate, fun made_a_directory/1, Read},
+              {"key_removed", key, fun file:delete/1,
+               fun(Socket) -> write(Socket, <<"x">>) end},
+              {"key_emptied", key, Emptied, fun read_forever/1},
+              {"key_unreadable", key, Unreadable, Read},
+              {"key_twice", key, fun(File) -> file:write_file(File, [KeyPem, KeyPem]) end,
+               fun(Socket) -> read_line_forever(Socket, 100) end},
+              {"key_garbled", key, fun(File) -> file:write_file(File, garbled(KeyPem)) end,
+               Read},
+              {"key_directory", key, fun made_a_directory/1, Read}],
     Self = self(),
-    ok = quietly(
-           fun() ->
-               Self ! {closed, [closed_before_the_handshake(Served, Change)
-                                || {Served, Change} <- Changes]}
-           end),
-    Closed = {[{{'Left', 'Closed'}, {'Left', 'Closed'}}, {{'Left', 'Closed'}, {'Left', 'Closed'}}],
-              'Right'},
-    ?assertEqual([Closed, Closed], ern_waits:wait(closed)).
+    ok = quietly(fun() ->
+                     Self ! {refused, [refused_at_the_handshake(Dir, Pair, Break)
+                                       || Break <- Breaks]}
+                 end),
+    Refused = ern_waits:wait(refused),
+    Closed = {'Left', 'Closed'},
+    ?assertEqual([{Name, Closed, Listened, Closed, 'Right'}
+                  || {Name, _, _, _, Listened, _} <- Refused],
+                 [{Name, Connected, First, Next, Lives}
+                  || {Name, Connected, First, Next, _, Lives} <- Refused]),
+    Named = fun(Name, Word) ->
+                {'Left', {'Other', unicode:characters_to_binary([Name, ": ", Word])}}
+            end,
+    Words = ["NotFound", "Denied", "NotAFile", "no certificate", "not one key", "not a key"],
+    ?assertEqual([], [{Name, First} || {Name, _, First, _, _, _} <- Refused,
+                                       not lists:member(First, [Named(Name, Word)
+                                                                || Word <- Words])]),
+    Answered = maps:from_list([{filename:basename(Name), First}
+                               || {Name, _, First, _, _, _} <- Refused]),
+    ?assertEqual([Named(filename:join(Dir, Name), Word)
+                  || {Name, Word} <- [{"cert_emptied_é.pem", "no certificate"},
+                                      {"cert_unreadable_é.pem", "Denied"},
+                                      {"key_twice_é.key", "not one key"},
+                                      {"key_garbled_é.key", "not a key"}]],
+                 [maps:get(Name, Answered)
+                  || Name <- ["cert_emptied_é.pem", "cert_unreadable_é.pem",
+                              "key_twice_é.key", "key_garbled_é.key"]]).
 
-%% A listener over Served's files, which serves a client before Change and
-%% the host's cache cleared: what the client's connect and the server's
-%% first write answer on one connection after, what they and the server's
-%% first read answer on the next, and which side the listener's port is.
-closed_before_the_handshake(Served, Change) ->
+%% A listener over copies of Pair's files in Dir, named Name, which serves a
+%% client before Break breaks its certificate's file or its key's, as Which
+%% says, and the host's cache is cleared: the broken file's name, what a
+%% client's connect answers on a connection after, what First answers on
+%% the socket the listener accepted, given once `accept` has answered, and
+%% the read after it; what a `listenTls` over the two files answers then,
+%% and which side the listener's port is.
+refused_at_the_handshake(Dir, Pair, {Name, Which, Break, First}) ->
+    {Certificate, Key} = Served = copied(Dir, Name ++ "_é", Pair),
+    Broken = case Which of
+                 certificate -> Certificate;
+                 key -> Key
+             end,
     {'Right', Listener} = listen_tls(0, Served),
     {'Right', <<"paired">>} = greeted_by(Listener),
-    ok = Change(),
+    ok = Break(Broken),
     ok = ssl:clear_pem_cache(),
-    Answers = [first_answers(Listener, First)
-               || First <- [fun(Socket) -> write(Socket, <<"x">>) end,
-                            fun(Socket) -> read(Socket, 5000) end]],
-    {Answers, ern_helpers:side(port(Listener))}.
-
-%% What a client over TLS that takes any certificate answers to its connect
-%% to Listener, and what First answers of the socket the listener accepted,
-%% given once the client has its answer and the socket has taken its
-%% handshake's failure: its writer, which shook hands, waits as one whose
-%% handshake failed (ern_tcp's handshake_failed/2), and its own mailbox,
-%% where the writer had put the failure first, is empty.
-%%
-%% The writer is waited for first: the socket's process names it once it
-%% runs on its opener's go, and the client's answer does not wait for that
-%% run. The host's ssl refuses the accept's worker's handover of a
-%% connection whose file it refused, and closes the connection as the
-%% worker ends, before the socket's process may have run.
-first_answers(Listener, First) ->
     {'Right', Port} = port(Listener),
     EntryProcess = self(),
     _ = spawn(fun() ->
                   EntryProcess ! {connected, connect_tls(<<"127.0.0.1">>, Port, 'Unverified', 5000)}
               end),
     {'Right', Socket} = accept(Listener, 5000),
+    Given = First(Socket),
+    Next = read(Socket, 5000),
     Connected = receive {connected, Answer} -> Answer end,
+    {Broken, Connected, Given, Next, listen_tls(0, Served), ern_helpers:side(port(Listener))}.
+
+%% A file replaced by a directory of its name.
+made_a_directory(File) ->
+    ok = file:delete(File),
+    file:make_dir(File).
+
+%% A key's file in PEM whose key does not decode, its DER cut short, which
+%% the host's reason at a handshake then holds.
+garbled(Pem) ->
+    [{Type, Der, not_encrypted}] = public_key:pem_decode(Pem),
+    public_key:pem_encode([{Type, binary:part(Der, 0, byte_size(Der) - 8), not_encrypted}]).
+
+%% Once the process of Socket, a socket over TLS that `accept` answered,
+%% has taken its handshake's failure: its writer, which shook hands, waits
+%% as one whose handshake failed (ern_tcp's handshake_failed/2), having
+%% told the socket's process first, whose mailbox is then empty.
+%%
+%% The writer is waited for first: the socket's process names it once it
+%% runs on its opener's go, which the accept's answer does not wait for.
+failure_taken(Socket) ->
     SocketPid = ern_rt:process_of(Socket),
     ok = ern_waits:until(SocketPid, fun() -> writer_of(SocketPid) =/= undefined end),
     Writer = writer_of(SocketPid),
@@ -4182,11 +4301,10 @@ first_answers(Listener, First) ->
                                      erlang:process_info(Writer, current_function)
                                          =:= {current_function, {ern_tcp, handshake_failed, 2}}
                                  end),
-    ok = ern_waits:until(SocketPid, fun() ->
-                                        erlang:process_info(SocketPid, message_queue_len)
-                                            =:= {message_queue_len, 0}
-                                    end),
-    {Connected, First(Socket)}.
+    ern_waits:until(SocketPid, fun() ->
+                                   erlang:process_info(SocketPid, message_queue_len)
+                                       =:= {message_queue_len, 0}
+                               end).
 
 %% The writer the socket's process SocketPid names, undefined until the
 %% process has run on its opener's go (ern_rt:writes_through/1).
@@ -4239,6 +4357,21 @@ listen_tls_refuses_a_file_first_test() ->
     Refused = fun(File, What) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
     ?assertEqual([Refused(Unreadable, "Denied"), Refused(OtherCertificate, "not one key"),
                   Refused(Two, "not one key"), Refused(Empty, "no certificate")],
+                 ern_waits:wait(listened)).
+
+%% report Appendix E.18: `listenTls` answers a key's file whose one key does
+%% not decode `Left(Other(text))`, the file's name and `not a key`, and
+%% never the host's reason, which may hold the key: a key's DER cut short.
+%% Written before the code, a regression test: the answer was the host's
+%% word, `garbled.key: wrong_password`
+listen_tls_refuses_a_garbled_key_test() ->
+    #{dir := Dir, self_signed := {Certificate, Key}} = pki(),
+    {ok, KeyPem} = file:read_file(Key),
+    Garbled = filename:join(Dir, "garbled.key"),
+    ok = file:write_file(Garbled, garbled(KeyPem)),
+    Self = self(),
+    ok = quietly(fun() -> Self ! {listened, listen_tls(0, {Certificate, Garbled})} end),
+    ?assertEqual({'Left', {'Other', list_to_binary([Garbled, ": not a key"])}},
                  ern_waits:wait(listened)).
 
 %% report Appendix E.18: a certificate's file holds its chain after it, and
