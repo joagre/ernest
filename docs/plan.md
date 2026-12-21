@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 339 close, the release review's effort is decided with the user, and
+Once items 330 to 340 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -111,16 +111,22 @@ on it.
   the new one. A line gains the package's version, its least Ernest, the packages it needs and
   its license, and a button that copies its entry of `package.conf`. Two sentences below the
   list say how to write a package and how to have it listed. `site/package.conf` names epx
-  0.6.0 and matrix 0.3.0. The homepage gains a fourth row after Report, Install, "Put it on
-  my machine." (the log's *An Install Row on the Homepage*). The guide's §9.6 gains a short
-  part, *A release* (the log's *A Package's Release in the Guide*). `docs/design/site.md`
-  changes first, with every document that links the page. One agent's build, committed on
-  `make test`.
+  0.6.0 and matrix 0.3.0.
 
-  To decide with the user before the build, each on its own:
-  - **A cookbook**, short complete programs named by their task. The site shows none of
-    `examples/`, whose README lists larger programs. Recommended for after 0.16.0, as an item
-    of its own.
+  The homepage gains a fourth row after Report, Install, "Put it on my machine." (the log's
+  *An Install Row on the Homepage*). The guide's §9.6 gains a short part, *A release* (the
+  log's *A Package's Release in the Guide*). `docs/design/site.md` changes first, with every
+  document that links the page. One agent's build, committed on `make test`. Waits for
+  nothing.
+
+- **340. A cookbook of what is Ernest's own** (the log's *A Cookbook of What Is Ernest's
+  Own*). A page of short complete programs, each named by the task it does. Each does what is
+  specific to Ernest, and the page says so: none fetches a page or reads a file from the
+  disk.
+
+  To decide with the user first, in a design session: which tasks, beside the tour, which
+  takes one counter through a node, a fault and an upgrade; where the page lives, and whether
+  `examples/` holds its programs; and how they are tested.
 
 ---
 
