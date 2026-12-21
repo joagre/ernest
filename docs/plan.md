@@ -112,14 +112,12 @@ on it.
   its license, and a button that copies its entry of `package.conf`. Two sentences below the
   list say how to write a package and how to have it listed. `site/package.conf` names epx
   0.6.0 and matrix 0.3.0. The homepage gains a fourth row after Report, Install, "Put it on
-  my machine." (the log's *An Install Row on the Homepage*). `docs/design/site.md` changes
-  first, with every document that links the page. One agent's build, committed on `make test`.
+  my machine." (the log's *An Install Row on the Homepage*). The guide's §9.6 gains a short
+  part, *A release* (the log's *A Package's Release in the Guide*). `docs/design/site.md`
+  changes first, with every document that links the page. One agent's build, committed on
+  `make test`.
 
   To decide with the user before the build, each on its own:
-  - **From a finished package to a release others can take**, the steps in the guide's §9.6:
-    the archive, its digest, the entry a reader copies, and what an archive with native code
-    serves. The page will invite packages, and §9.6 says what one is and not how one is
-    released. Recommended.
   - **A cookbook**, short complete programs named by their task. The site shows none of
     `examples/`, whose README lists larger programs. Recommended for after 0.16.0, as an item
     of its own.
