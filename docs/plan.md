@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 340 close, the release review's effort is decided with the user, and
+Once items 330 to 341 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -119,6 +119,12 @@ on it.
   To decide with the user first, in a design session: which tasks, beside the tour, which
   takes one counter through a node, a fault and an upgrade; where the page lives, and whether
   `examples/` holds its programs; and how they are tested.
+
+- **341. `ern install` given a URL says to download** (the log's *`ern install` Given a URL
+  Says to Download*). An argument that begins with `https://` or `http://` is refused, the
+  address as it was given: `ern install: https://example.org/epx/epx-0.3.0.tar.gz: ern
+  install reads no network; download the archive and name the file`. §11.9 changes first.
+  One agent's build, committed on `make test`. Waits for nothing.
 
 ---
 
