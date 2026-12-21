@@ -4161,6 +4161,12 @@ closed_before_the_handshake(Served, Change) ->
 %% handshake's failure: its writer, which shook hands, waits as one whose
 %% handshake failed (ern_tcp's handshake_failed/2), and its own mailbox,
 %% where the writer had put the failure first, is empty.
+%%
+%% The writer is waited for first: the socket's process names it once it
+%% runs on its opener's go, and the client's answer does not wait for that
+%% run. The host's ssl refuses the accept's worker's handover of a
+%% connection whose file it refused, and closes the connection as the
+%% worker ends, before the socket's process may have run.
 first_answers(Listener, First) ->
     {'Right', Port} = port(Listener),
     EntryProcess = self(),
@@ -4170,8 +4176,8 @@ first_answers(Listener, First) ->
     {'Right', Socket} = accept(Listener, 5000),
     Connected = receive {connected, Answer} -> Answer end,
     SocketPid = ern_rt:process_of(Socket),
-    {dictionary, Dictionary} = erlang:process_info(SocketPid, dictionary),
-    Writer = proplists:get_value('$ern_writer', Dictionary),
+    ok = ern_waits:until(SocketPid, fun() -> writer_of(SocketPid) =/= undefined end),
+    Writer = writer_of(SocketPid),
     ok = ern_waits:until(Writer, fun() ->
                                      erlang:process_info(Writer, current_function)
                                          =:= {current_function, {ern_tcp, handshake_failed, 2}}
@@ -4181,6 +4187,12 @@ first_answers(Listener, First) ->
                                             =:= {message_queue_len, 0}
                                     end),
     {Connected, First(Socket)}.
+
+%% The writer the socket's process SocketPid names, undefined until the
+%% process has run on its opener's go (ern_rt:writes_through/1).
+writer_of(SocketPid) ->
+    {_, Writer} = erlang:process_info(SocketPid, {dictionary, '$ern_writer'}),
+    Writer.
 
 %% report Appendix E.18: the runtime moves neither setting of the host's
 %% that its look at a listener's files every 2 minutes depends on: once a
