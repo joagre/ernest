@@ -29,6 +29,13 @@ What changed:
 - `ern format` started in a directory whose manifest names a later release than the running `ern` refusing it, as the other jobs do, `ern format: package.conf: written for ern from 0.17.0, and this is ern 0.16.0`, whatever paths it is given, where it laid the modules out in the older `ern`'s layout; it reads nothing else of the manifest: §11.9.
 - `ern format --check` saying each module not in the layout on standard error with the command that lays it out, `ern format: src/main.ern: not in the layout; ern format src/main.ern lays it out`, and writing nothing to standard output, where it wrote the module's path alone there: §11.6.
 
+### The library
+
+- `Json.UnexpectedCharacter(character, at)`, the whole character the text holds where it cannot stand, where it was `Json.UnexpectedByte(byte, at)`, the character's first byte, and `Json.errorText` writing it as `Io.show` writes a `Char`, `unexpected '“' at line 1, column 2` and `unexpected '<' at line 1, column 1`, where it wrote ``unexpected `<` `` for printable ASCII and `byte 0xE2` for any other byte: Appendix G.6.
+- A number the host cannot hold quoted by `Json.parse` as the text writes it, ``unexpected `1e999` at line 1, column 2``, where it was the host's spelling, `1.0e999`: Appendix G.6.
+- `Json.RepeatedMember(name, at)`, the position of the `{` of the object that names the member twice, `the member "p" named twice in the object at line 1, column 23`, where it had no position: Appendix G.6.
+- `Json.parse` passing over a byte-order mark at the text's start and counting positions from the character after it, where it refused the text as `unexpected byte 0xEF at line 1, column 1`: Appendix G.6.
+
 ### The guides
 
 - The language guide's §7.1 teaching `use`, its `main.ern` naming `Shop.Order` through one, and the style guide's rule that a file writes a `use` for a nested module it names at more than one site, and one it names once whole: `guide/language.md`, `guide/style.md`.

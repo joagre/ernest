@@ -1442,21 +1442,22 @@ Utilization.disk : () -> Option(Float)
 
 ### Appendix G.6. `libs/json` (namespace `Json`)
 
-JSON text as RFC 8259 defines it, read into a value and written from one by the host's `json` module. `format` and `encode` are primitives written in the host's language (E.0 rule 1). `parse` is Ernest around a primitive that answers the host's value and the text after it, or what the host raised and at which byte; the white space after the value, a position, and an error this section names where the host names another are Ernest's.
+JSON text as RFC 8259 defines it, read into a value and written from one by the host's `json` module. `format` and `encode` are primitives written in the host's language (E.0 rule 1). `parse` is Ernest around a primitive that answers the host's value and the text after it, or what the host raised and at which byte; the white space after the value, a byte-order mark at the text's start, a position, and an error this section names where the host names another are Ernest's.
 
-`parse` reads one value, with white space before it and after it and nothing else. A number written with neither a fraction nor an exponent is an `Integer`, of any size the host can hold, and one written with either is a `Real`; a `Real` nearer to zero than a `Float` can hold is `0.0`, and so is `-0.0` (§3.1). An object is a `Map` from its members' names to their values, and a text that names a member twice in one object is an error.
+`parse` reads one value, with white space before it and after it and nothing else. It passes over a byte-order mark (U+FEFF) at the text's start, and counts positions from the character after it. A number written with neither a fraction nor an exponent is an `Integer`, of any size the host can hold, and one written with either is a `Real`; a `Real` nearer to zero than a `Float` can hold is `0.0`, and so is `-0.0` (§3.1). An object is a `Map` from its members' names to their values, and a text that names a member twice in one object is an error.
 
 An error says what the host found and where:
 
 - `UnexpectedEnd` is a text that ends inside its value or holds none;
-- `UnexpectedByte` is a byte that cannot stand where it is, the first of its character's, the one after a `\` that begins no escape, `x` in `"\x"`, or the first that differs from the `true`, `false` or `null` the text breaks off, with its position;
-- `UnexpectedSequence` is an escape that writes no character, a surrogate's escape without its pair's and one broken off before its digits end among them, as the text writes it up to the byte that breaks it, or a number the host cannot hold, an integer too long or a real larger than a `Float` can hold, in the host's spelling of it, with its position.
+- `UnexpectedCharacter` is a character that cannot stand where it is, the one after a `\` that begins no escape, `x` in `"\x"`, or the first that differs from the `true`, `false` or `null` the text breaks off, with its position;
+- `UnexpectedSequence` is an escape that writes no character, a surrogate's escape without its pair's and one broken off before its digits end among them, as the text writes it up to the character that breaks it, or a number the host cannot hold, an integer too long or a real larger than a `Float` can hold, as the text writes it, with its position;
+- `RepeatedMember` is an object that names a member twice, with the member's name and the position of the object's `{`.
 
-A position is the line and the column the byte or the sequence begins at, counted as a diagnostic's are (§11.5).
+A position is the line and the column the character, the sequence or the object begins at, counted as a diagnostic's are (§11.5).
 
-`RepeatedMember` is an object that names a member twice, with the member's name and no position, which the host's reader gives none of. A repeat is found where its object ends: an error the text holds before that end is answered in its place, and of two repeats the one whose object ends first, by the first name that object names a second time.
+A repeat is found where its object ends: an error the text holds before that end is answered in its place, and of two repeats the one whose object ends first, by the first name that object names a second time.
 
-`errorText(error)` is the error in words, which stand after a program's own: `unexpected end of the text`; ``unexpected `<` at line 1, column 1``, the byte written as its character where it is printable ASCII, `!` to `~`, but the backtick, and otherwise as `byte` and its value in hexadecimal, at least two digits, `byte 0xC3`, a space and a backtick among them; ``unexpected `1.0e400` at line 1, column 2``; and `the member "port" named twice`, the name written as `Io.show` writes a `String` (E.1).
+`errorText(error)` is the error in words, which stand after a program's own. `UnexpectedEnd` is `unexpected end of the text`. A character is written as `Io.show` writes a `Char` (E.1), `unexpected '<' at line 1, column 1`, and a sequence between backticks, ``unexpected `1e400` at line 1, column 2``. A repeat is `the member "port" named twice in the object at line 1, column 1`, the name written as `Io.show` writes a `String`.
 
 `format` lays a value out over lines as the host's `json:format` does, two spaces to a level, and ends it with a line feed; it writes an object's members in the order of their names' code points, an order of the library's own, which the host's leaves to its caller. `encode` writes a value on one line as the host's `json:encode` does, with no white space between its parts and no line feed after it, an object's members in `format`'s order. `parse` reads what `format` and `encode` write as the value it was written from.
 
@@ -1466,8 +1467,8 @@ In a text `format` and `encode` write `"` and `\` as `\"` and `\\`; a line feed,
 type Value = Null | Boolean(Bool) | Integer(Int) | Real(Float) | Text(String)
   | Array(List(Value)) | Object(Map(String, Value))
 type Position = Position(line : Int, column : Int)
-type Error = UnexpectedEnd | UnexpectedByte(byte : Int, at : Position)
-  | UnexpectedSequence(text : String, at : Position) | RepeatedMember(name : String)
+type Error = UnexpectedEnd | UnexpectedCharacter(character : Char, at : Position)
+  | UnexpectedSequence(text : String, at : Position) | RepeatedMember(name : String, at : Position)
 Json.parse : (String) -> Either(Error, Value)
 Json.format : (Value) -> String
 Json.encode : (Value) -> String

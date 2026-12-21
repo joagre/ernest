@@ -2,8 +2,9 @@
 %% text into terms no Ernest type describes, and raises on a text it cannot
 %% read, which Ernest cannot catch; so the host's functions are called here,
 %% their terms written as `Json.Value`'s and a raise as what it names and
-%% where. The library's Ernest reads the rest of a text and an error's
-%% position.
+%% where. The library's Ernest reads the rest of a text, an error's
+%% character and position, and where an object that names a member twice
+%% begins.
 -module(ern_json).
 
 -export([decode/1, format/1, encode/1]).
@@ -11,18 +12,21 @@
 -type value() :: 'Null' | {'Boolean', boolean()} | {'Integer', integer()} | {'Real', float()}
                | {'Text', binary()} | {'Array', [value()]} | {'Object', #{binary() => value()}}.
 -type decoded() :: {'Decoded', value(), binary()} | 'EndMet'
-                 | {'InvalidByte', byte(), non_neg_integer()}
+                 | {'InvalidByte', non_neg_integer()}
                  | {'InvalidSequence', binary(), non_neg_integer()}
                  | {'IntegerTooLong', binary()}
                  | {'NamedTwice', binary()}.
 
-%% Appendix G.6: the value the text writes and the text after it, or what
+%% Appendix G.6: the value the bytes write and the bytes after it, or what
 %% the host raised and at which byte. `json:decode/3` raises the three
 %% errors its page lists, and calls the decoders given to build each
 %% value, in the order of the text: a number, null and an array or an
 %% object as it ends, and an element or a member's value as it is pushed,
 %% which is where a string and a boolean, which have no decoder, are seen.
 %% It answers the text left after the value, white space among it.
+%%
+%% The bytes are a text's, or the first bytes of one, which may end inside
+%% a character; the host answers such an end as the text's.
 %%
 %% The host's raise carries the byte's or the sequence's offset in the
 %% text as its error's position (position/1). A number the host cannot
@@ -32,9 +36,8 @@
 %% An object that names a member twice is refused, as the decoder's own
 %% throw: the map of its members is smaller than their count, which is
 %% compared once at the object's end, and only then are the members read for
-%% the name, the first the object names a second time (repeated/2). An
-%% object nested in another ends first, and the host gives its decoders no
-%% offset, so the name has no position.
+%% the name, the first the object names a second time (repeated/2). The
+%% host gives its decoders no offset, so the throw has none.
 -spec decode(binary()) -> decoded().
 decode(Text) ->
     try json:decode(Text, ok, decoders()) of
@@ -43,7 +46,7 @@ decode(Text) ->
         throw:{too_long, Digits} -> {'IntegerTooLong', Digits};
         throw:{repeated, Name} -> {'NamedTwice', Name};
         error:unexpected_end -> 'EndMet';
-        error:{invalid_byte, Byte}:Trace -> {'InvalidByte', Byte, position(Trace)};
+        error:{invalid_byte, _}:Trace -> {'InvalidByte', position(Trace)};
         error:{unexpected_sequence, Bytes}:Trace -> {'InvalidSequence', Bytes, position(Trace)}
     end.
 

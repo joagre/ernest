@@ -64,14 +64,9 @@ on it.
   format` Holds Its Floor, and Its Check Says Why, Built*). The projects' `make test` drop
   the line they add after `--check`'s once 0.16.0 is out.
 
-- **331. `Json`'s errors name what the text holds** (the log's *`Json`'s Errors Name What
-  the Text Holds*; issues 108, 111 and 112). A number the host cannot hold is quoted as
-  the text writes it. `UnexpectedCharacter(character : Char, at)` replaces
-  `UnexpectedByte`, and `errorText` writes the character by `Io.show`. `RepeatedMember`
-  gains the position of the object's `{`, found by decoding the text's prefixes where a
-  repeat is refused. A byte-order mark at the text's start is passed over. The known
-  issues' line of `errorText` given a byte outside 0 to 255 leaves with `UnexpectedByte`.
-  Appendix G.6 changes first. One agent's build, committed on `make test`. Waits for nothing.
+- **331. `Json`'s errors name what the text holds**, built (the log's *`Json`'s Errors
+  Name What the Text Holds, Built*). ernest-httpd's tests of its configuration build
+  `Json.RepeatedMember` without its position, and change once 0.16.0 is out.
 
 - **332. A linked checkout, and an option kept from before an install** (the log's *A
   Linked Checkout, and an Option Kept From Before an Install*; issues 109, 110 and 115).
