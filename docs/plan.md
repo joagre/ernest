@@ -93,13 +93,8 @@ on it.
   Names a Module Erlang Quotes, Built* and *`NotLoaded` Writes a Host Name as the Host Does,
   Built*).
 
-- **338. A session's cost counted in reductions** (the log's *A Session's Cost Counted in
-  Reductions*). `ern_shell_tests:input_cost_flat_test_` compares the host's count of
-  reductions over the two halves in place of their times, which the load moves. Its bound is
-  set by the build, near the 1.03 measured, and the build shows it red with a walk of the
-  session's units put back at each input. Where reductions do not show that walk, the item
-  returns to the session. One agent's build, committed on `make test-full`, which runs the
-  shell's tests. Waits for nothing.
+- **338. A session's cost counted in reductions**, built (the log's *A Session's Cost Counted
+  in Reductions, Built*).
 
 - **339. Projects becomes Packages**, built (the log's *Projects Becomes Packages, Built*
   and *The Packages Page Says the Steps*).

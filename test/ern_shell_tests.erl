@@ -4396,31 +4396,44 @@ expression_holds_it() ->
                   Units/binary>>).
 
 %% report §11.2 *Inputs*: an input's cost does not grow with the session.
-%% One session times two hundred inputs of `1` at its start, then again
-%% after a thousand declarations, by the clock it reads at the prompt, and
-%% the second takes less than twice the first: an input's own work, its
-%% unit compiled, loaded, run and let go, is the same in both, and what may
-%% grow with the session is the collection's walk of its names and units,
-%% a fraction of that work; twice leaves room for a machine whose load
-%% changes between the halves. Written before the change, which took 3.5
-%% times as long. The session's 1,400 inputs are two steps of the harness.
+%% One session answers two hundred inputs of `1` at its start, then again
+%% after a thousand declarations, and reads the host's count of the node's
+%% reductions before and after each two hundred. The count is of work and
+%% not of time, so a load on the machine leaves the ratio as it is, where
+%% it moved a ratio of two times past any bound that still showed growth.
+%%
+%% The count is of every process of the node, its collections of garbage
+%% and the reading's own input among it, which is one of the 201 inputs
+%% between two readings; a node at rest adds nothing. The host counts
+%% little of its scan of each heap at a purge, so growth there is not
+%% this test's.
+%%
+%% The second two hundred take 1.03 times the first, beside a load too,
+%% and the bound is 1.05: one walk of the session's names at each input
+%% makes it 1.06, and one of its units 1.13. The session's 1,400 inputs
+%% are six steps of the harness, since beside three busy loops for each
+%% processor they take close to four.
 input_cost_flat_test_() ->
-    ern_harness:counted_test({waits, 2}, fun input_cost_flat/0).
+    ern_harness:counted_test({waits, 6}, fun input_cost_flat/0).
 
 input_cost_flat() ->
     InputFile = scratch_file("ern_input_cost_"),
     Ones = [["1\n"] || _ <- lists:seq(1, 200)],
+    Read = "reductions()\n",
     ok = file:write_file(InputFile, [
-        "let fresh = Clock.monotonic()\n", Ones, "Clock.monotonic() - fresh\n",
+        "foreign fn statistics(item : Foreign.Term) : #(Int, Int) = \"erlang:statistics/1\"\n",
+        "fn reductions() : Int = {"
+        " let #(total, _) = statistics(Foreign.atom(\"exact_reductions\")); total }\n",
+        Read, Ones, Read,
         [["fn f", integer_to_list(Index), "() : Int = ", integer_to_list(Index), "\n"]
          || Index <- lists:seq(1, 1000)],
-        "let grown = Clock.monotonic()\n", Ones, "Clock.monotonic() - grown\n"]),
+        Read, Ones, Read]),
     Command = alone("../bin/ern shell") ++ " < " ++ InputFile,
     Shell = open_port({spawn_executable, "/bin/sh"},
                       [{args, ["-c", Command]}, exit_status, stderr_to_stdout, binary]),
-    {0, Output} = ern_harness:collected(Shell, 2),
-    [Fresh, Grown] = [Ms || Ms <- answers(Output, 1), Ms > 1],
-    ?assert(Grown < 2 * Fresh).
+    {0, Output} = ern_harness:collected(Shell, 6),
+    [FreshStart, FreshEnd, GrownStart, GrownEnd] = answers(Output, 5),
+    ?assert(GrownEnd - GrownStart < 1.05 * (FreshEnd - FreshStart)).
 
 %% report §11.2: an input that builds a function value keeps its code while
 %% the session runs, the function may be held anywhere: here a lambda sent
