@@ -44,11 +44,10 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   What Code Means* and its builds' entries after it, the last *No Line Break's Examples,
   Built*). The projects adopt `//!` in their own sessions once 0.16.0 is out.
 
-- **327. The tracker's open issues**, 106 to 117, filed 2026-12-20. Every issue open on the
-  tracker is answered in 0.16.0, the user's word of 2026-12-20. Each is read as
-  `docs/clean_room.md`'s *The reading here* says, and each verdict that builds becomes an
-  item of this milestone. A verdict that drops an issue goes to the user first. Waits for
-  nothing.
+- **327. The tracker's open issues, 106 to 117**, read and decided (the log's *`ern format`
+  Holds Its Floor, and Its Check Says Why* and the five entries after it). The verdicts
+  that build are items 330 to 335. Every issue open on the tracker is answered in 0.16.0,
+  the user's word of 2026-12-20.
 
 - **328. The repository's Ernest writes its `use`s** (the log's *A Module Named by Its Last
   Segment*). Every Ernest file of the repository, and every Ernest example in a document,
@@ -74,6 +73,44 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   build mends the texts and makes any fix, committed on `make test`, and each line leaves
   the known issues in the commit that answers it. A new text goes to the user first.
   Waits for nothing.
+
+- **330. `ern format` holds its floor, and its check says why** (the log's *`ern format`
+  Holds Its Floor, and Its Check Says Why*; issues 106 and 107). `ern format`, started in
+  a root package, refuses an `ern` earlier than the manifest's `ernest` and reads nothing
+  else of it. `--check` writes each module not in the layout on standard error, `ern
+  format: src/main.ern: not in the layout; ern format src/main.ern lays it out`, and
+  nothing on standard output. §11.6 and §11.9 change first. One agent's build, committed
+  on `make test`. Waits for nothing.
+
+- **331. `Json`'s errors name what the text holds** (the log's *`Json`'s Errors Name What
+  the Text Holds*; issues 108, 111 and 112). A number the host cannot hold is quoted as
+  the text writes it. `UnexpectedCharacter(character : Char, at)` replaces
+  `UnexpectedByte`, and `errorText` writes the character by `Io.show`. `RepeatedMember`
+  gains the position of the object's `{`, found by decoding the text's prefixes where a
+  repeat is refused. A byte-order mark at the text's start is passed over. Appendix G.6
+  changes first. One agent's build, committed on `make test`. Waits for nothing.
+
+- **332. A linked checkout, and an option kept from before an install** (the log's *A
+  Linked Checkout, and an Option Kept From Before an Install*; issues 109, 110 and 115).
+  The guide's §9.6 gains a paragraph on a checkout linked under `lib`, written by the
+  session. §11.9's refusal of a link at another version ends `; the entry says 0.3.0 to
+  build the link`. The refusal of a module at a package's namespace names leaving out the
+  `--load-path` that gave its root, first. §11.9 changes first. One agent's build,
+  committed on `make test`. Waits for nothing.
+
+- **333. A failed `on_load` is reported once** (the log's *A Failed `on_load` Is Reported
+  Once*; issues 113 and 117). The job's logger filter writes a module's `on_load` warning
+  once in a run, and drops the crash report of the process that ran the function. §11 and
+  §12.3 change first. One agent's build, committed on `make test`. Waits for nothing.
+
+- **334. The shell names the floor among its causes** (the log's *The Shell Names the
+  Floor Among Its Causes*; issue 114). `ern shell: the peer srv is unreachable, or refused
+  this node's key or its floor`. §11.2's attached shell changes first, and the deployment
+  guide's section 2.2 and its table of messages with it. Waits for nothing.
+
+- **335. `NotFound` reads `no such file or directory`** (the log's *`NotFound` Reads `no
+  such file or directory`*; issue 116). Appendix E.1 changes first, then `Io.errorText`
+  and every page, example and test that shows the words. Waits for nothing.
 
 ---
 
