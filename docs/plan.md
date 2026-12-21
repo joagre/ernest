@@ -111,8 +111,8 @@ on it.
   To decide with the user first, in a design session: which programs the second group gains,
   one with `Peer.compute`, one with a foreign function whose answer does not fit its type and
   one of a restart that a client notices being recommended, and one that ends in the
-  deadlock's report; what becomes of `lease_broker`; whether each claim of *Why Ernest*
-  links to the program that shows it; and, on a rendered page, whether a program's opening
+  deadlock's report; what becomes of `lease_broker`; the group holds a
+  short program for each claim of *Why Ernest*, which links to it; and, on a rendered page, whether a program's opening
   comment stands as the page's text.
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
@@ -132,7 +132,10 @@ on it.
   node of another release as any program does, and links the soundness argument under *The
   mailbox in the function's type*. The README links the argument too. The page `/shell/`
   gains a note, How it is written, which says the same of the shell and links its code. The
-  session's own writing, the note looked at on a laptop's and a phone's width, committed on
+  site's footer says that Ernest programs write and serve the site. *Why Ernest* gains an
+  eighth claim, that a restart keeps the address, and shows the tools under *Little else*.
+  The session's own
+  writing, the note and the footer looked at on a laptop's and a phone's width, committed on
   `make test`. Waits for nothing.
 
 ---
