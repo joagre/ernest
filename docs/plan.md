@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 336 close, the release review's effort is decided with the user, and
+Once items 330 to 337 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -106,6 +106,13 @@ on it.
   under --libs-dir, and the named package lib/epx both hold the application epx, and the
   host loads one`. §11.2 and §11.9 change first, read cold once. One agent's build,
   committed on `make test`. Waits for nothing.
+
+- **337. A `foreign fn` names a module Erlang quotes** (the log's *A `foreign fn` Names a
+  Module Erlang Quotes*; issue 119). An implementation's module or function is written as
+  Erlang writes an atom, bare or between single quotes with Erlang's escapes,
+  `'Elixir.String':'valid?'/1`; a reserved word of Erlang's stays bare, and an operator
+  is one `erlang` exports. `malformed-implementation`'s help names the quoting. §8.4 is
+  written and read cold. One agent's build, committed on `make test`. Waits for nothing.
 
 ---
 
