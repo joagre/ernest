@@ -219,6 +219,18 @@ button:disabled {
     margin-left: auto;
 }
 
+/* Above the menu's fold and under 56.25em the header's gaps close up, so
+   that its links stand on one line beside the panel's button. */
+@media (width < 56.25em) {
+    .header-inner {
+        gap: 1rem;
+    }
+
+    .site-nav {
+        gap: .75rem;
+    }
+}
+
 /* The phone's menu, which the narrow screen shows in the navigation's place. */
 .site-menu {
     display: none;
@@ -603,8 +615,10 @@ pre.rejected {
 
 /* Each input of a transcript ends in its own Paste, the same small button
    in the line it follows, held at the block's visible right edge where the
-   input is longer than the block is wide. */
-.line-paste {
+   input is longer than the block is wide; and the line of a package's
+   release ends in one, its Copy. */
+.line-paste,
+.line-copy {
     position: sticky;
     right: 0;
     display: inline-block;
@@ -620,13 +634,16 @@ pre.rejected {
     cursor: pointer;
 }
 
-.line-paste .icon {
+.line-paste .icon,
+.line-copy .icon {
     stroke-width: 2.5;
     vertical-align: -.1em;
 }
 
 .line-paste:hover,
-.line-paste:focus-visible {
+.line-paste:focus-visible,
+.line-copy:hover,
+.line-copy:focus-visible {
     border-color: var(--ink);
     color: var(--ink);
 }
@@ -933,15 +950,16 @@ h2:hover .anchor,
     color: var(--muted);
 }
 
-/* Projects: a project a line, its icon beside its name and its purpose. */
-.article .projects {
+/* Packages: a package a line, its icon beside its name, its purpose and the
+   line of its release. */
+.article .packages {
     margin: 0 0 2rem;
     padding: 0;
     list-style: none;
     border-top: 1px solid var(--line);
 }
 
-.projects li {
+.packages li {
     display: grid;
     grid-template-columns: 2.5rem minmax(0, 1fr);
     column-gap: 1rem;
@@ -951,25 +969,30 @@ h2:hover .anchor,
     border-bottom: 1px solid var(--line);
 }
 
-.projects img {
-    grid-row: span 2;
+.packages img {
+    grid-row: 1 / span 3;
     width: 2.5rem;
     height: 2.5rem;
     border-radius: 3px;
 }
 
-.projects .project {
+.packages .package,
+.packages p {
+    grid-column: 2;
+}
+
+.packages .package {
     justify-self: start;
     font-weight: 620;
     color: var(--ink);
     text-decoration: none;
 }
 
-.projects .project:hover {
+.packages .package:hover {
     color: var(--accent);
 }
 
-.projects p {
+.packages p {
     margin: .25rem 0 0;
     color: var(--muted);
 }
@@ -1014,7 +1037,7 @@ td.right {
 }
 
 
-/* The shell page and the 404 page
+/* The shell page and the pages of a fixed body
    ---------------------------------------------------------------------- */
 
 .terminal-frame {
@@ -1065,7 +1088,7 @@ td.right {
     margin-bottom: 1.25rem;
 }
 
-.error-page {
+.fixed-page {
     max-width: 65ch;
     padding-block: 4rem;
 }

@@ -40,8 +40,8 @@ site/              the website's own files, which tools/site.ern reads, with REA
                    each binds; root/, the assets laid out as served, but the icons'
                    file, which the generator gathers from the icons; example.md,
                    the homepage's example, which ern_tour_tests runs on two nodes;
-                   projects.md, the Projects page's list, a project a line, each
-                   with its icon under root/assets/img/projects/, which a test holds
+                   packages.md, the Packages page's list, a package a line, each
+                   with its icon under root/assets/img/packages/, which a test holds
                    to its form; unrunnable.md, the blocks a bare shell cannot
                    run, which a test holds equal to what it finds; and deploy/,
                    ernest-lang.org's deployment, its files as they are installed,
@@ -126,7 +126,7 @@ release/           the release archive's own files, Makefile and README.md, whic
 tools/             the programs of the build: manual.ern writes ern(1) from the
                    report's §11, for make; site.ern, with its modules in site/ beside
                    it, the website's generator, and downloads.ern, which lists the
-                   projects' archives it downloads, for make site;
+                   packages' archives it downloads, for make site;
                    repository.ern, the tools' shared module, holds the time a file's
                    request is given, the report's files, git's output, a file's text,
                    the borrowed files and a tool's end; ern_lexemes.erl, the tools' one
@@ -187,7 +187,7 @@ A list that lives in two places is held equal by a test where one is cheap, whos
 
 Beyond what the README's *Installing* needs, the tests need python3 and Linux: `make test` reads `/proc` and watches a pidfd, and `make test-full` watches files through inotify besides.
 
-`make site` needs curl and the network, which it downloads the projects' archives over. `make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped, and so are the Emacs mode's under an Emacs older than 29, which the mode needs.
+`make site` needs curl and the network, which it downloads the packages' archives over. `make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped, and so are the Emacs mode's under an Emacs older than 29, which the mode needs.
 
 ```
 make            # build the helper, with the C library's checks of its buffers and
@@ -251,7 +251,7 @@ make test-guide # the guide's examples, the report's, the README's, and the cata
 make test-site  # the site's generator, tools/site.ern, run over its fixture, the pages it
                 # writes held to test/fixtures/site/expected/, every template held to the
                 # tokens site/templates/README.md lists, its check of the site's links
-                # refusing one that leads nowhere, each line of site/projects.md held to
+                # refusing one that leads nowhere, each line of site/packages.md held to
                 # its form, what the files of site/deploy/ agree on with the site's, and
                 # the generator run over an export of HEAD, the repository's own
                 # documents with the site's files as they stand and the pages make doc
@@ -364,11 +364,11 @@ make release    # write the release archive, build/release/ern-VERSION.tar.gz, w
 make site TAG=v0.x.y
                 # write the website into build/site/ from the release TAG names: the tag
                 # exported into build/site-source/, the toolchain and its pages built
-                # there by make doc, the projects' archives HEAD's site/package.conf names
+                # there by make doc, the packages' archives HEAD's site/package.conf names
                 # downloaded by curl, which reads the network, and unpacked, built and
                 # documented there, then the tag's generator run over it, every link of
                 # the site checked; it refuses a tag that holds no site/, and builds one
-                # that holds no site/package.conf without the projects; TAG=HEAD, or any
+                # that holds no site/package.conf without the packages; TAG=HEAD, or any
                 # commit, builds a site whose links to GitHub name the commit; about 30 seconds, nearly all of them
                 # the export's build
 make version V=x.y.z

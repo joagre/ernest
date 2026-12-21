@@ -105,19 +105,13 @@ on it.
   returns to the session. One agent's build, committed on `make test-full`, which runs the
   shell's tests. Waits for nothing.
 
-- **339. Projects becomes Packages** (the log's *Projects Becomes Packages*). The site's page
-  is `site/packages.md`, at `/packages/`, in the header and its menu after Library, and no
-  longer in the footer. ernest-template leaves the list, and one page at `/projects/` leads to
-  the new one. A line gains the package's version, its least Ernest, the packages it needs and
-  its license, and a button that copies its entry of `package.conf`. Two sentences below the
-  list say how to write a package and how to have it listed. `site/package.conf` names epx
-  0.6.0 and matrix 0.3.0.
+- **339. Projects becomes Packages**, built (the log's *Projects Becomes Packages, Built*).
+  The packages' READMEs name their pages at `/packages/<project>/`, and ernest-template's
+  `docs/release.md` gives that address, once ernest-lang.org is deployed on 0.16.0, since
+  the old addresses then lead nowhere.
 
-  The homepage gains a fourth row after Report, Install, "Put it on my machine." (the log's
-  *An Install Row on the Homepage*). The guide's §9.6 gains a short part, *A release* (the
-  log's *A Package's Release in the Guide*). `docs/design/site.md` changes first, with every
-  document that links the page. One agent's build, committed on `make test`. Waits for
-  nothing.
+  To decide with the user: how a stranger asks for a package's listing. The page sends them
+  to an issue, and the tracker takes no blank one, only a defect's form and a feedback's.
 
 - **340. A cookbook of what is Ernest's own** (the log's *A Cookbook of What Is Ernest's
   Own*). A page of short complete programs, each named by the task it does. Each does what is

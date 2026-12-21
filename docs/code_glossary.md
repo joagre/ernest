@@ -214,8 +214,10 @@ And the names that recur across the site generator's modules, `Site` and those u
 - **Taught**: the report's sections the guide's sections cite, each with the guide's sections that cite it, a margin line's, `Site.Book.Taught`.
 - **Declaration**: a declaration of the library a qualified name links to, a heading of a module's page that `make doc` writes, its namespace, its page's address and its anchor, `Site.Links.Declaration`, the run's and the page's `declarations`; the types a page's own code declares, whose members it links to none of, are its `declared`. Not `Entry`, which is a sidebar's.
 - **Library**: the pages `make doc` writes under `build/`, as the generator reads them, its contents' opening and lines and each group's modules with their pages, `Site.Library.Library`.
-- **Release**: a project's release `site/package.conf` names, its entry's name and version, its archive's url, the project its url names, its repository's name on GitHub, and its tag there, `Site.Manifest.Release`. Not `Entry`, which is the sidebar's and a manifest's, nor `Package`.
-- **Shelf**: where a module's page stands, the library's or a project's: its book and that book's contents page, the name its title gives after the module's, its room, and the release its source is of, `Site.Library.Shelf`.
+- **Project**: a package's repository on GitHub, by its name, `ernest-epx` for the package `epx`, which names the package's pages, its icon and the directory of its pages under the build. Not the package, which is what a manifest names.
+- **Release**: a package's release `site/package.conf` names, its entry's name, version, url and digest, the owner and the project its url names, and its tag there, `Site.Manifest.Release`. Not `Entry`, which is the sidebar's and a manifest's, nor `Package`, which is a line of `site/packages.md`.
+- **Needs**: what a package's own manifest says it needs, the least release of Ernest and each package with its least version, `Site.Manifest.Needs`.
+- **Shelf**: where a module's page stands, the library's or a package's: its book and that book's contents page, the name its title gives after the module's, its room, and the release its source is of, `Site.Library.Shelf`.
 
 And the name that recurs across the programs under `tools/`:
 

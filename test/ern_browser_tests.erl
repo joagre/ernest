@@ -71,6 +71,8 @@ checks() ->
      {"the homepage's first screen", fun first_screen/1},
      {"a block's tools placed by its first line", fun tools_placed/1},
      {"the homepage on a narrower page", fun narrower/1},
+     {"the header on one line", fun header/1},
+     {"a package's Copy", fun entry/1},
      {"the navigation that keeps the panel", fun navigation/1},
      {"an address whose fragment is no percent-encoding", fun unencoded/1},
      {"a page still on its way", fun on_its_way/1},
@@ -246,6 +248,62 @@ overlapping(_, _) ->
 %% The selectors as a list in the page's script.
 selectors(Parts) ->
     "[" ++ string:join(["'" ++ Part ++ "'" || Part <- Parts], ", ") ++ "]".
+
+%% docs/design/site.md *Every page*: from the page's full width down to the
+%% menu's fold, 760 pixels, the header's links and the panel's buttons after
+%% them stand on one line, none over another, and the page scrolls sideways
+%% at no width, with the panel closed and with it open, beside and, where
+%% beside has no room, below. The widths are the page's full width, the
+%% last with both buttons and the first with one, the last of the wider
+%% gaps and the first of the closer ones, and the last before the fold. The
+%% measure is of this machine's font, and does not cover a wider one.
+header(#{page := Page, url := Url}) ->
+    fresh(Page, Url ++ "/packages/", {1440, 900}),
+    Measure = "(() => { const boxes = [...document.querySelectorAll('.brand, .site-nav a,"
+              " .panel-toggle button')].map((each) => each.getBoundingClientRect())"
+              ".filter((box) => box.width > 0); const middles = new Set(boxes.map((box) =>"
+              " Math.round((box.top + box.bottom) / 2))); return [boxes.length, middles.size,"
+              " boxes.slice(1).every((box, index) => box.left > boxes[index].right),"
+              " document.documentElement.scrollWidth <= innerWidth]; })()",
+    Measured = fun(Width) ->
+                   resized(Page, {Width, 900}),
+                   drawn(Page),
+                   {Width, eval(Page, Measure)}
+               end,
+    %% the brand, nine links and the buttons shown
+    Fits = [{Width, [10 + Buttons, 1, true, true]}
+            || {Width, Buttons} <- [{1168, 2}, {1000, 2}, {999, 1}, {900, 1}, {899, 1},
+                                    {761, 1}]],
+    Widths = [Width || {Width, _} <- Fits],
+    ?assertEqual(Fits, [Measured(Width) || Width <- Widths]),
+    resized(Page, {1440, 900}),
+    eval(Page, "document.querySelector('.panel-toggle .beside').click()"),
+    ?assert(eval(Page, "document.body.classList.contains('panel-beside')")),
+    ?assertEqual(Fits, [Measured(Width) || Width <- Widths]),
+    ?assert(eval(Page, "document.body.classList.contains('panel-below')")).
+
+%% docs/design/site.md *The other pages*: the line of a package's release
+%% ends in a button that copies the package's entry of package.conf laid out
+%% over lines, two spaces a level, here on a page put in place under the
+%% open panel; a package with no release named has none. What the script
+%% gives the clipboard is read in the clipboard's place, since a headless
+%% browser asks nobody for leave to write there.
+entry(#{page := Page, url := Url}) ->
+    fresh(Page, Url ++ "/guide/1.html", {1440, 900}),
+    eval(Page, "document.querySelector('.panel-toggle .beside').click(); window.stayed = true;"
+               " navigator.clipboard.writeText = (text) => { window.copied = text; }"),
+    eval(Page, "document.querySelector('.site-nav a[href=\"/packages/\"]').click()"),
+    until(Page, "document.querySelectorAll('.packages li').length === 2"),
+    ?assert(eval(Page, "window.stayed")),
+    ?assertEqual([1, 0], eval(Page, "[...document.querySelectorAll('.packages li')].map((line) =>"
+                                    " line.querySelectorAll('button').length)")),
+    eval(Page, "document.querySelector('.packages [data-entry]"
+               " [aria-label=\"Copy the entry for package.conf\"]').click()"),
+    ?assertEqual(<<"{\n  \"name\": \"epx\",\n  \"version\": \"0.5.0\",\n"
+                   "  \"url\": \"https://github.com/joagre/ernest-epx/releases/download/v0.5.0/"
+                   "epx-0.5.0.tar.gz\",\n"
+                   "  \"sha256\": \"0c4aaabb3c50767d1126bc0435f41d5f"
+                   "c205b9e576fa7b11df206f3dd0081c29\"\n}">>, eval(Page, "window.copied")).
 
 %% docs/design/site.md *The live shell*: while the panel is
 %% open a link fetches its page and puts its main in place, the panel, its

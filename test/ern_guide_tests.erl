@@ -640,17 +640,22 @@ services_across_nodes(Base) ->
 %% written with the digest the run printed in place of the cut one it
 %% shows, which must be one the run printed.
 %%
+%% The commands of *A release* run git, which is given an identity and
+%% reads no configuration of the machine's. The archive it makes stands in
+%% leaf/leaf-1.3.0.tar.gz after the replay, and installs with `ern install`.
+%%
 %% A regression test, written after the section; it does not cover what
 %% the prose quotes outside a console, a named package's least version and
 %% a changed entry's refusals among it, `make install`'s line of the
 %% packages it kept and `ern install`'s refusal of a package that needs a
 %% later version than the one installed, nor `:load Leaf` in `ern shell`
-%% and `--package-dir` of `ern test` and `ern shell`. Its limit is the sum
-%% of its commands' waits, one each
+%% and `--package-dir` of `ern test` and `ern shell`, nor a release's
+%% publishing and what `ern unpack` says of GitHub's own archive. Its limit
+%% is the sum of its commands' waits, one each, and the last install's.
 packages_test_() ->
     Commands = [Command || #block{info = <<"console">>, code = Code} <- section_blocks(?PACKAGES),
                            Command <- replayed_commands(Code)],
-    ern_harness:counted_test({waits, length(Commands)}, fun packages/0).
+    ern_harness:counted_test({waits, length(Commands) + 1}, fun packages/0).
 
 packages() ->
     Base = tmp(),
@@ -661,7 +666,10 @@ packages() ->
     Blocks = section_blocks(?PACKAGES),
     ?assertNotEqual([], Blocks),
     recorded(?GUIDE, [Number || #block{line = Number} <- Blocks]),
-    lists:foldl(fun replayed/2, #replay{start = Start, dir = Start, path = Path}, Blocks),
+    Replayed = lists:foldl(fun replayed/2, #replay{start = Start, dir = Start, path = Path},
+                           Blocks),
+    ran_as_shown({<<"ern install leaf-1.3.0.tar.gz">>, []},
+                 Replayed#replay{dir = filename:join(Start, "leaf")}),
     ok = file:del_dir_r(Base).
 
 %% A block of §9.6 replayed: a console's commands run, a module and the
@@ -696,7 +704,8 @@ ran_as_shown({Command, Shown}, #replay{start = Start, dir = Dir, path = Path,
     Script = [Command, "\nstatus=$?\npwd > '", Left, "'\nexit $status\n"],
     Port = open_port({spawn_executable, "/bin/sh"},
                      [{args, ["-c", iolist_to_binary(Script)]}, {cd, Dir},
-                      {env, [{"PATH", Path}]}, exit_status, stderr_to_stdout, binary]),
+                      {env, [{"PATH", Path} | git_environment()]}, exit_status,
+                      stderr_to_stdout, binary]),
     {Status, Printed} = ern_harness:collected(Port, 1),
     {Written, Read} = as_shown(Shown, lines(string:trim(Printed, trailing)), Digests),
     %% compared as text, which a failure prints whole, where it cuts a binary
@@ -705,6 +714,13 @@ ran_as_shown({Command, Shown}, #replay{start = Start, dir = Dir, path = Path,
                  {Text([Command]), Status, Text(Written)}),
     {ok, Cwd} = file:read_file(Left),
     Replay#replay{dir = binary_to_list(string:trim(Cwd, trailing)), digests = Read}.
+
+%% The environment a command's git reads: an author and a committer, and no
+%% configuration of the user's or the system's.
+git_environment() ->
+    [{"GIT_CONFIG_GLOBAL", "/dev/null"}, {"GIT_CONFIG_SYSTEM", "/dev/null"},
+     {"GIT_AUTHOR_NAME", "Ada"}, {"GIT_AUTHOR_EMAIL", "ada@example.org"},
+     {"GIT_COMMITTER_NAME", "Ada"}, {"GIT_COMMITTER_EMAIL", "ada@example.org"}].
 
 %% A console's commands, each `$` line's command with the lines the console
 %% shows after it.

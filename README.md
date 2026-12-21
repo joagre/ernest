@@ -84,7 +84,7 @@ Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a
 - **[The report](report/README.md)**: the definition, which everything else defers to.
 - **[`examples/`](examples/)**: complete programs, from `hello.ern` to a game at a terminal.
 - **[`ernest-template`](https://github.com/ernest-language/ernest-template)**: where an application in Ernest begins.
-- **[The projects](site/projects.md)**: libraries and programs written in Ernest, each in a repository of its own.
+- **[The packages](site/packages.md)**: libraries and programs written in Ernest, each in a repository of its own.
 
 [`guide/README.md`](guide/README.md) lists the other guides: style, and running nodes.
 

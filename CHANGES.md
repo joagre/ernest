@@ -46,6 +46,8 @@ What changed:
 - Ernest code on the site linking a qualified name through its block's own `use`s, `SecretBox.seal` under `use Libsodium.SecretBox` to the declaration of `Libsodium.SecretBox.seal`: §4.2, `site/`.
 - The language guide naming seventeen reserved words and five read by position, saying that a field for JSON's `type` takes another name, writing a module's documentation `//!`, and saying where a doc example's body begins: `guide/language.md`, `guide/style.md`.
 - The language guide's §9.6 saying how a package is worked on beside its program: its checkout linked as `lib/leaf`, its entry the checkout's version with no `url` or `sha256`, and the program's build writing the checkout's `build`: `guide/language.md`.
+- The language guide's §9.6 saying how a package is released: its version committed and tagged, its archive made from the tag by `git archive` under the package's own name, since `ern unpack` refuses the archive GitHub makes of a tag, and never replaced once it is published: `guide/language.md`.
+- The site's page of projects become Packages, at `/packages/` and in the header, where it was reached from the footer: each package with its version, the least Ernest it is written for, the packages it needs, its license and a button that copies its entry of `package.conf`, and below the list how a package is written and how one is listed; the packages' module pages under `/packages/` too; and the homepage leading to Install after the tour, the guide and the report: §11.9, `site/packages.md`.
 
 ## 0.15.0, 2026-12-20
 

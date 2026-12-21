@@ -3,7 +3,8 @@
 // network (report §11.9): a line for each release site/package.conf names,
 // in its order, its archive's url, the file it is downloaded to under the
 // manifest's `lib`, its entry's name, which names its package there, and
-// its project, which names the directory of its pages under the build, as
+// its project, the name of its repository on GitHub, which names the
+// directory of its pages under the build, build/projects/<project>/, as
 // docs/design/site.md's *The generation* says. A part holds no space, the
 // url being of the form `Site.Manifest` reads.
 //

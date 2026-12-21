@@ -64,7 +64,7 @@ fn shown(path : String) : Option(Shown) =
       | "guide/faq.md" -> Some(Slugged("/faq/"))
       | "README.md" -> Some(Slugged("/install/"))
       | "CHANGES.md" -> Some(Slugged("/releases/"))
-      | "site/projects.md" -> Some(Slugged("/projects/"))
+      | "site/packages.md" -> Some(Slugged("/packages/"))
       | "build/man/README.md" -> Some(Whole("/man/"))
       | "build/stdlib/_index.md" -> Some(Whole("/man/stdlib/"))
       | "build/man/libs/README.md" -> Some(Whole("/man/libs/"))
@@ -72,7 +72,7 @@ fn shown(path : String) : Option(Shown) =
     }
 
 // A file of the report at its page, and a page `ern doc` wrote at its own,
-// the library's and a project's.
+// the library's and a package's.
 fn pageShown(path : String) : Option(Shown) =
     match reportPage(path) {
         Some(page) ->
@@ -80,7 +80,7 @@ fn pageShown(path : String) : Option(Shown) =
       | None ->
             match manualPage(path) {
                 Some(page) -> Some(Whole(page))
-              | None -> Option.map(projectPage(path), Whole)
+              | None -> Option.map(packagePage(path), Whole)
             }
     }
 
@@ -104,26 +104,26 @@ fn manualPage(path : String) : Option(String) = {
         None
 }
 
-// A page `ern doc` wrote of a project under build/projects/<project>/:
-// its `_index.md` at the project's contents page, `/projects/ernest-epx/`,
+// A page `ern doc` wrote of a package under build/projects/<project>/:
+// its `_index.md` at the package's contents page, `/packages/ernest-epx/`,
 // and a module's page at its path there,
-// `/projects/ernest-epx/epx/gc.html` for
+// `/packages/ernest-epx/epx/gc.html` for
 // build/projects/ernest-epx/epx/gc.md (site.md *The root*).
-fn projectPage(path : String) : Option(String) = {
+fn packagePage(path : String) : Option(String) = {
     let rest <- String.stripPrefix(path, "build/projects/");
     let page <- String.stripSuffix(rest, ".md");
     match String.splitOnce(page, "/") {
         Some(#(project, "_index")) when project != "" ->
-            Some("/projects/\{project}/")
+            Some("/packages/\{project}/")
       | Some(#(project, module)) when project != "" && module != "" ->
-            Some("/projects/\{page}.html")
+            Some("/packages/\{page}.html")
       | _ ->
             None
     }
 }
 
-// Whether a source is a page `ern doc` wrote of a project.
-fn isProjects(source : String) : Bool =
+// Whether a source is a page `ern doc` wrote of a package.
+fn isPackages(source : String) : Bool =
     String.startsWith(source, "build/projects/")
 
 /// The address of the site's page of a document of the repository, by its
@@ -465,7 +465,7 @@ let unslugged : Regex.Pattern = match Regex.compile(`[^\p{L}\p{M}\p{N}_-]`) {
 /// target, or why one cannot be: a citation of a report section no report
 /// page holds, a link that leaves the repository, one to a heading the
 /// site anchors none of, one with a scheme the site does not lead off to,
-/// and an HTML block on a project's page, which the site would write into
+/// and an HTML block on a package's page, which the site would write into
 /// the page as it is (site.md *Links*).
 export fn linked(block : Markdown.Block, page : Page) : Either(String, Markdown.Block) =
     match block {
@@ -484,8 +484,8 @@ export fn linked(block : Markdown.Block, page : Page) : Either(String, Markdown.
                        fn(linkedItems) = Markdown.Items(=start, items = linkedItems))
       | Markdown.Rule ->
             Right(block)
-      | Markdown.Raw(first :: _) when isProjects(page.source) ->
-            Left("\{page.address} holds an HTML block, \{first}: a project's page holds none, "
+      | Markdown.Raw(first :: _) when isPackages(page.source) ->
+            Left("\{page.address} holds an HTML block, \{first}: a package's page holds none, "
                      <> "since the site writes an HTML block into its page as it is")
       | Markdown.Raw(_) ->
             Right(block)
@@ -618,20 +618,20 @@ fn inlineUrls(inlines : List(Markdown.Inline)) : List(String) =
 // site does not show to the file on GitHub at the tag, and one to such a
 // directory, which it names by its own form, `examples/`, to the directory
 // there; and a link that leaves the site as it is, while one with another
-// scheme is refused. On a project's page a link with no scheme is refused,
-// but one to an anchor of the page, since the project's own link is
+// scheme is refused. On a package's page a link with no scheme is refused,
+// but one to an anchor of the page, since the package's own link is
 // relative to its repository, which the site does not show (site.md
 // *Links*).
 fn mapped(url : String, page : Page) : Either(String, String) =
     if isElsewhere(url) then
         Right(url)
     else if Regex.contains(url, schemed) then {
-        let named = if isProjects(page.source) then page.address else page.source;
+        let named = if isPackages(page.source) then page.address else page.source;
         Left("\{named} links to \{url}: a link with a scheme leaves the site only by https://, "
                  <> "http:// or mailto:")
-    } else if isProjects(page.source) && !String.startsWith(url, "#") then
-        Left("\{page.address} links to \{url}: a link on a project's page has a scheme or leads to "
-                 <> "an anchor of the page, since the site cannot tell what the project's link is "
+    } else if isPackages(page.source) && !String.startsWith(url, "#") then
+        Left("\{page.address} links to \{url}: a link on a package's page has a scheme or leads to "
+                 <> "an anchor of the page, since the site cannot tell what the package's link is "
                  <> "relative to")
     else {
         let #(path, fragment) = match String.splitOnce(url, "#") {
@@ -858,11 +858,11 @@ fn logLink(page : Page, title : Markdown.Inline, place : String) : Markdown.Inli
 
 // The text, each citation in it a link to the section it names, as
 // `Citations` reads them: a bare `§` is the guide's own in the guide, the
-// report's in every other document of this repository, and on a project's
-// page no section of Ernest's, but the project's own document's or
+// report's in every other document of this repository, and on a package's
+// page no section of Ernest's, but the package's own document's or
 // another's, an RFC's, and text (docs/design/site.md *Links*).
 fn cited(text : String, page : Page) : Either(String, List(Markdown.Inline)) = {
-    let bare = if isProjects(page.source) then None else Some(Citations.bareOf(page.source));
+    let bare = if isPackages(page.source) then None else Some(Citations.bareOf(page.source));
     List.tryMap(Citations.pieces(text, bare), fn(piece) = match piece {
         Citations.Text(written) ->
             Right(Markdown.Text(written))

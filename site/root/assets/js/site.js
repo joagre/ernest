@@ -1,10 +1,11 @@
 // What the script adds to a page (docs/design/site.md, *The
 // live shell*): the shell panel and its two buttons, beside and below, with
 // its session through the server's client; a code block's Copy, Paste and
-// Load, a transcript's Paste for each input, and the example's Try it; the
-// navigation that keeps the panel from page to page; the shell page's
-// numbers, the server's limits; and the sidebar's mark on the section being
-// read. The page reads whole without it, but for the shell page's numbers.
+// Load, a transcript's Paste for each input, the example's Try it, and a
+// package's Copy of its entry; the navigation that keeps the panel from
+// page to page; the shell page's numbers, the server's limits; and the
+// sidebar's mark on the section being read. The page reads whole without
+// it, but for the shell page's numbers.
 
 // The icons' file, which the page names on this script's element, its name
 // holding a digest of its content as this script's does (site.md *The
@@ -823,6 +824,14 @@ function addStart(run) {
     run.replaceChildren(button);
 }
 
+// The line of a package's release holds the package's entry of package.conf
+// on one line, and ends in a small button that copies it laid out as the
+// guide's §9.6 lays one out (site.md *The other pages*).
+function addEntryCopy(line) {
+    line.append(iconButton("copy", "Copy the entry for package.conf", "line-copy",
+        () => copy(JSON.stringify(JSON.parse(line.dataset.entry), null, 2))));
+}
+
 // The sidebar names the section being read: the last heading above the
 // window's upper part is the one read, and its link is kept in view in the
 // sidebar's own scroll. The page scrolls in the window, or in its own
@@ -898,6 +907,9 @@ function addToPage() {
     }
     for (const run of document.querySelectorAll('main [data-shell="start"]')) {
         addStart(run);
+    }
+    for (const line of document.querySelectorAll("main [data-entry]")) {
+        addEntryCopy(line);
     }
     followReading();
     placePanel();

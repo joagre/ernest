@@ -102,7 +102,7 @@ let pages : List(String) =
      "guide/language.md",
      "guide/deployment.md",
      "site/example.md",
-     "site/projects.md",
+     "site/packages.md",
      "site/unrunnable.md"]
 
 // The modules, as git names them, whose doc blocks, the module pages, have

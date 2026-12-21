@@ -3376,7 +3376,7 @@ fn ask(host : String, port : Int, line : String) : Either(Io.Error, Bytes) = {
 
 `Tcp.close` returns once the bytes written are with the kernel, or dropped. The host drops what it still holds once 5 seconds have passed since the close, or since it last gave the kernel any bytes, and resets the connection. Bytes the far end sends as the socket ends reset the connection too, so a program whose far end may send reads until a read answers `Left(Io.Closed)` before it closes (report Appendix E.18). A program learns that the far end took what was written only from what the far end sends back. A process that cannot wait kills the socket, `kill(Process.fromAddress(socket))`. The host then sends the bytes it holds for the socket as it does at a `Tcp.close`, while the program runs.
 
-`Tcp.listenTls` and `Tcp.connectTls` open a listener and a socket over TLS, and a program accepts, reads, writes, gives and closes them with the same functions. A listener takes connections of its address's family alone, so a server for IPv4 and IPv6 opens `"0.0.0.0"` and `"::"` on one port (report Appendix E.18). A program that speaks HTTP opens its connection with `Tcp` and reads and writes it with the package `http`, one of the [projects](../site/projects.md).
+`Tcp.listenTls` and `Tcp.connectTls` open a listener and a socket over TLS, and a program accepts, reads, writes, gives and closes them with the same functions. A listener takes connections of its address's family alone, so a server for IPv4 and IPv6 opens `"0.0.0.0"` and `"::"` on one port (report Appendix E.18). A program that speaks HTTP opens its connection with `Tcp` and reads and writes it with `http`, one of the [packages](../site/packages.md).
 
 ### 8.9 A program of the host
 
@@ -3535,7 +3535,7 @@ $ sha256sum leaf-1.2.0.tar.gz
 bbba7f66…  leaf-1.2.0.tar.gz
 ```
 
-The digest is 64 hexadecimal digits, cut short on this page. Yours differs, since `tar` records each file's time and owner. `ern install leaf-1.2.0.tar.gz` installs the package from its archive as from its directory.
+The digest is 64 hexadecimal digits, cut short on this page. Yours differs, since `tar` records each file's time and owner. An archive for others to download is made from a tag instead (*A release*, below). `ern install leaf-1.2.0.tar.gz` installs the package from its archive as from its directory.
 
 **A project.** `chart` is a program, and a package too, since it holds a manifest. Its manifest, `chart/package.conf`, names `leaf`:
 
@@ -3636,6 +3636,25 @@ ern build: package.conf: the entry for leaf says 1.2.0, and lib/leaf holds 1.3.0
 ```
 
 Once 1.3.0 is released, the entry gains its archive's `url` and `sha256`, and removing the link lets `ern unpack` unpack the archive in its place.
+
+**A release.** A release of a package is a commit whose `VERSION` says its version, a tag on that commit, and an archive made from the tag. The checkout linked above is made a git repository here, as a package's checkout already is:
+
+```console
+$ cd ../leaf
+$ git init -q
+$ git add package.conf src VERSION
+$ git commit -q -m "leaf 1.3.0"
+$ git tag v1.3.0
+$ git archive --prefix=leaf-1.3.0/ -o leaf-1.3.0.tar.gz v1.3.0
+$ sha256sum leaf-1.3.0.tar.gz
+b7b07d25…  leaf-1.3.0.tar.gz
+```
+
+`git archive` packs the files that git holds at the tag, under the directory that `--prefix` names, and leaves out what a build wrote. The archive that GitHub makes of a tag does not serve. Its directory is named after the repository, which is often named otherwise than the package. `ern unpack` refuses such an archive, here one of a repository `ernest-leaf`: `ernest-leaf-1.3.0 stands outside leaf-1.3.0`.
+
+Publish the archive where its `url` will say, on GitHub as a file of the tag's release. Never put another archive in its place: other projects' entries hold its digest, so a changed archive is a new version. The package's README gives the entry, with its `url` and its `sha256`, for a reader to copy.
+
+A package with Erlang or C has its `ebin` and its `priv` built, not held by git, so `git archive` leaves them out. `make release` of [ernest-template](https://github.com/ernest-language/ernest-template) builds them and packs them into the archive. *A package that calls C*, above, says which machines such an archive serves.
 
 ## 10. From Erlang
 
@@ -3741,7 +3760,7 @@ The rules of the guide follow from the five principles of report §0, which also
 
 The programs under [`examples/`](../examples/README.md) are complete, each larger than a section can hold, and [`examples/README.md`](../examples/README.md) lists them by topic, with what each shows.
 
-Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/projects.md`](../site/projects.md).
+Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/packages.md`](../site/packages.md).
 
 For the language rules themselves, the report is the authority: [`report/language.md`](../report/language.md), the language, [`report/runtime.md`](../report/runtime.md), the runtime, [`report/toolchain.md`](../report/toolchain.md), the toolchain, [`report/shell.md`](../report/shell.md), the shell, and [`report/library.md`](../report/library.md), the standard library. Appendix F glosses every technical term.
 

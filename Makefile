@@ -264,7 +264,7 @@ version:
 # exported by git archive into build/site-source/, the toolchain built there
 # and its pages written by make doc there, the checkout untouched, and the tag's own
 # generator run over the export, writing build/site/ whole and refusing a
-# site with a link that leads nowhere. Everything but the projects'
+# site with a link that leads nowhere. Everything but the packages'
 # manifest comes from the tag, so a tag that holds no site/ is refused.
 # The version the pages name is the tag's VERSION; a page's date is its
 # source's last commit at the tag, which the checkout's history gives.
@@ -272,18 +272,20 @@ version:
 # name the commit itself.
 #
 # Where the export holds site/package.conf, HEAD's is written over it, so
-# that a project's release reaches the site without a release of Ernest
+# that a package's release reaches the site without a release of Ernest
 # wherever the tag's ern takes it: each manifest of a form the tag's
 # reader knows, naming no release later than the tag's, and make site
-# stops at one that is not. Each project's release HEAD's names is
+# stops at one that is not. Each package's release HEAD's names is
 # downloaded by curl before the generator runs, since ern unpack reads no
 # network (report §11.9), into the export's site/lib, where the export's
 # ern unpack unpacks it; in each package ern build compiles its build
 # anew, which ern doc reads as it stands, and ern doc writes its pages into
-# build/projects/<project>/.
+# build/projects/<project>/, a project being a package's repository on
+# GitHub. The directory keeps its name so that make site still builds a tag
+# whose generator reads the pages there.
 # tools/downloads.ern writes a line for each release: its url, its
 # archive's file, its package's name and its project. A tag whose site/
-# holds no package.conf is built without the projects, whose pages its
+# holds no package.conf is built without the packages, whose pages its
 # generator does not read.
 SITE_ERN = $(CURDIR)/build/site-source/bin/ern
 SITE_DOWNLOADS = build/site-source/build/downloads.txt

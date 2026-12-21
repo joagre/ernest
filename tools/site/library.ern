@@ -12,9 +12,9 @@
 // module's, gives a signature no tools and an example Paste, and names the
 // module's source in its footer, since its page is itself generated.
 //
-// A project's module's page is written as a library's is, on the shelf of
-// its project (`Shelf`), and its project's contents page lists its modules
-// as a library's does (`Site.Projects`).
+// A package's module's page is written as a library's is, on the shelf of
+// its package (`Shelf`), and its package's contents page lists its modules
+// as a library's does (`Site.Packages`).
 //
 
 /// The library as the build holds it: /man/'s opening, its groups with
@@ -53,7 +53,7 @@ export abstract type Row = Row(module : Module, purpose : List(Markdown.Inline))
 /// the address of that book's contents page, the name the page's title
 /// gives after the module's, the header's room it stands in, where it
 /// stands in one, and the release its source is of, where it is a
-/// project's (`Site.Manifest.Release`), and not this repository's.
+/// package's (`Site.Manifest.Release`), and not this repository's.
 export type Shelf =
     Shelf(book : String,
           contents : String,
@@ -168,7 +168,7 @@ fn groupRead(root : Path, name : List(Markdown.Inline), path : String) : Either(
 
 /// The modules an index of the build lists, each read from its page: the
 /// standard library's `_index.md`, build/man/libs/README.md, and a
-/// project's `_index.md`, which `ern doc` writes.
+/// package's `_index.md`, which `ern doc` writes.
 export fn modulesRead(root : Path, index : String) : Either(String, List(Module)) = {
     let document <- Run.documentOf(root, index);
     let items = List.flatMap(document, fn(block) = match block {
@@ -195,7 +195,7 @@ fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(S
             let #(since, rest) = sinceOf(blocks);
             let #(own, source) = generated(rest);
             // site.md *The live shell*: the examples of a module outside the
-            // standard library, a library's or a project's, need `:load` in
+            // standard library, a library's or a package's, need `:load` in
             // a bare shell, which the panel's is
             let offered = if String.startsWith(path, "build/stdlib/") then
                 CodeBlock.Paste
@@ -269,7 +269,11 @@ export fn moduleWritten(run : Run.Run, shelf : Shelf, module : Module) : Either(
             Option.map(module.source, Run.Own)
       | Some(release) ->
             Option.map(module.source,
-                       fn(path) = Run.Released(project = release.project, tag = release.tag, =path))
+                       fn(path) =
+                           Run.Released(repository = Manifest.repository(release),
+                                        project = release.project,
+                                        tag = release.tag,
+                                        =path))
     };
     let _ <-
         Run.pageWritten(run,
@@ -463,7 +467,7 @@ export fn moduleList(run : Run.Run, rows : List(Row)) : Either(String, List(Temp
     Run.filled(run, "fragments/module-list.html", [#("rows_html", Run.markup(lines))])
 }
 
-/// A contents page of the library's or a project's, in the header's room
+/// A contents page of the library's or a package's, in the header's room
 /// given: its heading, its description, its opening and its lists. One with
 /// no opening is described by its heading.
 export fn contentsWritten(run : Run.Run,

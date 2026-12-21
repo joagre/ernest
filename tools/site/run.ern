@@ -45,9 +45,11 @@ export type Output =
            source : Option(Source))
 
 /// The source a page's footer names: a file of this repository, by its
-/// path, or a file of a project's release, by its project's repository on
-/// GitHub, the release's tag and the file's path in the project.
-export type Source = Own(String) | Released(project : String, tag : String, path : String)
+/// path, or a file of a package's release, by its repository on GitHub, the
+/// repository's name, the release's tag and the file's path in the package.
+export type Source =
+    Own(String)
+  | Released(repository : String, project : String, tag : String, path : String)
 
 /// A heading of a page's sidebar: its anchor, its level, and its text.
 export type Entry = Entry(anchor : String, level : Int, text : List(Markdown.Inline))
@@ -70,8 +72,8 @@ export let siteOrigin : String = "https://ernest-lang.org"
 /// directory's at its `index.html`: its head, the header with its room
 /// marked, its own part, and the footer naming its source, where it has
 /// one: a file of this repository with its last commit date at the tag,
-/// and a project's file at its release's tag with none, since the export
-/// holds no history of the project.
+/// and a package's file at its release's tag with none, since the export
+/// holds no history of the package.
 export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
     let navigation <- navigationHtml(run, output.room);
     let source <- match output.source {
@@ -83,10 +85,11 @@ export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
                     #("path", Template.Plain(path)),
                     #("date", Template.Plain(date))])
         }
-      | Some(Released(=project, =tag, =path)) ->
+      | Some(Released(=repository, =project, =tag, =path)) ->
             filled(run,
-                   "fragments/project-source.html",
-                   [#("project", Template.Plain(project)),
+                   "fragments/package-source.html",
+                   [#("repository", Template.Plain(repository)),
+                    #("project", Template.Plain(project)),
                     #("tag", Template.Plain(tag)),
                     #("path", Template.Plain(path))])
       | None ->
@@ -124,6 +127,7 @@ fn navigationHtml(run : Run, room : Option(String)) : Either(String, List(Templa
          #("Guide", "/guide/"),
          #("Report", "/report/"),
          #("Library", "/man/"),
+         #("Packages", "/packages/"),
          #("Shell", "/shell/"),
          #("Install", "/install/")];
     let links <-

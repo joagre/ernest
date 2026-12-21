@@ -100,8 +100,8 @@ span(Text) ->
 %% with what the shell answered it: the site written, each page's blocks
 %% offered and those the file lists, and each judged. The site is written
 %% from the working tree's tracked files and the library's pages `make doc`
-%% wrote (ern_site_tests:repository_site/1), and holds no project's pages,
-%% which `make site` writes from the archives it downloads; a project's
+%% wrote (ern_site_tests:repository_site/1), and holds no package's pages,
+%% which `make site` writes from the archives it downloads; a package's
 %% page offers no Paste, so the test loses nothing by them.
 found() ->
     _ = file:del_dir_r(?BASE),
