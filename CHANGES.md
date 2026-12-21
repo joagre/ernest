@@ -25,6 +25,7 @@ What changed:
 - A `receive` whose message type is not determined, in an input at the prompt or a doc example's body, naming no function and given the annotation's help, and a requirement no variable can name given the prompt's help in an example's body too, where each named `$input` or the function the example is compiled into: §4.8, §4.9.
 - `ern format` taking out the blank lines among a doc block's lines, which now join one block, and setting a comment above a doc block one blank line apart from it: §11.6.
 - The Emacs mode and the site's code painting `type`, `export`, `abstract` and `foreign` as reserved words wherever they stand, and `//!` as a doc comment: §2.4, §2.2.
+- `ern install` and `ern uninstall` ending the line of an installed package written for a later release than the running `ern` with the command that removes it, `ern install: leaf 1.0.0 is written for ern from 0.15.0, and this is ern 0.14.2; ern uninstall leaf`, but for the package the job entered, where the line named no way out: §11.9.
 
 ### The guides
 

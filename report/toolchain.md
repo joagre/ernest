@@ -303,10 +303,10 @@ The peer's directory, its `ernest.conf` and its `certificate.pem` are read as a 
 - where `dir` holds this node's own key, `a has this node's own key, and a node is no peer of itself`;
 - where a peer of its name is listed, `a/ernest.conf: a peer is named "foo" already`;
 - where a listed peer has its key, `a/ernest.conf: the peer "b" has the key of foo already`;
-- where its `listen` names port 0, which the host picks as the peer starts;
+- where its `listen` names port 0, `a/ernest.conf: listen names port 0, which the host picks as the node starts, so no network-address can name it`;
 - where the peer's entry breaks a rule of **Its configuration** (§12.5), an address of the other family among them.
 
-A refusal writes nothing.
+Where several refusals hold, `ern config` says one of them. A refusal writes nothing.
 
 `ernest.conf` holds what §12.5 says and Appendix C shows; a freshly created file lists no peer and no service. The directory is made for one machine and never copied (§12.5). The node writes `ernest.pid` there at its start (§12.5), and the shell runs the inputs of its `startup` file (§11.2).
 
@@ -399,8 +399,8 @@ The second `use` of one last segment is reported, the first labeled: ``the `use`
 
 A parse error names:
 
-- the token it found by its kind and its text, ``the name `erlang` ``, ``the type name `Coin` ``, ``the reserved word `let` `` and ``the integer `1` ``, a number's text as `Int.toString` or `Float.toString` writes its value;
-- a string, an interpolation, a character, a doc block and the end of input by their kind alone, `a string literal`, `an interpolation`;
+- the token it found by its kind and its text, a number's text as `Int.toString` or `Float.toString` writes its value: ``the name `erlang` ``, ``the type name `Coin` ``, ``the reserved word `let` ``, ``the integer `1` `` and ``the float `1.5` ``;
+- a string, an interpolation, a character, a doc block and the end of input by their kind alone: `a string literal`, `an interpolation`, `a character literal`, `a doc block` and `the end of input`;
 - a symbol as written, `` `->` ``.
 
 The parser reports one error per file. The checker reports the first error of each definition, a recursive group (§3.9) being one definition, the errors after it that a block's check reaches, and the error of each field of a type (below). An error in what a module declares ends the module's check and is reported alone:
@@ -419,6 +419,8 @@ The parser reports one error per file. The checker reports the first error of ea
 - a `compare` derived beside a declared one or over a field that has none or keeps its own private;
 - a `derives equality` on a type that is not abstract or over a field without equality;
 - an abstract type with no constructor (§4.4).
+
+Where a module has several errors in what it declares, of one kind or of several, the checker reports one of them.
 
 Within a block, an error in a statement that binds nothing, or in a `let` whose annotation fixes its name's type, does not stop the block, and the statements after it are checked; an error in any other binding does. An error that shows only once a definition's types are all inferred is looked for where the definition has no other error, and the first found is reported alone. A `match` that is not exhaustive (§5.9), a restriction a call places (§3.10) and a requirement not supplied (§4.9) are among such errors.
 
@@ -789,7 +791,9 @@ Nothing of a refused archive is unpacked. A refusal of one named package stops n
 
 The repository's own build refuses `ern install`: `ern install: this ern runs from its checkout, which holds no package; make install PREFIX=dir installs one that does`.
 
-Before it writes anything, each job refuses an installation's package it cannot write, or, where there is none, the directory it would make it in, with the host's reason and who may: `ern install: /usr/local/lib/ernest/build/package: permission denied; run ern install as a user who may write there`. On a file system mounted read-only the reason is the host's alone, `ern install: /usr/local/lib/ernest/build/package: read-only file system`. It refuses so a `share/man/man3` beneath the prefix that it cannot write, which it writes too (below), or, where there is none, the nearest directory above it that is there. It then holds the lock (**`ern unpack`**). Each directory and file it writes, every user may read and its owner alone may write, and a file its owner may run, every user may run, whatever the host's mask.
+Before it writes anything, each job refuses an installation's package it cannot write, or, where there is none, the directory it would make it in, with the host's reason and who may: `ern install: /usr/local/lib/ernest/build/package: permission denied; run ern install as a user who may write there`. On a file system mounted read-only the reason is the host's alone, `ern install: /usr/local/lib/ernest/build/package: read-only file system`. It refuses so a `share/man/man3` beneath the prefix that it cannot write, which it writes too (below), or, where there is none, the nearest directory above it that is there. It then holds the lock (**`ern unpack`**).
+
+Each directory and file it writes, every user may read and its owner alone may write, and a file its owner may run, every user may run, whatever the host's mask. A directory or file whose mode the host refuses to change keeps its mode, and so do the entries of a directory the host refuses to list. The job says nothing of either.
 
 `ern install` given a path that reaches a directory takes a package's directory, which holds `package.conf`, `VERSION` and `src`: `ern install: /home/ada/src/epx: holds no VERSION`. Its version is its `VERSION`'s, `ern install: /home/ada/src/epx/VERSION is not one line that holds a version`. Its name is the one namespace at the top of `src`, a module `src/epx.ern` or a directory `src/epx` that holds one, each found as directory mode finds a module and held to its rule of a path's shape (§11.1): `ern install: /home/ada/src/epx/src holds no module`, and `ern install: /home/ada/src/epx/src holds Epx and Util at its top, and a package provides one namespace and what stands under it`. A name an entry may not give is refused as the entry is (**The namespaces**), in the two jobs' words: `ern install: /home/ada/src/json/src: the package json names Json, which a library of the toolchain's own provides`.
 
@@ -805,7 +809,9 @@ Either way, the job holds the package's `ebin` to `ern unpack`'s tests of an arc
 
 The job then builds the installation's packages, the installation's package as the root package, as `ern build` builds a project's named packages (**The build**), a package no longer current compiled again (§11.1).
 
-The job says the build's refusals in the two jobs' words, which name no manifest and speak of what is installed: `ern install: foo 0.1.0 needs epx from 0.3.0, and no epx is installed; ern install puts it there`, and `ern install: foo 0.1.0 needs epx from 0.4.0, and epx 0.3.0 is installed; ern install puts a later one there`. Where the package entered is the one too early, the line says what stays: `ern install: foo 0.1.0 needs epx from 0.3.0, and the installed epx 0.3.0 stays`. Any other is the build's, without its manifest. A fault of the package's own manifest and an error of its source name the file in the installation's package, which the job removes where it fails.
+The job says the build's refusals in the two jobs' words, which name no manifest and speak of what is installed: `ern install: foo 0.1.0 needs epx from 0.3.0, and no epx is installed; ern install puts it there`, and `ern install: foo 0.1.0 needs epx from 0.4.0, and epx 0.3.0 is installed; ern install puts a later one there`. Where the package entered is the one too early, the line says what stays: `ern install: foo 0.1.0 needs epx from 0.3.0, and the installed epx 0.3.0 stays`. A package other than the one entered that is written for a later release than the running `ern` is refused with the command that removes it: `ern install: leaf 1.0.0 is written for ern from 0.15.0, and this is ern 0.14.2; ern uninstall leaf`. Any other is the build's, without its manifest.
+
+A fault of the package's own manifest and an error of its source name the file in the installation's package, which the job removes where it fails.
 
 A package uses the one entered where its manifest names it, or names a package that uses it. The job puts its change back where a module of the package entered fails or is left uncompiled, where a module of a package that uses it fails, and where the build refuses. Otherwise the change stands. The refusals of a build that refuses are the job's last lines. To put the change back, it removes what it wrote, puts back what it kept aside and builds again, saying nothing of that build, so that the installation's package stands as it stood.
 

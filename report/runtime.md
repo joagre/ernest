@@ -134,7 +134,7 @@ The host's terms for Ernest's values at the boundary of §8.4, and the term a pr
 
 - Foreign values → as foreign code made them; Ernest does not inspect them.
 
-A process's end is a host term too, the `Reason` of §9.3 as the host sees it. The runtime ends a process with one of these terms; any other end is the host's (§6.9). A process that returned with no fault standing (§6.3) exits `normal`. One that faulted exits `{ern, fault, Cause, Trace}`, `Trace` its trace (§7.3, Appendix E.21) as text. One killed, by `kill` or by its owner's death (§6.9), exits `{ern, killed}`, and one ended with the program `{ern, program_end}`. A socket, a listener or an open file the program closed exits `{ern, closed}`, which is `Returned` (§6.9).
+A process's end is a host term too, the `Reason` of §9.3 as the host sees it. The runtime ends a process with one of these terms; any other end is the host's (§6.9). A process that returned with no fault standing (§6.3) exits `normal`. One that faulted exits `{ern, fault, Cause, Trace}`, `Trace` its trace (§7.3, Appendix E.21) as text. One killed, by `kill` or by its owner's death (§6.9), exits `{ern, killed}`, and one ended with the program `{ern, program_end}`. A socket, a listener or an open file the program closed exits `{ern, closed}`, which is `Returned` (§6.9), and so does a process of the program's that `Fs.close` ended through an adapted address (Appendix E.17).
 
 A fault a foreign process is given (§6.5, §8.4) is an exit signal whose reason is the term of a process that faulted, its `Trace` empty for a check's. A foreign process on another node than the one where the fault arose takes it as the message `{'$ern_fault', Fault}`, `Fault` a term of the runtime's own.
 

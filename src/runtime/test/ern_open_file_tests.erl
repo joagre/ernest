@@ -447,6 +447,30 @@ fault_ends_an_open_file_test() ->
                                     <- ern_helpers:reported()])
     end).
 
+%% report Appendix E.17, §12.2: `Fs.close` through an address adapted onto a
+%% process of the program's, which is no open file, ends that process as
+%% it ends an open file, its monitor told `Returned`, and answers `Unit`
+%% once the process has ended, its status then none
+close_ends_a_process_behind_an_adapted_address_test() ->
+    ?assertEqual({ok, <<"ended\nReturned\n">>},
+                 ern_program:run(
+                   "type Msg = Ended(Down)\n"
+                   "type Held = Wrapped(Fs.FileMsg)\n"
+                   "fn held() : Unit receiving Held = receive { Wrapped(_) -> held() }\n"
+                   "export fn main() : Unit receiving Msg = {\n"
+                   "    let waiting = spawn(fn() : Unit receiving Held = held());\n"
+                   "    let process = Process.fromAddress(waiting);\n"
+                   "    monitor(process, Ended);\n"
+                   "    Fs.close(adapted(waiting, Wrapped));\n"
+                   "    Io.println(match Process.status(process) {\n"
+                   "        None -> \"ended\"\n"
+                   "      | Some(_) -> \"running\"\n"
+                   "    });\n"
+                   "    receive {\n"
+                   "        Ended(Down(=reason)) -> Io.println(Io.show(reason))\n"
+                   "    }\n"
+                   "}\n")).
+
 %% report Appendix E.17: an open file makes its requests one at a time, in
 %% the order they came, and a request's milliseconds run while it waits
 %% behind another: with the open file held and a read waiting on it, a

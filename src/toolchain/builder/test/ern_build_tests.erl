@@ -17,14 +17,20 @@ every_module_documented_alone_test_() ->
 
 every_module_documented_alone() ->
     Tree = ern_tree:tree(),
-    Stdlib = filelib:wildcard(filename:join([Tree, "src", "stdlib", "*.ern"])),
-    Libraries = filelib:wildcard(filename:join([Tree, "src", "libs", "*", "*.ern"])),
+    Stdlib = modules(filename:join([Tree, "src", "stdlib", "*.ern"])),
+    Libraries = modules(filename:join([Tree, "src", "libs", "*", "*.ern"])),
     ?assertNotEqual([], Stdlib),
     ?assertNotEqual([], Libraries),
     Documented = [documented(["doc", File]) || File <- Stdlib]
         ++ [documented(["doc", "--source-root", filename:dirname(File), File])
             || File <- Libraries],
     ?assertEqual([], [Failed || {_, Status, _} = Failed <- Documented, Status =/= 0]).
+
+%% report §11.1: the modules the pattern Wildcard finds, passing over a
+%% file whose name begins with a dot, as directory mode does, an editor's
+%% lock file `.#path.ern` among them.
+modules(Wildcard) ->
+    [File || File <- filelib:wildcard(Wildcard), hd(filename:basename(File)) =/= $.].
 
 %% A job's words, its status and what it wrote on standard error, the code
 %% path as it was before the job.

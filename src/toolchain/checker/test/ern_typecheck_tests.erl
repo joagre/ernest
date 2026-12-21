@@ -4452,6 +4452,19 @@ counted_twice_test() ->
                  Refused("fn g() : Int = { fn f(x : Int) = x; fn f(x : Int, y : Int) = x + y;"
                          " f(1) }")).
 
+%% report §11.5: of several errors in what a module declares, of one kind
+%% or of two, the checker reports one, and nothing of the rest of the
+%% module
+one_declaration_error_test() ->
+    ?assertEqual(["value f is declared twice"],
+                 refusals("fn f() = 1\nlet x = 2\nfn f() = 3\n"
+                          "fn g() = 1\nlet y = 2\nfn g() = 3\n")),
+    ?assertEqual(["the alias A names itself"],
+                 refusals("type alias A = List(A)\ntype alias B = List(B)\n"
+                          "fn h() : Int = \"x\"\n")),
+    ?assertEqual(["value f is declared twice"],
+                 refusals("type alias A = List(A)\nfn f() = 1\nlet x = 2\nfn f() = 3\n")).
+
 %% report §5.6, Appendix A: a constructor's empty parentheses are a call of
 %% its value, which is no function where it has no fields, and two arguments
 %% are one too many for a positional field; moved from the parser's tests

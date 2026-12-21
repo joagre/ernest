@@ -983,7 +983,7 @@ A request carries a `Reply(a)`, a one-shot address for its answer. `Address.call
 
 `Address.call(address, request, ms)` allocates a fresh `r : Reply(a)`, sends `request(r)` to `address`, and returns `Some(v)` when the recipient answers or `None` after `ms` milliseconds, `ms` corrected as §7.4 says. `Process.fromReply(r)`, Appendix E.21, is the caller's `Process` (§6.9), with which the callee may monitor its caller; it gives no address, so nothing is sent through it. The clock starts at the call. `request(r)` is evaluated in the caller and sent from there as `send` sends it (§6.5). `ms` bounds the wait for the answer and nothing before it: the request is evaluated and sent though the `ms` milliseconds have passed, and a wait that begins after they have passed ends at once. A reply that arrives together with the timeout may be delivered or discarded. `Address.callForever(address, request)` waits without limit and returns `a`. A callee that lives on without answering holds a `callForever` caller for as long as it lives.
 
-Where `address` names the caller's own process, the one `Process.current()` answers (Appendix E.21), either call faults with `Fault("callee is the caller")` before `request(r)` is evaluated. The fault is the caller's, but in an adapted address's function, whose fault is its target's (§6.5).
+Where `address` names the caller's own process, the one `Process.current()` answers (Appendix E.21), either call faults with `Fault("callee is the caller")` before `request(r)` is evaluated. A function of the library that calls a listener, a socket, a running program or an open file faults with the same cause where the address it is given names the caller's own process (Appendix E.17, E.18, E.23). It faults before it sends anything. The fault is the caller's, but in an adapted address's function, whose fault is its target's (§6.5).
 
 Where more waits to be sent to the callee's node than §8.7 states, either call waits as a `send` waits there, before its wait for the answer begins and after that wait has ended, and returns or faults only once it waits so no longer.
 
@@ -1325,7 +1325,7 @@ A function spawned on a peer runs there once the peer's code table holds its ide
 - every top-level binding its reach names, found by its identity, has its value there, in the unit its code reads it from (§11.2), a constant (§4.6) having it wherever its form is, made from the form and evaluated nowhere (§8.5);
 - the module every foreign declaration its reach names calls is on the peer with the function in it.
 
-Otherwise the peer starts nothing, the peer says on its standard error what it lacked, the binding, the module or the function in the module, or the module its host refused, and the spawn fails with `NotLoaded(text)`, `text` the words the peer writes after `was not loaded:`.
+Otherwise the peer starts nothing, the peer says on its standard error what it lacked, the binding, the module or the function in the module, or the module its host refused, and the spawn fails with `NotLoaded(text)`, `text` the words the peer writes after `was not loaded:`. Where the peer lacked several, it says one of them.
 
 Nothing is initialized because a peer asked. A function spawns whatever its module holds beside it: a binding outside its reach keeps it from no peer.
 

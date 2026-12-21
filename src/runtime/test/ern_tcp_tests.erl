@@ -4009,6 +4009,29 @@ listen_tls_refused_test() ->
                   Refused(Dir, "NotAFile")],
                  ern_waits:wait(listened)).
 
+%% report Appendix E.18: where `listenTls` cannot read or refuses both of
+%% its files, its answer is `Left(Other(text))` naming one of them: two
+%% missing, two the host refuses, and one missing beside one refused
+listen_tls_both_refused_test() ->
+    Dir = ern_helpers:tmp("ern_tcp_tls_"),
+    Garbage = filename:join(Dir, "garbage.key"),
+    ok = file:write_file(Garbage, <<"no key here\n">>),
+    Empty = filename:join(Dir, "empty.pem"),
+    ok = file:write_file(Empty, <<>>),
+    [MissingPem, MissingKey] = [filename:join(Dir, Name) || Name <- ["missing.pem", "missing.key"]],
+    Pairs = [{{MissingPem, "NotFound"}, {MissingKey, "NotFound"}},
+             {{Empty, "no certificate"}, {Garbage, "not one key"}},
+             {{MissingPem, "NotFound"}, {Garbage, "not one key"}},
+             {{Empty, "no certificate"}, {MissingKey, "NotFound"}}],
+    Self = self(),
+    ok = quietly(fun() ->
+                     Self ! {listened, [listen_tls(0, {Certificate, Key})
+                                        || {{Certificate, _}, {Key, _}} <- Pairs]}
+                 end),
+    Refused = fun({File, What}) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
+    [?assert(lists:member(Answer, [Refused(Certificate), Refused(Key)]))
+     || {{Certificate, Key}, Answer} <- lists:zip(Pairs, ern_waits:wait(listened))].
+
 %% report Appendix E.18: `listenTls` refuses a key that is not the
 %% certificate's, `Left(Other(text))`, the key's file named, `key.pem: not
 %% the certificate's key`: an EC, an RSA and an Ed25519 certificate, each

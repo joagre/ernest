@@ -4537,7 +4537,12 @@ twins(Dir, Changed) ->
             "\n"
             "export fn tell() : Unit = Io.println(note)\n"
             "\n"
-            "export fn quiet() : Unit = Io.println(\"quiet ran\")\n",
+            "export fn quiet() : Unit = Io.println(\"quiet ran\")\n"
+            "\n"
+            "export fn tellsAbsent() : Unit = {\n"
+            "    tell();\n"
+            "    Twin.callsAbsent()\n"
+            "}\n",
     Server = "// Report §8.7: a process as each of Twin's services, until the node ends.\n"
              "\n"
              "export fn main() : Unit receiving Unit = {\n"
@@ -4588,7 +4593,9 @@ twins(Dir, Changed) ->
             "    Io.println(\"module: \" <> started(Peer.spawn(server, Twin.callsAbsent,"
             " waitMs())));\n"
             "    let quiet = Peer.spawn(server, Aside.quiet, waitMs());\n"
-            "    Io.println(\"names no binding: \" <> started(quiet))\n"
+            "    Io.println(\"names no binding: \" <> started(quiet));\n"
+            "    Io.println(\"lacks two: \" <> started(Peer.spawn(server, Aside.tellsAbsent,"
+            " waitMs())))\n"
             "}\n"
             "\n"
             "// The same in both builds, so that its lambdas and local fns have one\n"
@@ -4638,10 +4645,11 @@ twins(Dir, Changed) ->
 %% A function that names a binding the server's program never ran answers
 %% NotLoaded, and so does one whose reach calls a host module the server
 %% lacks, the server saying which, and the answer carrying it (Appendix
-%% E.1). A function that names no binding of a
-%% module whose binding the server never ran spawns. A lambda and a local fn
-%% spawn by identity with what they captured, and `restarting(limit, f)`
-%% spawns. Written with the code, after it: a regression test
+%% E.1); one whose reach lacks both names one of them. A function that
+%% names no binding of a module whose binding the server never ran spawns.
+%% A lambda and a local fn spawn by identity with what they captured, and
+%% `restarting(limit, f)` spawns. Written with the code, after it: a
+%% regression test
 two_builds_test_() ->
     ern_harness:nodes_test({waits, 8}, fun two_builds/1).
 
@@ -4664,13 +4672,15 @@ two_builds(Base) ->
     ern_harness:stop(Server, WaitServer),
     {Out, _} = ern_harness:said(Asker),
     {ServerOut, ServerErr} = ern_harness:said(Server),
+    Binding = "Io.NotLoaded(\"the binding Aside.note has no value here\")\n",
+    Module = "Io.NotLoaded(\"the module ern_twins_host, which Twin.absent calls, is not"
+             " here\")\n",
     [ern_harness:has(Out, Line)
      || Line <- ["stable: Some(42)", "shape: Io.OtherType", "same: Right",
-                 "changed: Right",
-                 "binding: Io.NotLoaded(\"the binding Aside.note has no value here\")\n",
-                 "module: Io.NotLoaded(\"the module ern_twins_host, which Twin.absent calls, is"
-                 " not here\")\n",
+                 "changed: Right", "binding: " ++ Binding, "module: " ++ Module,
                  "names no binding: Right", "lambda: Right", "local: Right", "restarting: Right"]],
+    ?assertMatch([_], [Lacked || Lacked <- [Binding, Module],
+                                 string:find(Out, "lacks two: " ++ Lacked) =/= nomatch]),
     [ern_harness:has(ServerOut, Line)
      || Line <- ["same ran", "quiet ran", "lambda ran 42", "local ran 43", "restarting ran",
                  "the first build"]],

@@ -11770,6 +11770,25 @@ config_peer_refusals_test() ->
                  " this node runs over IPv6, its listener's family"]],
     ?assertEqual(nomatch, binary:match(Said, <<"Usage:">>)).
 
+%% report §11.3: where several of `--peer-dir`'s refusals hold, `ern
+%% config` says one of them, one line: a peer whose `listen` names port 0
+%% and whose name is listed already, and a peer directory that is the
+%% node's own, whose `listen` names port 0
+config_peer_one_refusal_test() ->
+    Dir = tmp(),
+    [A, Foo, Zero] = [filename:join(Dir, Name) || Name <- ["a", "foo", "zero/foo"]],
+    ok = file:make_dir(filename:dirname(Zero)),
+    [?assertEqual(0, ern_err(["config", "--config-dir", Made, "--listen", Listen]))
+     || {Made, Listen} <- [{A, "127.0.0.1:8654"}, {Foo, "127.0.0.1:8655"},
+                           {Zero, "127.0.0.1:0"}]],
+    ?assertEqual(0, ern_err(["config", "--config-dir", A, "--peer-dir", Foo])),
+    Conf = ern_job:shown(filename:join(A, "ernest.conf")),
+    ?assertEqual(refusal("config", Conf ++ ": a peer is named \"foo\" already"),
+                 said(["config", "--config-dir", A, "--peer-dir", Zero])),
+    ?assertEqual(refusal("config", ern_job:shown(Zero) ++ " has this node's own key, and a node"
+                                   " is no peer of itself"),
+                 said(["config", "--config-dir", Zero, "--peer-dir", Zero])).
+
 %% report §11.3, §12.5, §2.1: `--peer-dir` refuses a directory whose name
 %% holds a control character, since a peer's name holds none, quoting the
 %% name as JSON writes it (§11), and writes nothing

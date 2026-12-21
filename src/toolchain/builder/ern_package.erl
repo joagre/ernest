@@ -715,10 +715,20 @@ package_rules(Words, RootForm, #placed_package{name = Name, version = Version, d
     Said = lists:flatten([said_by(Words), Name, " ", Version]),
     FormLines
         ++ version_rule(Words, Name, Version, Package)
-        ++ written_for(Said ++ " is written for ern from ", Form#form.ernest, Running)
+        ++ [Line ++ removed_by(Words, Name)
+            || Line <- written_for(Said ++ " is written for ern from ", Form#form.ernest,
+                                   Running)]
         ++ [lists:flatten([Said, " needs ", Needed, " from ", Least, ", and ", Unmet])
             || {Needed, Least} <- Form#form.named, Unmet <- unmet(Words, Needed, Least, RootForm)]
         ++ modules_outside(Name, Package).
+
+%% Report §11.9: the way out a line of a later release ends with in the
+%% two jobs' words, the command that removes the installed package Name,
+%% but for the package the job entered, whose change the refusal puts back;
+%% none in `ern build`'s.
+removed_by({installed, {Name, _Stays}}, Name) -> "";
+removed_by({installed, _}, Name) -> "; ern uninstall " ++ Name;
+removed_by({manifest, _}, _Name) -> "".
 
 %% Report §11.9: a named package's manifest read as the root package's is,
 %% each fault of its form naming its file, and the manifest as read; a

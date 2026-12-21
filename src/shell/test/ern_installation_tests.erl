@@ -536,7 +536,9 @@ earlier_package() ->
 
 %% report §11.9: a package whose own `ernest` names a later release than
 %% the running `ern`'s is refused by the build in the two jobs' words, and
-%% the installation left as it stood
+%% the installation left as it stood; the package refused is the one
+%% entered, whose change the refusal puts back, so its line names no `ern
+%% uninstall`
 later_package_test_() ->
     {timeout, 120, fun later_package/0}.
 
@@ -553,9 +555,10 @@ later_package() ->
 %% report §11.9: `ern install` over an installation whose build refuses
 %% two of its packages puts its change back, since the package it entered
 %% was never compiled: the build's refusals are its last lines, with status
-%% 1, and a new package is not installed, and a version of an installed
-%% package leaves the installed one standing, the manifest, `lib` and the
-%% pages as they stood
+%% 1, each of a package other than the one entered, written for a later
+%% release, ending with the command that removes it, and a new package is
+%% not installed, and a version of an installed package leaves the
+%% installed one standing, the manifest, `lib` and the pages as they stood
 install_refused_test_() ->
     {timeout, 120, fun install_refused/0}.
 
@@ -1453,10 +1456,13 @@ later_leaf_and_bar() ->
     {Tree, Work}.
 
 %% The build's refusal of an installed package, Package, `leaf 1.0.0`,
-%% whose manifest is written for the release after the running one.
+%% whose manifest is written for the release after the running one, and
+%% which is not the package the job entered: the line ends with the
+%% command that removes it.
 written_later(Package) ->
+    [Name, _Version] = string:split(Package, " "),
     Package ++ " is written for ern from " ++ later() ++ ", and this is ern "
-        ++ ern_release:version_text().
+        ++ ern_release:version_text() ++ "; ern uninstall " ++ Name.
 
 %% The package `leaf` 1.0.0 under Dir, which needs none, its modules
 %% `Leaf`, whose `one()` gives 1, and `Leaf.Inner`.

@@ -57,23 +57,8 @@ on it.
 - **328. The repository's Ernest writes its `use`s**, built (the log's *The Repository's
   `use`s, Built*). The projects adopt it in their own sessions once 0.16.0 is out.
 
-- **329. The known issues' report sentences and texts** (the log's *The Known Issues' Batch,
-  Item 329*). Twelve lines of `docs/known_issues.md` whose kind has its way out (the log's
-  *What Becomes of a Known Issue*). Nine where the report is silent or promises more than
-  the code does: which of two declaration errors is reported (§11.5); a library's request
-  to the caller's own process (§6.6); `NotLoaded` where a peer lacks several things
-  (§8.7); `ern config --peer-dir` on port 0 (§11.3); `Tcp.listenTls` given two bad files
-  (E.18); `Fs.close` of an adapted address that is no open file (E.17); the shell's line
-  for an owner that bound several names (§11.2); a linked checkout's `build` (§11.9); and
-  `ern install` passing over a file whose mode it cannot change (§11.9). Three texts that
-  mislead: `ern_parser:describe/1`'s words, the refusal after a downgrade, and
-  `Json.errorText` of a byte outside 0 to 255.
-
-  Each line is read against the code first, and one no longer true goes. The report then
-  states what the code does, a narrower promise before a fix, read cold once. One agent's
-  build mends the texts and makes any fix, committed on `make test`, and each line leaves
-  the known issues in the commit that answers it. A new text goes to the user first.
-  Waits for nothing.
+- **329. The known issues' report sentences and texts**, built (the log's *The Known
+  Issues' Batch, Built*).
 
 - **330. `ern format` holds its floor, and its check says why** (the log's *`ern format`
   Holds Its Floor, and Its Check Says Why*; issues 106 and 107). `ern format`, started in
@@ -88,8 +73,9 @@ on it.
   the text writes it. `UnexpectedCharacter(character : Char, at)` replaces
   `UnexpectedByte`, and `errorText` writes the character by `Io.show`. `RepeatedMember`
   gains the position of the object's `{`, found by decoding the text's prefixes where a
-  repeat is refused. A byte-order mark at the text's start is passed over. Appendix G.6
-  changes first. One agent's build, committed on `make test`. Waits for nothing.
+  repeat is refused. A byte-order mark at the text's start is passed over. The known
+  issues' line of `errorText` given a byte outside 0 to 255 leaves with `UnexpectedByte`.
+  Appendix G.6 changes first. One agent's build, committed on `make test`. Waits for nothing.
 
 - **332. A linked checkout, and an option kept from before an install** (the log's *A
   Linked Checkout, and an Option Kept From Before an Install*; issues 109, 110 and 115).

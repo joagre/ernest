@@ -6593,36 +6593,37 @@ call_to_the_caller_faults() ->
                                         Call <- ["Address.callForever(a, ask)",
                                                  "Address.call(a, ask, 60000)"]]).
 
-%% report §6.6, Appendix E.17, E.18: the library's calls of a resource, a
-%% read of a socket or of an open file and the close of either, given an
-%% address adapted onto the caller's own process at the resource's message
-%% type, fault the caller with `callee is the caller` as a call of it does,
-%% before the request is made. A regression test, written with the rule:
-%% each waited for ever for an answer the caller could not give, a read
-%% past its own time among them; and an open file's close, which compared
-%% nothing, ended the caller as a return does
+%% report §6.6, Appendix E.17, E.18, E.23: the library's calls of a
+%% resource, a listener's accept, a read of a socket, of a running program
+%% or of an open file and the close of a socket or of an open file, given
+%% an address adapted onto the caller's own process at the resource's
+%% message type, fault the caller with `callee is the caller` as a call of
+%% it does, before the request is made. A regression test, written with the
+%% rule: each waited for ever for an answer the caller could not give, a
+%% read past its own time among them; and an open file's close, which
+%% compared nothing, ended the caller as a return does
 resource_call_to_the_caller_faults_test_() ->
     {timeout, 30, fun resource_call_to_the_caller_faults/0}.
 
 resource_call_to_the_caller_faults() ->
     Run = fun(Call) ->
               ern_program:run(
-                "type Msg = Socket(Tcp.SocketMsg) | File(Fs.FileMsg)\n"
+                "type Msg = Socket(Tcp.SocketMsg) | File(Fs.FileMsg)"
+                " | Listener(Tcp.ListenerMsg) | Program(Os.ProgramMsg)\n"
                 "export fn main() : Unit receiving Msg = {\n"
                 "    let socket = adapted(self(), Socket);\n"
                 "    let file = adapted(self(), File);\n"
+                "    let listener = adapted(self(), Listener);\n"
+                "    let program = adapted(self(), Program);\n"
                 "    let _ = Io.debug(" ++ Call ++ ");\n"
                 "    Unit\n"
                 "}\n")
           end,
-    ?assertMatch([{{fault, <<"callee is the caller">>, _}, <<>>},
-                  {{fault, <<"callee is the caller">>, _}, <<>>},
-                  {{fault, <<"callee is the caller">>, _}, <<>>},
-                  {{fault, <<"callee is the caller">>, _}, <<>>}],
-                 [Run(Call) || Call <- ["Tcp.read(socket, 60000)",
-                                        "Fs.readAt(file, 0, 1, 60000)",
-                                        "Tcp.close(socket)",
-                                        "Fs.close(file)"]]).
+    Calls = ["Tcp.accept(listener, 60000)", "Tcp.read(socket, 60000)",
+             "Os.read(program, 60000)", "Fs.readAt(file, 0, 1, 60000)", "Tcp.close(socket)",
+             "Fs.close(file)"],
+    Faulted = [Cause || {{fault, Cause, _}, <<>>} <- [Run(Call) || Call <- Calls]],
+    ?assertEqual(lists:duplicate(length(Calls), <<"callee is the caller">>), Faulted).
 
 %% report §6.6, §6.9: a call in a monitor's wrap to the address of the
 %% process the wrap delivers to, the one `Process.current()` answers

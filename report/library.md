@@ -709,7 +709,7 @@ The site of an open file is `Fs.open` (§6.9), with no line. It is owned by the 
 
 An open file may open after the process that asked for it has restarted. No process then holds its address, and it lives until a restart of its owner kills it (§6.9) or it ends another way.
 
-`close` answers `Unit` once the open file has ended, behind no read, and at once where it had ended already. It does not wait for the host to close the file. On an open file that has ended, however it ended, or that ends while a call waits on it, `readAt` and `statOpen` answer `Left(Closed)`, but one given 0 (E.0 shape rule 8). Through an adapted address with a process of the program's behind it (§6.5), they answer `Left(Closed)` where that process ends and `Left(Timeout)` at once where it restarts.
+`close` answers `Unit` once the open file has ended, behind no read, and at once where it had ended already. It does not wait for the host to close the file. On an open file that has ended, however it ended, or that ends while a call waits on it, `readAt` and `statOpen` answer `Left(Closed)`, but one given 0 (E.0 shape rule 8). Through an adapted address with a process of the program's behind it (§6.5), they answer `Left(Closed)` where that process ends and `Left(Timeout)` at once where it restarts. Through such an address, `close` ends that process as it ends an open file, and answers `Unit` once the process has ended.
 
 ```
 type Kind = File | Directory | Link | Other // Other: a named pipe, a device, or a socket
@@ -752,6 +752,8 @@ A socket is a process: its address can be sent like any other, and its process k
 
 - for one it cannot read, the answer `Fs` gives for the path (E.17), `cert.pem: NotFound`, `cert.pem: Denied` or `cert.pem: NotAFile`;
 - for one it refuses, `cert.pem: no certificate`, `key.pem: not one key`, `key.pem: not a key` or `key.pem: not the certificate's key`.
+
+Where `listenTls` cannot read or refuses each of the two files, the answer names one of them.
 
 A key is found not the certificate's by a signature made with it that the key of the file's first certificate does not verify, which costs that signature and its verification, once at each `listenTls` (§10). A key the host cannot sign with, and a certificate whose key it cannot verify by, are not checked, and such a pair that is not one fails each handshake. The host looks at the two files every 2 minutes, and reads one modified since its last look, or one it cannot find, again at the next handshake: a listener serves a pair written over its files within 2 minutes, with no restart. A pair so read is not checked, and one that is not one fails each handshake. A file the host then cannot read or refuses fails each handshake as it begins, and the far end reads the connection's close.
 
