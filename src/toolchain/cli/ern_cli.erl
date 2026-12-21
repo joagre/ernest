@@ -282,12 +282,13 @@ job(Job, Spec, Positional, Args, Work, ErrorDevice) ->
     %% report §11: the host's report of an outcome said otherwise, which the
     %% program sees as a value or a fault or the job says in a line of its
     %% own, is not written, nor what the host logs as it ends the job, in
-    %% every job (said_otherwise/2). The job's process owns the filter's
-    %% table, and ends with the host. Each job makes the table anew, since a
-    %% test's host runs many jobs and none drops a warning another wrote
-    _ = ets:whereis(ern_warned) =/= undefined andalso ets:delete(ern_warned),
-    ern_warned = ets:new(ern_warned, [named_table, public]),
-    _ = logger:add_primary_filter(?MODULE, {fun ?MODULE:said_otherwise/2, ern_warned}),
+    %% every job (said_otherwise/2). Each job makes a table of its own for
+    %% the filter, deletes it as it ends, and puts its filter in the place of
+    %% the job's before, since a test's host runs many jobs, some at once,
+    %% and none drops a warning another wrote
+    Warned = ets:new(ern_warned, [public]),
+    _ = logger:remove_primary_filter(?MODULE),
+    _ = logger:add_primary_filter(?MODULE, {fun ?MODULE:said_otherwise/2, Warned}),
     Name = "ern " ++ Job,
     {Own, Program} = case Job of
                          "run" -> program_words(Spec, Args, []);
@@ -328,6 +329,8 @@ job(Job, Spec, Positional, Args, Work, ErrorDevice) ->
         throw:{cli_errors, Refusals} ->
             [io:format(ErrorDevice, "~s: ~ts~n", [Name, Refusal]) || Refusal <- Refusals],
             1
+    after
+        ets:delete(Warned)
     end.
 
 %% Report §11, §11.9: the count of a job's arguments, refused with the
@@ -2199,7 +2202,7 @@ said_otherwise(#{msg := {report, #{label := {error_logger, warning_msg},
         false -> stop
     catch
         %% the host takes out a filter that raises, as this one would where
-        %% a job's table has ended with the job's process, in a test's host
+        %% a job's table has ended with the job, in a test's host
         error:_ -> ignore
     end;
 said_otherwise(#{msg := {report, #{label := {erl_prim_loader, file_error}}}}, _) ->
