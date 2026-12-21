@@ -80,13 +80,8 @@ on it.
 - **335. `NotFound` reads `no such file or directory`**, built (the log's *`NotFound` Reads
   `no such file or directory`*).
 
-- **336. An application both an option and a named package hold is refused** (the log's
-  *An Application Both an Option and a Named Package Hold*; issue 118). `ern run`, `ern
-  test` and `ern shell` refuse an application that `--libs-dir` or a `--load-path`
-  directory named `ebin` adds, where a named package provides it too: `ern run: erl/epx,
-  under --libs-dir, and the named package lib/epx both hold the application epx, and the
-  host loads one`. §11.2 and §11.9 change first, read cold once. One agent's build,
-  committed on `make test`. Waits for nothing.
+- **336. An application both an option and a named package hold is refused**, built (the
+  log's *An Application Both an Option and a Named Package Hold*).
 
 - **337. A `foreign fn` names a module Erlang quotes**, built (the log's *A `foreign fn`
   Names a Module Erlang Quotes, Built* and *`NotLoaded` Writes a Host Name as the Host Does,

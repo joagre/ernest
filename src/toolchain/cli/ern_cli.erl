@@ -2012,8 +2012,13 @@ program(File, Options, Say, Job, Holding) ->
     Absolute = ern_job:absolute(File),
     Beam = compiled(File),
     Namespace = case ern_build:interface_chunk(Beam) of
-                    {ok, #{interface := #interface{namespace = Found}}} -> Found;
-                    {error, Error} -> unread(File, Beam, Error)
+                    {ok, #{interface := #interface{namespace = Found}}} ->
+                        Found;
+                    {error, Error} ->
+                        %% report §11.9: the load path's refusals stand
+                        %% before that of another build's form
+                        _ = ern_build:load_path(Options),
+                        unread(File, Beam, Error)
                 end,
     ModuleRoot = ern_job:root_of(Absolute, Namespace),
     %% report §11.2: the path shape of §11.1 holds for each directory

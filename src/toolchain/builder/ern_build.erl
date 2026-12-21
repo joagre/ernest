@@ -2860,12 +2860,17 @@ changed(_, _, _, _) ->
 %% root package's `ebin`, a named package or a library puts there too are
 %% kept apart, since a refusal names leaving that option out
 %% (found_out_of_place/4).
+%%
+%% An application that an option and a named package both hold is refused
+%% (one_holder/3).
 -spec load_path([term()]) -> load_path().
 load_path(Options) ->
     Added = [{element(1, Option), Dir} || Option <- Options, Dir <- added(Option)],
     AddedRoots = [Dir || {_, Dir} <- Added],
     Named = [Package || {named_package, Package} <- Options],
-    Packaged = [Root || {root_ebin, Root} <- Options]
+    RootEbin = proplists:get_value(root_ebin, Options, none),
+    one_holder(Added, Named, RootEbin),
+    Packaged = [RootEbin || RootEbin =/= none]
         ++ [Root || #named_package{roots = PackageRoots} <- Named, Root <- PackageRoots],
     Libraries = ern_tree:libraries(),
     Roots = AddedRoots ++ [Root || Root <- Packaged, not lists:member(Root, AddedRoots)]
@@ -2873,7 +2878,36 @@ load_path(Options) ->
     Others = [Dir || {libs_dir, Dir} <- Added] ++ Packaged ++ Libraries,
     #load_path{roots = Roots, named = Named,
                given_alone = [Dir || {load_path, Dir} <- Added, not lists:member(Dir, Others)],
-               root_ebin = proplists:get_value(root_ebin, Options, none)}.
+               root_ebin = RootEbin}.
+
+%% Report §11.9: an application that an option's directory, one of Added,
+%% and a named package both hold is refused, where the host would load the
+%% option's and say nothing: the first of them by the options' order, which
+%% is Added's. A named package holds the application of its name where the
+%% job put its `ebin` on the load path, which `ern build` and `ern doc` do
+%% not. The package's own `ebin` that an option names too is one directory
+%% of the load path, and the root package's own, RootEbin, holds no
+%% application that a named package holds (gives_up_application/2).
+one_holder(Added, Named, RootEbin) ->
+    case [{Option, Name, PackageEbin}
+          || {_, Ebin} = Option <- Added, filename:basename(Ebin) =:= "ebin", Ebin =/= RootEbin,
+             #named_package{name = Name, roots = Roots} <- Named, Name =:= host_application(Ebin),
+             PackageEbin <- Roots, filename:basename(PackageEbin) =:= "ebin",
+             PackageEbin =/= Ebin] of
+        [] ->
+            ok;
+        [{Option, Name, PackageEbin} | _] ->
+            ern_job:fail([option_directory(Option), " and the named package ",
+                          ern_job:shown(filename:dirname(PackageEbin)),
+                          " both hold the application ", Name, ", and the host loads one"])
+    end.
+
+%% Report §11.9, §11.5: the directory of an application as the refusal
+%% names it with the option that adds it.
+option_directory({libs_dir, Ebin}) ->
+    [ern_job:shown(filename:dirname(Ebin)), ", under --libs-dir,"];
+option_directory({load_path, Ebin}) ->
+    [ern_job:shown(Ebin), ", which --load-path names,"].
 
 %% The load path of the directories Roots, in their order, which names no
 %% package.

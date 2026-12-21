@@ -13929,6 +13929,142 @@ program_of_packages(Directory, Names) ->
            lists:join(" <> \" \" <> ", [[Name, "()"] || Name <- Names]), ")\n"]),
     Root.
 
+%% report §11.9, §11.2, §11.5: `ern run`, `ern test` and `ern shell` refuse
+%% an application that an option and a named package both hold, naming both
+%% as §11.5 writes a path, before anything runs or the shell starts: one
+%% under `--libs-dir`, its directory named with a version among them, and
+%% one of a `--load-path` directory named `ebin`, by its absolute form, so
+%% that `ebin` and `.` as written from where it stands are such too. Of
+%% several, the first by the options' order is named, and within a
+%% `--libs-dir` by its directories', whatever the manifest's order. Written
+%% before the code, which ran the option's application and said nothing
+package_application_held_twice_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_application_held_twice/0) end}.
+
+package_application_held_twice() ->
+    program_beside_applications(["ht_leaf", "ht_epx"],
+                                ["erl/ht_epx", "old/ht_epx-0.6.0", "both/ht_epx", "both/ht_leaf"]),
+    Under = fun(Dir, Name) -> held_twice([Dir, ", under --libs-dir,"], "lib/" ++ Name, Name) end,
+    Named = fun(Dir, Package) ->
+                held_twice([Dir, ", which --load-path names,"], Package, "ht_epx")
+            end,
+    [?assertEqual({Job, Words, refusal(Job, Line)},
+                  {Job, Words, said([Job | Words] ++ ["ht_main.erc"])})
+     || {Jobs, Words, Line} <-
+            [{["run", "test", "shell"], ["--libs-dir", "erl"], Under("erl/ht_epx", "ht_epx")},
+             {["run", "test"], ["--libs-dir", "old"], Under("old/ht_epx-0.6.0", "ht_epx")},
+             {["run"], ["--load-path", "erl/ht_epx/ebin"],
+              Named("erl/ht_epx/ebin", "lib/ht_epx")},
+             {["run"], ["--libs-dir", "both"], Under("both/ht_epx", "ht_epx")},
+             {["run"], ["--load-path", "both/ht_leaf/ebin", "--libs-dir", "erl"],
+              held_twice("both/ht_leaf/ebin, which --load-path names,", "lib/ht_leaf",
+                         "ht_leaf")},
+             {["run"], ["--libs-dir", "erl", "--load-path", "both/ht_leaf/ebin"],
+              Under("erl/ht_epx", "ht_epx")}],
+        Job <- Jobs],
+    {ok, Root} = file:get_cwd(),
+    [in_directory(Directory,
+                  fun() ->
+                      ?assertEqual(refusal("run", Named(Given, Root ++ "/lib/ht_epx")),
+                                   said(["run", "--package-dir", Root, "--load-path", Given,
+                                         Root ++ "/ht_main.erc"]))
+                  end)
+     || {Directory, Given} <- [{"erl/ht_epx", "ebin"}, {"erl/ht_epx/ebin", "."}]].
+
+%% report §11.9, §11.2: what is no application held twice is not refused: a
+%% package that has no `ebin`, beside an option's directory of its name; a
+%% `--load-path` directory of the package's name that is not named `ebin`;
+%% two options' directories of one application, which no named package
+%% holds; the root package's own `ebin`, named by an option, where its
+%% directory has the package's name, whose application is the package's; and
+%% `ern build` and `ern doc`, on whose load path no package's `ebin`
+%% stands. The package's own `ebin` that an option names too is run by
+%% package_load_path_test_/0 and package_root_ebin_test_/0
+package_application_held_once_test_() ->
+    {timeout, 60, fun() ->
+                      Root = filename:join(tmp(), "ho_epx-demo"),
+                      ok = filelib:ensure_path(Root),
+                      in_directory(Root, fun package_application_held_once/0)
+                  end}.
+
+package_application_held_once() ->
+    program_beside_applications(["ho_epx", "ho_leaf"],
+                                ["erl/ho_leaf", "one/ho_other", "two/ho_other-2", "two/ho_epx"]),
+    ok = file:del_dir("lib/ho_leaf/ebin"),
+    ok = filelib:ensure_path("ebin"),
+    ?assertEqual({0, <<"hello, world\n">>},
+                 said(["run", "--libs-dir", "erl", "--load-path", "two/ho_epx",
+                       "--load-path", "one/ho_other/ebin", "--load-path", "two/ho_other-2/ebin",
+                       "--load-path", "ebin", "ho_main.erc"])),
+    ?assertEqual({0, <<>>}, said(["build", "--load-path", "two/ho_epx/ebin", "ho_main.ern"])),
+    ?assertMatch({0, _}, said(["doc", "--load-path", "two/ho_epx/ebin", "ho_main.ern"])).
+
+%% report §11.9: an application that an option and a named package both
+%% hold is refused after the root package's refusals, those of the file's
+%% name, its kind and its place, and those of the applications under a
+%% `--libs-dir`, and before those of the program the file holds: a form
+%% another build of `ern` wrote, of this format and of another, and a module
+%% the load path lacks. The applications under a `--libs-dir` are refused
+%% before a form of another format too, a regression test: such a form was
+%% refused first
+package_application_refused_in_order_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_application_refused_in_order/0) end}.
+
+package_application_refused_in_order() ->
+    program_beside_applications(["hr_epx"],
+                                ["erl/hr_epx", "two/hr_epx", "two/app-1.0", "two/app-2.0"]),
+    write(".", "util.ern", "export fn one() : Int =\n    1\n"),
+    write(".", "lacking.ern",
+          "export fn main() : Unit =\n    Io.println(Int.toString(Util.one()))\n"),
+    [?assertEqual({0, <<>>}, said(["build", Source])) || Source <- ["util.ern", "lacking.ern"]],
+    ok = file:delete("util.erc"),
+    {ok, Beam} = file:read_file("hr_main.erc"),
+    [ok = file:write_file(File, ern_helpers:forge(Beam, Forged))
+     || {File, Forged} <- [{"another/hr_main.erc", fun(Chunk) -> Chunk#{compiler => <<"0+0">>} end},
+                           {"format/hr_main.erc", fun(Chunk) -> Chunk#{format => 0} end}],
+        ok <- [filelib:ensure_dir(File)]],
+    write(".", "moved/other.erc", Beam),
+    write(".", "text.erc", "no module\n"),
+    HeldTwice = held_twice("erl/hr_epx, under --libs-dir,", "lib/hr_epx", "hr_epx"),
+    TwoApps = "two holds more than one directory of the application app, app-1.0 and app-2.0,"
+        " which --libs-dir names",
+    Refused = fun(Cases) ->
+                  [?assertEqual({Libs, File, refusal("run", Line)},
+                                {Libs, File, said(["run", "--libs-dir", Libs, File])})
+                   || {Libs, File, Line} <- Cases]
+              end,
+    Refused([{"erl", "absent.erc", "absent.erc: no such file or directory"},
+             {"erl", "hr_main.ern", "hr_main.ern does not end in .erc; build it first: ern build"
+                                    " hr_main.ern"},
+             {"erl", "text.erc", "text.erc is not a compiled module"},
+             {"erl", "moved/other.erc", "moved/other.erc is not at the path of its namespace"
+                                        " HrMain"},
+             {"two", "hr_main.erc", TwoApps},
+             {"two", "format/hr_main.erc", TwoApps},
+             {"erl", "another/hr_main.erc", HeldTwice},
+             {"erl", "format/hr_main.erc", HeldTwice},
+             {"erl", "lacking.erc", HeldTwice}]),
+    write(".", "package.conf", "{"),
+    Refused([{"erl", "hr_main.erc", "package.conf: is not JSON"}]).
+
+%% In the working directory, a root package with the named packages Names,
+%% each with an `ebin`, the program `<first word of Names>_main.ern`
+%% compiled, and an empty `ebin` in each of the directories Applications.
+program_beside_applications(Names, Applications) ->
+    [named_package(".", Name, "1.0.0", Name) || Name <- Names],
+    write(".", "package.conf", manifest_of([{Name, "1.0.0"} || Name <- Names])),
+    Main = hd(string:split(hd(Names), "_")) ++ "_main.ern",
+    write(".", Main, hello()),
+    ?assertEqual({0, <<>>}, said(["build", Main])),
+    [ok = filelib:ensure_path(filename:join(Application, "ebin")) || Application <- Applications],
+    ok.
+
+%% The refusal of the application Name that the option's directory, as
+%% Given says it, and the named package at Package both hold.
+held_twice(Given, Package, Name) ->
+    [Given, " and the named package ", Package, " both hold the application ", Name,
+     ", and the host loads one"].
+
 %% report §11.9, §11.1, §11.2, Appendix E.28: the build of each named
 %% package stands on the load path in the manifest's order, after the
 %% directories the options add and before the toolchain's libraries, under
