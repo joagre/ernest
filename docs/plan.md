@@ -120,11 +120,8 @@ on it.
   takes one counter through a node, a fault and an upgrade; where the page lives, and whether
   `examples/` holds its programs; and how they are tested.
 
-- **341. `ern install` given a URL says to download** (the log's *`ern install` Given a URL
-  Says to Download*). An argument that begins with `https://` or `http://` is refused, the
-  address as it was given: `ern install: https://example.org/epx/epx-0.3.0.tar.gz: ern
-  install reads no network; download the archive and name the file`. §11.9 changes first.
-  One agent's build, committed on `make test`. Waits for nothing.
+- **341. `ern install` given a URL says to download**, built (the log's *`ern install`
+  Given a URL Says to Download, Built*).
 
 ---
 

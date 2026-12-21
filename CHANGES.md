@@ -31,6 +31,7 @@ What changed:
 - `ern format --check` saying each module not in the layout on standard error with the command that lays it out, `ern format: src/main.ern: not in the layout; ern format src/main.ern lays it out`, and writing nothing to standard output, where it wrote the module's path alone there: §11.6.
 - A named package linked as `lib/leaf` at another version than its entry's refused with the edit that builds it, `the entry for leaf says 1.2.0, and lib/leaf holds 1.3.0; the entry says 1.3.0 to build the link`, where it named `ern unpack`, which refuses while the link stands: §11.9.
 - A compiled module at a named package's namespace, found under a root that only a `--load-path` adds, refused with leaving the option out first, `leave out --load-path /home/ada/src/epx/build, give epx another name, or start the job in a directory that holds a package.conf`, where it named only a rename: §11.9.
+- `ern install` given a word that begins with `https://` or `http://` refused as it was given with what to do, `ern install: https://example.org/epx/epx-0.3.0.tar.gz: ern install reads no network; download the archive and name the file`, where it was taken for a path, `https:/example.org/epx/epx-0.3.0.tar.gz: no such file or directory`: §11.9.
 
 ### The library
 

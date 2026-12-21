@@ -648,13 +648,23 @@ archive_build() ->
 %% `VERSION`'s form, one namespace at the top of its `src`, a name no entry
 %% may give, and a copy of directories and regular files alone, a link and
 %% a named pipe refused; every refusal a line, each path outside the
-%% working directory written whole, and no package or manifest written
+%% working directory written whole, and no package or manifest written; an
+%% address, `https://` or `http://`, refused as it was given before the
+%% installation's package is made, and `./https:` taken as a path
 directory_refusals_test_() ->
     {timeout, 120, fun directory_refusals/0}.
 
 directory_refusals() ->
     Tree = installation(),
     Work = tmp(),
+    [?assertEqual({1, "", lines([address_refusal(Address)])},
+                  ern(Tree, Work, "install " ++ Address))
+     || Address <- ["https://example.org/epx/epx-0.3.0.tar.gz",
+                    "http://example.org/epx/epx-0.3.0.tar.gz"]],
+    ?assertNot(filelib:is_dir(Tree ++ "/build/package")),
+    write(Work ++ "/https:", "package.conf", manifest_text([])),
+    ?assertEqual({1, "", lines(["https:: holds no VERSION", "https:: holds no src"])},
+                 ern(Tree, Work, "install ./https:")),
     Bare = Work ++ "/bare",
     write(Bare, "package.conf", manifest_text([])),
     ?assertEqual({1, "", lines(["bare: holds no VERSION", "bare: holds no src"])},
@@ -1237,8 +1247,8 @@ uninstall_unwritten_page() ->
 %%
 
 %% report §11.9, §11: the repository's own build refuses `ern install`, in
-%% each of its forms, and writes nothing; `ern uninstall` there is told no
-%% package is installed
+%% each of its forms, and writes nothing, and an address as an installation
+%% refuses it; `ern uninstall` there is told no package is installed
 checkout_test() ->
     Work = tmp(),
     Ern = filename:join(ern_tree:tree(), "bin/ern"),
@@ -1246,6 +1256,9 @@ checkout_test() ->
         " PREFIX=dir installs one that does\n",
     ?assertEqual({1, "", Refused}, run(Ern, Work, "install")),
     ?assertEqual({1, "", Refused}, run(Ern, Work, "install leaf")),
+    Address = "https://example.org/epx/epx-0.3.0.tar.gz",
+    ?assertEqual({1, "", lines([address_refusal(Address)])},
+                 run(Ern, Work, "install " ++ Address)),
     ?assertEqual({1, "", "ern uninstall: no leaf is installed\n"},
                  run(Ern, Work, "uninstall leaf")),
     ?assertNot(filelib:is_dir(ern_tree:build("package"))).
@@ -1253,8 +1266,9 @@ checkout_test() ->
 %% report §11.9: a job refuses an installation's package it cannot write,
 %% or, where there is none, the directory it would make it in, and a
 %% `share/man/man3` it cannot write, with the host's reason and who may,
-%% before it writes anything. Passed over where the host lets the test
-%% write what it may not, as it lets root
+%% before it writes anything, and an address before it looks whether it may
+%% write. Passed over where the host lets the test write what it may not,
+%% as it lets root
 write_refusal_test_() ->
     {timeout, 120, fun write_refusal/0}.
 
@@ -1270,6 +1284,9 @@ write_refusal() ->
                 ?assertEqual({1, "", "ern install: " ++ Build ++ ": permission denied; run ern"
                                      " install as a user who may write there\n"},
                              ern(Tree, Work, "install leaf")),
+                Address = "https://example.org/epx/epx-0.3.0.tar.gz",
+                ?assertEqual({1, "", lines([address_refusal(Address)])},
+                             ern(Tree, Work, "install " ++ Address)),
                 ?assertNot(filelib:is_dir(Build ++ "/package"));
             _ ->
                 ok
@@ -1392,14 +1409,19 @@ lock() ->
 
 %% report §11, §11.7: `ern install` takes one path or none and `ern
 %% uninstall` one name, each count refused with what it takes and the
-%% help, before anything is read; `--verbose` and `--help` are their
-%% options, and `ern --help` names both jobs
+%% help, before anything is read, two addresses among them; an address
+%% refused is written in the job's escape; `--verbose` and `--help` are
+%% their options, and `ern --help` names both jobs
 command_line_test() ->
     Help = fun(Job, Text) -> {1, iolist_to_binary(["ern ", Job, ": ", Text, "; ern ", Job,
                                                    " --help describes the job\n"])}
            end,
     ?assertEqual(Help("install", "one directory or archive, or none is taken, and 2 were given"),
                  said(["install", "a", "b"])),
+    ?assertEqual(Help("install", "one directory or archive, or none is taken, and 2 were given"),
+                 said(["install", "https://a", "https://b"])),
+    ?assertEqual({1, list_to_binary(lines([address_refusal("https://a\\x1B")]))},
+                 said(["install", "https://a\e"])),
     ?assertEqual(Help("uninstall", "a package's name is required"), said(["uninstall"])),
     ?assertEqual(Help("uninstall", "one package's name is taken, and 2 were given"),
                  said(["uninstall", "a", "b"])),
@@ -1632,6 +1654,10 @@ lines(Lines) ->
 
 lines_of(Job, Lines) ->
     lists:flatten([["ern ", Job, ": ", Line, "\n"] || Line <- Lines]).
+
+%% What `ern install` says of the address Address.
+address_refusal(Address) ->
+    Address ++ ": ern install reads no network; download the archive and name the file".
 
 %% Lines as `--verbose` writes them; and the lines of what a job wrote on
 %% standard error that say a page written.

@@ -538,9 +538,16 @@ resolved_option({Key, Path}) when Key =:= source_root; Key =:= build_root; Key =
 resolved_option(Option) ->
     Option.
 
-%% Report §11.9: `ern uninstall`'s word is a package's name, and no path.
+%% Report §11.9: `ern uninstall`'s word is a package's name, and no path;
+%% and `ern install`'s that begins as an address does is refused as it was
+%% given, here, since resolved it has lost a slash. More words than one are
+%% counted/3's to refuse.
 resolved_arguments("uninstall", Words) ->
     Words;
+resolved_arguments("install", ["https://" ++ _ = Address]) ->
+    address_fail(Address);
+resolved_arguments("install", ["http://" ++ _ = Address]) ->
+    address_fail(Address);
 resolved_arguments("format", Words) ->
     [case Word of
          "-" -> standard_input;
@@ -548,6 +555,12 @@ resolved_arguments("format", Words) ->
      end || Word <- Words];
 resolved_arguments(_Job, Words) ->
     [resolved_path(Word) || Word <- Words].
+
+%% Report §11.9: `ern install`'s refusal of an address.
+-spec address_fail(string()) -> no_return().
+address_fail(Address) ->
+    ern_job:fail(Address ++ ": ern install reads no network; download the archive and name the"
+                 " file").
 
 %% Report §11, §11.5: a path absolute from the working directory, its `.`
 %% and `..` segments resolved without following a link (ern_job:absolute/1),
