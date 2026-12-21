@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 329 to 335 close, the release review's effort is decided with the user, and
+Once items 330 to 336 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -98,6 +98,14 @@ on it.
 - **335. `NotFound` reads `no such file or directory`** (the log's *`NotFound` Reads `no
   such file or directory`*; issue 116). Appendix E.1 changes first, then `Io.errorText`
   and every page, example and test that shows the words. Waits for nothing.
+
+- **336. An application both an option and a named package hold is refused** (the log's
+  *An Application Both an Option and a Named Package Hold*; issue 118). `ern run`, `ern
+  test` and `ern shell` refuse an application that `--libs-dir` or a `--load-path`
+  directory named `ebin` adds, where a named package provides it too: `ern run: erl/epx,
+  under --libs-dir, and the named package lib/epx both hold the application epx, and the
+  host loads one`. §11.2 and §11.9 change first, read cold once. One agent's build,
+  committed on `make test`. Waits for nothing.
 
 ---
 
