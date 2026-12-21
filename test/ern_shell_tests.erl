@@ -44,14 +44,48 @@ type_refuses_a_let() ->
                   " is not one">>)),
     has(Output, <<"1 : Int">>).
 
+%% report §11.5, §5.2, §5.4: at the prompt as in a module, a call whose
+%% callee has the type Unit has the help that says statements are
+%% separated by `;`, as where a statement's `;` is left out before a
+%% parenthesized expression
+unit_callee_test_() ->
+    ern_harness:counted_test({waits, 1}, fun unit_callee/0).
+
+unit_callee() ->
+    {0, Output} = line_session("{ Io.println(\"a\") (1 + 2) * 3 }\n"),
+    has(Output, <<"input 1:1:3: [not-a-function] the callee is not a function; it has type"
+                  " Unit">>),
+    has(Output, <<"= help: statements are separated by `;`">>).
+
+%% report §4.8, §11.2: a `receive` in an input, whose message type is not
+%% determined, names no function, and has the annotation's help, while
+%% one in a `fn` the input declares names that `fn`. A regression test:
+%% the input's named the function the shell compiles it into
+receive_in_an_input_test_() ->
+    ern_harness:counted_test({waits, 1}, fun receive_in_an_input/0).
+
+receive_in_an_input() ->
+    {0, Output} = line_session("{ let m = receive { x -> x }; m.field }\n"
+                               "fn get() = { let m = receive { x -> x }; m.field }\n"),
+    has(Output, <<"input 1:1:33: [undetermined-type] the type whose field field is read is not"
+                  " determined\n">>),
+    has(Output, <<"= help: annotate the local, `let m : ... = ...`, or match the message with a"
+                  " constructor's pattern">>),
+    has(Output, <<"input 2:1:44: [undetermined-type] the type whose field field is read is not"
+                  " determined in get\n">>),
+    has(Output, <<"= help: give get its mailbox type, `receiving ...`, or match the message"
+                  " with a constructor's pattern">>),
+    ?assertEqual(nomatch, binary:match(Output, <<"$input">>)).
+
 %% report §11.2's *Inputs*, *Printing* and *Scope*, §4.2: a `use` at the
 %% prompt is the session's and prints as `use` and its target; a later
 %% input, a declaration among them, names the target by its last segment,
 %% and a name written whole where the `use` names it shorter is refused as
 %% a module's is. A later `use` of that segment replaces the earlier, and a
 %% declaration made under the earlier keeps what it named. An input that
-%% begins with a `use` holds no `let` and no expression, and `use` alone is
-%% an expression. And *Loading and reloading*: a `use` whose target names
+%% begins with a `use` holds no `let` and no expression, so the refusal of
+%% what follows its `use`s, or a declaration after them, names no `let`;
+%% and `use` alone is an expression. And *Loading and reloading*: a `use` whose target names
 %% nothing in scope is answered with the `:load` that would put it there
 use_inputs_test_() ->
     ern_harness:counted_test({waits, 1}, fun use_inputs/0).
@@ -68,7 +102,8 @@ use_inputs() ->
                                                    "use Lib.Box let x = 1\n",
                                                    "use Lib.Box 1 + 1\n",
                                                    "use\n",
-                                                   "use Far.Away\n"]),
+                                                   "use Far.Away\n",
+                                                   "use Lib.Box type T = A 1\n"]),
     has(Output, <<"> use Lib.Box\n> 2 : Int\n> g : () -> Int\n">>),
     has(Output, <<"[overqualified-name] Lib.Box.seal is written longer than its shortest"
                   " resolving form">>),
@@ -76,9 +111,11 @@ use_inputs() ->
     has(Output, <<"> use Other.Box\n> 101 : Int\n> 3 : Int\n">>),
     has(Output, <<"input 10:1:13: [let-beside-declaration]">>),
     %% the log's *The Head's Refusal Names `use`*: after an input's `use`s a
-    %% `use` may stand, and the refusal names it
+    %% `use` may stand, and the refusal names it, and no `let`
     has(Output, <<"input 11:1:13: [unexpected-token] expected a `use` or a declaration (`export`,"
-                  " `type`, `abstract`, `fn`, `let`, `foreign`) instead of the integer `1`">>),
+                  " `type`, `abstract`, `fn`, `foreign`) instead of the integer `1`">>),
+    has(Output, <<"input 14:1:24: [unexpected-token] expected a declaration (`export`, `type`,"
+                  " `abstract`, `fn`, `foreign`) instead of the integer `1`">>),
     has(Output, <<"input 12:1:1: [unknown-name] unknown name use">>),
     has(Output, <<"[unknown-module] no module Far.Away under the source root or on the load"
                   " path">>),

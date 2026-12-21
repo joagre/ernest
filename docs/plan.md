@@ -51,16 +51,13 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
   1. **The words and the helps**, built (the log's *No Line Break's Words and Helps,
      Built*).
   2. **Doc blocks**, built (the log's *No Line Break's Doc Blocks, Built*).
-  3. **Examples.** `ern test` reads an example as §11.2 says, its `use`s and declarations
-     and then its body, by its tokens. A `use` that an exported declaration's example
-     writes after its first declaration has the parser's help on its case's line. At the
-     prompt, the refusal of what follows an input's `use`s lists no `let`. The site's
-     highlighter, which reads a block as `ern test` reads an example where it decides
-     whether the shell takes the block as one input, follows.
+  3. **Examples**, built (the log's *An Example's Seam and Its Refusals* and *No Line
+     Break's Examples, Built*).
 
   Then the guide and the documents that name the two rules of a line break or the
   thirteen reserved words, and `CHANGES.md`'s lines for 0.16.0: the four words reserved
-  again, a field named `type` among what that refuses, and `//!`. `make test-full` closes
+  again, a field named `type` among what that refuses, `//!`, an example read by its
+  tokens, its case's line writing every help, and the helps of a missing `;`. `make test-full` closes
   the item. The projects adopt `//!` in their own sessions once 0.16.0 is out.
 
 - **327. The tracker's open issues**, 106 to 117, filed 2026-12-20. Every issue open on the

@@ -4233,10 +4233,19 @@ undetermined(Span, Message, Read, OperandType, Local,
                           end,
             %% report §4.8: the `receive` is labeled, the first line names
             %% the function it stands in, and the help gives that function
-            %% its mailbox type
-            fail(Span, 'undetermined-type', Message ++ " in " ++ Function,
-                 [{ern_diagnostic:span(ReceiveSpan), "this `receive` takes the message"}],
-                 "give " ++ Function ++ " its mailbox type, `receiving ...`" ++ Constructor);
+            %% its mailbox type; report §11.2: an input at the prompt or a
+            %% doc example's body, which a function no program names holds,
+            %% names no function, and has the annotation's help
+            Labels = [{ern_diagnostic:span(ReceiveSpan), "this `receive` takes the message"}],
+            case Function of
+                [$$ | _] ->
+                    fail(Span, 'undetermined-type', Message, Labels,
+                         annotate_help(Local) ++ Constructor);
+                _ ->
+                    fail(Span, 'undetermined-type', Message ++ " in " ++ Function, Labels,
+                         "give " ++ Function ++ " its mailbox type, `receiving ...`"
+                         ++ Constructor)
+            end;
         [] ->
             fail(Span, 'undetermined-type', Message, [], annotate_help(Local))
     end.
@@ -6806,11 +6815,16 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
                  "a constructor without fields is written without parentheses, `" ++ Name ++ "`");
         Other ->
             %% report §11.5, §6.6: a `Reply` called with one argument
-            %% answers as another language's reply function does
+            %% answers as another language's reply function does; §5.2,
+            %% §5.4: a call given an argument whose callee is a call that
+            %% answers Unit is a statement whose `;` was left out before a
+            %% parenthesized expression
             Help = case {Other, Args} of
                        {{tcon, ['Reply'], [_]}, [Arg]} ->
                            "write `answer(" ++ ern_ast:help_text(Callee) ++ ", "
                            ++ ern_ast:help_text(Arg) ++ ")`";
+                       {?UNIT, [_ | _]} when is_record(Callee, e_call) ->
+                           "statements are separated by `;`";
                        _ ->
                            undefined
                    end,

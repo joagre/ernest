@@ -13,6 +13,12 @@
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("parser/include/ern_fence.hrl").
 -include_lib("builder/include/ern_build.hrl").
+-include_lib("parser/include/ern_ast.hrl").
+
+%% Report §11.2: the functions an example is compiled into, named as no
+%% program names one (toolchain_named/1).
+-define(EXAMPLE, '$example').
+-define(SHOWN, '$shown').
 
 %% Report §11.2: the module an example is compiled in: its namespace,
 %% whether it is the documented module, `inside`, or one of its own,
@@ -41,6 +47,11 @@
 %% example's, and the lines of the source its lines stand on, from its
 %% first, or none (frames/2).
 -record(framing, {name, namespace, before_lines, source_lines}).
+
+%% Report §11.2: where an example's body begins, the line and the column of
+%% its first token in the example, and the columns the head of `docExample`
+%% takes before it there (laid_out/3).
+-record(seam, {line, column, width}).
 
 %% Report §11.2: an example's case, the units its program initializes and
 %% what names the frames of its fault's trace.
@@ -377,15 +388,22 @@ taken(_Line) ->
 %% fails otherwise, and before it is compiled where `c` is no error code
 %% (promised/1); any other is `compiled` where it compiles. Neither of the
 %% last two runs anything (laid_out/3).
+%%
+%% Report §11.2: an example whose declarations are refused, read alone,
+%% fails with that refusal, placed in the example's own lines.
 example(Name, Block, SourceLines,
         #example_module{namespace = Namespace, before = Before} = Module, Naming, Held) ->
-    {Text, Last, Lead} = laid_out(Namespace, Before, Block),
-    case promised(Last) of
-        {unknown, Failure} ->
+    {Laid, Last} = laid_out(Namespace, Before, Block),
+    case {promised(Last), Laid} of
+        {{unknown, Failure}, _} ->
             {{failed(Name, Failure), none}, Held};
-        Promised ->
+        {Promised, {error, Diagnostic}} ->
+            {concluded(Name, {error, [Diagnostic]}, Promised, {none, 0, SourceLines}, Module),
+             Held};
+        {Promised, {Text, Seam}} ->
             {Checked, Held1} = checked(iolist_to_binary(Text), Module, Naming, Held),
-            {concluded(Name, Checked, Promised, {Lead, SourceLines}, Module), Held1}
+            {concluded(Name, Checked, Promised, {Seam, lines(Before), SourceLines}, Module),
+             Held1}
     end.
 
 %% Report §11.2, §11.5: what an example's last line, Last, promises, its
@@ -410,9 +428,9 @@ promised(Last) ->
 
 %% An example's case and the unit its compiling loaded, or none, from what
 %% its check came to, Checked, and what its last line promised, Promised;
-%% Origin is the columns the head of `docExample` takes before the
-%% example's first line and the line of the source that line stands on, or
-%% none (placed/4).
+%% Origin is the example's seam, or none where its text was its own, the
+%% lines of the text before the example's, and the lines of the source its
+%% lines stand on, or none (placed/4).
 concluded(Name, {error, [#diagnostic{code = ErrorCode} | _]}, {refusal, ErrorCode}, _Origin,
           _Module) ->
     {unrun(Name, 'Refused'), none};
@@ -429,7 +447,7 @@ concluded(Name, {ok, _, _, _, _}, {refusal, ErrorCode}, _Origin, _Module) ->
      none};
 concluded(Name, {ok, _, _, _, _}, none, _Origin, _Module) ->
     {unrun(Name, 'Compiled'), none};
-concluded(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Lead, SourceLines},
+concluded(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Seam, _, SourceLines},
        #example_module{namespace = Namespace, before = Before, build = Build, unit = Unit}) ->
     case unit_built(Namespace, Unit, Build) of
         {ok, Built} ->
@@ -451,39 +469,51 @@ unrun(Name, Outcome) ->
 %% Report §11.2, §11.5: an error of an example as its case's line writes
 %% it: where it stands in the example (placed/4), its error code, its
 %% message and the help of an example, if it has one (example_help/2).
-diagnosed(#diagnostic{code = ErrorCode, message = Message} = Diagnostic, {Lead, SourceLines},
-          #example_module{before = Before} = Module) ->
-    [placed(Diagnostic, Lead, lines(Before), SourceLines), "[", atom_to_list(ErrorCode), "] ",
+diagnosed(#diagnostic{code = ErrorCode, message = Message} = Diagnostic,
+          {Seam, BeforeLines, SourceLines}, Module) ->
+    [placed(Diagnostic, Seam, BeforeLines, SourceLines), "[", atom_to_list(ErrorCode), "] ",
      Message | example_help(Diagnostic, Module)].
 
-%% Report §11.2, §4.2: an example compiled inside its module has the
-%% module's `use`s, so a `use` it writes, which the parser refuses as one
+%% Report §11.2, §4.2: the case's line writes a diagnostic's help, where
+%% it has one. An example compiled inside its module has the module's
+%% `use`s, so a `use` it writes anywhere, which the parser refuses as one
 %% after the module's first declaration, is given the help that says so in
-%% place of the parser's; any other error the help that qualifies a name
-%% the documented module exports (qualifying/2).
+%% place of the parser's; and in an example outside it, an unknown name the
+%% documented module exports has the help that qualifies it in place of any
+%% other (qualifying/2).
 example_help(#diagnostic{misplaced_use = true}, #example_module{where = inside}) ->
     ["; an example of a private declaration has its module's `use`s"];
-example_help(Diagnostic, Module) ->
-    qualifying(Diagnostic, Module).
+example_help(#diagnostic{help = Help} = Diagnostic, Module) ->
+    case {qualifying(Diagnostic, Module), Help} of
+        {[], undefined} -> [];
+        {[], _} -> ["; ", Help];
+        {Qualifying, _} -> Qualifying
+    end.
 
 %% Report §11.2: where a diagnostic stands in its example, `2:14: `, the
 %% line of the module's source that holds it, counted as a frame's line is
-%% (source_line/3), and its column in the example's own line, the head of
-%% `docExample`, Lead columns, taken off the example's first line
-%% (laid_out/3). A diagnostic with no place, one in the module's text before
-%% the example's, BeforeLines lines, and one of an example whose first line
-%% has no line of the source, SourceLines none, are written without it, as
-%% a frame there names the case alone.
-placed(#diagnostic{span = {Line, Column, _}}, Lead, BeforeLines, SourceLines)
+%% (source_line/3), and its column in the example's own line (own_column/3).
+%% A diagnostic with no place, one in the module's text before the
+%% example's, BeforeLines lines, and one of an example whose first line has
+%% no line of the source, SourceLines none, are written without it, as a
+%% frame there names the case alone.
+placed(#diagnostic{span = {Line, Column, _}}, Seam, BeforeLines, SourceLines)
   when Line > BeforeLines, SourceLines =/= none ->
-    Own = case Line - BeforeLines of
-              1 -> max(Column - Lead, 1);
-              _ -> Column
-          end,
-    [integer_to_list(source_line(Line, BeforeLines, SourceLines)), ":", integer_to_list(Own),
-     ": "];
-placed(_Diagnostic, _Lead, _BeforeLines, _SourceLines) ->
+    [integer_to_list(source_line(Line, BeforeLines, SourceLines)), ":",
+     integer_to_list(own_column(Line - BeforeLines, Column, Seam)), ": "];
+placed(_Diagnostic, _Seam, _BeforeLines, _SourceLines) ->
     [].
+
+%% Report §11.2: the column Column of the example's line Line as the
+%% example has it: on the line of its seam, from its body's first token on,
+%% the columns of `docExample`'s head taken off, and a place in the head
+%% the body's first token's; elsewhere, or where the text was the example's
+%% own, Seam none, as it is.
+own_column(Line, Column, #seam{line = Line, column = SeamColumn, width = Width})
+  when Column >= SeamColumn ->
+    max(Column - Width, SeamColumn);
+own_column(_Line, Column, _Seam) ->
+    Column.
 
 %% Report §11.2, §11.5: an example of an exported declaration, or of the
 %% module, stands outside the documented module and names its declarations
@@ -557,14 +587,15 @@ source_line(Number, BeforeLines, SourceLines) ->
 
 %% Report §11.2, Appendix E.0 shape rule 6: the text of the module, of the
 %% namespace Namespace, that an example, Block, is compiled in, after
-%% Before, what the example's last line promises (split_result/1), and the
-%% columns the head of `docExample` takes before the example's first line,
-%% none where declarations stand before the head, which then has a line of
-%% its own. The example is the body of `docExample`, its declarations
-%% before it, each of its lines on the line after Before's that is its line
-%% in the doc block: `docExample`'s head stands on the blank line after the
-%% declarations, or before the example's first line where there are none,
-%% so that a trace names the example's line (frames/2).
+%% Before, with its seam, or the refusal of its declarations; and beside it
+%% what the example's last line promises (split_result/1). The parser reads
+%% the example's `use`s and declarations, and where its body begins, by its
+%% tokens alone (ern_parser:parse_example/1). The body is the body of
+%% `docExample`, whose head stands on the body's first line, before its
+%% first token and after a space, so that it joins no token before it, and
+%% so that each line of the example stands on the line after
+%% Before's that is its line in the doc block, and a diagnostic and a trace
+%% name the example's line (placed/4, frames/2).
 %%
 %% An example with a value runs: `docExample` gives its value to `Io.show`
 %% as the module writes it (shown/1), so that the example's last call
@@ -574,19 +605,32 @@ source_line(Number, BeforeLines, SourceLines) ->
 %% case's process, spawned as a test's is (ern_cli:run_test/3), has that
 %% mailbox type, an open one being Never.
 -spec laid_out([atom()], binary(), binary()) ->
-          {iodata(), {value, binary()} | {refused, binary()} | none, non_neg_integer()}.
+          {{iodata(), #seam{}} | {error, #diagnostic{}},
+           {value, binary()} | {refused, binary()} | none}.
 laid_out(Namespace, Before, Block) ->
     {Body, Last} = split_result(Block),
     {Head, Close} = case Last of
-                        {value, _} -> {["fn docExample() = ", shown(Namespace), "({"],
+                        {value, _} -> {[" fn docExample() = ", shown(Namespace), "({ "],
                                        "\n})\n\n" "export fn docShown() = docExample()\n"};
-                        _ -> {"fn docExample() = {", "\n}\n"}
+                        _ -> {" fn docExample() = { ", "\n}\n"}
                     end,
-    {Opened, Lead} = case declared(Body) of
-                         {none, Expression} -> {[Head, " ", Expression], iolist_size(Head) + 1};
-                         {Declared, Expression} -> {[Declared, "\n", Head, "\n", Expression], 0}
-                     end,
-    {[Before, Opened, Close], Last, Lead}.
+    case ern_parser:parse_example(Body) of
+        {ok, {Line, Column}} ->
+            {Declared, Rest} = parted(Body, Line, Column),
+            {{[Before, Declared, Head, Rest, Close],
+              #seam{line = Line, column = Column, width = iolist_size(Head)}},
+             Last};
+        {error, Diagnostic} ->
+            {{error, Diagnostic}, Last}
+    end.
+
+%% Text parted before the column Column of its line Line, a column counted
+%% in code points, as the lexer counts it (ern_lexer).
+parted(Text, Line, Column) ->
+    {Above, [Own | Below]} = lists:split(Line - 1, binary:split(Text, <<"\n">>, [global])),
+    {Left, Right} = lists:split(Column - 1, unicode:characters_to_list(Own)),
+    {[[Kept, "\n"] || Kept <- Above] ++ [unicode:characters_to_binary(Left)],
+     lists:join("\n", [unicode:characters_to_binary(Right) | Below])}.
 
 %% Report §4.2: `Io.show` as the example's module writes it, plain within
 %% Io itself, which writes its own declaration qualified only where a
@@ -613,7 +657,7 @@ loaded(Name, Namespace, Typed, Interface, Env, Build, Expected) ->
     {ok, Recorded} = ern_canonical:read(Beam),
     ok = ern_code:loaded(Unit, Beam, Recorded),
     %% report §11.1: the unit names its functions by their position
-    {Shown, 0} = ern_code:function(Unit, Namespace ++ [docShown]),
+    {Shown, 0} = ern_code:function(Unit, Namespace ++ [?SHOWN]),
     {{'Case', Name, fun() -> compared(Unit, Shown, Expected) end}, Unit}.
 
 %% The example's value as `Io.show` writes it, against the one its last
@@ -660,7 +704,8 @@ checked(Text, #example_module{namespace = Namespace, where = Where, env = Seeded
                   inside -> []
               end,
     case ern_parser:parse_string(Text, Options) of
-        {ok, Parsed} ->
+        {ok, Laid} ->
+            Parsed = toolchain_named(Laid),
             %% report §4.2: each qualified name resolved from the module's
             %% place, the documented module's inside it and the root outside
             #build_module{declarations = Declarations} = Resolved =
@@ -677,6 +722,24 @@ checked(Text, #example_module{namespace = Namespace, where = Where, env = Seeded
             end;
         {error, Diagnostic} ->
             {{error, [Diagnostic]}, Held}
+    end.
+
+%% Report §11.2, §4.8: the declarations of an example's module, Laid, with
+%% the functions its layout declares last (laid_out/3), `docExample` and
+%% `docShown`, named as no program names a function, as the prompt names an
+%% input's, so that the checker knows them for the toolchain's and names
+%% neither (ern_typecheck).
+toolchain_named(Laid) ->
+    case lists:reverse(Laid) of
+        [#fn_declaration{name = docShown, body = #e_call{callee = Callee} = Call} = Shown,
+         #fn_declaration{name = docExample} = Example | Declared] ->
+            Calls = Call#e_call{callee = Callee#e_var{name = ?EXAMPLE}},
+            lists:reverse(Declared, [Example#fn_declaration{name = ?EXAMPLE},
+                                     Shown#fn_declaration{name = ?SHOWN, body = Calls}]);
+        [#fn_declaration{name = docExample} = Example | Declared] ->
+            lists:reverse(Declared, [Example#fn_declaration{name = ?EXAMPLE}]);
+        _ ->
+            Laid
     end.
 
 %% Report §11.2, §11.1: the modules an example's module, Declarations,
@@ -710,23 +773,4 @@ split_result(Block) ->
         <<"// => ", Value/binary>> -> {Body, {value, Value}};
         <<"// refused: ", Written/binary>> -> {Body, {refused, Written}};
         _ -> {Block, none}
-    end.
-
-%% Report §11.2, Appendix E.0 shape rule 6: an example is an expression,
-%% which declarations may stand before, as in a module: the longest run of
-%% its first paragraphs, those its blank lines part, that parses as a
-%% module's declarations, and the expression in the paragraphs after them;
-%% else none and the whole example.
-declared(Body) ->
-    Paragraphs = binary:split(Body, <<"\n\n">>, [global]),
-    declared(Body, Paragraphs, length(Paragraphs) - 1).
-
-declared(Body, _Paragraphs, 0) ->
-    {none, Body};
-declared(Body, Paragraphs, Count) ->
-    {First, Rest} = lists:split(Count, Paragraphs),
-    Declared = iolist_to_binary(lists:join(<<"\n\n">>, First)),
-    case ern_parser:parse_string(Declared) of
-        {ok, [_ | _]} -> {Declared, iolist_to_binary(lists:join(<<"\n\n">>, Rest))};
-        _ -> declared(Body, Paragraphs, Count - 1)
     end.

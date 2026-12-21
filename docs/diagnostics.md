@@ -4581,6 +4581,24 @@ example.ern:1:23: [not-a-function] n is not a function; it has type Int
   |                       ^^^^
 ```
 
+### `not-a-function`: A statement whose `;` is left out (§5.2, §5.4)
+
+```ernest-rejected
+fn f() : Int = {
+  Io.println("a")
+  (1 + 2) * 3
+}
+```
+
+```console
+$ ern build example.ern
+example.ern:2:3: [not-a-function] the callee is not a function; it has type Unit
+1 | fn f() : Int = {
+2 |   Io.println("a")
+  |   ^^^^^^^^^^^^^^^
+  | = help: statements are separated by `;`
+```
+
 ### `infinite-type`: A function applied to itself (§5.2)
 
 ```ernest-rejected

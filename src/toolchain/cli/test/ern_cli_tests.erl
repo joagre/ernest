@@ -4723,7 +4723,8 @@ doc_example_module_doc_comment_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/adds.erc"])),
     ?assertEqual(<<"module Adds example 1: failed: 4:1: [detached-doc-block] a doc block documents"
-                   " nothing here\n"
+                   " nothing here; a `//!` line stands at the head of a module, before its first"
+                   " `use`, declaration and `///`; a comment is written `//`\n"
                    "Adds.f example 1: failed: 16:1: [unknown-name] unknown name nope\n"
                    "2 cases, 2 failed\n">>,
                  captured()).
@@ -4800,7 +4801,8 @@ doc_example_refusal_fails_otherwise_test() ->
     ?assertEqual(<<"Secret.make example 1: failed: expected the refusal no-equality, and it"
                    " compiled\n"
                    "Secret.make example 2: failed: expected the refusal no-equality, got 11:1:"
-                   " [unknown-name] unknown name Secret.mak\n"
+                   " [unknown-name] unknown name Secret.mak; the nearest name Secret exports is"
+                   " `Secret.make`\n"
                    "Secret.make example 3: failed: expected the refusal no-equality, got 16:1:"
                    " [unknown-name] unknown name make; write `Secret.make`\n"
                    "3 cases, 3 failed\n">>,
@@ -5265,11 +5267,11 @@ example_names_the_module_qualified_test() ->
 %% which holds no private declaration with an example
 private_io_example_test() ->
     {ok, Source} = file:read_file("src/stdlib/io.ern"),
-    {Text, {value, <<"\"1\"">>}, _} = ern_examples:laid_out(['Io'], <<Source/binary, "\n">>,
-                                                            <<"show(1)\n// => \"1\"">>),
+    {{Text, _}, {value, <<"\"1\"">>}} = ern_examples:laid_out(['Io'], <<Source/binary, "\n">>,
+                                                              <<"show(1)\n// => \"1\"">>),
     {ok, Declarations} = ern_parser:parse_string(iolist_to_binary(Text)),
     ?assertMatch({ok, _, _, _}, ern_typecheck:check(['Io'], Declarations, [])),
-    {Outside, _, _} = ern_examples:laid_out(['$Example1'], <<>>, <<"1\n// => 1">>),
+    {{Outside, _}, _} = ern_examples:laid_out(['$Example1'], <<>>, <<"1\n// => 1">>),
     ?assertMatch({_, _}, binary:match(iolist_to_binary(Outside), <<"= Io.show({ 1\n})">>)).
 
 %% report §11.2, §4.4, §11.4: an abstract type's constructors' and fields'
@@ -5652,8 +5654,7 @@ doc_example_fences_test() ->
 %% module's source its code stands on, a function the example declares
 %% among them, and a private declaration's example, compiled inside the
 %% module, alike; no frame names the functions the example is compiled
-%% in. Report §11.2: the example's declarations are the longest run of its
-%% first paragraphs that parses as declarations, so an expression with a
+%% in. Report §11.2: an example is read by its tokens, so a body with a
 %% blank line in it follows a declared type. A regression test, written
 %% after the code: the frames named `$Example1.docShown:5`, and an
 %% expression with a blank line was read whole, the type in it; it does not
@@ -6041,12 +6042,11 @@ doc_example_writes_use_test() ->
 
 %% report §11.2, §4.2, §11.5: an example compiled inside its module has
 %% the module's `use`s, so a private declaration's example names the
-%% module's `use`d short name and passes; and a `use` it writes, as a
-%% paragraph of its own before its expression or as the first statement
-%% of its body, is refused as a `use` after a declaration is, its case's
-%% line giving the help ``an example of a private declaration has its
-%% module's `use`s``. A regression test, written after the code: the
-%% case's line gave no help
+%% module's `use`d short name and passes; and a `use` it writes before its
+%% expression, with a blank line after it or none, is refused as a `use`
+%% after a declaration is, its case's line giving the help ``an example of
+%% a private declaration has its module's `use`s``. A regression test,
+%% written after the code: the case's line gave no help
 private_doc_example_has_module_uses_test() ->
     Dir = tmp(),
     write(Dir, "src/lib/deep/box.ern", "export fn wrap(n : Int) : Int = n + 1\n"),
@@ -6081,7 +6081,7 @@ private_doc_example_has_module_uses_test() ->
                    "Main.wrapped example 2: failed: 11:1: [unexpected-token] the name `use`"
                    " cannot follow an expression; an example of a private declaration has its"
                    " module's `use`s\n"
-                   "Main.wrapped example 3: failed: 18:5: [unexpected-token] the type name `Lib`"
+                   "Main.wrapped example 3: failed: 18:1: [unexpected-token] the name `use`"
                    " cannot follow an expression; an example of a private declaration has its"
                    " module's `use`s\n"
                    "3 cases, 2 failed\n">>,
@@ -6114,6 +6114,321 @@ doc_example_use_frames_test() ->
                    "    Main.one example 1:6\n"
                    "    Main.one example 1:8\n"
                    "1 case, 1 failed\n">>,
+                 captured()).
+
+%% report §11.2: an example is read by its tokens, its `use`s and
+%% declarations followed by its body, with no line break deciding: a body
+%% on the line after a declaration and on the declaration's own line pass,
+%% and so does one that begins with a `fn` or a `let` that a `;` ends; a
+%% `(` or a `-` after a declaration continues it, so those examples have no
+%% body and are refused where they end, as is one of a declaration alone,
+%% with the help that says where the body goes; a `;` after a type
+%% declaration begins the body, which the block refuses at the `;`, naming
+%% nothing the example does not write. Written before the code, which
+%% parted an example at its blank lines
+doc_example_read_by_tokens_test() ->
+    Dir = tmp(),
+    write(Dir, "src/seam.ern",
+          "/// Three.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn double(x : Int) : Int = x * 2\n"
+          "/// double(Seam.f())\n"
+          "/// // => 6\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn double(x : Int) : Int = x * 2 double(Seam.f())\n"
+          "/// // => 6\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn double(x : Int) : Int = x * 2;\n"
+          "/// (double(Seam.f()))\n"
+          "/// // => 6\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// let a = Seam.f();\n"
+          "/// -a\n"
+          "/// // => -3\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn double(x : Int) : Int = x * 2\n"
+          "/// (double(Seam.f()))\n"
+          "/// // => 6\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// let a = Seam.f()\n"
+          "/// -a\n"
+          "/// // => -3\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// type Box = Box(Int)\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// type T = A;\n"
+          "/// 1\n"
+          "/// // => 1\n"
+          "/// ```\n"
+          "export fn f() : Int = 3\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/seam.erc"])),
+    ?assertEqual(<<"Seam.f example 1: passed\n"
+                   "Seam.f example 2: passed\n"
+                   "Seam.f example 3: passed\n"
+                   "Seam.f example 4: passed\n"
+                   "Seam.f example 5: failed: 28:19: [missing-block-value] an example ends with"
+                   " an expression, not a declaration; write the body after the declarations,"
+                   " and end a `fn` or a `let` before it with `;`\n"
+                   "Seam.f example 6: failed: 34:3: [missing-block-value] an example ends with"
+                   " an expression, not a declaration; write the body after the declarations,"
+                   " and end a `fn` or a `let` before it with `;`\n"
+                   "Seam.f example 7: failed: 39:20: [missing-block-value] an example ends with"
+                   " an expression, not a declaration; write the body after the declarations,"
+                   " and end a `fn` or a `let` before it with `;`\n"
+                   "Seam.f example 8: failed: 43:11: [unexpected-token] expected an expression"
+                   " instead of `;`\n"
+                   "8 cases, 4 failed\n">>,
+                 captured()).
+
+%% report §11.2, §11.5: the case's line writes a diagnostic's help after
+%% the message and `; `, a checker's and a parser's alike; report §4.8: a
+%% `receive` in the example's body, whose message type is not determined,
+%% names no function, and has the annotation's help, while one in a `fn`
+%% the example declares names that `fn`. Written before the code, which
+%% wrote only a `use`'s help and the one that qualifies a name the module
+%% exports, and named the function the example is compiled into
+doc_example_line_writes_help_test() ->
+    Dir = tmp(),
+    write(Dir, "src/paint.ern",
+          "/// ```ernest\n"
+          "/// type Color = Red | Green\n"
+          "/// red\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// let x = 1\n"
+          "/// x = 2\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// let m = receive { x -> x };\n"
+          "/// m.field\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn get() = { let m = receive { x -> x }; m.field }\n"
+          "/// get()\n"
+          "/// ```\n"
+          "export fn f() : Int = 3\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/paint.erc"])),
+    ?assertEqual(<<"Paint.f example 1: failed: 3:1: [unknown-name] unknown name red; the"
+                   " constructor is `Red`\n"
+                   "Paint.f example 2: failed: 8:3: [unexpected-token] expected `;` or the end of"
+                   " input instead of `=`; there is no assignment: `let` binds a name, and"
+                   " equality is written `==`\n"
+                   "Paint.f example 3: failed: 13:3: [undetermined-type] the type whose field"
+                   " field is read is not determined; annotate the local, `let m : ... = ...`, or"
+                   " match the message with a constructor's pattern\n"
+                   "Paint.f example 4: failed: 17:44: [undetermined-type] the type whose field"
+                   " field is read is not determined in get; give get its mailbox type,"
+                   " `receiving ...`, or match the message with a constructor's pattern\n"
+                   "4 cases, 4 failed\n">>,
+                 captured()).
+
+%% report §11.5, §5.2, §5.4: a call given an argument, whose callee is a
+%% call that answers Unit, has the help that says statements are separated
+%% by `;`, which the case's line writes (§11.2): a parenthesized expression
+%% on the line after a statement whose `;` is left out calls the
+%% statement's value
+doc_example_unit_callee_test() ->
+    Dir = tmp(),
+    write(Dir, "src/c.ern",
+          "/// ```ernest\n"
+          "/// fn greet() : Unit = Io.println(\"hi\")\n"
+          "/// (greet());\n"
+          "/// C.three()\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Io.println(\"a\")\n"
+          "/// (1 + 2) * 3\n"
+          "/// // => 9\n"
+          "/// ```\n"
+          "export fn three() : Int = 3\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/c.erc"])),
+    ?assertEqual(<<"C.three example 1: failed: 2:21: [not-a-function] the callee is not a function;"
+                   " it has type Unit; statements are separated by `;`\n"
+                   "C.three example 2: failed: 9:1: [not-a-function] the callee is not a function;"
+                   " it has type Unit; statements are separated by `;`\n"
+                   "2 cases, 2 failed\n">>,
+                 captured()).
+
+%% report §11.2, §11.5: a diagnostic stands in the example's own lines,
+%% which hold no `}` of the function the example is compiled into, so a
+%% body unfinished where the example ends is refused at the end of input,
+%% on the example's last line past its end, whether a `// =>` line follows
+%% or not; and the refusal after a statement names the end of input where
+%% a block's names its `}`. Written before the code, which refused it at
+%% that function's `}`, on the line after the example's
+doc_example_unfinished_body_test() ->
+    Dir = tmp(),
+    write(Dir, "src/ends.ern",
+          "/// ```ernest\n"
+          "/// 1 +\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Ends.three(\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// 1 +\n"
+          "/// // => 1\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Ends.three(\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// 1 }\n"
+          "/// ```\n"
+          "export fn three() : Int = 3\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/ends.erc"])),
+    ?assertEqual(<<"Ends.three example 1: failed: 2:4: [unexpected-token] expected an expression"
+                   " instead of the end of input\n"
+                   "Ends.three example 2: failed: 6:12: [unexpected-token] expected an expression"
+                   " instead of the end of input\n"
+                   "Ends.three example 3: failed: 10:4: [unexpected-token] expected an expression"
+                   " instead of the end of input\n"
+                   "Ends.three example 4: failed: 15:12: [unexpected-token] expected an"
+                   " expression instead of the end of input\n"
+                   "Ends.three example 5: failed: 20:3: [unexpected-token] expected `;` or the"
+                   " end of input instead of `}`\n"
+                   "5 cases, 5 failed\n">>,
+                 captured()).
+
+%% report §11.2, §11.5: a `use` that an example in a module of its own
+%% writes after its first declaration, or in its body, is refused with the
+%% help ``a `use` stands before its module's first declaration``, which
+%% its case's line writes after the message, in the module's own example
+%% as in an exported declaration's; one inside its module has the help
+%% ``an example of a private declaration has its module's `use`s`` in its
+%% place. And an example that begins with a `use` and has no blank line
+%% before its body passes. A regression test, written after the code: the
+%% case's line of an example in a module of its own gave no help
+doc_example_use_has_its_help_test() ->
+    Dir = tmp(),
+    write(Dir, "src/lib/deep/box.ern", "export fn wrap(n : Int) : Int = n + 1\n"),
+    write(Dir, "src/main.ern",
+          "//! Wraps.\n"
+          "//!\n"
+          "//! ```ernest\n"
+          "//! fn two() : Int = 2\n"
+          "//! use Lib.Deep.Box\n"
+          "//! Box.wrap(two())\n"
+          "//! // => 3\n"
+          "//! ```\n"
+          "\n"
+          "/// Wraps `n`.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Main.wrapped(1);\n"
+          "/// use Lib.Deep.Box\n"
+          "/// Box.wrap(1)\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// use Lib.Deep.Box\n"
+          "/// let one = 1\n"
+          "/// Box.wrap(Main.wrapped(one))\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "export fn wrapped(n : Int) : Int = n + 1\n"
+          "\n"
+          "/// Twice.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn one() : Int = 1\n"
+          "/// use Lib.Deep.Box\n"
+          "/// Box.wrap(twice(one()))\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "fn twice(n : Int) : Int = n * 2\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/main.erc"])),
+    ?assertEqual(<<"module Main example 1: failed: 5:5: [unexpected-token] the type name `Lib`"
+                   " cannot follow an expression; a `use` stands before its module's first"
+                   " declaration\n"
+                   "Main.wrapped example 1: failed: 14:5: [unexpected-token] the type name `Lib`"
+                   " cannot follow an expression; a `use` stands before its module's first"
+                   " declaration\n"
+                   "Main.wrapped example 2: passed\n"
+                   "Main.twice example 1: failed: 31:5: [unexpected-token] the type name `Lib`"
+                   " cannot follow an expression; an example of a private declaration has its"
+                   " module's `use`s\n"
+                   "4 cases, 3 failed\n">>,
+                 captured()).
+
+%% report §11.2, Appendix E.21: a diagnostic on the line where an
+%% example's body begins after a declaration names that line and the
+%% column the example's own line has, and a trace's frames there name the
+%% line, in a module of its own and inside the module alike. Written
+%% before the code, which put the head of the example's function on a line
+%% of its own
+doc_example_seam_line_test() ->
+    Dir = tmp(),
+    write(Dir, "src/frames.ern",
+          "/// Halves.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn half(n : Int) : Int = n / 2 half(1) + \"a\"\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn half(n : Int) : Int = n / 0 half(4)\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "export fn one() : Int = 1\n"
+          "\n"
+          "/// Twice.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn half(n : Int) : Int = n / 2 twice(1) + \"a\"\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn half(n : Int) : Int = n / 0 half(twice(4))\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "fn twice(n : Int) : Int = n * 2\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/frames.erc"])),
+    ?assertEqual(<<"Frames.one example 1: failed: 4:42: [type-mismatch] both operands of `+` must"
+                   " have the same type: expected Int, found String\n"
+                   "Frames.one example 2: faulted: division by zero\n"
+                   "    erlang:'div'/2\n"
+                   "    Frames.one example 2:8\n"
+                   "    Frames.one example 2:8\n"
+                   "Frames.twice example 1: failed: 16:43: [type-mismatch] both operands of `+`"
+                   " must have the same type: expected Int, found String\n"
+                   "Frames.twice example 2: faulted: division by zero\n"
+                   "    erlang:'div'/2\n"
+                   "    Frames.twice example 2:20\n"
+                   "    Frames.twice example 2:20\n"
+                   "4 cases, 4 failed\n">>,
                  captured()).
 
 %% report §11.2: a module's doc examples are checked in one environment,

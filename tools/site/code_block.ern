@@ -168,71 +168,147 @@ fn moduleButtons(lines : List(String)) : Buttons =
       | _ -> Paste
     }
 
-// A paragraph of a block, its lines between blank lines, as `ern test`
-// reads an example's (report §11.2): a declaration where its first token is
-// `type`, `abstract`, `foreign` or `export`, or `fn` followed by a name, a
-// `use` counted as one, since an input holds its `use`s among its
-// declarations (report §11.2 *Inputs*); a `let` followed by a name, `export
-// let` among them, which is a declaration too; or the body, any other. A
-// paragraph whose first token stands past the first column, or is a closing
-// delimiter, continues the paragraph before it, a blank line inside a body
-// or a type, since the shell takes the paste whole (report §11.2 *Inputs*).
-type Paragraph = Declaration | LetDeclaration | Body | Continued
+// A part of a block, read as `ern test` reads an example, by its tokens
+// and with no line break deciding (report §11.2): a `use`, a declaration,
+// a top-level `let`, or a statement of the body, `ended` where a `;` ends
+// it. A `fn` or a `let` that a `;` ends is a statement.
+type Part = Use | Declaration | LetDeclaration | Statement(ended : Bool)
 
-// Whether the shell takes the block as one input (report §11.2): a `let`
-// at the prompt stands alone in its input, so a top-level `let` beside
-// another declaration is more than one, and so are declarations followed
-// by an expression.
+// Whether the shell takes the block as one input (report §11.2
+// *Inputs*): an expression alone, a `let` alone, or `use`s and
+// declarations with no `let` among them. Declarations followed by a body
+// are more than one input, and so is a top-level `let` beside another
+// declaration.
 fn isOneInput(lines : List(String)) : Bool = {
-    let kinds =
-        List.filter(List.map(paragraphs(lines), paragraphKind), fn(kind) = kind != Continued);
-    let declarations = List.size(List.filter(kinds, fn(kind) = kind != Body));
-    let lets = List.size(List.filter(kinds, fn(kind) = kind == LetDeclaration));
-    let #(_, afterFirst) = List.splitWhile(kinds, fn(kind) = kind == Body);
-    (lets == 0 || declarations == 1) && !List.contains(afterFirst, Body)
-}
-
-// The block's paragraphs, each its lines, none empty.
-fn paragraphs(lines : List(String)) : List(List(String)) = {
-    let #(last, done) =
-        List.foldLeft(lines,
-                      #([], []),
-                      fn(#(current, acc), line) =
-                          if String.trim(line) == "" then
-                              #([], if current == [] then acc else List.reverse(current) :: acc)
-                          else
-                              #(line :: current, acc));
-    List.reverse(if last == [] then done else List.reverse(last) :: done)
-}
-
-// A paragraph's kind by its first two tokens, its comments aside, which no
-// token of the grammar's is.
-fn paragraphKind(lines : List(String)) : Paragraph = {
     let found = match tokens(String.join(lines, "\n")) {
         Some(#(all, _)) ->
-            List.filter(all, fn(token) = token.kind != Comment && token.kind != DocBlock)
+            parts(List.filter(all, fn(token) = token.kind != Comment && token.kind != DocBlock))
       | None ->
             []
     };
-    match List.map(List.take(found, 2), fn(token) = #(token.kind, token.text)) {
-        _ when isContinuing(found) -> Continued
-      | [#(Reserved, "export"), #(Reserved, "let")] -> LetDeclaration
-      | [#(Reserved, "let"), #(Name, _)] -> LetDeclaration
-      | [#(Reserved, "fn"), #(Name, _)] -> Declaration
-      | [#(Reserved, "fn"), #(TypeName, _)] -> Declaration
-      | #(Reserved, word) :: _ when List.contains(declaring, word) -> Declaration
-      | #(Positional, "use") :: _ -> Declaration
-      | _ -> Body
+    let #(uses, rest) = List.splitWhile(found, fn(part) = part == Use);
+    let #(declared, body) =
+        List.splitWhile(rest, fn(part) = part == Declaration || part == LetDeclaration);
+    match body {
+        [] -> !List.contains(declared, LetDeclaration) || uses == [] && declared == [LetDeclaration]
+      | [Statement(ended = false)] -> uses == [] && declared == []
+      | _ -> false
     }
 }
 
-// Whether a paragraph's first token, its comments aside, continues the
-// paragraph before it: one indented, or a closing delimiter.
-fn isContinuing(found : List(Token)) : Bool =
+// The parts of a block's code tokens, its comments aside: each runs from
+// its first token to the next outside every bracket that begins a part
+// (beginsPart/3), or to the `;` that ends it.
+fn parts(found : List(Token)) : List(Part) =
     match found {
-        first :: _ -> first.at.column > 1 || List.contains(["}", ")", "]"], first.text)
-      | [] -> false
+        [] ->
+            []
+      | first :: rest -> {
+            let #(ended, later) = extent(rest, opened(first), first, isMatch(first));
+            let begun = List.map(List.take(found, 2), fn(token) = #(token.kind, token.text));
+            partsOf(begun, ended) <> parts(later)
+        }
     }
+
+// Whether a `;` ends the part whose tokens after its first are `found`, at
+// `depth` brackets, after `previous`, and the tokens after it; `subject`
+// is whether a `match`'s subject is read, which its `{` ends.
+fn extent(found : List(Token),
+          depth : Int,
+          previous : Token,
+          subject : Bool) : #(Bool, List(Token)) =
+    match found {
+        [] ->
+            #(false, [])
+      | token :: rest when depth == 0 && token.kind == Symbol && token.text == ";" ->
+            #(true, rest)
+      | token :: rest when depth == 0 && beginsPart(previous, token, rest, subject) ->
+            #(false, found)
+      | token :: rest -> {
+            let reading = if depth == 0 then
+                isMatch(token) || subject && !isBrace(token)
+            else
+                subject;
+            extent(rest, depth + opened(token), token, reading)
+        }
+    }
+
+fn isMatch(token : Token) : Bool =
+    token.kind == Reserved && token.text == "match"
+
+fn isBrace(token : Token) : Bool =
+    token.kind == Symbol && token.text == "{"
+
+// The brackets a token opens, and those it closes counted below none.
+fn opened(token : Token) : Int =
+    match token.kind {
+        Symbol when List.contains(["(", "#(", "[", "{", "<<"], token.text) -> 1
+      | Symbol when List.contains([")", "]", "}", ">>"], token.text) -> -1
+      | _ -> 0
+    }
+
+// Whether a token outside every bracket, after `previous` and before
+// `rest`, begins a part (report §11.2): `let` and a declaration's word,
+// but where it follows `export`, `abstract` or `foreign` in one; a `fn`
+// that names what it declares; and a token that cannot continue the
+// expression before it, one that begins an operand after one that ends an
+// operand, a block's `{` among them but where it opens the clauses of a
+// `match` whose `subject` is read. A `(` or a `-` continues it.
+fn beginsPart(previous : Token, token : Token, rest : List(Token), subject : Bool) : Bool =
+    match #(token.kind, token.text, rest) {
+        #(Reserved, "fn", next :: _) when next.kind == Name || next.kind == TypeName ->
+            !isDeclarationWord(previous)
+      | #(Reserved, word, _) when word == "let" || List.contains(declaring, word) ->
+            !isDeclarationWord(previous)
+      | #(Symbol, "{", _) ->
+            endsOperand(previous) && !subject
+      | _ ->
+            endsOperand(previous) && beginsOperand(token)
+    }
+
+fn isDeclarationWord(token : Token) : Bool =
+    token.kind == Reserved && List.contains(["export", "abstract", "foreign"], token.text)
+
+// Whether an operand may end with the token: a name, a literal or a
+// closing bracket.
+fn endsOperand(token : Token) : Bool =
+    match token.kind {
+        Symbol -> List.contains([")", "]", "}", ">>"], token.text)
+      | Reserved -> false
+      | Positional -> false
+      | Comment -> false
+      | DocBlock -> false
+      | _ -> true
+    }
+
+// Whether an expression may begin with the token, which no expression's
+// end continues: a name, a literal, a `use` before a type name, `fn`,
+// `if`, `match` or `receive`, a tuple, a list, a bitstring or a `!`.
+fn beginsOperand(token : Token) : Bool =
+    match token.kind {
+        Symbol -> List.contains(["#(", "[", "<<", "!"], token.text)
+      | Reserved -> List.contains(["fn", "if", "match", "receive"], token.text)
+      | Positional -> token.text == "use"
+      | Comment -> false
+      | DocBlock -> false
+      | _ -> true
+    }
+
+// A part by its first two tokens, `begun`, and whether a `;` ends it:
+// where it is no statement, the `;` begins the body.
+fn partsOf(begun : List(#(Kind, String)), ended : Bool) : List(Part) =
+    match begun {
+        #(Positional, "use") :: _ -> withEnd(Use, ended)
+      | [#(Reserved, "export"), #(Reserved, "let")] -> withEnd(LetDeclaration, ended)
+      | #(Reserved, "let") :: _ when !ended -> [LetDeclaration]
+      | [#(Reserved, "fn"), #(Name, _)] when !ended -> [Declaration]
+      | [#(Reserved, "fn"), #(TypeName, _)] when !ended -> [Declaration]
+      | #(Reserved, word) :: _ when List.contains(declaring, word) -> withEnd(Declaration, ended)
+      | _ -> [Statement(=ended)]
+    }
+
+fn withEnd(part : Part, ended : Bool) : List(Part) =
+    if ended then [part, Statement(ended = true)] else [part]
 
 // The reserved words a declaration of report §11.2's begins with, beside
 // `let` and `fn` followed by a name.
@@ -775,6 +851,53 @@ let marksWordsByPosition =
 
 // The class of a word colored as one.
 let keyword : Option(String) = Some("tok-keyword")
+
+/// A block is one input where the shell takes it whole, read by its
+/// tokens as `ern test` reads an example, no line break deciding: an
+/// expression alone, a `let` alone, or `use`s and declarations with no
+/// `let` among them. A body after a declaration, on its next line or on
+/// its own, a `fn` or a `let` that a `;` ends, a `let` beside another
+/// declaration and two expressions are more, and so is a block after a
+/// declaration; a `(` or a `-` continues the declaration before it, and a
+/// `match`'s `{` its subject (report §11.2).
+let readsOneInputByTokens = Test.Case(name = "reads one input by its tokens", run = fn() = {
+    let blocks =
+        [["fn double(x : Int) : Int = x * 2", "double(3)"],
+         ["fn double(x : Int) : Int = x * 2 double(3)"],
+         ["let a = 1;", "a + 1"],
+         ["fn f() = 1;", "f()"],
+         ["let x = 1", "fn f() = x"],
+         ["use Lib.Box", "let x = 1"],
+         ["Io.println(\"a\")", "", "Io.println(\"b\")"],
+         ["fn f() = 1", "use Lib.Box"],
+         ["fn f() = 1", "{", "    f()", "}"],
+         ["fn f() = 1", "(f())"],
+         ["let a = 1", "-a"],
+         ["use Lib.Box", "", "type T = A", "  | B(Int) derives equality", "", "fn f() = 1"],
+         ["fn f(x : Int) : Int receiving Msg needs a.show =",
+          "    match x {",
+          "",
+          "1 -> 2",
+          "| _ -> 3 }"],
+         ["let #(a, b) = #(1, 2)"],
+         ["fn f(x : Int) : Int = match f(x) {", "    _ -> 1", "}"]];
+    Test.equal(List.map(blocks, isOneInput),
+               [false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true])
+})
 
 /// A module's doc comment, a `//!` line, is painted as a doc comment is,
 /// and so is each line of a doc block that a blank line and a comment stand

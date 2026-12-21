@@ -1645,6 +1645,95 @@ head_refusal_names_use_test() ->
                  " `}`",
                  refusal("export }")).
 
+%% report §11.2's **Inputs**: an input at the prompt that begins with a
+%% `use` holds `use`s and then declarations, none of them a `let`, so the
+%% refusal of what follows its `use`s, or a declaration after them, lists
+%% no `let`; an input that begins otherwise, a doc example's text and a
+%% module keep it
+input_after_its_uses_lists_no_let_test() ->
+    Refusal = fun(Text, Options) ->
+                      {error, #diagnostic{message = Message}} =
+                          ern_parser:parse_string(Text, Options),
+                      Message
+              end,
+    ?assertEqual("expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`,"
+                 " `foreign`) instead of the integer `42`",
+                 Refusal("use Lib.Box\n42", [input])),
+    ?assertEqual("expected a declaration (`export`, `type`, `abstract`, `fn`, `foreign`) instead"
+                 " of the integer `42`",
+                 Refusal("use Lib.Box\ntype T = A\n42", [input])),
+    ?assertEqual("expected a declaration (`type`, `abstract`, `fn`, `foreign`) instead of `}`",
+                 Refusal("use Lib.Box\nexport }", [input])),
+    ?assertEqual("expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                 " instead of the integer `42`",
+                 Refusal("type T = A\n42", [input])),
+    [?assertEqual("expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`,"
+                  " `foreign`) instead of the integer `42`",
+                  Refusal("use Lib.Box\n42", Options))
+     || Options <- [[no_module_doc], []]].
+
+%% report §11.2: a doc example is read as a module's `use`s and
+%% declarations followed by its body, by its tokens: the body begins at the
+%% first statement that begins no top-level declaration, whatever its line,
+%% at a `fn` or a `let` that a `;` ends, a pattern `let` among them, and at
+%% a `;` after any other declaration. A
+%% `(` or a `-` continues the declaration before it, so such an example,
+%% and one without a body, is refused where it ends, with the help that
+%% says where the body goes. An example whose first token is `use` is read
+%% by the rule for an input. A doc block before the body documents nothing,
+%% and a `//!` is refused. The body is a block's statements that the end of
+%% input closes, refused there where it is unfinished, and a `use` in it
+%% is refused as a misplaced `use`
+example_read_by_its_tokens_test() ->
+    [?assertEqual({ok, Seam}, ern_parser:parse_example(Text))
+     || {Text, Seam} <- [{"fn d(x) = x * 2\nd(3)", {2, 1}},
+                         {"fn d(x) = x * 2 d(3)", {1, 17}},
+                         {"fn d(x) = x * 2;\nd(3)", {1, 1}},
+                         {"let a = 1;\n-a", {1, 1}},
+                         {"let #(a, b) = #(1, 2);\na", {1, 1}},
+                         {"use A.B\nuse C\ntype T = X\nlet a = 1\na", {5, 1}},
+                         {"use", {1, 1}},
+                         {"use.size", {1, 1}},
+                         {"use + 1", {1, 1}},
+                         {"fn(x) = x", {1, 1}},
+                         {"1 + 2", {1, 1}}]],
+    NoBody = "an example ends with an expression, not a declaration",
+    Help = "write the body after the declarations, and end a `fn` or a `let` before it with `;`",
+    [?assertMatch({error, #diagnostic{span = {Line, Column, _}, code = 'missing-block-value',
+                                      message = NoBody, help = Help}},
+                  ern_parser:parse_example(Text))
+     || {Text, Line, Column} <- [{"fn d(x) = x * 2\n(d(3))", 2, 7},
+                                 {"let a = 1\n-a", 2, 3},
+                                 {"type T = A", 1, 11},
+                                 {"use A.B", 1, 8}]],
+    [?assertMatch({error, #diagnostic{span = {1, 1, _}, code = 'detached-doc-block'}},
+                  ern_parser:parse_example(Text))
+     || Text <- ["/// Doc.\nf()", "//! Doc.\nf()", "/// Doc.\nlet a = 1;\na"]],
+    Unfinished = "expected an expression instead of the end of input",
+    [?assertMatch({error, #diagnostic{span = {Line, Column, _}, code = 'unexpected-token',
+                                      message = Unfinished}},
+                  ern_parser:parse_example(Text))
+     || {Text, Line, Column} <- [{"1 +", 1, 4}, {"three(", 1, 7}, {"fn d(x) = x;\nd(", 2, 3}]],
+    ?assertMatch({error, #diagnostic{span = {2, 10, _}, code = 'missing-block-value'}},
+                 ern_parser:parse_example("f();\nlet x = 1")),
+    ?assertMatch({error, #diagnostic{span = {1, 3, _},
+                                     message = "expected `;` or the end of input instead of `}`"}},
+                 ern_parser:parse_example("1 }")),
+    ?assertMatch({error, #diagnostic{span = {1, 18, _},
+                                     message = "expected an expression instead of `;`"}},
+                 ern_parser:parse_example("export fn f() = 1;\nf()")),
+    ?assertMatch({error, #diagnostic{span = {2, 5, _}, misplaced_use = true}},
+                 ern_parser:parse_example("fn f() = 1\nuse A.B\nf()")).
+
+%% report §11.2, §11.5: a `use` that a doc example writes after its first
+%% declaration or in its body stands in the body of the function it is
+%% compiled into, where the parser marks its refusal as a misplaced `use`'s
+example_use_marked_misplaced_test() ->
+    [?assertMatch({error, #diagnostic{misplaced_use = true}},
+                  ern_parser:parse_string(Text, [no_module_doc]))
+     || Text <- ["fn f() = 1\nfn docExample() = Io.show({ use A.B\nf()\n})",
+                 "fn docExample() = Io.show({ f();\nuse A.B;\nf()\n})"]].
+
 %% report Appendix A, §11.5: what the parser expected where the input
 %% stopped or went astray, a bracket's close, an operand, the input's end;
 %% a `,` where a list of items may go on, and the close alone where it

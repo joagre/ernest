@@ -766,8 +766,7 @@ needs_more(Text) ->
     not is_dot_last(Text)
         andalso (unfinished(ern_parser:parse_expr(Text, [no_new_names]))
                  orelse (may_declare(Text)
-                         andalso unfinished(ern_parser:parse_string(Text, [no_new_names,
-                                                                           no_module_doc])))
+                         andalso unfinished(ern_parser:parse_string(Text, [no_new_names, input])))
                  orelse unfinished(ern_parser:parse_statement(Text, [no_new_names]))).
 
 %% Report §11.2's **Inputs**: whether the text may be read as
@@ -775,22 +774,13 @@ needs_more(Text) ->
 %% position (§2.4), and is read as an expression.
 may_declare(Text) ->
     case ern_lexer:tokenize(Text, [no_new_names]) of
-        {ok, Tokens} -> not is_word_expression(Tokens);
+        {ok, Tokens} -> not ern_parser:is_use_expression(Tokens);
         _ -> true
     end.
 
-%% Report §11.2's **Inputs**: whether Tokens begin with `use` and are read
-%% as an expression, where that word ends the input or the token after it
-%% can continue an expression that begins with a name, as in `use` and
-%% `use.size`. A comment is no token.
-is_word_expression([{ident, _, use}, Next | _]) ->
-    element(1, Next) =:= eof orelse ern_parser:continues_name(Next);
-is_word_expression(_) ->
-    false.
-
 %% Report §11.2's **Inputs**, §2.4: whether Tokens begin with `use`, read
-%% by its position, and are read as a `use`.
-is_use_input([{ident, _, use} | _] = Tokens) -> not is_word_expression(Tokens);
+%% by its position, and are read as a `use`. A comment is no token.
+is_use_input([{ident, _, use} | _] = Tokens) -> not ern_parser:is_use_expression(Tokens);
 is_use_input(_) -> false.
 
 %% Whether the text's last token is a `.`, read as a line being typed is,
@@ -1043,7 +1033,7 @@ input(Text, Read) ->
         {ok, Expr} ->
             {ok, it, Expr};
         {error, Diagnostic} ->
-            case ern_parser:parse_string(Text, [no_module_doc | Read]) of
+            case ern_parser:parse_string(Text, [input | Read]) of
                 {ok, [#let_declaration{name = Name, body = Body} = Declaration]} ->
                     {ok, let_binds(Name, Body), named_let(Declaration)};
                 {ok, Declarations} -> declarations(Declarations);

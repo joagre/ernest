@@ -10098,6 +10098,23 @@ a_reply_called_test() ->
     ?assertEqual({"reply is not a function; it has type Reply(Int)", undefined},
                  refusal_and_help("fn serve(reply : Reply(Int)) : Unit = reply()\n")).
 
+%% report §11.5, §5.2, §5.4: a call given an argument, whose callee is a
+%% call that answers Unit, has the help that says statements are separated
+%% by `;`, as where a statement's `;` is left out before a parenthesized
+%% expression; a callee of type Unit that is no call has none, and neither
+%% has a callee of another type that is no function
+a_unit_callee_test() ->
+    Help = "statements are separated by `;`",
+    ?assertEqual({"the callee is not a function; it has type Unit", Help},
+                 refusal_and_help("fn f() : Int = {\n  Io.println(\"a\")\n  (1 + 2) * 3\n}\n")),
+    ?assertEqual({"the callee is not a function; it has type Unit", Help},
+                 refusal_and_help("fn greet() : Unit = Io.println(\"hi\")\n"
+                                  "fn f() : Unit = {\n  Io.println(\"a\")\n  (greet())\n}\n")),
+    ?assertEqual({"u is not a function; it has type Unit", undefined},
+                 refusal_and_help("fn f(u : Unit) : Int = u(1)\n")),
+    ?assertEqual({"n is not a function; it has type Int", undefined},
+                 refusal_and_help("fn f(n : Int) : Int = n(1)\n")).
+
 %% report §11.5, §4.5, §6.6: a help writes an argument as §11.5's call
 %% writes one: a name, a constructor of no fields, a field's selection or
 %% `[]` as written, a literal of any kind as its value is written, a `-`
@@ -11019,7 +11036,8 @@ a_call_whose_result_is_never_has_its_help_test() ->
 %% places but a callee, where a function of no parameter is expected, has
 %% for its mismatch the help that writes the lambda, where the lambda fits;
 %% at a callee, outside the places, or where the lambda does not fit, it
-%% has none
+%% has none: a callee given no argument has no Unit callee's help either
+%% (§5.2, §5.4)
 a_call_answering_unit_where_a_function_is_expected_test() ->
     Unit = "fn unitLoop(n : Int) : Unit = unitLoop(n + 1)\n"
            "type Box = Box(() -> Unit)\n"
