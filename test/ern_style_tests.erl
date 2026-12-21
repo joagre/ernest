@@ -657,10 +657,12 @@ modules() ->
     ?assert(length(Modules) > 20),
     Modules.
 
-%% A module's doc blocks' lines, numbered, each without its `///`.
+%% A module's doc blocks' lines, numbered, each without its `///` or its
+%% `//!` (report §2.2).
 doc_block_lines(File) ->
     doc_lines([{Number, Line} || {Number, Line} <- numbered(File),
-                                 lists:prefix("///", string:trim(Line))]).
+                                 Trimmed <- [string:trim(Line)],
+                                 lists:prefix("///", Trimmed) orelse lists:prefix("//!", Trimmed)]).
 
 doc_lines(Docs) ->
     [{Number, lists:nthtail(3, string:trim(Line, leading))} || {Number, Line} <- Docs].

@@ -1,98 +1,98 @@
-/// TCP connections: listening for them, making them, and moving their bytes.
-///
-/// Use `listen` and `accept` or `acceptForever` to serve connections, and
-/// `connect` to make one; `listenTls` and `connectTls` listen and connect over
-/// TLS. `read`, `readForever` and `write` move bytes over a connection,
-/// `readLine` and `readLineForever` read it a line at a time, and `close` ends
-/// it, over TLS or not. A connection carries bytes, and a program frames its
-/// messages with bitstrings (report §5.11) or lines; there are no socket
-/// options. `ipAddress` reads an IP address's text into its bytes.
-///
-/// **A socket is a process.** `accept`, `acceptForever`, `connect` and
-/// `connectTls` answer a socket's address.
-/// It can be sent in a message and killed like any other, and
-/// `monitor(Process.fromAddress(socket), wrap)` tells when it ends. A listener
-/// is a process too.
-///
-/// **Ownership.** A socket belongs to the process that opened it, and is killed
-/// when its owner dies, or when a restart ends the run in which it opened,
-/// unless it was given away (report §6.9). Ownership decides only that: any
-/// process that holds the address may read, write and close it. `give` hands a
-/// socket to another process, so that the socket dies with that process
-/// instead, as when an accepting loop gives each socket to the process that
-/// serves it. A listener belongs to the process that called `listen` or
-/// `listenTls`. A restart that ends the run in which the listener opened closes
-/// the listener, so that the new run may listen on its port again.
-///
-/// **A connection that closes, and a socket that ends.** When the far end
-/// closes the connection, or the network fails, the socket lives on: each read
-/// answers `Left(Closed)` once what came before is read, and each write answers
-/// `Left(Closed)`. The socket ends with `close`, `kill` or a fault, when its
-/// owner dies, or when a restart ends the run in which it opened, unless it was
-/// given away. A listener ends with `closeListener`, `kill` or a fault, when
-/// its owner dies, or when a restart ends the run in which it opened. A read
-/// waiting when `close` ends the socket answers `Left(Closed)`, and so does
-/// every call that answers an `Either` and comes after the end, even
-/// `acceptForever`, `readForever` and `readLineForever`.
-///
-/// `close` returns once the bytes written are with the kernel, and over TLS the
-/// record that ends the connection too, or once the bytes are dropped. So a
-/// program that writes, closes and ends cuts nothing off. What the far end sent
-/// and the program never read is dropped.
-///
-/// **A wait that times out takes nothing.** The last argument of a function
-/// that waits is the milliseconds it waits, but for `acceptForever`,
-/// `readForever` and `readLineForever`, which are `accept`, `read` and
-/// `readLine` without a time and wait without a limit. A read, an accept or a
-/// connect that times out has taken nothing, so bytes that arrive later wait
-/// for the next read. So do the bytes a line read took before its time ran out
-/// (report Appendix E.18).
-///
-/// **TLS.** A listener over TLS serves a certificate and its key, files in PEM.
-/// A socket that `accept` or `acceptForever` answers on a listener over TLS
-/// shakes hands when it is first read or written. A socket that `connectTls`
-/// answers has shaken hands, and the far end's certificate has been checked
-/// where `Verified` asks for it. The versions and the ciphers are the host's
-/// own, TLS 1.2 and 1.3, and a listener refuses a client's renegotiation over
-/// TLS 1.2 (report Appendix E.18).
-///
-/// ## Examples
-///
-/// A listener, a process that accepts a connection and echoes what the
-/// connection sends, and a connection to the listener, one message each
-/// way:
-///
-/// ```ernest
-/// {
-///     let listener <- Tcp.listen("127.0.0.1", 0);
-///     let port <- Tcp.port(listener);
-///     let _ = spawn(fn() = match Tcp.accept(listener, 1000) {
-///         Right(accepted) -> {
-///             let _ = match Tcp.read(accepted, 1000) {
-///                 Right(bytes) -> Tcp.write(accepted, bytes, 1000)
-///               | Left(error) -> Left(error)
-///             };
-///             Tcp.close(accepted)
-///         }
-///       | Left(_) ->
-///             Unit
-///     });
-///     let client <- Tcp.connect("127.0.0.1", port, 1000);
-///     let _ <- Tcp.write(client, String.toUtf8("ping"), 1000);
-///     let received = Tcp.read(client, 1000);
-///     Tcp.close(client);
-///     Tcp.closeListener(listener);
-///     received
-/// }
-/// // => Right(<<112, 105, 110, 103>>)
-/// ```
-///
-/// ## See also
-///
-/// `Bytes` for what a socket carries, `monitor` for learning that a socket
-/// has ended.
-///
-/// since 0.1.0
+//! TCP connections: listening for them, making them, and moving their bytes.
+//!
+//! Use `listen` and `accept` or `acceptForever` to serve connections, and
+//! `connect` to make one; `listenTls` and `connectTls` listen and connect over
+//! TLS. `read`, `readForever` and `write` move bytes over a connection,
+//! `readLine` and `readLineForever` read it a line at a time, and `close` ends
+//! it, over TLS or not. A connection carries bytes, and a program frames its
+//! messages with bitstrings (report §5.11) or lines; there are no socket
+//! options. `ipAddress` reads an IP address's text into its bytes.
+//!
+//! **A socket is a process.** `accept`, `acceptForever`, `connect` and
+//! `connectTls` answer a socket's address.
+//! It can be sent in a message and killed like any other, and
+//! `monitor(Process.fromAddress(socket), wrap)` tells when it ends. A listener
+//! is a process too.
+//!
+//! **Ownership.** A socket belongs to the process that opened it, and is killed
+//! when its owner dies, or when a restart ends the run in which it opened,
+//! unless it was given away (report §6.9). Ownership decides only that: any
+//! process that holds the address may read, write and close it. `give` hands a
+//! socket to another process, so that the socket dies with that process
+//! instead, as when an accepting loop gives each socket to the process that
+//! serves it. A listener belongs to the process that called `listen` or
+//! `listenTls`. A restart that ends the run in which the listener opened closes
+//! the listener, so that the new run may listen on its port again.
+//!
+//! **A connection that closes, and a socket that ends.** When the far end
+//! closes the connection, or the network fails, the socket lives on: each read
+//! answers `Left(Closed)` once what came before is read, and each write answers
+//! `Left(Closed)`. The socket ends with `close`, `kill` or a fault, when its
+//! owner dies, or when a restart ends the run in which it opened, unless it was
+//! given away. A listener ends with `closeListener`, `kill` or a fault, when
+//! its owner dies, or when a restart ends the run in which it opened. A read
+//! waiting when `close` ends the socket answers `Left(Closed)`, and so does
+//! every call that answers an `Either` and comes after the end, even
+//! `acceptForever`, `readForever` and `readLineForever`.
+//!
+//! `close` returns once the bytes written are with the kernel, and over TLS the
+//! record that ends the connection too, or once the bytes are dropped. So a
+//! program that writes, closes and ends cuts nothing off. What the far end sent
+//! and the program never read is dropped.
+//!
+//! **A wait that times out takes nothing.** The last argument of a function
+//! that waits is the milliseconds it waits, but for `acceptForever`,
+//! `readForever` and `readLineForever`, which are `accept`, `read` and
+//! `readLine` without a time and wait without a limit. A read, an accept or a
+//! connect that times out has taken nothing, so bytes that arrive later wait
+//! for the next read. So do the bytes a line read took before its time ran out
+//! (report Appendix E.18).
+//!
+//! **TLS.** A listener over TLS serves a certificate and its key, files in PEM.
+//! A socket that `accept` or `acceptForever` answers on a listener over TLS
+//! shakes hands when it is first read or written. A socket that `connectTls`
+//! answers has shaken hands, and the far end's certificate has been checked
+//! where `Verified` asks for it. The versions and the ciphers are the host's
+//! own, TLS 1.2 and 1.3, and a listener refuses a client's renegotiation over
+//! TLS 1.2 (report Appendix E.18).
+//!
+//! ## Examples
+//!
+//! A listener, a process that accepts a connection and echoes what the
+//! connection sends, and a connection to the listener, one message each
+//! way:
+//!
+//! ```ernest
+//! {
+//!     let listener <- Tcp.listen("127.0.0.1", 0);
+//!     let port <- Tcp.port(listener);
+//!     let _ = spawn(fn() = match Tcp.accept(listener, 1000) {
+//!         Right(accepted) -> {
+//!             let _ = match Tcp.read(accepted, 1000) {
+//!                 Right(bytes) -> Tcp.write(accepted, bytes, 1000)
+//!               | Left(error) -> Left(error)
+//!             };
+//!             Tcp.close(accepted)
+//!         }
+//!       | Left(_) ->
+//!             Unit
+//!     });
+//!     let client <- Tcp.connect("127.0.0.1", port, 1000);
+//!     let _ <- Tcp.write(client, String.toUtf8("ping"), 1000);
+//!     let received = Tcp.read(client, 1000);
+//!     Tcp.close(client);
+//!     Tcp.closeListener(listener);
+//!     received
+//! }
+//! // => Right(<<112, 105, 110, 103>>)
+//! ```
+//!
+//! ## See also
+//!
+//! `Bytes` for what a socket carries, `monitor` for learning that a socket
+//! has ended.
+//!
+//! since 0.1.0
 
 // A request's reply: the error, or what it asked for.
 type alias IoReply(a) = Reply(Either(Io.Error, a))

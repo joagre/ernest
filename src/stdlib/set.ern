@@ -1,41 +1,41 @@
-/// Finite sets: each element once, in no order.
-///
-/// Use a set to ask whether a value is among others, and to keep each value
-/// once. For values in an order use a `List`, for elements in their own order
-/// an `OrderedSet`, and for values looked up by a key a `Map`. A set is a
-/// value: `put` and `remove` answer a new set and leave the one given as it
-/// was.
-///
-/// The element type needs equality, which the `=` in `Set(a=)` says: a set of
-/// functions or addresses is a type error.
-///
-/// A set has no order. `toList`, `fold`, `forEach` and `find` give the
-/// elements in an order that is not specified, and `map`, `filter`,
-/// `filterMap`, `any` and `all` call their function for the elements in such an
-/// order.
-///
-/// ## Examples
-///
-/// An element put in a set is in it:
-///
-/// ```ernest
-/// Set.contains(Set.put(Set.empty, "a"), "a")
-/// // => true
-/// ```
-///
-/// The elements of one set that are not in another; a set has no order, so the
-/// list is sorted to compare it:
-///
-/// ```ernest
-/// List.sort(Set.toList(Set.difference(Set.fromList([1, 2, 3]), Set.fromList([2]))))
-/// // => [1, 3]
-/// ```
-///
-/// ## See also
-///
-/// `Map` for elements with values, `List.unique` for order kept.
-///
-/// since 0.1.0
+//! Finite sets: each element once, in no order.
+//!
+//! Use a set to ask whether a value is among others, and to keep each value
+//! once. For values in an order use a `List`, for elements in their own order
+//! an `OrderedSet`, and for values looked up by a key a `Map`. A set is a
+//! value: `put` and `remove` answer a new set and leave the one given as it
+//! was.
+//!
+//! The element type needs equality, which the `=` in `Set(a=)` says: a set of
+//! functions or addresses is a type error.
+//!
+//! A set has no order. `toList`, `fold`, `forEach` and `find` give the
+//! elements in an order that is not specified, and `map`, `filter`,
+//! `filterMap`, `any` and `all` call their function for the elements in such an
+//! order.
+//!
+//! ## Examples
+//!
+//! An element put in a set is in it:
+//!
+//! ```ernest
+//! Set.contains(Set.put(Set.empty, "a"), "a")
+//! // => true
+//! ```
+//!
+//! The elements of one set that are not in another; a set has no order, so the
+//! list is sorted to compare it:
+//!
+//! ```ernest
+//! List.sort(Set.toList(Set.difference(Set.fromList([1, 2, 3]), Set.fromList([2]))))
+//! // => [1, 3]
+//! ```
+//!
+//! ## See also
+//!
+//! `Map` for elements with values, `List.unique` for order kept.
+//!
+//! since 0.1.0
 
 // The host's iterator over a set's elements, which `maps:next/1` walks
 // without a list of them, a set being a map from each element to `[]`

@@ -1,68 +1,68 @@
-/// JSON text as RFC 8259 defines it, read into a value and written from a
-/// value by the host's `json` module.
-///
-/// Use it where a program reads or writes JSON, a file of settings or what a
-/// web service sends. `parse` reads a text into a `Value`, `format` writes a
-/// `Value` as text laid out over lines, and `encode` writes it on one line.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **Numbers.** A number written with neither a fraction nor an exponent is
-/// an `Integer`, of any size the host can hold: `1` is `Integer(1)`. A number
-/// written with either is a `Real`: `1.0` and `1e0` are `Real(1.0)`. A `Real`
-/// nearer to zero than a `Float` can hold is `0.0`, and so is `-0.0`, since a
-/// `Float` has no negative zero (report §3.1). An integer longer than the
-/// host can hold, and a real larger than a `Float` can hold, are not read.
-///
-/// **Objects.** An object is a `Map` from its members' names to their
-/// values, and a text that names a member twice in one object is an
-/// `Error`. `format` and `encode` write the members in the order of the
-/// code points of their names. The order is this library's own: the host's
-/// `json` module leaves it to its caller.
-///
-/// **Errors.** A text that holds no value is an `Error`, for one of these
-/// reasons:
-///
-/// - The text ends inside a value or holds none.
-/// - A byte stands where no byte may.
-/// - A sequence writes no character or writes a number the host cannot hold.
-/// - An object names a member twice.
-///
-/// A byte and a sequence carry their `Position`, the line and the column they
-/// begin at, counted as a diagnostic counts them (report §11.5). A member named
-/// twice carries its name and no position.
-///
-/// **Reading back.** `parse` reads what `format` and `encode` write as the
-/// value it was written from.
-///
-/// ## Examples
-///
-/// A member of an object read:
-///
-/// ```ernest
-/// match Json.parse("{\"name\": \"desk\", \"port\": 4001}") {
-///     Right(Json.Object(members)) -> Map.get(members, "port")
-///   | Right(_) -> fault("the text is an object")
-///   | Left(error) -> fault(Io.show(error))
-/// }
-/// // => Some(Json.Integer(4001))
-/// ```
-///
-/// An object written:
-///
-/// ```ernest
-/// Json.format(Json.Object(Map.fromList([#("port", Json.Integer(4001)),
-///                                       #("name", Json.Text("desk"))])))
-/// // => "{\n  \"name\": \"desk\",\n  \"port\": 4001\n}\n"
-/// ```
-///
-/// ## See also
-///
-/// `Map` for an object's members, `String` for the text a value is read from
-/// and written to.
-///
-/// since 0.4.0
+//! JSON text as RFC 8259 defines it, read into a value and written from a
+//! value by the host's `json` module.
+//!
+//! Use it where a program reads or writes JSON, a file of settings or what a
+//! web service sends. `parse` reads a text into a `Value`, `format` writes a
+//! `Value` as text laid out over lines, and `encode` writes it on one line.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **Numbers.** A number written with neither a fraction nor an exponent is
+//! an `Integer`, of any size the host can hold: `1` is `Integer(1)`. A number
+//! written with either is a `Real`: `1.0` and `1e0` are `Real(1.0)`. A `Real`
+//! nearer to zero than a `Float` can hold is `0.0`, and so is `-0.0`, since a
+//! `Float` has no negative zero (report §3.1). An integer longer than the
+//! host can hold, and a real larger than a `Float` can hold, are not read.
+//!
+//! **Objects.** An object is a `Map` from its members' names to their
+//! values, and a text that names a member twice in one object is an
+//! `Error`. `format` and `encode` write the members in the order of the
+//! code points of their names. The order is this library's own: the host's
+//! `json` module leaves it to its caller.
+//!
+//! **Errors.** A text that holds no value is an `Error`, for one of these
+//! reasons:
+//!
+//! - The text ends inside a value or holds none.
+//! - A byte stands where no byte may.
+//! - A sequence writes no character or writes a number the host cannot hold.
+//! - An object names a member twice.
+//!
+//! A byte and a sequence carry their `Position`, the line and the column they
+//! begin at, counted as a diagnostic counts them (report §11.5). A member named
+//! twice carries its name and no position.
+//!
+//! **Reading back.** `parse` reads what `format` and `encode` write as the
+//! value it was written from.
+//!
+//! ## Examples
+//!
+//! A member of an object read:
+//!
+//! ```ernest
+//! match Json.parse("{\"name\": \"desk\", \"port\": 4001}") {
+//!     Right(Json.Object(members)) -> Map.get(members, "port")
+//!   | Right(_) -> fault("the text is an object")
+//!   | Left(error) -> fault(Io.show(error))
+//! }
+//! // => Some(Json.Integer(4001))
+//! ```
+//!
+//! An object written:
+//!
+//! ```ernest
+//! Json.format(Json.Object(Map.fromList([#("port", Json.Integer(4001)),
+//!                                       #("name", Json.Text("desk"))])))
+//! // => "{\n  \"name\": \"desk\",\n  \"port\": 4001\n}\n"
+//! ```
+//!
+//! ## See also
+//!
+//! `Map` for an object's members, `String` for the text a value is read from
+//! and written to.
+//!
+//! since 0.4.0
 
 /// A JSON value: `null`, `true` or `false`, a number, a string, an array or
 /// an object.

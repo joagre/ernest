@@ -1,38 +1,38 @@
-/// Processes as values: telling them apart, and seeing what the runtime runs.
-///
-/// A `Process` is the identity of a process. It has equality, so it can be a
-/// key of a `Map` and an element of a `Set`. It has no order. Nothing can be
-/// sent to a `Process`: a process is reached by an address, and a `Process`
-/// only says which process is meant. `current` gives the running process,
-/// `fromAddress` the process behind an address, and `fromReply` the caller
-/// waiting on a reply. `monitor` watches a process, and `kill` ends a process.
-///
-/// `status`, `live`, `owned` and `subscribeFaults` show what runs, for a
-/// program that watches itself. What they say of a live process is a snapshot:
-/// the process may have changed by the time the snapshot is read. The runtime
-/// keeps nothing of a process that has ended.
-///
-/// `run` runs a function in a process of its own and answers the function's
-/// value or how the process ended. It is for a worker whose end the caller
-/// reads as data: a fault in the worker ends the worker and not the caller.
-/// `runEach` runs a function on each element of a list, each in a process of
-/// its own and all at once, and answers once every process has ended.
-///
-/// ## Examples
-///
-/// The caller is among the processes the runtime runs:
-///
-/// ```ernest
-/// List.contains(Process.live(), Process.current())
-/// // => true
-/// ```
-///
-/// ## See also
-///
-/// `monitor`, for learning how a process the program holds ended, and
-/// `Io.debug`, which prints a process by the number the runtime gives it.
-///
-/// since 0.1.0
+//! Processes as values: telling them apart, and seeing what the runtime runs.
+//!
+//! A `Process` is the identity of a process. It has equality, so it can be a
+//! key of a `Map` and an element of a `Set`. It has no order. Nothing can be
+//! sent to a `Process`: a process is reached by an address, and a `Process`
+//! only says which process is meant. `current` gives the running process,
+//! `fromAddress` the process behind an address, and `fromReply` the caller
+//! waiting on a reply. `monitor` watches a process, and `kill` ends a process.
+//!
+//! `status`, `live`, `owned` and `subscribeFaults` show what runs, for a
+//! program that watches itself. What they say of a live process is a snapshot:
+//! the process may have changed by the time the snapshot is read. The runtime
+//! keeps nothing of a process that has ended.
+//!
+//! `run` runs a function in a process of its own and answers the function's
+//! value or how the process ended. It is for a worker whose end the caller
+//! reads as data: a fault in the worker ends the worker and not the caller.
+//! `runEach` runs a function on each element of a list, each in a process of
+//! its own and all at once, and answers once every process has ended.
+//!
+//! ## Examples
+//!
+//! The caller is among the processes the runtime runs:
+//!
+//! ```ernest
+//! List.contains(Process.live(), Process.current())
+//! // => true
+//! ```
+//!
+//! ## See also
+//!
+//! `monitor`, for learning how a process the program holds ended, and
+//! `Io.debug`, which prints a process by the number the runtime gives it.
+//!
+//! since 0.1.0
 
 /// What the runtime knows of a live process: its spawn site, as a `Down` names
 /// it, how many messages wait in its mailbox, what it is doing, and the bytes

@@ -1,58 +1,58 @@
-/// The SHA-1 and SHA-256 digests of bytes, bytes from the host's strong
-/// random source, and the exclusive or of two byte strings.
-///
-/// Use `sha256` for a digest that a forger must not match, such as a downloaded
-/// file's checksum. Use `sha1` only where a protocol names SHA-1, as
-/// WebSocket's opening handshake does (RFC 6455), since two inputs with one
-/// SHA-1 digest have been found. Use `randomBytes` for what must not be
-/// guessed, a key, a token or a cookie. For numbers that a program draws for a
-/// simulation or a test, which a seed repeats, use `Random`. Use `bitXor` where
-/// a protocol masks bytes with others, as a WebSocket frame's mask does.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **The strong random source.** `randomBytes` draws from the host's
-/// generator for keys. Entropy from the operating system seeds the generator,
-/// and is mixed in again as the generator runs. Where the generator fails for
-/// lack of entropy, the call faults, and no bytes are drawn from a weaker
-/// source.
-///
-/// ## Examples
-///
-/// The SHA-1 digest of `abc`, FIPS 180-4's example, in hexadecimal:
-///
-/// ```ernest
-/// Bytes.toHex(Crypto.sha1(String.toUtf8("abc")))
-/// // => "a9993e364706816aba3e25717850c26c9cd0d89d"
-/// ```
-///
-/// Its SHA-256 digest, FIPS 180-4's example too:
-///
-/// ```ernest
-/// Bytes.toHex(Crypto.sha256(String.toUtf8("abc")))
-/// // => "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-/// ```
-///
-/// A token of 16 random bytes, in hexadecimal, another at every call:
-///
-/// ```ernest
-/// Bytes.toHex(Crypto.randomBytes(16))
-/// ```
-///
-/// Two byte strings of one size combined by exclusive or:
-///
-/// ```ernest
-/// Crypto.bitXor(<<0x0F, 0xAA>>, <<0xFF, 0x55>>)
-/// // => <<240, 255>>
-/// ```
-///
-/// ## See also
-///
-/// `Random` for numbers drawn from a seed, `Bytes.toHex` to write bytes as
-/// text.
-///
-/// since 0.9.0
+//! The SHA-1 and SHA-256 digests of bytes, bytes from the host's strong
+//! random source, and the exclusive or of two byte strings.
+//!
+//! Use `sha256` for a digest that a forger must not match, such as a downloaded
+//! file's checksum. Use `sha1` only where a protocol names SHA-1, as
+//! WebSocket's opening handshake does (RFC 6455), since two inputs with one
+//! SHA-1 digest have been found. Use `randomBytes` for what must not be
+//! guessed, a key, a token or a cookie. For numbers that a program draws for a
+//! simulation or a test, which a seed repeats, use `Random`. Use `bitXor` where
+//! a protocol masks bytes with others, as a WebSocket frame's mask does.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **The strong random source.** `randomBytes` draws from the host's
+//! generator for keys. Entropy from the operating system seeds the generator,
+//! and is mixed in again as the generator runs. Where the generator fails for
+//! lack of entropy, the call faults, and no bytes are drawn from a weaker
+//! source.
+//!
+//! ## Examples
+//!
+//! The SHA-1 digest of `abc`, FIPS 180-4's example, in hexadecimal:
+//!
+//! ```ernest
+//! Bytes.toHex(Crypto.sha1(String.toUtf8("abc")))
+//! // => "a9993e364706816aba3e25717850c26c9cd0d89d"
+//! ```
+//!
+//! Its SHA-256 digest, FIPS 180-4's example too:
+//!
+//! ```ernest
+//! Bytes.toHex(Crypto.sha256(String.toUtf8("abc")))
+//! // => "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+//! ```
+//!
+//! A token of 16 random bytes, in hexadecimal, another at every call:
+//!
+//! ```ernest
+//! Bytes.toHex(Crypto.randomBytes(16))
+//! ```
+//!
+//! Two byte strings of one size combined by exclusive or:
+//!
+//! ```ernest
+//! Crypto.bitXor(<<0x0F, 0xAA>>, <<0xFF, 0x55>>)
+//! // => <<240, 255>>
+//! ```
+//!
+//! ## See also
+//!
+//! `Random` for numbers drawn from a seed, `Bytes.toHex` to write bytes as
+//! text.
+//!
+//! since 0.9.0
 
 /// The SHA-1 digest of `bytes` as FIPS 180-4 defines it, 20 bytes long. Empty
 /// bytes have one too.

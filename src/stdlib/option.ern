@@ -1,42 +1,42 @@
-/// Operations on a value that may be absent, `Option(a)`: `Some(a)` or
-/// `None`.
-///
-/// A function that may find nothing answers an `Option`: `List.get` past the
-/// end of a list, or `Map.get` for a key the map does not hold. Where the
-/// absence has a cause the caller should know, an `Either` says it instead.
-///
-/// A `match` takes an `Option` apart. In a block, `let x <- e` unwraps a
-/// `Some` and goes on, and ends the block with `None` where `e` is `None`
-/// (report §5.5).
-///
-/// ## Examples
-///
-/// `map` changes the value of a `Some`:
-///
-/// ```ernest
-/// Option.map(Some(2), fn(n) = n * 10)
-/// // => Some(20)
-/// ```
-///
-/// `andThen` chains a step that may find nothing:
-///
-/// ```ernest
-/// Option.andThen(Some(4), fn(n) = if n > 0 then Some(n - 1) else None)
-/// // => Some(3)
-/// ```
-///
-/// `withDefault` answers the default where there is no value:
-///
-/// ```ernest
-/// Option.withDefault(None, 0)
-/// // => 0
-/// ```
-///
-/// ## See also
-///
-/// `Either`, when the absence has a cause.
-///
-/// since 0.14.0
+//! Operations on a value that may be absent, `Option(a)`: `Some(a)` or
+//! `None`.
+//!
+//! A function that may find nothing answers an `Option`: `List.get` past the
+//! end of a list, or `Map.get` for a key the map does not hold. Where the
+//! absence has a cause the caller should know, an `Either` says it instead.
+//!
+//! A `match` takes an `Option` apart. In a block, `let x <- e` unwraps a
+//! `Some` and goes on, and ends the block with `None` where `e` is `None`
+//! (report §5.5).
+//!
+//! ## Examples
+//!
+//! `map` changes the value of a `Some`:
+//!
+//! ```ernest
+//! Option.map(Some(2), fn(n) = n * 10)
+//! // => Some(20)
+//! ```
+//!
+//! `andThen` chains a step that may find nothing:
+//!
+//! ```ernest
+//! Option.andThen(Some(4), fn(n) = if n > 0 then Some(n - 1) else None)
+//! // => Some(3)
+//! ```
+//!
+//! `withDefault` answers the default where there is no value:
+//!
+//! ```ernest
+//! Option.withDefault(None, 0)
+//! // => 0
+//! ```
+//!
+//! ## See also
+//!
+//! `Either`, when the absence has a cause.
+//!
+//! since 0.14.0
 
 /// The order of two optional values: `None` before any `Some`, and two
 /// `Some`s by their values' `compare` (report §3.10). `<` and the other

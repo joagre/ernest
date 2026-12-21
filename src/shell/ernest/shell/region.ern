@@ -1,24 +1,24 @@
-/// The shell's live region (report §11.2), designed in
-/// docs/design/shell.md: the bottom rows of the terminal, a tail of what
-/// programs have written, the input being typed under it, and under that
-/// what `Tab` or `Shift-Tab` showed. Everything above it is the
-/// transcript, written into the terminal and scrolled by it.
-///
-/// Pure: each event takes the region and what happened, and gives the
-/// region after it and the bytes to write. The screen process in `shell.ern` writes
-/// them and holds nothing else of the drawing, which is what makes it testable:
-/// the tests at the foot of this file read the bytes. There is a region only
-/// at a terminal; elsewhere the screen writes what it is sent as it comes.
-///
-/// The region never addresses a row, and does not know where on the screen
-/// it sits: it moves up from the line being typed to its first row, erases
-/// that row and then the rest of the screen from one column in, and paints
-/// again. Only `C-l` clears the screen. Nothing is written below the
-/// region, which is what makes the erase correct.
-///
-/// The region is never taller than the screen. Of an input that has no
-/// room for all its rows it draws a window, the rows the screen has room
-/// for, the cursor's among them (report §11.2 *Editing*).
+//! The shell's live region (report §11.2), designed in
+//! docs/design/shell.md: the bottom rows of the terminal, a tail of what
+//! programs have written, the input being typed under it, and under that
+//! what `Tab` or `Shift-Tab` showed. Everything above it is the
+//! transcript, written into the terminal and scrolled by it.
+//!
+//! Pure: each event takes the region and what happened, and gives the
+//! region after it and the bytes to write. The screen process in `shell.ern` writes
+//! them and holds nothing else of the drawing, which is what makes it testable:
+//! the tests at the foot of this file read the bytes. There is a region only
+//! at a terminal; elsewhere the screen writes what it is sent as it comes.
+//!
+//! The region never addresses a row, and does not know where on the screen
+//! it sits: it moves up from the line being typed to its first row, erases
+//! that row and then the rest of the screen from one column in, and paints
+//! again. Only `C-l` clears the screen. Nothing is written below the
+//! region, which is what makes the erase correct.
+//!
+//! The region is never taller than the screen. Of an input that has no
+//! room for all its rows it draws a window, the rows the screen has room
+//! for, the cursor's among them (report §11.2 *Editing*).
 
 /// What the region shows: the tail of what programs wrote, the part of a
 /// line that has arrived without its line feed, the prompt and the input

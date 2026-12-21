@@ -155,6 +155,21 @@ use_hides() ->
     has(Output, <<"> no documentation for Box.open; ", Help/binary, "\n">>),
     has(Output, <<"> 2 : Int\n">>).
 
+%% report §11.2's *Commands* and *Scope*: `:doc` of a type the session
+%% declares beside a `use` of its name shows the type and the head of the
+%% module the `use` names, and not the root's module of that name, which
+%% the `use` hides. A regression test: the root's head was shown
+use_doc_of_a_session_type_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_doc_of_a_session_type/0).
+
+use_doc_of_a_session_type() ->
+    {0, Output} = source_root_session(use_root(), [":load Lib.Box\n:load Box\n",
+                                                   "use Lib.Box\n",
+                                                   "type Box = Box(Int)\n",
+                                                   ":doc Box\n"]),
+    has(Output, <<"    type Box = Box(Int)\n\nErnest module Lib.Box\n\nA box under Lib.\n">>),
+    lacks(Output, <<"Ernest module Box\n">>).
+
 %% report §11.2's *Loading and reloading*: `:reload` compiles a declaration
 %% of the session's again under the session's `use`s as they stood at its
 %% input, though a later `use` replaced the one it was written under
@@ -218,7 +233,7 @@ use_completion() ->
 %% `Net` stands, and `Far.Away`, which no test loads.
 use_root() ->
     Dir = ern_helpers:tmp("ern_use_"),
-    Files = [{"lib/box.ern", "/// A box under Lib.\n\n/// Seals it.\n"
+    Files = [{"lib/box.ern", "//! A box under Lib.\n\n/// Seals it.\n"
                              "export fn seal(x : Int) : Int = x + 1\n\n"
                              "export type Key = Key(n : Int)\n"},
              {"other/box.ern", "export fn seal(x : Int) : Int = x + 100\n"},
@@ -507,7 +522,7 @@ brief_module_version_test_() ->
 brief_module_version() ->
     Dir = ern_helpers:tmp("ern_brief_version_"),
     ok = file:write_file(filename:join(Dir, "shape.ern"),
-                         ["/// Shapes.\n///\n/// since 0.4.0\n\n",
+                         ["//! Shapes.\n//!\n//! since 0.4.0\n\n",
                           "/// A point.\n",
                           "export type Point = Point(x : Int)\n\n",
                           "/// Orders points by their x.\n",
@@ -1498,7 +1513,7 @@ doc_reads_no_file_test_() ->
 doc_reads_no_file() ->
     Dir = fresh_home(),
     Other = fun(Doc) ->
-                ["/// The module ", Doc, ".\n\n/// The number ", Doc, ".\n",
+                ["//! The module ", Doc, ".\n\n/// The number ", Doc, ".\n",
                  "export let other : Int = 1\n"]
             end,
     [First, Second] =
@@ -4779,6 +4794,31 @@ words_read_by_position_need_more_test() ->
                  <<"abstract type">>, <<"foreign fn">>, <<"foreign type">>,
                  <<"type /* a */ Point(a">>, <<"use(">>]].
 
+%% report §2.2, §11.2: an input has no page, so a `//!` in it is refused,
+%% and no further line makes one the module's: an input that holds one is
+%% never incomplete, where one that ends in a `///` is, since the
+%% declaration it documents may follow
+module_doc_comment_needs_no_more_test() ->
+    [?assertNot(ern_shell:needs_more(Text))
+     || Text <- [<<"//! M.">>, <<"//! M.\nfn f() =">>, <<"fn f() =\n//! M.">>,
+                 <<"//! M.\nuse Lib.Box">>, <<"1 +\n//! M.">>]],
+    ?assert(ern_shell:needs_more(<<"/// F.">>)).
+
+%% report §2.2, §11.2: a `//!` at the prompt is refused with the help that
+%% says where one stands, and a `///` block, a blank line after it, documents
+%% the declaration after it
+module_doc_comment_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun module_doc_comment_at_the_prompt/0).
+
+module_doc_comment_at_the_prompt() ->
+    {0, Output} = line_session("//! M.\n/// Doubles.\n\nfn double(n : Int) : Int =\n"
+                               "    n * 2\n:doc double\n"),
+    [has(Output, Said)
+     || Said <- [<<"> input 1:1:1: [detached-doc-block] a doc block documents nothing here\n">>,
+                 <<"= help: a `//!` line stands at the head of a module, before its first `use`,"
+                   " declaration and `///`; a comment is written `//`\n">>,
+                 <<"Doubles.">>]].
+
 %% report §11.2's **Inputs**, §2.4: at the prompt `use` by itself is a
 %% name, unknown until a `let` binds one, and so before a token that
 %% continues an expression that begins with a name; `type`, `export`,
@@ -7369,7 +7409,7 @@ doc_every_name_test_() ->
 doc_every_name() ->
     SourceRoot = ern_helpers:tmp("ern_root_"),
     ok = file:write_file(filename:join(SourceRoot, "m.ern"),
-                         "/// A little module.\n///\n/// since 0.1.0\n\n"
+                         "//! A little module.\n//!\n//! since 0.1.0\n\n"
                          "/// A color.\nexport type Color = Red | Green\n"),
     ok = filelib:ensure_path(filename:join(SourceRoot, "net")),
     ok = file:write_file(filename:join([SourceRoot, "net", "http.ern"]),
@@ -9751,7 +9791,7 @@ interrupt_names_the_wait() ->
 %% call in tail position (report §12.4).
 stuck_module(Dir) ->
     ok = file:write_file(filename:join(Dir, "stuck.ern"),
-                         ["/// A server that never answers, and a wait for nothing.\n",
+                         ["//! A server that never answers, and a wait for nothing.\n",
                           "\n",
                           "export type Msg = Ask(Reply(Int)) | Other\n",
                           "\n",

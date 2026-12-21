@@ -1451,7 +1451,7 @@ docs_chunk_missing_test() ->
 %% and a type's parts are structured in its entry rather than rendered
 docs_chunk_test() ->
     Namespace = ['Shapes'],
-    Source = <<"/// The module.\n\n"
+    Source = <<"//! The module.\n\n"
                "/// A shape.\n"
                "export type Shape = Dot\n"
                "    /// somewhere\n"

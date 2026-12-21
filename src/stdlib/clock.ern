@@ -1,38 +1,38 @@
-/// The time, alarms, and the wait for a time.
-///
-/// `now` is the time of day, in milliseconds since the epoch, 1970-01-01 UTC.
-/// `monotonic` is the clock to measure a duration by, since `now` moves when
-/// the host's clock is set. `monotonicMicros` is the same clock in
-/// microseconds. `alarm` and `alarmAt` put a message in the caller's mailbox
-/// later, and `sleep` waits a time and takes no message. A time, a duration
-/// and a monotonic reading are each an `Int` of milliseconds, except a reading
-/// of `monotonicMicros`. The function that gives or takes them tells them
-/// apart.
-///
-/// **Alarms.** An alarm fires once, and `alarm` and `alarmAt` answer it as an
-/// `Alarm`, which `cancel` can end before it fires. A fired alarm's message is
-/// in the mailbox or on its way, and no cancel takes it back. A periodic tick
-/// is an alarm set again each time the alarm before it is handled. A restart of
-/// the process that set an alarm cancels it.
-///
-/// **Alarms arrive in the mailbox.** An alarm is delivered into the caller's
-/// mailbox, so `alarm` and `alarmAt` carry `receiving m`, the caller's mailbox
-/// type. A function that reads the time names no mailbox.
-///
-/// ## Examples
-///
-/// The time now, in milliseconds since the epoch:
-///
-/// ```ernest
-/// Clock.now() > 0
-/// // => true
-/// ```
-///
-/// ## See also
-///
-/// `Random.seed` for a sequence that differs between runs.
-///
-/// since 0.1.0
+//! The time, alarms, and the wait for a time.
+//!
+//! `now` is the time of day, in milliseconds since the epoch, 1970-01-01 UTC.
+//! `monotonic` is the clock to measure a duration by, since `now` moves when
+//! the host's clock is set. `monotonicMicros` is the same clock in
+//! microseconds. `alarm` and `alarmAt` put a message in the caller's mailbox
+//! later, and `sleep` waits a time and takes no message. A time, a duration
+//! and a monotonic reading are each an `Int` of milliseconds, except a reading
+//! of `monotonicMicros`. The function that gives or takes them tells them
+//! apart.
+//!
+//! **Alarms.** An alarm fires once, and `alarm` and `alarmAt` answer it as an
+//! `Alarm`, which `cancel` can end before it fires. A fired alarm's message is
+//! in the mailbox or on its way, and no cancel takes it back. A periodic tick
+//! is an alarm set again each time the alarm before it is handled. A restart of
+//! the process that set an alarm cancels it.
+//!
+//! **Alarms arrive in the mailbox.** An alarm is delivered into the caller's
+//! mailbox, so `alarm` and `alarmAt` carry `receiving m`, the caller's mailbox
+//! type. A function that reads the time names no mailbox.
+//!
+//! ## Examples
+//!
+//! The time now, in milliseconds since the epoch:
+//!
+//! ```ernest
+//! Clock.now() > 0
+//! // => true
+//! ```
+//!
+//! ## See also
+//!
+//! `Random.seed` for a sequence that differs between runs.
+//!
+//! since 0.1.0
 
 // What the clock takes: times in milliseconds, the time an alarm fires
 // sent to its `address`. An alarm is answered once the clock holds it, so that

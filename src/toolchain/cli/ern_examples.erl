@@ -32,14 +32,15 @@
 
 %% Report §11.2: a doc example found: its case's name, where it is
 %% compiled, `inside` the documented module or `outside` it, its block's
-%% text, and the line of the source its first line stands on, or none.
--record(found_example, {name, where, block, start}).
+%% text, and the lines of the source its lines stand on, from its first,
+%% or none.
+-record(found_example, {name, where, block, source_lines}).
 
 %% Report §11.2: what names the frames of an example's trace: its case's
 %% name, its module's namespace, the lines of the module's text before the
-%% example's, and the line of the source its first line stands on, or none
-%% (frames/2).
--record(framing, {name, namespace, before_lines, start}).
+%% example's, and the lines of the source its lines stand on, from its
+%% first, or none (frames/2).
+-record(framing, {name, namespace, before_lines, source_lines}).
 
 %% Report §11.2: an example's case, the units its program initializes and
 %% what names the frames of its fault's trace.
@@ -96,11 +97,11 @@ cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load, Held) ->
     Source = module_source(Namespace, Erc, Documented),
     Examples = [#found_example{name = iolist_to_binary([Declaration, " example ",
                                                         integer_to_list(Number)]),
-                               where = Where, block = Block, start = Start}
+                               where = Where, block = Block, source_lines = SourceLines}
                 || {Declaration, Docs} <- lined(Declarations, Source),
-                   {Number, {Where, Block, Start}}
-                       <- lists:enumerate([{Where, Block, example_line(DocLine, Offset)}
-                                           || {Where, Doc, DocLine} <- Docs,
+                   {Number, {Where, Block, SourceLines}}
+                       <- lists:enumerate([{Where, Block, example_lines(DocLines, Offset)}
+                                           || {Where, Doc, DocLines} <- Docs,
                                               {Offset, Block} <- fences(Doc)])],
     {Compiled, Held1} = compiled(Examples, Namespace, Source, Loaded, LoadPath, {Load, Held}),
     {[Example || {Example, _} <- Compiled], [Unit || {_, Unit} <- Compiled, Unit =/= none],
@@ -128,8 +129,8 @@ compiled(Examples, Namespace, Source, [Unit | Used] = Loaded, LoadPath, {Load, H
              lists:keyfind(Namespace, #interface.namespace, Own)},
     Naming = {ern_build:compiled_dependencies(LoadPath), Load, LoadPath},
     lists:mapfoldl(fun({Index, #found_example{name = Name, where = Where, block = Block,
-                                              start = Start}}, HeldAcc) ->
-                           example(Name, Block, Start,
+                                              source_lines = SourceLines}}, HeldAcc) ->
+                           example(Name, Block, SourceLines,
                                    example_module(Where, Index, Namespace, Seeds, Source,
                                                   Loaded),
                                    Naming, HeldAcc)
@@ -250,28 +251,31 @@ entry_name(Module, Name, _Meta) -> [Module, ".", atom_to_binary(Name)].
 where(#{private := true}) -> inside;
 where(_) -> outside.
 
-%% The documented declarations, Declarations, with each doc block's first
-%% line in the module's source, Source, as the source's doc blocks give it,
-%% in the order both write them.
+%% The documented declarations, Declarations, with the lines in the
+%% module's source, Source, that each doc block's lines stand on, as the
+%% source's doc blocks give them, in the order both write them; a blank
+%% line or a comment among a block's lines stands on none (report §2.2).
 lined(Declarations, {source, Source, _}) ->
-    {ok, Tokens} = ern_lexer:tokenize(Source, [comments]),
-    Lines = [{Line, Text} || {doc, {Line, _, _, _}, Text} <- Tokens],
+    {ok, Tokens} = ern_lexer:tokenize(Source),
+    Lines = [{[Line || {Line, _, _} <- DocLines], ern_lexer:doc_text(DocLines)}
+             || {Kind, _, DocLines} <- Tokens, Kind =:= doc orelse Kind =:= module_doc],
     {Lined, _} = lists:mapfoldl(fun({Declaration, Docs}, Left) ->
                                      {Own, Rest} = lists:mapfoldl(fun doc_line/2, Left, Docs),
                                      {{Declaration, Own}, Rest}
                                  end, Lines, Declarations),
     Lined.
 
-%% A doc block with the line it begins on, the first of the source's doc
-%% blocks left, Left, that holds its text, and those after that one.
-doc_line({Where, Doc}, [{Line, Doc} | Rest]) -> {{Where, Doc, Line}, Rest};
+%% A doc block with the lines its lines stand on, the first of the
+%% source's doc blocks left, Left, that holds its text, and those after
+%% that one.
+doc_line({Where, Doc}, [{Lines, Doc} | Rest]) -> {{Where, Doc, Lines}, Rest};
 doc_line(Documented, [_ | Rest]) -> doc_line(Documented, Rest);
 doc_line({Where, Doc}, []) -> {{Where, Doc, none}, []}.
 
-%% The line of the source an example's first line stands on, Offset lines
-%% into a doc block that begins on DocLine, or none.
-example_line(none, _Offset) -> none;
-example_line(DocLine, Offset) -> DocLine + Offset.
+%% The lines of the source an example's lines stand on, from its first,
+%% Offset lines into a doc block whose lines stand on DocLines, or none.
+example_lines(none, _Offset) -> none;
+example_lines(DocLines, Offset) -> lists:nthtail(Offset, DocLines).
 
 %% Report §11.2: the source of the module, Namespace, that its `.erc`, Erc,
 %% was compiled from, as its unit as loaded, Documented, records it, and
@@ -361,8 +365,8 @@ taken(_Line) ->
 %% unit its compiling loaded, or none, compiled in its module, the modules
 %% it names found and loaded by Naming, the finding on the load path, the
 %% run's load and the load path its names resolve on (named/4, checked/4),
-%% beside what the run holds then, from Held; Start is the line of the
-%% module's source its first line stands on, or none.
+%% beside what the run holds then, from Held; SourceLines are the lines of
+%% the module's source its lines stand on, from its first, or none.
 %%
 %% Report §11.2, Appendix E.0 shape rule 6: an example that does not
 %% compile fails with the first of its errors (diagnosed/3), or with the
@@ -373,15 +377,15 @@ taken(_Line) ->
 %% fails otherwise, and before it is compiled where `c` is no error code
 %% (promised/1); any other is `compiled` where it compiles. Neither of the
 %% last two runs anything (laid_out/3).
-example(Name, Block, Start, #example_module{namespace = Namespace, before = Before} = Module,
-        Naming, Held) ->
+example(Name, Block, SourceLines,
+        #example_module{namespace = Namespace, before = Before} = Module, Naming, Held) ->
     {Text, Last, Lead} = laid_out(Namespace, Before, Block),
     case promised(Last) of
         {unknown, Failure} ->
             {{failed(Name, Failure), none}, Held};
         Promised ->
             {Checked, Held1} = checked(iolist_to_binary(Text), Module, Naming, Held),
-            {concluded(Name, Checked, Promised, {Lead, Start}, Module), Held1}
+            {concluded(Name, Checked, Promised, {Lead, SourceLines}, Module), Held1}
     end.
 
 %% Report §11.2, §11.5: what an example's last line, Last, promises, its
@@ -425,13 +429,13 @@ concluded(Name, {ok, _, _, _, _}, {refusal, ErrorCode}, _Origin, _Module) ->
      none};
 concluded(Name, {ok, _, _, _, _}, none, _Origin, _Module) ->
     {unrun(Name, 'Compiled'), none};
-concluded(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Lead, Start},
+concluded(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Lead, SourceLines},
        #example_module{namespace = Namespace, before = Before, build = Build, unit = Unit}) ->
     case unit_built(Namespace, Unit, Build) of
         {ok, Built} ->
             {Case, Loaded} = loaded(Name, Namespace, Typed, Interface, Env, Built, Expected),
             Named = #framing{name = Name, namespace = Namespace, before_lines = lines(Before),
-                             start = Start},
+                             source_lines = SourceLines},
             {#example{test_case = Case, initialized = [Loaded | Uses],
                       frames = fun(Trace) -> frames(Trace, Named) end},
              Loaded};
@@ -447,10 +451,10 @@ unrun(Name, Outcome) ->
 %% Report §11.2, §11.5: an error of an example as its case's line writes
 %% it: where it stands in the example (placed/4), its error code, its
 %% message and the help of an example, if it has one (example_help/2).
-diagnosed(#diagnostic{code = ErrorCode, message = Message} = Diagnostic, {Lead, Start},
+diagnosed(#diagnostic{code = ErrorCode, message = Message} = Diagnostic, {Lead, SourceLines},
           #example_module{before = Before} = Module) ->
-    [placed(Diagnostic, Lead, lines(Before), Start), "[", atom_to_list(ErrorCode), "] ", Message
-     | example_help(Diagnostic, Module)].
+    [placed(Diagnostic, Lead, lines(Before), SourceLines), "[", atom_to_list(ErrorCode), "] ",
+     Message | example_help(Diagnostic, Module)].
 
 %% Report §11.2, §4.2: an example compiled inside its module has the
 %% module's `use`s, so a `use` it writes, which the parser refuses as one
@@ -468,16 +472,17 @@ example_help(Diagnostic, Module) ->
 %% `docExample`, Lead columns, taken off the example's first line
 %% (laid_out/3). A diagnostic with no place, one in the module's text before
 %% the example's, BeforeLines lines, and one of an example whose first line
-%% has no line of the source, Start none, are written without it, as a
-%% frame there names the case alone.
-placed(#diagnostic{span = {Line, Column, _}}, Lead, BeforeLines, Start)
-  when Line > BeforeLines, Start =/= none ->
+%% has no line of the source, SourceLines none, are written without it, as
+%% a frame there names the case alone.
+placed(#diagnostic{span = {Line, Column, _}}, Lead, BeforeLines, SourceLines)
+  when Line > BeforeLines, SourceLines =/= none ->
     Own = case Line - BeforeLines of
               1 -> max(Column - Lead, 1);
               _ -> Column
           end,
-    [integer_to_list(source_line(Line, BeforeLines, Start)), ":", integer_to_list(Own), ": "];
-placed(_Diagnostic, _Lead, _BeforeLines, _Start) ->
+    [integer_to_list(source_line(Line, BeforeLines, SourceLines)), ":", integer_to_list(Own),
+     ": "];
+placed(_Diagnostic, _Lead, _BeforeLines, _SourceLines) ->
     [].
 
 %% Report §11.2, §11.5: an example of an exported declaration, or of the
@@ -506,8 +511,8 @@ lines(Text) ->
 %% counts, names the case and the line of the module's source that holds
 %% it, `Adds.f example 1:12`, the example's lines standing in its module
 %% as they stand in its doc block (laid_out/3), or the case alone where
-%% Start, the line its first line stands on, is none. Every other frame is
-%% as the runtime wrote it, the module's own beside a private
+%% SourceLines, the lines its lines stand on, are none. Every other frame
+%% is as the runtime wrote it, the module's own beside a private
 %% declaration's example among them; `docShown` leaves none, since it calls
 %% the example last.
 frames(Trace, #framing{namespace = Namespace} = Named) ->
@@ -533,16 +538,22 @@ framed(Line, Prefix, Named) ->
 %% of the source that holds it.
 framed_at(Line, Number, #framing{before_lines = BeforeLines}) when Number =< BeforeLines ->
     Line;
-framed_at(_Line, _Number, #framing{name = Name, start = none}) ->
+framed_at(_Line, _Number, #framing{name = Name, source_lines = none}) ->
     Name;
-framed_at(_Line, Number, #framing{name = Name, before_lines = BeforeLines, start = Start}) ->
-    ern_namespace:site_text([Name], source_line(Number, BeforeLines, Start)).
+framed_at(_Line, Number,
+          #framing{name = Name, before_lines = BeforeLines, source_lines = SourceLines}) ->
+    ern_namespace:site_text([Name], source_line(Number, BeforeLines, SourceLines)).
 
 %% Report §11.2: the line of the module's source that holds the line Number
 %% of an example's module, past the BeforeLines lines before the example's,
-%% the example's first line standing on the source's line Start.
-source_line(Number, BeforeLines, Start) ->
-    Start + Number - BeforeLines - 1.
+%% the example's lines standing on the source's SourceLines, and a line
+%% after them as far past the last.
+source_line(Number, BeforeLines, SourceLines) ->
+    Index = Number - BeforeLines,
+    case Index =< length(SourceLines) of
+        true -> lists:nth(Index, SourceLines);
+        false -> lists:last(SourceLines) + Index - length(SourceLines)
+    end.
 
 %% Report §11.2, Appendix E.0 shape rule 6: the text of the module, of the
 %% namespace Namespace, that an example, Block, is compiled in, after
@@ -639,10 +650,16 @@ parts_at(Expected, Got, At) ->
 %% The example's module, Text, checked in the environment seeded with the
 %% module's interfaces, those of the modules it names added, with the units
 %% its program initializes, the top first (named/4); beside it what the run
-%% holds then, from Held.
-checked(Text, #example_module{namespace = Namespace, env = Seeded} = Module,
+%% holds then, from Held. Report §2.2: an example has no page, so a `//!`
+%% in it is refused; one outside the module begins its module's text, and
+%% one inside follows the module's own, whose `//!` lines stand before it.
+checked(Text, #example_module{namespace = Namespace, where = Where, env = Seeded} = Module,
         {_, _, LoadPath} = Naming, Held) ->
-    case ern_parser:parse_string(Text) of
+    Options = case Where of
+                  outside -> [no_module_doc];
+                  inside -> []
+              end,
+    case ern_parser:parse_string(Text, Options) of
         {ok, Parsed} ->
             %% report §4.2: each qualified name resolved from the module's
             %% place, the documented module's inside it and the root outside

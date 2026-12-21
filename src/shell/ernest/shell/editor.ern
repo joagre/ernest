@@ -1,13 +1,13 @@
-/// The shell's line editor (report §11.2), designed in
-/// docs/design/shell.md: a pure function from what is being edited and an
-/// event to what the reader must do next. GNU Readline's Emacs bindings;
-/// `Escape` and the key after it are `Meta` and that key (§12.1). The
-/// table of the keys it binds, `boundKeys`, is what `:keys` lists.
-///
-/// Pure, and tested on its own: the tests at the foot of this file are
-/// what `ern test` runs (Appendix E.24, §11.2). The reader holds an `Editing`
-/// and reads it through the functions here, since its constructor is this
-/// module's.
+//! The shell's line editor (report §11.2), designed in
+//! docs/design/shell.md: a pure function from what is being edited and an
+//! event to what the reader must do next. GNU Readline's Emacs bindings;
+//! `Escape` and the key after it are `Meta` and that key (§12.1). The
+//! table of the keys it binds, `boundKeys`, is what `:keys` lists.
+//!
+//! Pure, and tested on its own: the tests at the foot of this file are
+//! what `ern test` runs (Appendix E.24, §11.2). The reader holds an `Editing`
+//! and reads it through the functions here, since its constructor is this
+//! module's.
 
 /// What is being edited: the input and the cursor, what was last killed,
 /// what the key before this one did, what the keys before this one have

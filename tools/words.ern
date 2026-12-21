@@ -43,15 +43,15 @@
 // The module pages are a first reader's pages too: the doc blocks of the
 // sources of the standard library and of the libraries that ship with
 // Ernest. A doc block is a run of lines whose first characters but blanks
-// are `///`, a `////` comment's not, and its text is each line after the
-// `///` and one space, its last line left out where it is `since` and a
-// version, as `ern_page.erl` reads it. The text's sentences are read as a
-// page's, each at its line in the source.
+// are `///`, a `////` comment's not, or `//!`, and its text is each line
+// after the `///` or the `//!` and one space, its last line left out where
+// it is `since` and a version, as `ern_page.erl` reads it. The text's
+// sentences are read as a page's, each at its line in the source.
 //
 // A comment block is a run of comment lines, `%%` or `//`, a doc block's
-// `///` among them, which a blank comment line or a line of code ends, and
-// a list item after the marker, `- ` or `1. `, begins one of its own; a
-// comment beside code is no block. The vendored getopt is left out.
+// `///` and `//!` among them, which a blank comment line or a line of code
+// ends, and a list item after the marker, `- ` or `1. `, begins one of its
+// own; a comment beside code is no block. The vendored getopt is left out.
 //
 // A run's word is a run of letters, digits and `_` in any case, so markup,
 // punctuation and a line's end part none. A section of the report is a
@@ -384,13 +384,16 @@ fn docBlocks(text : String) : List(#(Int, String)) = {
                           fn(#(first, lines)) = #(first, withoutSince(List.reverse(lines)))))
 }
 
-// The text of a doc block's line after its blanks, its `///` and one space,
-// or `None` for any other line, a `////` comment's among them (report §2.2).
+// The text of a doc block's line after its blanks, its `///` or its `//!`
+// and one space, or `None` for any other line, a `////` comment's among
+// them (report §2.2).
 fn docOf(line : String) : Option(String) =
     match String.toList(String.trimStart(line)) {
         '/' :: '/' :: '/' :: '/' :: _ -> None
       | '/' :: '/' :: '/' :: ' ' :: text -> Some(String.fromList(text))
       | '/' :: '/' :: '/' :: text -> Some(String.fromList(text))
+      | '/' :: '/' :: '!' :: ' ' :: text -> Some(String.fromList(text))
+      | '/' :: '/' :: '!' :: text -> Some(String.fromList(text))
       | _ -> None
     }
 
@@ -440,8 +443,9 @@ fn commentBlocks(text : String) : List(List(Word)) = {
     List.reverse(blockEnded(last).found)
 }
 
-// The text of a comment line after its marker, a run of `%` or of `/`, and
-// one space or tab after it, or `None` for a line of code.
+// The text of a comment line after its marker, a run of `%` or of `/`, a
+// module's doc comment's `//!` among them, and one space or tab after it,
+// or `None` for a line of code.
 fn commentOf(line : String) : Option(String) = {
     let trimmed = String.trimStart(line);
     let marker = if String.startsWith(trimmed, "%%") then
@@ -452,6 +456,7 @@ fn commentOf(line : String) : Option(String) = {
         None;
     Option.map(marker, fn(mark) = {
         let #(_, rest) = List.splitWhile(String.toList(trimmed), fn(char) = char == mark);
+        let rest = if String.startsWith(trimmed, "//!") then List.drop(rest, 1) else rest;
         match rest {
             ' ' :: text -> String.fromList(text)
           | '\t' :: text -> String.fromList(text)
@@ -754,6 +759,16 @@ let readsDocBlocks = Test.Case(name = "reads a doc block's sentences", run = fn(
     Test.equal(List.map(docSentencesOf("f.ern", text, 0),
                         fn(sentence) = #(sentence.line, sentence.words, sentence.first)),
                [#(3, 2, "One two."), #(8, 3, "Three four five.")])
+})
+
+/// A module's doc block, its `//!` lines, is read as a `///` block is, and
+/// its empty line `//!` parts two comment blocks as a `//` alone does.
+let readsModuleDocBlocks = Test.Case(name = "reads a module's doc block", run = fn() = {
+    let text = "//! One two.\n//!\n//! Three.\n";
+    Test.equal(#(List.map(docSentencesOf("f.ern", text, 0),
+                          fn(sentence) = #(sentence.line, sentence.first)),
+                 List.map(blocksOf("f.ern", text, 1), fn(block) = #(block.line, block.words))),
+               #([#(1, "One two."), #(3, "Three.")], [#(1, 2)]))
 })
 
 /// A comment block past the measure is listed at its first line, in Ernest

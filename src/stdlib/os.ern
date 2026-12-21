@@ -1,50 +1,50 @@
-/// The host: the program's command line, its environment and exit status, and
-/// other programs run from it.
-///
-/// Use `arguments`, `getEnv` and `workingDirectory` to read what the program
-/// was started with, `exit` to end it with a status, and `subscribeTermination`
-/// to be told before it ends. Use `run` to run another program to its end and
-/// read all it wrote, and `start` with `read` or `readForever` and `write` to
-/// talk to one while it runs. `signal` sends a running program the host's
-/// termination, hangup or interrupt signal. `startTerminal` starts a program
-/// that needs a terminal, such as a shell or an editor, and `resize` changes
-/// the terminal's size.
-///
-/// **No shell.** A program is found as the host finds a command. A name without
-/// `/` is looked for in the directories of `PATH`, or in the host's default
-/// directories where the program starts with no `PATH`. A relative name with
-/// `/` is taken from the command's `workingDirectory`. Each argument reaches it
-/// as it is, so nothing is expanded or quoted; a program that wants a shell
-/// runs `sh` with `-c`.
-///
-/// **A running program is a process.** `start` and `startTerminal` answer its
-/// address, as `Tcp.connect` answers a socket's. `read` and `readForever`
-/// answer what it wrote, a piece at a time, `write` and `closeInput` feed its
-/// input, and `kill` and `monitor` work on it as on any process. A running
-/// program belongs to the process that started it. It is killed when that
-/// process dies, or when a restart ends the run during which it started, unless
-/// it was given away (report §6.9). Its process lives on after the program has
-/// exited, as a socket's process does after its connection closes. It lives
-/// until it is killed, a fault ends it, its owner dies or, where the program
-/// was not given away, a restart ends the run during which it started (report
-/// Appendix E.23).
-///
-/// ## Examples
-///
-/// A program run to its end, and its exit status:
-///
-/// ```ernest
-/// Either.map(Os.run(Os.command("sh", ["-c", "exit 3"]), 5000), fn(finished) = finished.status)
-/// // => Right(3)
-/// ```
-///
-/// ## See also
-///
-/// `String.fromUtf8` for output that is text, `Io.Error` for why a program did
-/// not run, `Tcp` for a socket, the other process a program talks to in bytes,
-/// and `Terminal` for the size `startTerminal` takes.
-///
-/// since 0.1.0
+//! The host: the program's command line, its environment and exit status, and
+//! other programs run from it.
+//!
+//! Use `arguments`, `getEnv` and `workingDirectory` to read what the program
+//! was started with, `exit` to end it with a status, and `subscribeTermination`
+//! to be told before it ends. Use `run` to run another program to its end and
+//! read all it wrote, and `start` with `read` or `readForever` and `write` to
+//! talk to one while it runs. `signal` sends a running program the host's
+//! termination, hangup or interrupt signal. `startTerminal` starts a program
+//! that needs a terminal, such as a shell or an editor, and `resize` changes
+//! the terminal's size.
+//!
+//! **No shell.** A program is found as the host finds a command. A name without
+//! `/` is looked for in the directories of `PATH`, or in the host's default
+//! directories where the program starts with no `PATH`. A relative name with
+//! `/` is taken from the command's `workingDirectory`. Each argument reaches it
+//! as it is, so nothing is expanded or quoted; a program that wants a shell
+//! runs `sh` with `-c`.
+//!
+//! **A running program is a process.** `start` and `startTerminal` answer its
+//! address, as `Tcp.connect` answers a socket's. `read` and `readForever`
+//! answer what it wrote, a piece at a time, `write` and `closeInput` feed its
+//! input, and `kill` and `monitor` work on it as on any process. A running
+//! program belongs to the process that started it. It is killed when that
+//! process dies, or when a restart ends the run during which it started, unless
+//! it was given away (report §6.9). Its process lives on after the program has
+//! exited, as a socket's process does after its connection closes. It lives
+//! until it is killed, a fault ends it, its owner dies or, where the program
+//! was not given away, a restart ends the run during which it started (report
+//! Appendix E.23).
+//!
+//! ## Examples
+//!
+//! A program run to its end, and its exit status:
+//!
+//! ```ernest
+//! Either.map(Os.run(Os.command("sh", ["-c", "exit 3"]), 5000), fn(finished) = finished.status)
+//! // => Right(3)
+//! ```
+//!
+//! ## See also
+//!
+//! `String.fromUtf8` for output that is text, `Io.Error` for why a program did
+//! not run, `Tcp` for a socket, the other process a program talks to in bytes,
+//! and `Terminal` for the size `startTerminal` takes.
+//!
+//! since 0.1.0
 
 /// A program to run: its name, its arguments, the bytes it reads first as its
 /// input, its environment, and the directory it runs in. `Os.command` makes a

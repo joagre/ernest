@@ -1,45 +1,45 @@
-/// Shapes in the plane and their areas.
-///
-/// Use it where a program measures what it draws. A shape is a point alone
-/// or a circle around one, and `area` is the one operation every shape
-/// supports. Where shapes are only kept, in any order, a `List` of them
-/// serves.
-///
-/// Coordinates and radii are whole units, and an area is a `Float`.
-///
-/// `Stack` keeps shapes in the order they were pushed. A stack is a value:
-/// `push` and `pop` answer a new stack and leave the one given as it was.
-///
-/// ## Examples
-///
-/// A shape and its area:
-///
-/// ```ernest
-/// {
-///     let circle = Template.circle(Template.Point(x = 0, y = 0), 2);
-///     Template.area(circle)
-/// }
-/// // => 12.566370614359172
-/// ```
-///
-/// A stack of shapes, pushed and popped:
-///
-/// ```ernest
-/// {
-///     let stack = Template.push(Template.emptyStack, Template.Dot(Template.Point(x = 1, y = 1)));
-///     match Template.pop(stack) {
-///         Some(#(top, _)) -> Template.area(top)
-///       | None -> fault("a stack pushed holds a shape")
-///     }
-/// }
-/// // => 0.0
-/// ```
-///
-/// ## See also
-///
-/// `Float` (Appendix E.9) for the arithmetic of an area.
-///
-/// since 0.1.0
+//! Shapes in the plane and their areas.
+//!
+//! Use it where a program measures what it draws. A shape is a point alone
+//! or a circle around one, and `area` is the one operation every shape
+//! supports. Where shapes are only kept, in any order, a `List` of them
+//! serves.
+//!
+//! Coordinates and radii are whole units, and an area is a `Float`.
+//!
+//! `Stack` keeps shapes in the order they were pushed. A stack is a value:
+//! `push` and `pop` answer a new stack and leave the one given as it was.
+//!
+//! ## Examples
+//!
+//! A shape and its area:
+//!
+//! ```ernest
+//! {
+//!     let circle = Template.circle(Template.Point(x = 0, y = 0), 2);
+//!     Template.area(circle)
+//! }
+//! // => 12.566370614359172
+//! ```
+//!
+//! A stack of shapes, pushed and popped:
+//!
+//! ```ernest
+//! {
+//!     let stack = Template.push(Template.emptyStack, Template.Dot(Template.Point(x = 1, y = 1)));
+//!     match Template.pop(stack) {
+//!         Some(#(top, _)) -> Template.area(top)
+//!       | None -> fault("a stack pushed holds a shape")
+//!     }
+//! }
+//! // => 0.0
+//! ```
+//!
+//! ## See also
+//!
+//! `Float` (Appendix E.9) for the arithmetic of an area.
+//!
+//! since 0.1.0
 
 /// A point in the plane, in whole units.
 ///

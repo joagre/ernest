@@ -1,20 +1,20 @@
-/// `ern unpack` (report §11.9): each named package of the root package's
-/// manifest that does not stand under `lib` at its entry's version, by its
-/// `VERSION`, unpacked there from its archive in `lib`, which its entry's
-/// SHA-256 checks, in the manifest's order. The job says nothing but its
-/// refusals, each on standard error after `ern unpack: `, a link at a
-/// package's name it removed and, under `--verbose`, each named package it
-/// unpacked and each that stood at its entry's version, each on standard
-/// error. It says its lines first and then its refusals, each in the
-/// manifest's order, and its status is 1 where it refused anything.
-///
-/// It holds `lib/.unpack` locked while it works, and works in three passes
-/// over the entries: what stands at each name under `lib`, each archive read
-/// and judged, and each archive judged whole unpacked. Every archive is
-/// judged before one is unpacked, since an archive's `.beam` files are held
-/// to the other packages'. The host reads an archive, as its `erl_tar` reads
-/// one, holds the lock and knows its own modules; the rest is Ernest over
-/// `Fs` and `Crypto`.
+//! `ern unpack` (report §11.9): each named package of the root package's
+//! manifest that does not stand under `lib` at its entry's version, by its
+//! `VERSION`, unpacked there from its archive in `lib`, which its entry's
+//! SHA-256 checks, in the manifest's order. The job says nothing but its
+//! refusals, each on standard error after `ern unpack: `, a link at a
+//! package's name it removed and, under `--verbose`, each named package it
+//! unpacked and each that stood at its entry's version, each on standard
+//! error. It says its lines first and then its refusals, each in the
+//! manifest's order, and its status is 1 where it refused anything.
+//!
+//! It holds `lib/.unpack` locked while it works, and works in three passes
+//! over the entries: what stands at each name under `lib`, each archive read
+//! and judged, and each archive judged whole unpacked. Every archive is
+//! judged before one is unpacked, since an archive's `.beam` files are held
+//! to the other packages'. The host reads an archive, as its `erl_tar` reads
+//! one, holds the lock and knows its own modules; the rest is Ernest over
+//! `Fs` and `Crypto`.
 
 // What stands at an entry's name under `lib`: its package at the entry's
 // version, nothing, a link the unpacking replaces, or what is refused and

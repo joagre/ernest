@@ -1,39 +1,39 @@
-/// File system paths: building them, and taking them apart.
-///
-/// A `Path` is a name for a file or a directory, `Path("/etc/hosts")` or
-/// `Path("notes.txt")`, and what `Fs` takes. A path is built from text with the
-/// constructor `Path`, and `toString` gives the text back. Join two with `<>`:
-/// `Path("logs") <> Path("today.txt")`.
-///
-/// This module reads a path's text alone and never asks the file system:
-/// `parent`, `name` and `extension` say nothing of whether the file is there.
-///
-/// **Segments.** A path is a list of segments between its separators, `/` on
-/// the host. An absolute path begins at a root, which is its first segment:
-/// `split(Path("/etc/hosts"))` is `["/", "etc", "hosts"]`. A relative path
-/// names a file under the program's working directory (`Os.workingDirectory`).
-///
-/// ## Examples
-///
-/// Two paths joined:
-///
-/// ```ernest
-/// Path.toString(Path("/etc") <> Path("hosts"))
-/// // => "/etc/hosts"
-/// ```
-///
-/// A path's last part, and its extension:
-///
-/// ```ernest
-/// #(Path.name(Path("/tmp/report.txt")), Path.extension(Path("/tmp/report.txt")))
-/// // => #(Some("report.txt"), Some("txt"))
-/// ```
-///
-/// ## See also
-///
-/// `Fs` for reading and writing what a path names, `String` for the text.
-///
-/// since 0.1.0
+//! File system paths: building them, and taking them apart.
+//!
+//! A `Path` is a name for a file or a directory, `Path("/etc/hosts")` or
+//! `Path("notes.txt")`, and what `Fs` takes. A path is built from text with the
+//! constructor `Path`, and `toString` gives the text back. Join two with `<>`:
+//! `Path("logs") <> Path("today.txt")`.
+//!
+//! This module reads a path's text alone and never asks the file system:
+//! `parent`, `name` and `extension` say nothing of whether the file is there.
+//!
+//! **Segments.** A path is a list of segments between its separators, `/` on
+//! the host. An absolute path begins at a root, which is its first segment:
+//! `split(Path("/etc/hosts"))` is `["/", "etc", "hosts"]`. A relative path
+//! names a file under the program's working directory (`Os.workingDirectory`).
+//!
+//! ## Examples
+//!
+//! Two paths joined:
+//!
+//! ```ernest
+//! Path.toString(Path("/etc") <> Path("hosts"))
+//! // => "/etc/hosts"
+//! ```
+//!
+//! A path's last part, and its extension:
+//!
+//! ```ernest
+//! #(Path.name(Path("/tmp/report.txt")), Path.extension(Path("/tmp/report.txt")))
+//! // => #(Some("report.txt"), Some("txt"))
+//! ```
+//!
+//! ## See also
+//!
+//! `Fs` for reading and writing what a path names, `String` for the text.
+//!
+//! since 0.1.0
 
 /// `other` placed below `path`: the segments of both, joined, so `Path("a//b")
 /// <> Path("c")` is `Path("a/b/c")`. An absolute `other` is answered as it was

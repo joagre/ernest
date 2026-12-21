@@ -1,44 +1,44 @@
-/// Printing, and reading standard input.
-///
-/// Use it to write text to standard output or standard error, to read standard
-/// input a line or a few bytes at a time, and to turn a value into text with
-/// `show`.
-///
-/// **Printing is a message.** Standard output, standard error and standard
-/// input are each a system process of the runtime, so printing sends that
-/// process a message; a function that prints receives nothing, and its type
-/// names no mailbox.
-///
-/// **Pace.** A write returns once its stream has taken the bytes, and waits
-/// while the stream is behind, so a program is held to the pace of what reads
-/// the stream.
-///
-/// **Errors.** Every system module, `Fs`, `Tcp` and `Os` for instance,
-/// answers `Error` in a `Left`.
-///
-/// ## Examples
-///
-/// Prints `hello, world` and a line feed on standard output:
-///
-/// ```ernest
-/// Io.println("hello, world")
-/// // => Unit
-/// ```
-///
-/// `debug` writes a value to standard error and answers the value, so it wraps
-/// an expression in place:
-///
-/// ```ernest
-/// Io.debug(Option.map(Some(2), fn(n) = n * 10))
-/// // => Some(20)
-/// ```
-///
-/// ## See also
-///
-/// `String` for building what is printed, `Terminal` for the keys and the
-/// screen themselves.
-///
-/// since 0.1.0
+//! Printing, and reading standard input.
+//!
+//! Use it to write text to standard output or standard error, to read standard
+//! input a line or a few bytes at a time, and to turn a value into text with
+//! `show`.
+//!
+//! **Printing is a message.** Standard output, standard error and standard
+//! input are each a system process of the runtime, so printing sends that
+//! process a message; a function that prints receives nothing, and its type
+//! names no mailbox.
+//!
+//! **Pace.** A write returns once its stream has taken the bytes, and waits
+//! while the stream is behind, so a program is held to the pace of what reads
+//! the stream.
+//!
+//! **Errors.** Every system module, `Fs`, `Tcp` and `Os` for instance,
+//! answers `Error` in a `Left`.
+//!
+//! ## Examples
+//!
+//! Prints `hello, world` and a line feed on standard output:
+//!
+//! ```ernest
+//! Io.println("hello, world")
+//! // => Unit
+//! ```
+//!
+//! `debug` writes a value to standard error and answers the value, so it wraps
+//! an expression in place:
+//!
+//! ```ernest
+//! Io.debug(Option.map(Some(2), fn(n) = n * 10))
+//! // => Some(20)
+//! ```
+//!
+//! ## See also
+//!
+//! `String` for building what is printed, `Terminal` for the keys and the
+//! screen themselves.
+//!
+//! since 0.1.0
 
 /// Why an operation of a system module, or of `Peer`, failed. Each answers
 /// `Left` with one of these:

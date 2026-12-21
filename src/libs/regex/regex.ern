@@ -1,80 +1,80 @@
-/// Regular expressions over the host's `re`: a pattern is compiled once, and
-/// its matches are found in a text, replaced, or used to split the text.
-///
-/// Use it where a text is searched for a shape rather than for a fixed
-/// string: a date, a number, a word. For a fixed string, `String.contains`,
-/// `String.replace` and `String.split` find it, replace it and split a text
-/// at it, and need no pattern.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **Once.** A pattern that a program writes is compiled once, at a top-level
-/// `let` (report §8.5). A mistyped pattern then ends the program before `main`,
-/// with a fault reported under the name and the line of the binding.
-///
-/// **The pattern language** is PCRE2's, as the host has it, compiled to
-/// match code points and not bytes. A match may begin or end inside a
-/// grapheme, while the searches of `String` match only whole graphemes. `e`
-/// matches in `"e\u{301}"`, in which `String.contains` does not find `"e"`.
-/// `\d` and `\w` match only the digits and word characters of ASCII, and
-/// `(*UCP)` at the start of the pattern widens them to the digits and word
-/// characters of Unicode. A setting is written in the pattern: `(?i)`
-/// ignores case, `(?m)` lets `^` and `$` match at each line, `(?s)` lets
-/// `.` match a line feed, and `(?x)` ignores white space and comments.
-///
-/// **Matches.** Every function takes the text first. A match is the text it
-/// matched and one entry for each group of the pattern, `None` for a group
-/// that took no part. An empty match is a match. After an empty match, the
-/// next match is looked for one code point on, or past a CR LF where the
-/// pattern's newline convention, `(*CRLF)`, `(*ANYCRLF)` or `(*ANY)`, makes
-/// a CR LF one newline.
-///
-/// **The host's limit.** The host sets a bound of 10,000,000 on the
-/// positions a match may record to go back to. The positions are counted
-/// anew at each place where a match is tried, and a match that passes the
-/// bound faults. A group or an alternation under a repeat records one
-/// position each round: `(a|b)*c` passes the bound on a text of 5,000,000
-/// characters, and has held up to 2.5 GB by then. A class or a dot under a
-/// repeat records none, so `[ab]*c` does not. The bound does not limit the
-/// time a match takes, and `(*LIMIT_MATCH=n)` at the start of the pattern
-/// sets a lower bound.
-///
-/// **A pattern stays on its node.** No message carries one to a peer
-/// (report §3.11), and a peer compiles its own.
-///
-/// ## Examples
-///
-/// A pattern compiled once, at a top-level `let`, and the first date of a
-/// text found, with its two groups:
-///
-/// ```ernest
-/// let date = match Regex.compile(`(\d+)-(\d+)`) {
-///     Right(pattern) -> pattern
-///   | Left(error) -> fault(error.message)
-/// }
-///
-/// Regex.find("due 2026-11, paid 2026-12", date)
-/// // => Some(Regex.Match(text = "2026-11", groups = [Some("2026"), Some("11")]))
-/// ```
-///
-/// A text split at commas and semicolons, with the spaces around them:
-///
-/// ```ernest
-/// let separator = match Regex.compile(`\s*[,;]\s*`) {
-///     Right(pattern) -> pattern
-///   | Left(error) -> fault(error.message)
-/// }
-///
-/// Regex.split("a, b ;c", separator)
-/// // => ["a", "b", "c"]
-/// ```
-///
-/// ## See also
-///
-/// `String` for a fixed string found, replaced and split at.
-///
-/// since 0.13.0
+//! Regular expressions over the host's `re`: a pattern is compiled once, and
+//! its matches are found in a text, replaced, or used to split the text.
+//!
+//! Use it where a text is searched for a shape rather than for a fixed
+//! string: a date, a number, a word. For a fixed string, `String.contains`,
+//! `String.replace` and `String.split` find it, replace it and split a text
+//! at it, and need no pattern.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **Once.** A pattern that a program writes is compiled once, at a top-level
+//! `let` (report §8.5). A mistyped pattern then ends the program before `main`,
+//! with a fault reported under the name and the line of the binding.
+//!
+//! **The pattern language** is PCRE2's, as the host has it, compiled to
+//! match code points and not bytes. A match may begin or end inside a
+//! grapheme, while the searches of `String` match only whole graphemes. `e`
+//! matches in `"e\u{301}"`, in which `String.contains` does not find `"e"`.
+//! `\d` and `\w` match only the digits and word characters of ASCII, and
+//! `(*UCP)` at the start of the pattern widens them to the digits and word
+//! characters of Unicode. A setting is written in the pattern: `(?i)`
+//! ignores case, `(?m)` lets `^` and `$` match at each line, `(?s)` lets
+//! `.` match a line feed, and `(?x)` ignores white space and comments.
+//!
+//! **Matches.** Every function takes the text first. A match is the text it
+//! matched and one entry for each group of the pattern, `None` for a group
+//! that took no part. An empty match is a match. After an empty match, the
+//! next match is looked for one code point on, or past a CR LF where the
+//! pattern's newline convention, `(*CRLF)`, `(*ANYCRLF)` or `(*ANY)`, makes
+//! a CR LF one newline.
+//!
+//! **The host's limit.** The host sets a bound of 10,000,000 on the
+//! positions a match may record to go back to. The positions are counted
+//! anew at each place where a match is tried, and a match that passes the
+//! bound faults. A group or an alternation under a repeat records one
+//! position each round: `(a|b)*c` passes the bound on a text of 5,000,000
+//! characters, and has held up to 2.5 GB by then. A class or a dot under a
+//! repeat records none, so `[ab]*c` does not. The bound does not limit the
+//! time a match takes, and `(*LIMIT_MATCH=n)` at the start of the pattern
+//! sets a lower bound.
+//!
+//! **A pattern stays on its node.** No message carries one to a peer
+//! (report §3.11), and a peer compiles its own.
+//!
+//! ## Examples
+//!
+//! A pattern compiled once, at a top-level `let`, and the first date of a
+//! text found, with its two groups:
+//!
+//! ```ernest
+//! let date = match Regex.compile(`(\d+)-(\d+)`) {
+//!     Right(pattern) -> pattern
+//!   | Left(error) -> fault(error.message)
+//! }
+//!
+//! Regex.find("due 2026-11, paid 2026-12", date)
+//! // => Some(Regex.Match(text = "2026-11", groups = [Some("2026"), Some("11")]))
+//! ```
+//!
+//! A text split at commas and semicolons, with the spaces around them:
+//!
+//! ```ernest
+//! let separator = match Regex.compile(`\s*[,;]\s*`) {
+//!     Right(pattern) -> pattern
+//!   | Left(error) -> fault(error.message)
+//! }
+//!
+//! Regex.split("a, b ;c", separator)
+//! // => ["a", "b", "c"]
+//! ```
+//!
+//! ## See also
+//!
+//! `String` for a fixed string found, replaced and split at.
+//!
+//! since 0.13.0
 
 /// A compiled pattern, which `compile` answers. It stays on the node that
 /// compiled it (report §3.11), and two compiled from one text are not

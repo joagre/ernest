@@ -50,14 +50,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
   1. **The words and the helps**, built (the log's *No Line Break's Words and Helps,
      Built*).
-  2. **Doc blocks.** A module's documentation is its `//!` lines, and `///` lines with no
-     token between them are one doc block whatever blank lines stand among them (§2.2):
-     the lexer, the parser, `ern doc`, the shell's `:doc`, the Emacs mode and the site's
-     highlighter. `ern format` lays a doc block out as §11.6 says, a comment above it one
-     blank line apart, and `make format` then moves the repository's Ernest. The build
-     writes the repository's 51 module docs again, which no formatter does, with
-     `docs/module_doc_template.md` and the guide's and the style guide's sentences on a
-     module's doc block.
+  2. **Doc blocks**, built (the log's *No Line Break's Doc Blocks, Built*).
   3. **Examples.** `ern test` reads an example as §11.2 says, its `use`s and declarations
      and then its body, by its tokens. A `use` that an exported declaration's example
      writes after its first declaration has the parser's help on its case's line. At the

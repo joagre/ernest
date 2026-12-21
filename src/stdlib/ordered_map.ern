@@ -1,44 +1,44 @@
-/// Maps whose entries are kept in the order of their keys, the order of the key
-/// type's `compare`.
-///
-/// Use an ordered map where the entries must come out in the order of their
-/// keys. Where the order does not matter, the prelude's `Map` serves. An
-/// ordered map is a value: `put` and `remove` answer a new map and leave the
-/// one given as it was.
-///
-/// **The order.** A function that needs the order says so, `needs k.compare`
-/// (report §4.9). A caller writes nothing for the order: the compiler supplies
-/// the `compare` of the key type where the type is known. `fromList`,
-/// `contains`, `get`, `put`, `remove`, `update`, `merge` and `mergeWith` need
-/// the order. The other functions keep the keys and need no order.
-///
-/// **Everything in order.** `keys`, `values`, `toList`, `foldLeft`, `forEach`,
-/// `find`, `minimum` and `maximum` go in the order of the keys, and `map`,
-/// `filter`, `filterMap`, `any`, `all` and `mergeWith` meet the entries in the
-/// same order.
-///
-/// **What it costs.** The map is a sorted list of pairs, written over `List`
-/// with no primitive. `get`, `put`, `remove` and `maximum` take time linear in
-/// the size, `fromList` is a sort, `n log n`, and `merge` is linear in the two
-/// sizes.
-///
-/// A map is data: `==` is structural, a map can be a key of a `Map`, and a map
-/// can be sent to another node (report §3.10).
-///
-/// ## Examples
-///
-/// The keys come out in order, whatever order the pairs were given in:
-///
-/// ```ernest
-/// OrderedMap.keys(OrderedMap.fromList([#("b", 2), #("a", 1)]))
-/// // => ["a", "b"]
-/// ```
-///
-/// ## See also
-///
-/// `Map` for keys in no order, `OrderedSet` for elements in order.
-///
-/// since 0.3.0
+//! Maps whose entries are kept in the order of their keys, the order of the key
+//! type's `compare`.
+//!
+//! Use an ordered map where the entries must come out in the order of their
+//! keys. Where the order does not matter, the prelude's `Map` serves. An
+//! ordered map is a value: `put` and `remove` answer a new map and leave the
+//! one given as it was.
+//!
+//! **The order.** A function that needs the order says so, `needs k.compare`
+//! (report §4.9). A caller writes nothing for the order: the compiler supplies
+//! the `compare` of the key type where the type is known. `fromList`,
+//! `contains`, `get`, `put`, `remove`, `update`, `merge` and `mergeWith` need
+//! the order. The other functions keep the keys and need no order.
+//!
+//! **Everything in order.** `keys`, `values`, `toList`, `foldLeft`, `forEach`,
+//! `find`, `minimum` and `maximum` go in the order of the keys, and `map`,
+//! `filter`, `filterMap`, `any`, `all` and `mergeWith` meet the entries in the
+//! same order.
+//!
+//! **What it costs.** The map is a sorted list of pairs, written over `List`
+//! with no primitive. `get`, `put`, `remove` and `maximum` take time linear in
+//! the size, `fromList` is a sort, `n log n`, and `merge` is linear in the two
+//! sizes.
+//!
+//! A map is data: `==` is structural, a map can be a key of a `Map`, and a map
+//! can be sent to another node (report §3.10).
+//!
+//! ## Examples
+//!
+//! The keys come out in order, whatever order the pairs were given in:
+//!
+//! ```ernest
+//! OrderedMap.keys(OrderedMap.fromList([#("b", 2), #("a", 1)]))
+//! // => ["a", "b"]
+//! ```
+//!
+//! ## See also
+//!
+//! `Map` for keys in no order, `OrderedSet` for elements in order.
+//!
+//! since 0.3.0
 
 /// A map in the order of its key type.
 ///

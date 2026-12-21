@@ -1,37 +1,37 @@
-/// Styles and cursor movement for text written to a terminal.
-///
-/// Use it to make a program's output bold, colored or underlined, or to redraw
-/// part of the screen. Each function answers a string of control sequences of
-/// ECMA-48, the standard a terminal speaks. The program writes the string with
-/// `Io.print`. Reading keys and the terminal's size is `Terminal`'s work.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **Only for a terminal.** The sequences mean something only to a terminal.
-/// Written to a file or a pipe, they are kept as bytes. `Terminal.size` answers
-/// `Left(NotATerminal)` where standard output is not a terminal, which tells a
-/// program to leave them out.
-///
-/// **Styled text lines up.** `Terminal.width` counts styled text as its text
-/// without the sequences, so styled text lines up as plain text does.
-///
-/// ## Examples
-///
-/// A word in bold, then the rest of the screen cleared, as the sequences they
-/// write:
-///
-/// ```ernest
-/// Ansi.styled("warning", Ansi.Bold) <> Ansi.clearBelow
-/// // => "\u{1B}[1mwarning\u{1B}[22m\u{1B}[J"
-/// ```
-///
-/// ## See also
-///
-/// `Terminal.width` for the columns styled text takes, `Io.print` to
-/// write it.
-///
-/// since 0.2.0
+//! Styles and cursor movement for text written to a terminal.
+//!
+//! Use it to make a program's output bold, colored or underlined, or to redraw
+//! part of the screen. Each function answers a string of control sequences of
+//! ECMA-48, the standard a terminal speaks. The program writes the string with
+//! `Io.print`. Reading keys and the terminal's size is `Terminal`'s work.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **Only for a terminal.** The sequences mean something only to a terminal.
+//! Written to a file or a pipe, they are kept as bytes. `Terminal.size` answers
+//! `Left(NotATerminal)` where standard output is not a terminal, which tells a
+//! program to leave them out.
+//!
+//! **Styled text lines up.** `Terminal.width` counts styled text as its text
+//! without the sequences, so styled text lines up as plain text does.
+//!
+//! ## Examples
+//!
+//! A word in bold, then the rest of the screen cleared, as the sequences they
+//! write:
+//!
+//! ```ernest
+//! Ansi.styled("warning", Ansi.Bold) <> Ansi.clearBelow
+//! // => "\u{1B}[1mwarning\u{1B}[22m\u{1B}[J"
+//! ```
+//!
+//! ## See also
+//!
+//! `Terminal.width` for the columns styled text takes, `Io.print` to
+//! write it.
+//!
+//! since 0.2.0
 
 /// The eight colors of ECMA-48.
 ///

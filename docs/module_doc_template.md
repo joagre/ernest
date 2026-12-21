@@ -1,6 +1,6 @@
 # How an Ernest module is documented
 
-This page shows how a module is documented, as the standard library's are, on one fictive module, `test/fixtures/programs/template.ern`, which stands outside the standard library, so that its *Since* lines name it as a package's do. The rules are the report's, and this page states none of its own: §2.2 says where a doc block may stand and that its text is CommonMark, Appendix E.0 shape rule 6 what a module's and a declaration's doc blocks contain, and §11.4 what `ern doc` renders from them. Each part of the page below is an instance of one of those rules.
+This page shows how a module is documented, as the standard library's are, on one fictive module, `test/fixtures/programs/template.ern`, which stands outside the standard library, so that its *Since* lines name it as a package's do. The rules are the report's, and this page states none of its own: §2.2 says where a doc block may stand, the module's in `//!` lines and a declaration's in `///` lines, and that its text is CommonMark, Appendix E.0 shape rule 6 what a module's and a declaration's doc blocks contain, and §11.4 what `ern doc` renders from them. Each part of the page below is an instance of one of those rules.
 
 Everything below the marker is the output of `ern doc --source-root test/fixtures/programs test/fixtures/programs/template.ern`, run from the repository's root, and a test keeps it so; another test type-checks the module's examples and runs every one that ends in `// => v`.
 

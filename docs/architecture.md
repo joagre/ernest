@@ -74,7 +74,7 @@ The Emacs mode calls the toolchain only as `ern format -` ([`design/emacs_mode.m
 
 ## Tokens and AST
 
-`ern_lexer:tokenize/1` returns `{ok, [Token]}` or `{error, #diagnostic{}}`. A token is `{Category, Position, Value}` for a literal, an `ident`, a `typename` or a `doc` block, and `{Symbol, Position}` for the rest; `Position` is `{Line, Column, End, PreviousEnd}`. An `interpolation` holds its text runs and each hole's tokens at their own columns, which the parser reads as it reads a name outside a string (§2.5). `tokenize/2` with `comments` adds each comment as a token, for the formatter.
+`ern_lexer:tokenize/1` returns `{ok, [Token]}` or `{error, #diagnostic{}}`. A token is `{Category, Position, Value}` for a literal, an `ident`, a `typename`, a `doc` block or a `module_doc` block, a doc block's value its lines, each with its line and column, and `{Symbol, Position}` for the rest; `Position` is `{Line, Column, End, PreviousEnd}`. An `interpolation` holds its text runs and each hole's tokens at their own columns, which the parser reads as it reads a name outside a string (§2.5). `tokenize/2` with `comments` adds each comment as a token, for the formatter, one among a doc block's lines after the block.
 
 `ern_parser:parse/1` takes tokens; `parse_string/1`, `parse_expr/1`, `parse_type/1` and the shell's `parse_statement/1` are conveniences. The diagnostic of an unfinished input carries `expected`, which completion reads, and `within`, which `Shift-Tab` reads (§11.2).
 
@@ -86,7 +86,7 @@ Every node is a record of `src/toolchain/parser/include/ern_ast.hrl`, one per pr
 - A `fn` declaration's requirement is a list of `#member{}` (§4.9). A member's name stands in no expression, so `a.compare` in a body parses as a selection, which the checker refuses, and an operator after `.` is the parser's refusal (§4.5).
 - The parser rewrites three times: parentheses make no node, `x |> f(a)` is a call with its `pipe` flag set (§5.7), and a pun, `=seen`, is `seen = seen`, the field spanning the pun from its `=` and the name standing at its identifier (§5.6, §5.10).
 - A clause's `or` alternatives are one `#p_or{}` (§5.9).
-- `check_docs_attached` refuses a doc block where §2.2 attaches none; the module's is `#module_doc{}`, first in the list.
+- `check_docs_attached` refuses a doc block where §2.2 attaches none, and every `//!` block but the module's, which is `#module_doc{}`, first in the list. `parse_string/2` with `no_module_doc` reads a text with no page, an input at the prompt or a doc example, and refuses that one too.
 
 ## The type checker
 

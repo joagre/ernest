@@ -1,40 +1,40 @@
-/// Sequences of bytes, as a file or a socket holds them.
-///
-/// Use `Bytes` for data that is not text: what `Fs.read` and `Tcp.read` answer,
-/// and what a binary format is made of. For text use a `String`, and convert
-/// with `String.toUtf8` and `String.fromUtf8`.
-///
-/// A `Bytes` is built and taken apart with bitstrings, which the language
-/// provides. `<<1, 2, 3>>` builds a `Bytes`, and in a pattern
-/// `<<length:size(16), rest:bytes>>` reads a 16-bit number and the bytes after
-/// it (report §5.11). This module holds the operations that bitstrings do not
-/// provide: searching, splitting and the conversions. A `Bytes` is a value,
-/// which no function here changes.
-///
-/// `toList` gives the bytes as `Int`s, each from 0 to 255, and `fromList`
-/// builds a `Bytes` from them.
-///
-/// ## Examples
-///
-/// Two byte sequences joined with `<>`, and the bytes as numbers:
-///
-/// ```ernest
-/// Bytes.toList(<<104, 105>> <> <<33>>)
-/// // => [104, 105, 33]
-/// ```
-///
-/// Bytes made from numbers, each from 0 to 255:
-///
-/// ```ernest
-/// Bytes.fromList([104, 105])
-/// // => Some(<<104, 105>>)
-/// ```
-///
-/// ## See also
-///
-/// `String.toUtf8` and `String.fromUtf8` for text, `Int` for the octets.
-///
-/// since 0.1.0
+//! Sequences of bytes, as a file or a socket holds them.
+//!
+//! Use `Bytes` for data that is not text: what `Fs.read` and `Tcp.read` answer,
+//! and what a binary format is made of. For text use a `String`, and convert
+//! with `String.toUtf8` and `String.fromUtf8`.
+//!
+//! A `Bytes` is built and taken apart with bitstrings, which the language
+//! provides. `<<1, 2, 3>>` builds a `Bytes`, and in a pattern
+//! `<<length:size(16), rest:bytes>>` reads a 16-bit number and the bytes after
+//! it (report §5.11). This module holds the operations that bitstrings do not
+//! provide: searching, splitting and the conversions. A `Bytes` is a value,
+//! which no function here changes.
+//!
+//! `toList` gives the bytes as `Int`s, each from 0 to 255, and `fromList`
+//! builds a `Bytes` from them.
+//!
+//! ## Examples
+//!
+//! Two byte sequences joined with `<>`, and the bytes as numbers:
+//!
+//! ```ernest
+//! Bytes.toList(<<104, 105>> <> <<33>>)
+//! // => [104, 105, 33]
+//! ```
+//!
+//! Bytes made from numbers, each from 0 to 255:
+//!
+//! ```ernest
+//! Bytes.fromList([104, 105])
+//! // => Some(<<104, 105>>)
+//! ```
+//!
+//! ## See also
+//!
+//! `String.toUtf8` and `String.fromUtf8` for text, `Int` for the octets.
+//!
+//! since 0.1.0
 
 /// The bytes of the first, then those of the second.
 export fn Bytes.<>(left : Bytes, right : Bytes) : Bytes =

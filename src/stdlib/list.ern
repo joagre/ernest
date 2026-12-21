@@ -1,52 +1,52 @@
-/// Lists: values in order, the same type throughout.
-///
-/// Use a list for values in an order, read from the front. For a value
-/// looked up by its key use a `Map`, for membership a `Set`, and for text a
-/// `String`. A list is a value: every function here answers a new list and
-/// leaves the one it was given as it was.
-///
-/// `[]` is the empty list, and `x :: rest` is the list with `x` in front of
-/// `rest`. Both belong to the language, so neither is a function here.
-///
-/// **Cost.** A list is walked from its front. Putting an element in front
-/// with `::` costs nothing, whatever the list's length. `size`, `get`,
-/// `last` and `<>` walk the list, and take time in proportion to its
-/// length. To build a list one element at a time, put each element in front
-/// and `reverse` the list once at the end.
-///
-/// **Equality.** `contains` and `unique` compare elements with `==`, so the
-/// element type needs equality: neither `contains` nor `unique` takes a list of
-/// functions.
-///
-/// ## Examples
-///
-/// Each element doubled, and a list appended:
-///
-/// ```ernest
-/// List.map([1, 2, 3], fn(n) = n * 2) <> [0]
-/// // => [2, 4, 6, 0]
-/// ```
-///
-/// The even numbers from 1 to 10, summed:
-///
-/// ```ernest
-/// List.foldLeft(List.filter(List.range(1, 10), fn(n) = n % 2 == 0), 0, fn(sum, n) = sum + n)
-/// // => 30
-/// ```
-///
-/// Words sorted by the order of `String`, and by their length:
-///
-/// ```ernest
-/// #(List.sort(["pear", "fig", "apple"]), List.sortBy(["pear", "fig", "apple"], String.size))
-/// // => #(["apple", "fig", "pear"], ["fig", "pear", "apple"])
-/// ```
-///
-/// ## See also
-///
-/// `Map` and `Set` for lookup by key, `String.toList` for the characters of
-/// a string.
-///
-/// since 0.1.0
+//! Lists: values in order, the same type throughout.
+//!
+//! Use a list for values in an order, read from the front. For a value
+//! looked up by its key use a `Map`, for membership a `Set`, and for text a
+//! `String`. A list is a value: every function here answers a new list and
+//! leaves the one it was given as it was.
+//!
+//! `[]` is the empty list, and `x :: rest` is the list with `x` in front of
+//! `rest`. Both belong to the language, so neither is a function here.
+//!
+//! **Cost.** A list is walked from its front. Putting an element in front
+//! with `::` costs nothing, whatever the list's length. `size`, `get`,
+//! `last` and `<>` walk the list, and take time in proportion to its
+//! length. To build a list one element at a time, put each element in front
+//! and `reverse` the list once at the end.
+//!
+//! **Equality.** `contains` and `unique` compare elements with `==`, so the
+//! element type needs equality: neither `contains` nor `unique` takes a list of
+//! functions.
+//!
+//! ## Examples
+//!
+//! Each element doubled, and a list appended:
+//!
+//! ```ernest
+//! List.map([1, 2, 3], fn(n) = n * 2) <> [0]
+//! // => [2, 4, 6, 0]
+//! ```
+//!
+//! The even numbers from 1 to 10, summed:
+//!
+//! ```ernest
+//! List.foldLeft(List.filter(List.range(1, 10), fn(n) = n % 2 == 0), 0, fn(sum, n) = sum + n)
+//! // => 30
+//! ```
+//!
+//! Words sorted by the order of `String`, and by their length:
+//!
+//! ```ernest
+//! #(List.sort(["pear", "fig", "apple"]), List.sortBy(["pear", "fig", "apple"], String.size))
+//! // => #(["apple", "fig", "pear"], ["fig", "pear", "apple"])
+//! ```
+//!
+//! ## See also
+//!
+//! `Map` and `Set` for lookup by key, `String.toList` for the characters of
+//! a string.
+//!
+//! since 0.1.0
 
 /// The elements of the first list, then those of the second. The first list
 /// is copied, so the cost grows with its length, and not with the second's.

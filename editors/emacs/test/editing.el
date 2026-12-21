@@ -90,7 +90,7 @@
 ;; a `use' is no declaration (report §4.2, Appendix A): imenu lists none,
 ;; and declaration movement passes over it
 (with-temp-buffer
-  (insert "/// A module.\n\nuse Net.Http\nuse Lib.Box\n\nfn get() =\n    Http.get(Box.open())\n")
+  (insert "//! A module.\n\nuse Net.Http\nuse Lib.Box\n\nfn get() =\n    Http.get(Box.open())\n")
   (ernest-mode)
   (goto-char (point-min))
   (search-forward "use Lib")
@@ -105,6 +105,37 @@
     (ernest-test-want "imenu over the uses" (mapcar #'car (cdr (assoc "Function" index)))
                       '("get"))
     (ernest-test-want "imenu's kinds over the uses" (mapcar #'car index) '("Function"))))
+
+;; a doc block with blank lines and a comment among its lines is one
+;; block, which belongs to the declaration after it: C-M-e stops before
+;; it (report §2.2)
+(with-temp-buffer
+  (insert "fn f() =\n    1\n\n/// G.\n\n// a note\n/// More.\n\nfn g() =\n    2\n")
+  (ernest-mode)
+  (goto-char (point-min))
+  (ernest-end-of-defun)
+  (ernest-test-want "C-M-e before a doc block with blank lines" (line-number-at-pos) 3))
+
+;; M-j continues a doc comment, `///' and a module's `//!' alike, and
+;; M-q fills one under its own opener (report §2.2)
+(dolist (opener '("///" "//!"))
+  (with-temp-buffer
+    (ernest-mode)
+    (insert opener " One.")
+    (comment-indent-new-line)
+    (insert "Two.")
+    (ernest-test-want (format "M-j continues %s" opener) (buffer-string)
+                      (format "%s One.\n%s Two." opener opener))
+    (erase-buffer)
+    (insert opener " " (mapconcat #'identity (make-list 30 "word") " ") "\n"
+            "fn f() =\n    1\n")
+    (goto-char (point-min))
+    (fill-paragraph)
+    (goto-char (point-min))
+    (ernest-test-want (format "M-q fills %s" opener)
+                      (and (looking-at-p (concat opener " word"))
+                           (progn (forward-line 1) (looking-at-p (concat opener " word"))))
+                      t)))
 
 ;; the diagnostic `ern build' prints, read the way `M-x compile' reads it
 (let* ((entry (assq 'ernest compilation-error-regexp-alist-alist))

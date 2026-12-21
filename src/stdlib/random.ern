@@ -1,42 +1,42 @@
-/// Pseudo-random numbers, drawn from a seed the program carries.
-///
-/// Use it for numbers that need only look random: a shuffle, a simulation, a
-/// test's cases. It is not for secrets: its generator, SplitMix64, is not
-/// cryptographic, and its draws can be predicted from earlier ones.
-///
-/// **A seed is carried.** `seed` makes a `Seed` from a number. Each draw
-/// answers two things: the seed to draw with next, and a number. There is no
-/// hidden state and no process, so a draw depends on its seed alone (report
-/// Appendix E.13), and the same seed gives the same sequence everywhere. A
-/// program that wants a sequence that differs between runs seeds from
-/// `Clock.now()`.
-///
-/// ## Examples
-///
-/// Two throws of a die, where the seed that the first throw answers is carried
-/// to the second:
-///
-/// ```ernest
-/// {
-///     let #(seed, first) = Random.nextInt(Random.seed(2026), 6);
-///     let #(_, second) = Random.nextInt(seed, 6);
-///     #(first + 1, second + 1)
-/// }
-/// // => #(2, 6)
-/// ```
-///
-/// The same seed draws the same number:
-///
-/// ```ernest
-/// Random.nextInt(Random.seed(42), 100) == Random.nextInt(Random.seed(42), 100)
-/// // => true
-/// ```
-///
-/// ## See also
-///
-/// `Clock.now` for a seed that differs between runs.
-///
-/// since 0.1.0
+//! Pseudo-random numbers, drawn from a seed the program carries.
+//!
+//! Use it for numbers that need only look random: a shuffle, a simulation, a
+//! test's cases. It is not for secrets: its generator, SplitMix64, is not
+//! cryptographic, and its draws can be predicted from earlier ones.
+//!
+//! **A seed is carried.** `seed` makes a `Seed` from a number. Each draw
+//! answers two things: the seed to draw with next, and a number. There is no
+//! hidden state and no process, so a draw depends on its seed alone (report
+//! Appendix E.13), and the same seed gives the same sequence everywhere. A
+//! program that wants a sequence that differs between runs seeds from
+//! `Clock.now()`.
+//!
+//! ## Examples
+//!
+//! Two throws of a die, where the seed that the first throw answers is carried
+//! to the second:
+//!
+//! ```ernest
+//! {
+//!     let #(seed, first) = Random.nextInt(Random.seed(2026), 6);
+//!     let #(_, second) = Random.nextInt(seed, 6);
+//!     #(first + 1, second + 1)
+//! }
+//! // => #(2, 6)
+//! ```
+//!
+//! The same seed draws the same number:
+//!
+//! ```ernest
+//! Random.nextInt(Random.seed(42), 100) == Random.nextInt(Random.seed(42), 100)
+//! // => true
+//! ```
+//!
+//! ## See also
+//!
+//! `Clock.now` for a seed that differs between runs.
+//!
+//! since 0.1.0
 
 /// The generator's state, which a draw takes and gives back. It is a value like
 /// any other, which can be stored, compared and sent to another node.

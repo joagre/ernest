@@ -1,41 +1,41 @@
-/// Floating-point numbers, always finite.
-///
-/// A `Float` is a double-precision number. Use it for measurements and
-/// fractions, and an `Int` for counts and anything that must be exact: `0.1 +
-/// 0.2` is not `0.3` in floating point.
-///
-/// **Always finite.** There is no infinity, no NaN and no negative zero. An
-/// operation faults with the cause `float arithmetic error` where its result
-/// would be infinite or not a number, as in an overflow or a division by zero.
-/// A function with no answer for an argument answers `None` instead, as the
-/// square root does for a negative number (report §3.1).
-///
-/// This module holds the operators `+`, `-`, `*`, `/` and the comparisons, and
-/// the language calls them for a `Float`. An `Int` and a `Float` do not mix:
-/// `Int.toFloat` and `round` convert between them.
-///
-/// ## Examples
-///
-/// An absolute value, doubled, as text:
-///
-/// ```ernest
-/// Float.toString(Float.abs(-2.5) * 2.0)
-/// // => "5.0"
-/// ```
-///
-/// Rounding: `round` takes a half to the even neighbor, `floor` goes down and
-/// `ceil` up:
-///
-/// ```ernest
-/// #(Float.round(2.5), Float.round(3.5), Float.floor(-2.5), Float.ceil(-2.5))
-/// // => #(2, 4, -3, -2)
-/// ```
-///
-/// ## See also
-///
-/// `Int.toFloat`, `String.toFloat`.
-///
-/// since 0.1.0
+//! Floating-point numbers, always finite.
+//!
+//! A `Float` is a double-precision number. Use it for measurements and
+//! fractions, and an `Int` for counts and anything that must be exact: `0.1 +
+//! 0.2` is not `0.3` in floating point.
+//!
+//! **Always finite.** There is no infinity, no NaN and no negative zero. An
+//! operation faults with the cause `float arithmetic error` where its result
+//! would be infinite or not a number, as in an overflow or a division by zero.
+//! A function with no answer for an argument answers `None` instead, as the
+//! square root does for a negative number (report §3.1).
+//!
+//! This module holds the operators `+`, `-`, `*`, `/` and the comparisons, and
+//! the language calls them for a `Float`. An `Int` and a `Float` do not mix:
+//! `Int.toFloat` and `round` convert between them.
+//!
+//! ## Examples
+//!
+//! An absolute value, doubled, as text:
+//!
+//! ```ernest
+//! Float.toString(Float.abs(-2.5) * 2.0)
+//! // => "5.0"
+//! ```
+//!
+//! Rounding: `round` takes a half to the even neighbor, `floor` goes down and
+//! `ceil` up:
+//!
+//! ```ernest
+//! #(Float.round(2.5), Float.round(3.5), Float.floor(-2.5), Float.ceil(-2.5))
+//! // => #(2, 4, -3, -2)
+//! ```
+//!
+//! ## See also
+//!
+//! `Int.toFloat`, `String.toFloat`.
+//!
+//! since 0.1.0
 
 /// The sum, rounded to the nearest `Float`.
 ///

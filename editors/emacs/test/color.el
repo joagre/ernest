@@ -13,6 +13,7 @@
 (load (expand-file-name "test/check.el") nil t)
 
 (defconst ernest-color-sample "\
+//! The module's doc block.
 use Libsodium.SecretBox
 use Net.Http
 
@@ -25,6 +26,7 @@ export fn merge(left : List(a), right : List(a), less : (a, a) -> Bool) : List(a
     let tag = 'a';
     let name = \"circle\";
     let flag = true; /// refused after code, and no doc comment
+    let note = 1; //! refused after code, a module's no more
     let size = 0x1F_2A;
     let big = 1.0e1_0;
     let upper = 0X1F;
@@ -65,6 +67,9 @@ fn gleam() = { use x <- f(); x }
   (ernest-mode)
   (font-lock-ensure)
   (ernest-color-painted "/// A list" 'ernest-doc-comment-face)
+  ;; a module's doc comment is painted as a doc comment is (report §2.2)
+  (ernest-color-painted "//! The module" 'ernest-doc-comment-face)
+  (ernest-color-painted "//! refused" 'font-lock-comment-delimiter-face)
   (ernest-color-painted "type" 'font-lock-keyword-face)
   (ernest-color-painted "Shape" 'font-lock-type-face)
   (ernest-color-painted "// It isn't" 'font-lock-comment-delimiter-face)

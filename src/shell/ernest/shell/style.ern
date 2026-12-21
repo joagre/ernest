@@ -1,11 +1,11 @@
-/// The shell's colors (report §11.2): color where it carries meaning, at
-/// a terminal only, and where the environment's `NO_COLOR` is unset or
-/// empty. Each function takes the text and then whether the shell colors,
-/// `Markdown.Styled` or `Markdown.Plain` as documentation is rendered, as
-/// `Markdown.render` takes them (report Appendix E.0 shape rule 1), and
-/// gives the text unchanged when it is `Plain`, so what the shell says
-/// reads the same without color; the parameter a signature marks is the
-/// one mark that must show, and has asterisks then.
+//! The shell's colors (report §11.2): color where it carries meaning, at
+//! a terminal only, and where the environment's `NO_COLOR` is unset or
+//! empty. Each function takes the text and then whether the shell colors,
+//! `Markdown.Styled` or `Markdown.Plain` as documentation is rendered, as
+//! `Markdown.render` takes them (report Appendix E.0 shape rule 1), and
+//! gives the text unchanged when it is `Plain`, so what the shell says
+//! reads the same without color; the parameter a signature marks is the
+//! one mark that must show, and has asterisks then.
 
 /// A fault, or the first line of a diagnostic: what needs the eye.
 export fn fault(text : String, color : Markdown.Output) : String =

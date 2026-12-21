@@ -986,7 +986,7 @@ written_pages() ->
     Work = tmp(),
     Leaf = leaf_with_inner(Work),
     write(Leaf, "src/leaf/inner.ern",
-          "/// Two.\n///\n/// since 0.1.0\n\nexport fn two() : Int =\n    2\n"),
+          "//! Two.\n//!\n//! since 0.1.0\n\nexport fn two() : Int =\n    2\n"),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
     Man3 = man3(Tree),
     ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Man3 ++ "/Ernest.Leaf.Inner.3ern"], pages(Tree)),

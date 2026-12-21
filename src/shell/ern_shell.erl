@@ -759,13 +759,15 @@ command_word(Path) ->
 %% selection (§11.5), though completion reads it as unfinished. Report
 %% §11.2's **Inputs**: one that begins with `use` and is read as an
 %% expression is no declaration, so `use` by itself is run. A line being
-%% typed makes no name (slot/1).
+%% typed makes no name (slot/1). Report §2.2: an input has no page, so a
+%% `//!` in it is refused, and no further line makes one the module's.
 -spec needs_more(binary()) -> boolean().
 needs_more(Text) ->
     not is_dot_last(Text)
         andalso (unfinished(ern_parser:parse_expr(Text, [no_new_names]))
                  orelse (may_declare(Text)
-                         andalso unfinished(ern_parser:parse_string(Text, [no_new_names])))
+                         andalso unfinished(ern_parser:parse_string(Text, [no_new_names,
+                                                                           no_module_doc])))
                  orelse unfinished(ern_parser:parse_statement(Text, [no_new_names]))).
 
 %% Report §11.2's **Inputs**: whether the text may be read as
@@ -1034,13 +1036,14 @@ input(Text) ->
     input(Text, []).
 
 %% The same, read under the lexer's options: text that is read and not
-%% run, a line being typed, is read with `no_new_names`.
+%% run, a line being typed, is read with `no_new_names`. Report §2.2: an
+%% input has no page, so a `//!` in it is refused.
 input(Text, Read) ->
     case ern_parser:parse_expr(Text, Read) of
         {ok, Expr} ->
             {ok, it, Expr};
         {error, Diagnostic} ->
-            case ern_parser:parse_string(Text, Read) of
+            case ern_parser:parse_string(Text, [no_module_doc | Read]) of
                 {ok, [#let_declaration{name = Name, body = Body} = Declaration]} ->
                     {ok, let_binds(Name, Body), named_let(Declaration)};
                 {ok, Declarations} -> declarations(Declarations);
@@ -2918,17 +2921,21 @@ routed_text(#session{scope = Scope}, Text) ->
 %% `use` beside a type of its last segment's name leaves the type the
 %% session's, and any other through the session's `use`s (routed/2), a
 %% `use`'s last segment alone naming its target.
-read_name(#session{scope = Scope} = Session, Segments) ->
+read_name(Session, Segments) ->
+    case is_session_name(Session, Segments) of
+        true -> Segments;
+        false -> routed(Session, Segments)
+    end.
+
+%% Whether the session declares the name, a member `T.f` among them.
+is_session_name(#session{scope = Scope}, Segments) ->
     Key = case Segments of
               [Name] -> Name;
               [MemberOf, Name] -> {MemberOf, Name};
               _ -> none
           end,
-    case lists:any(fun(Which) -> is_map_key(Key, maps:get(Which, Scope, #{})) end,
-                   [values, types, constructors]) of
-        true -> Segments;
-        false -> routed(Session, Segments)
-    end.
+    lists:any(fun(Which) -> is_map_key(Key, maps:get(Which, Scope, #{})) end,
+              [values, types, constructors]).
 
 load_help(Session, Segments) ->
     Modules = [lists:sublist(Segments, Length) || Length <- lists:seq(length(Segments), 1, -1)],
@@ -3363,7 +3370,13 @@ doc_of(Session, Segments) ->
                 fun() -> prelude_doc(Segments) end,
                 fun() -> constructor_doc(Session, Segments) end]) of
         {ok, Page} ->
-            case module_head(Session, Segments) of
+            %% report §11.2's **Scope**: the module of a name the session
+            %% declares is the one its `use`s name, which hide the root's
+            Module = case is_session_name(Session, Segments) of
+                         true -> routed(Session, Segments);
+                         false -> Segments
+                     end,
+            case module_head(Session, Module) of
                 {ok, Head} -> {ok, [Page, "\n", Head]};
                 none -> {ok, Page}
             end;

@@ -1,43 +1,43 @@
-/// Values from foreign code: asking what a `Term` is, and making one.
-///
-/// Use it when writing a `foreign fn` over Erlang code whose result has no
-/// Ernest type. Declare the result `Foreign.Term`, then ask what it is with
-/// `toInt`, `toString`, `toList` and the rest, each answering `None` where the
-/// term is something else. `term` goes the other way: it turns a value into the
-/// term that foreign code is given for an argument of the value's type (report
-/// §3.8, §8.4).
-///
-/// `atom` makes an Erlang atom, for an Erlang function that takes one:
-/// `Foreign.atom("utf8")`. An Erlang function that answers `{ok, V}` or
-/// `{error, R}` needs an Erlang helper that rewrites the answer to `Either`'s
-/// encoding, `{'Right', V}` or `{'Left', R}` (report §12.2).
-///
-/// A program that calls no foreign code never meets a `Term`.
-///
-/// ## Examples
-///
-/// A term asked whether it is an `Int`, which `42` is and `"42"` is not:
-///
-/// ```ernest
-/// #(Foreign.toInt(Foreign.term(42)), Foreign.toInt(Foreign.term("42")))
-/// // => #(Some(42), None)
-/// ```
-///
-/// A list of terms, each asked in turn:
-///
-/// ```ernest
-/// {
-///     let terms = Foreign.toList(Foreign.term([1, 2]));
-///     Option.map(terms, fn(list) = List.filterMap(list, Foreign.toInt))
-/// }
-/// // => Some([1, 2])
-/// ```
-///
-/// ## See also
-///
-/// `String.toInt` for text.
-///
-/// since 0.1.0
+//! Values from foreign code: asking what a `Term` is, and making one.
+//!
+//! Use it when writing a `foreign fn` over Erlang code whose result has no
+//! Ernest type. Declare the result `Foreign.Term`, then ask what it is with
+//! `toInt`, `toString`, `toList` and the rest, each answering `None` where the
+//! term is something else. `term` goes the other way: it turns a value into the
+//! term that foreign code is given for an argument of the value's type (report
+//! §3.8, §8.4).
+//!
+//! `atom` makes an Erlang atom, for an Erlang function that takes one:
+//! `Foreign.atom("utf8")`. An Erlang function that answers `{ok, V}` or
+//! `{error, R}` needs an Erlang helper that rewrites the answer to `Either`'s
+//! encoding, `{'Right', V}` or `{'Left', R}` (report §12.2).
+//!
+//! A program that calls no foreign code never meets a `Term`.
+//!
+//! ## Examples
+//!
+//! A term asked whether it is an `Int`, which `42` is and `"42"` is not:
+//!
+//! ```ernest
+//! #(Foreign.toInt(Foreign.term(42)), Foreign.toInt(Foreign.term("42")))
+//! // => #(Some(42), None)
+//! ```
+//!
+//! A list of terms, each asked in turn:
+//!
+//! ```ernest
+//! {
+//!     let terms = Foreign.toList(Foreign.term([1, 2]));
+//!     Option.map(terms, fn(list) = List.filterMap(list, Foreign.toInt))
+//! }
+//! // => Some([1, 2])
+//! ```
+//!
+//! ## See also
+//!
+//! `String.toInt` for text.
+//!
+//! since 0.1.0
 
 /// Any value of the runtime, which the language does not inspect. It is a
 /// foreign type, so its `==` is the runtime's exact equality.

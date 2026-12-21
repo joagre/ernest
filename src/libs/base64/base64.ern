@@ -1,50 +1,50 @@
-/// Bytes written as text in the base 64 encoding of RFC 4648, and the text
-/// read back as the bytes.
-///
-/// Use it where a protocol or a format carries bytes as text, as an HTTP
-/// header's credentials or a WebSocket handshake's key are carried. For
-/// bytes a person reads, `Bytes.toHex` writes two hexadecimal digits a
-/// byte.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **The alphabet.** `encode` writes the standard alphabet, `A` to `Z`, `a`
-/// to `z`, `0` to `9`, `+` and `/`, and each character holds six bits of
-/// the bytes. `encode` pads the text with `=` to a multiple of four
-/// characters. The alphabet of URLs and file names, with `-` and `_` for
-/// `+` and `/`, is neither written nor read, and neither is a text without
-/// its padding.
-///
-/// **Reading.** `decode` reads the texts `encode` writes and no other. It
-/// answers `None` for a character outside the alphabet, white space and line
-/// breaks included, and for a count of characters that is no multiple of four.
-/// It answers `None` for a `=` anywhere but as the last one or two characters.
-/// It also answers `None` where the last character before a `=` sets a bit the
-/// bytes do not use, as `Zh==` does, where `encode` writes `Zg==`.
-/// `decode(encode(bytes))` is `Some(bytes)`.
-///
-/// ## Examples
-///
-/// Text written in base 64:
-///
-/// ```ernest
-/// Base64.encode(String.toUtf8("Ernest"))
-/// // => "RXJuZXN0"
-/// ```
-///
-/// The text read back:
-///
-/// ```ernest
-/// Option.andThen(Base64.decode("RXJuZXN0"), String.fromUtf8)
-/// // => Some("Ernest")
-/// ```
-///
-/// ## See also
-///
-/// `Bytes` for the bytes in hexadecimal.
-///
-/// since 0.9.0
+//! Bytes written as text in the base 64 encoding of RFC 4648, and the text
+//! read back as the bytes.
+//!
+//! Use it where a protocol or a format carries bytes as text, as an HTTP
+//! header's credentials or a WebSocket handshake's key are carried. For
+//! bytes a person reads, `Bytes.toHex` writes two hexadecimal digits a
+//! byte.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **The alphabet.** `encode` writes the standard alphabet, `A` to `Z`, `a`
+//! to `z`, `0` to `9`, `+` and `/`, and each character holds six bits of
+//! the bytes. `encode` pads the text with `=` to a multiple of four
+//! characters. The alphabet of URLs and file names, with `-` and `_` for
+//! `+` and `/`, is neither written nor read, and neither is a text without
+//! its padding.
+//!
+//! **Reading.** `decode` reads the texts `encode` writes and no other. It
+//! answers `None` for a character outside the alphabet, white space and line
+//! breaks included, and for a count of characters that is no multiple of four.
+//! It answers `None` for a `=` anywhere but as the last one or two characters.
+//! It also answers `None` where the last character before a `=` sets a bit the
+//! bytes do not use, as `Zh==` does, where `encode` writes `Zg==`.
+//! `decode(encode(bytes))` is `Some(bytes)`.
+//!
+//! ## Examples
+//!
+//! Text written in base 64:
+//!
+//! ```ernest
+//! Base64.encode(String.toUtf8("Ernest"))
+//! // => "RXJuZXN0"
+//! ```
+//!
+//! The text read back:
+//!
+//! ```ernest
+//! Option.andThen(Base64.decode("RXJuZXN0"), String.fromUtf8)
+//! // => Some("Ernest")
+//! ```
+//!
+//! ## See also
+//!
+//! `Bytes` for the bytes in hexadecimal.
+//!
+//! since 0.9.0
 
 /// `bytes` in base 64, four characters for each three bytes. The one or two
 /// bytes left at the end become four characters that end in two `=` or one.

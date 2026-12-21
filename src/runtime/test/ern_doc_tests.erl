@@ -92,14 +92,14 @@ prelude_examples() ->
 
 prelude_examples(Dir) ->
     Blocks = [Block || Doc <- prelude_docs(), Block <- fences(Doc)],
-    Fenced = [["///\n/// ```ernest\n",
-               [["///", [[" ", Line] || Line =/= <<>>], "\n"]
+    Fenced = [["//!\n//! ```ernest\n",
+               [["//!", [[" ", Line] || Line =/= <<>>], "\n"]
                 || Line <- binary:split(Block, <<"\n">>, [global])],
-               "/// ```\n"]
+               "//! ```\n"]
               || Block <- Blocks],
     Page = filename:join([Dir, "src", "prelude_page.ern"]),
     ok = filelib:ensure_dir(Page),
-    ok = file:write_file(Page, ["/// The prelude's page's examples, in its order.\n", Fenced,
+    ok = file:write_file(Page, ["//! The prelude's page's examples, in its order.\n", Fenced,
                                 "\nlet page = Unit\n"]),
     ?assertEqual(0, ern_cli:ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     passed(Dir ++ "/build/prelude_page.erc", Blocks).

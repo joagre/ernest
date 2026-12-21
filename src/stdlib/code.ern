@@ -1,63 +1,63 @@
-/// The code of a node after the node starts: a compiled module loaded by the
-/// program, a module's definitions by their hashes, and the processes running
-/// a function.
-///
-/// A program uses it to move what runs to new code without a restart. The
-/// program loads a module built after the node started. To each process that
-/// runs an old function, the program sends the message on which the process
-/// replaces its own code (report §6.10). Code that a peer lacks crosses with a
-/// spawn, and needs no load.
-///
-/// A unit that a load makes is held for the node's life, as every unit is. It
-/// adds to the host's counts of module names, export entries, function entries
-/// and atoms, which never fall while the node runs (report §11.2).
-///
-/// `running` is called where it is named, as `Peer.spawn` is, and answers the
-/// processes that run a function at the moment of the call (report §3.11).
-///
-/// ## Examples
-///
-/// Every process that runs `count` is sent the message on which it moves to
-/// `countTwice` and keeps its total. `countTwice` counts each `Inc` twice. Here
-/// no process runs `count`, and no process is sent the message:
-///
-/// ```ernest
-/// type CounterMsg =
-///     Inc(Int)
-///   | Get(Reply(Int))
-///   | Upgrade(next : (Int) -> Unit receiving CounterMsg)
-///
-/// fn count(total : Int) : Unit receiving CounterMsg =
-///     receive {
-///         Inc(amount) -> count(total + amount)
-///       | Get(reply) -> {
-///             answer(reply, total);
-///             count(total)
-///         }
-///       | Upgrade(=next) -> next(total)
-///     }
-///
-/// fn countTwice(total : Int) : Unit receiving CounterMsg =
-///     receive {
-///         Inc(amount) -> countTwice(total + 2 * amount)
-///       | Get(reply) -> {
-///             answer(reply, total);
-///             countTwice(total)
-///         }
-///       | Upgrade(=next) -> next(total)
-///     }
-///
-/// List.forEach(Code.running(count),
-///              fn(process) = send(process, Upgrade(next = countTwice)))
-/// // => Unit
-/// ```
-///
-/// ## See also
-///
-/// `Peer.spawn`, which carries a function to a peer that lacks it, and
-/// `Process.live`, every process the runtime runs.
-///
-/// since 0.4.0
+//! The code of a node after the node starts: a compiled module loaded by the
+//! program, a module's definitions by their hashes, and the processes running
+//! a function.
+//!
+//! A program uses it to move what runs to new code without a restart. The
+//! program loads a module built after the node started. To each process that
+//! runs an old function, the program sends the message on which the process
+//! replaces its own code (report §6.10). Code that a peer lacks crosses with a
+//! spawn, and needs no load.
+//!
+//! A unit that a load makes is held for the node's life, as every unit is. It
+//! adds to the host's counts of module names, export entries, function entries
+//! and atoms, which never fall while the node runs (report §11.2).
+//!
+//! `running` is called where it is named, as `Peer.spawn` is, and answers the
+//! processes that run a function at the moment of the call (report §3.11).
+//!
+//! ## Examples
+//!
+//! Every process that runs `count` is sent the message on which it moves to
+//! `countTwice` and keeps its total. `countTwice` counts each `Inc` twice. Here
+//! no process runs `count`, and no process is sent the message:
+//!
+//! ```ernest
+//! type CounterMsg =
+//!     Inc(Int)
+//!   | Get(Reply(Int))
+//!   | Upgrade(next : (Int) -> Unit receiving CounterMsg)
+//!
+//! fn count(total : Int) : Unit receiving CounterMsg =
+//!     receive {
+//!         Inc(amount) -> count(total + amount)
+//!       | Get(reply) -> {
+//!             answer(reply, total);
+//!             count(total)
+//!         }
+//!       | Upgrade(=next) -> next(total)
+//!     }
+//!
+//! fn countTwice(total : Int) : Unit receiving CounterMsg =
+//!     receive {
+//!         Inc(amount) -> countTwice(total + 2 * amount)
+//!       | Get(reply) -> {
+//!             answer(reply, total);
+//!             countTwice(total)
+//!         }
+//!       | Upgrade(=next) -> next(total)
+//!     }
+//!
+//! List.forEach(Code.running(count),
+//!              fn(process) = send(process, Upgrade(next = countTwice)))
+//! // => Unit
+//! ```
+//!
+//! ## See also
+//!
+//! `Peer.spawn`, which carries a function to a peer that lacks it, and
+//! `Process.live`, every process the runtime runs.
+//!
+//! since 0.4.0
 
 /// Loads the compiled module at `path`, with the modules it uses, evaluates the
 /// top-level bindings among them that have no value on this node, and answers

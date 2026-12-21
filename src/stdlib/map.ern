@@ -1,41 +1,41 @@
-/// Finite maps from keys to values, the prelude's type `Map(k=, v)`.
-///
-/// Use a map to look a value up by its key. A map is a value: `put` and
-/// `remove` answer a new map and leave the one they were given as it was.
-/// For elements without values use a `Set`, for order and position a
-/// `List`, and for keys kept in their order an `OrderedMap`.
-///
-/// The key type needs equality, which the `=` in `Map(k=, v)` says: a key
-/// that holds a function or an address is a type error.
-///
-/// A map has no order. `keys`, `values`, `toList`, `fold`, `forEach`
-/// and `find` give the entries in an order that is not specified, and
-/// `map`, `filter`, `filterMap`, `any`, `all` and `mergeWith` call their
-/// function for the entries in such an order. Sort the result where the
-/// order matters.
-///
-/// ## Examples
-///
-/// An entry put into the empty map and read back:
-///
-/// ```ernest
-/// Map.get(Map.put(Map.empty, "a", 1), "a")
-/// // => Some(1)
-/// ```
-///
-/// A map built from pairs, and every value changed:
-///
-/// ```ernest
-/// Map.toList(Map.map(Map.fromList([#("a", 1)]), fn(_, n) = n * 10))
-/// // => [#("a", 10)]
-/// ```
-///
-/// ## See also
-///
-/// `Set` for elements without values, `List` for order and position,
-/// `OrderedMap` for keys in their order.
-///
-/// since 0.1.0
+//! Finite maps from keys to values, the prelude's type `Map(k=, v)`.
+//!
+//! Use a map to look a value up by its key. A map is a value: `put` and
+//! `remove` answer a new map and leave the one they were given as it was.
+//! For elements without values use a `Set`, for order and position a
+//! `List`, and for keys kept in their order an `OrderedMap`.
+//!
+//! The key type needs equality, which the `=` in `Map(k=, v)` says: a key
+//! that holds a function or an address is a type error.
+//!
+//! A map has no order. `keys`, `values`, `toList`, `fold`, `forEach`
+//! and `find` give the entries in an order that is not specified, and
+//! `map`, `filter`, `filterMap`, `any`, `all` and `mergeWith` call their
+//! function for the entries in such an order. Sort the result where the
+//! order matters.
+//!
+//! ## Examples
+//!
+//! An entry put into the empty map and read back:
+//!
+//! ```ernest
+//! Map.get(Map.put(Map.empty, "a", 1), "a")
+//! // => Some(1)
+//! ```
+//!
+//! A map built from pairs, and every value changed:
+//!
+//! ```ernest
+//! Map.toList(Map.map(Map.fromList([#("a", 1)]), fn(_, n) = n * 10))
+//! // => [#("a", 10)]
+//! ```
+//!
+//! ## See also
+//!
+//! `Set` for elements without values, `List` for order and position,
+//! `OrderedMap` for keys in their order.
+//!
+//! since 0.1.0
 
 // The host's iterator over a map's entries, which `maps:next/1` walks
 // without a list of them (report Appendix E.3, E.0 rule 1).

@@ -1,89 +1,89 @@
-/// A URI reference of RFC 3986, read into its scheme, authority, path, query
-/// and fragment and written from them. The library also reads and writes
-/// percent-encoding, and the pairs of a query as the URL Standard's
-/// `application/x-www-form-urlencoded` reads and writes them.
-///
-/// Use it where a program reads a URL or the target of a request. A client
-/// finds the host and the port it dials, and a server finds the path it serves
-/// and the pairs of the query or of a form's body.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **As written.** A component is answered as the text writes it, still
-/// percent-encoded, in its own case and with its `.` and `..` segments. The
-/// library resolves no relative reference against a base and gives no port the
-/// default of its scheme: both are left to the program.
-///
-/// **Decoding.** A component is decoded after it is parted at its
-/// delimiters. A path is parted at `/` and each segment decoded with
-/// `percentDecode`, so that `%2F` is an octet inside a segment and not a
-/// delimiter. The octets need not be UTF-8. Where they are UTF-8,
-/// `String.fromUtf8` reads them as text.
-///
-/// **Writing.** A component is encoded with `percentEncode` before it is
-/// joined to its delimiters, and `toString` writes a reference's components
-/// as they stand, encoding none of them.
-///
-/// **Queries.** `parseQuery` reads the pairs of a query, or of a form's
-/// body once the body is text, and reads them as the URL Standard's form
-/// parser does. `queryToString` writes pairs as a query.
-///
-/// ## Examples
-///
-/// A URL's host, port and path:
-///
-/// ```ernest
-/// match Uri.parse("https://example.com:8443/docs/index.html?lang=en") {
-///     Some(Uri.Reference(authority = Some(authority), =path)) ->
-///         #(authority.host, authority.port, path)
-///   | _ ->
-///         fault("the text is a URL with an authority")
-/// }
-/// // => #("example.com", Some(8443), "/docs/index.html")
-/// ```
-///
-/// A path parted at `/` and each segment decoded:
-///
-/// ```ernest
-/// {
-///     let segments = String.split("/a%2Fb/caf%C3%A9", "/");
-///     List.map(segments,
-///              fn(segment) = Option.andThen(Uri.percentDecode(segment), String.fromUtf8))
-/// }
-/// // => [Some(""), Some("a/b"), Some("café")]
-/// ```
-///
-/// A request target's query read into its pairs:
-///
-/// ```ernest
-/// {
-///     let reference <- Uri.parse("/search?q=caf%C3%A9&page=2&note=a+b");
-///     let query <- reference.query;
-///     Uri.parseQuery(query)
-/// }
-/// // => Some([#("q", "café"), #("page", "2"), #("note", "a b")])
-/// ```
-///
-/// A reference written from its components, a segment encoded first:
-///
-/// ```ernest
-/// Uri.toString(Uri.Reference(scheme = Some("https"),
-///                            authority = Some(Uri.Authority(userinfo = None,
-///                                                           host = "example.com",
-///                                                           port = None)),
-///                            path = "/" <> Uri.percentEncode(String.toUtf8("a b")),
-///                            query = None,
-///                            fragment = None))
-/// // => "https://example.com/a%20b"
-/// ```
-///
-/// ## See also
-///
-/// `Tcp` for the host and the port a client dials, and `String` for reading the
-/// octets of a segment as text.
-///
-/// since 0.10.0
+//! A URI reference of RFC 3986, read into its scheme, authority, path, query
+//! and fragment and written from them. The library also reads and writes
+//! percent-encoding, and the pairs of a query as the URL Standard's
+//! `application/x-www-form-urlencoded` reads and writes them.
+//!
+//! Use it where a program reads a URL or the target of a request. A client
+//! finds the host and the port it dials, and a server finds the path it serves
+//! and the pairs of the query or of a form's body.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **As written.** A component is answered as the text writes it, still
+//! percent-encoded, in its own case and with its `.` and `..` segments. The
+//! library resolves no relative reference against a base and gives no port the
+//! default of its scheme: both are left to the program.
+//!
+//! **Decoding.** A component is decoded after it is parted at its
+//! delimiters. A path is parted at `/` and each segment decoded with
+//! `percentDecode`, so that `%2F` is an octet inside a segment and not a
+//! delimiter. The octets need not be UTF-8. Where they are UTF-8,
+//! `String.fromUtf8` reads them as text.
+//!
+//! **Writing.** A component is encoded with `percentEncode` before it is
+//! joined to its delimiters, and `toString` writes a reference's components
+//! as they stand, encoding none of them.
+//!
+//! **Queries.** `parseQuery` reads the pairs of a query, or of a form's
+//! body once the body is text, and reads them as the URL Standard's form
+//! parser does. `queryToString` writes pairs as a query.
+//!
+//! ## Examples
+//!
+//! A URL's host, port and path:
+//!
+//! ```ernest
+//! match Uri.parse("https://example.com:8443/docs/index.html?lang=en") {
+//!     Some(Uri.Reference(authority = Some(authority), =path)) ->
+//!         #(authority.host, authority.port, path)
+//!   | _ ->
+//!         fault("the text is a URL with an authority")
+//! }
+//! // => #("example.com", Some(8443), "/docs/index.html")
+//! ```
+//!
+//! A path parted at `/` and each segment decoded:
+//!
+//! ```ernest
+//! {
+//!     let segments = String.split("/a%2Fb/caf%C3%A9", "/");
+//!     List.map(segments,
+//!              fn(segment) = Option.andThen(Uri.percentDecode(segment), String.fromUtf8))
+//! }
+//! // => [Some(""), Some("a/b"), Some("café")]
+//! ```
+//!
+//! A request target's query read into its pairs:
+//!
+//! ```ernest
+//! {
+//!     let reference <- Uri.parse("/search?q=caf%C3%A9&page=2&note=a+b");
+//!     let query <- reference.query;
+//!     Uri.parseQuery(query)
+//! }
+//! // => Some([#("q", "café"), #("page", "2"), #("note", "a b")])
+//! ```
+//!
+//! A reference written from its components, a segment encoded first:
+//!
+//! ```ernest
+//! Uri.toString(Uri.Reference(scheme = Some("https"),
+//!                            authority = Some(Uri.Authority(userinfo = None,
+//!                                                           host = "example.com",
+//!                                                           port = None)),
+//!                            path = "/" <> Uri.percentEncode(String.toUtf8("a b")),
+//!                            query = None,
+//!                            fragment = None))
+//! // => "https://example.com/a%20b"
+//! ```
+//!
+//! ## See also
+//!
+//! `Tcp` for the host and the port a client dials, and `String` for reading the
+//! octets of a segment as text.
+//!
+//! since 0.10.0
 
 /// The components of a URI reference, each as the text writes it. The
 /// reference is a URI, which has a scheme, or a relative reference, which

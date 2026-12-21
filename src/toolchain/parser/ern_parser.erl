@@ -28,11 +28,20 @@
 
 -spec parse([ern_lexer:token()]) -> {ok, [tuple()]} | {error, ern_diagnostic:diagnostic()}.
 parse(Tokens) ->
+    parse(Tokens, true).
+
+%% The same; a text read without IsPaged has no page, an input at the
+%% prompt or a doc example, so it has no doc block of the module's and a
+%% `//!` in it is refused (report §2.2).
+parse(Tokens, IsPaged) ->
     try
-        {ModuleDoc, Tokens1} = module_doc(Tokens),
+        {ModuleDoc, Tokens1} = case IsPaged of
+                                   true -> module_doc(Tokens);
+                                   false -> {undefined, Tokens}
+                               end,
         ok = check_placed_docs(Tokens1),
         Declarations = program(Tokens1),
-        doc_headings(ModuleDoc, Tokens1),
+        ok = doc_headings(Tokens),
         {ok, case ModuleDoc of undefined -> Declarations; _ -> [ModuleDoc | Declarations] end}
     catch
         throw:{parse_error, #diagnostic{} = Diagnostic} ->
@@ -53,13 +62,15 @@ incomplete_at_end(Tokens, #diagnostic{span = Span} = Diagnostic) ->
 parse_string(Text) ->
     parse_string(Text, []).
 
-%% The same, the text read under the lexer's options: with `no_new_names`
-%% the shell reads a line being typed and makes no name of it.
--spec parse_string(unicode:chardata(), [no_new_names]) ->
+%% The same, the text read under the options: with `no_new_names` the
+%% shell reads a line being typed and makes no name of it (the lexer's
+%% option), and with `no_module_doc` the text has no page, an input at the
+%% prompt or a doc example, and a `//!` in it is refused (report §2.2).
+-spec parse_string(unicode:chardata(), [no_new_names | no_module_doc]) ->
           {ok, [tuple()]} | {error, ern_diagnostic:diagnostic()}.
 parse_string(Text, Options) ->
-    case ern_lexer:tokenize(Text, Options) of
-        {ok, Tokens} -> parse(Tokens);
+    case ern_lexer:tokenize(Text, lists:delete(no_module_doc, Options)) of
+        {ok, Tokens} -> parse(Tokens, not lists:member(no_module_doc, Options));
         {error, _} = Error -> Error
     end.
 
@@ -138,39 +149,35 @@ prompt_helped(expression, [{'=', _} | _], Diagnostic) ->
 prompt_helped(_, _, Diagnostic) ->
     Diagnostic.
 
-%% Report §2.2: a doc block before the first declaration, with a blank line
-%% after it, is the module's documentation.
-module_doc([{doc, Position, Text}, Next | Rest]) ->
-    case line(Next) > doc_end(Position, Text) + 1 of
-        true -> {#module_doc{span = ern_diagnostic:span(Position), text = Text}, [Next | Rest]};
-        false -> {undefined, [{doc, Position, Text}, Next | Rest]}
-    end;
+%% Report §2.2: the `//!` lines before the module's first token and its
+%% first `///` are the module's documentation, whatever token follows them.
+module_doc([{module_doc, Position, DocLines} | Rest]) ->
+    {#module_doc{span = ern_diagnostic:span(Position), text = ern_lexer:doc_text(DocLines)},
+     Rest};
 module_doc(Tokens) ->
     {undefined, Tokens}.
 
 %% Report §11.4: a heading in the module's doc block is of level two or
 %% deeper, and one in a declaration's, a constructor's or a field's of
 %% level three or deeper, the levels above being the page's own; one above
-%% is an error at its `///` line. A heading in fenced code is code.
-doc_headings(ModuleDoc, Tokens) ->
-    case ModuleDoc of
-        #module_doc{span = {Line, Column, _}, text = Text} -> headings(Line, Column, Text, 2);
-        undefined -> ok
-    end,
-    lists:foreach(fun({doc, {Line, Column, _, _}, Text}) -> headings(Line, Column, Text, 3);
+%% is an error at its `///` or `//!` line. A heading in fenced code is code.
+doc_headings(Tokens) ->
+    lists:foreach(fun({module_doc, _, DocLines}) -> headings(DocLines, 2);
+                     ({doc, _, DocLines}) -> headings(DocLines, 3);
                      (_) -> ok
                   end, Tokens).
 
-headings(Line, Column, Text, Lowest) ->
-    lists:foldl(fun(#fence{} = Fence, Index) ->
-                        Index + line_count(Fence);
-                   (DocLine, Index) ->
-                        Level = heading_level(binary_to_list(unindented(DocLine, 3))),
-                        Level =:= 0 orelse Level >= Lowest
-                            orelse throw({parse_error,
-                                          heading_too_high(Line + Index, Column, Level, Lowest)}),
-                        Index + 1
-                end, 0, fenced(binary:split(Text, <<"\n">>, [global]))),
+headings(DocLines, Lowest) ->
+    headings(fenced([Text || {_, _, Text} <- DocLines]), DocLines, Lowest).
+
+headings([#fence{} = Fence | Parts], DocLines, Lowest) ->
+    headings(Parts, lists:nthtail(line_count(Fence), DocLines), Lowest);
+headings([Text | Parts], [{Line, Column, _} | DocLines], Lowest) ->
+    Level = heading_level(binary_to_list(unindented(Text, 3))),
+    Level =:= 0 orelse Level >= Lowest
+        orelse throw({parse_error, heading_too_high(Line, Column, Level, Lowest)}),
+    headings(Parts, DocLines, Lowest);
+headings([], [], _Lowest) ->
     ok.
 
 %% Report §2.2: a CommonMark text's lines as its fenced code blocks part
@@ -277,14 +284,15 @@ heading_too_high(Line, Column, Level, 3) ->
                                                       [Level])),
                 help = "write it `###` or deeper: each declaration is a section of level 2"}.
 
-doc_end({Line, _, _, _}, Text) ->
-    Line + length([Char || <<Char>> <= Text, Char =:= $\n]).
-
-%% A doc token stands only where report §2.2 attaches it: on the line
-%% before a top-level declaration, or, inside a type declaration, before a
-%% constructor or a field; anywhere else it documents nothing and is an
-%% error. InType is true inside a type or abstract type declaration, where
-%% no expression can occur. Depth counts the open brackets, so that only a
+%% A doc token stands only where report §2.2 attaches it: before a
+%% top-level declaration, or, inside a type declaration, before a
+%% constructor or a field, whatever blank lines stand between; anywhere
+%% else it documents nothing and is an error. A `//!` block here stands
+%% after the module's first token or its first `///`, or in a text with no
+%% page, and is an error wherever it stands.
+%%
+%% InType is true inside a type or abstract type declaration, where no
+%% expression can occur. Depth counts the open brackets, so that only a
 %% declaration's word outside every bracket is top-level, or ends a type;
 %% `type` begins a type's declaration only before a token that may follow
 %% it in one (report §2.4). The brackets counted are those inside which a
@@ -296,11 +304,14 @@ doc_end({Line, _, _, _}, Text) ->
 check_docs_attached(Tokens) ->
     check_docs_attached(Tokens, false, 0).
 
-check_docs_attached([{doc, Position, Text}, Next | Rest], InType, Depth) ->
-    Adjacent = line(Next) =:= doc_end(Position, Text) + 1,
-    Attached = Adjacent andalso
-               ((Depth =:= 0 andalso is_declaration_start(Next, Rest))
-                orelse (InType andalso is_documented_part(Next, Rest, Depth))),
+check_docs_attached([{module_doc, Position, _} | _], _InType, _Depth) ->
+    throw({parse_error, module_doc_misplaced(Position)});
+check_docs_attached([{doc, _, _} | [{module_doc, _, _} | _] = Rest], InType, Depth) ->
+    %% the `//!` is the error, whatever the `///` documents
+    check_docs_attached(Rest, InType, Depth);
+check_docs_attached([{doc, Position, _}, Next | Rest], InType, Depth) ->
+    Attached = (Depth =:= 0 andalso is_declaration_start(Next, Rest))
+               orelse (InType andalso is_documented_part(Next, Rest, Depth)),
     case {Attached, Next} of
         {true, _} ->
             check_docs_attached([Next | Rest], InType, Depth);
@@ -332,6 +343,14 @@ doc_documents_nothing(Position) ->
                "a doc block stands directly above a top-level declaration, a constructor or a"
                " named field; a comment is written `//`").
 
+%% Report §2.2: a `//!` block that is not the module's. The text may end
+%% after it, but nothing that follows makes it the module's, so it is no
+%% incomplete input (report §11.2).
+module_doc_misplaced(Position) ->
+    diagnostic(Position, 'detached-doc-block', "a doc block documents nothing here",
+               "a `//!` line stands at the head of a module, before its first `use`, declaration"
+               " and `///`; a comment is written `//`").
+
 %% Report §2.2: inside a type declaration, a doc block documents a
 %% constructor or its `|`, outside every bracket, or a named field's name,
 %% and no type a field holds.
@@ -343,21 +362,28 @@ is_documented_part(_, _, _) -> false.
 %% Report §11.5: a doc block placed where it documents nothing is refused,
 %% unless the module holds an error no later than the token the doc block
 %% stands above: a misplaced bracket makes such an error, and makes a
-%% well-placed doc block look misplaced, so that error is reported.
+%% well-placed doc block look misplaced, so that error is reported. No
+%% bracket makes a `//!` block the module's, so one is refused at once.
 check_placed_docs(Tokens) ->
     try
         check_docs_attached(Tokens)
     catch
         throw:{parse_error, #diagnostic{span = DocSpan} = DocDiagnostic} ->
-            [Above | _] = [ern_diagnostic:span(ern_lexer:position(Next))
-                           || {{doc, Position, _}, Next} <- lists:zip(lists:droplast(Tokens),
-                                                                      tl(Tokens)),
-                              ern_diagnostic:span(Position) =:= DocSpan],
-            throw({parse_error, earlier_error(Tokens, Above, DocDiagnostic)})
+            case [{Kind, Next}
+                  || {{Kind, Position, _}, Next} <- lists:zip(lists:droplast(Tokens), tl(Tokens)),
+                     is_doc(Kind), ern_diagnostic:span(Position) =:= DocSpan] of
+                [{doc, Next} | _] ->
+                    Above = ern_diagnostic:span(ern_lexer:position(Next)),
+                    throw({parse_error, earlier_error(Tokens, Above, DocDiagnostic)});
+                _ ->
+                    throw({parse_error, DocDiagnostic})
+            end
     end.
 
+is_doc(Kind) -> Kind =:= doc orelse Kind =:= module_doc.
+
 earlier_error(Tokens, {AboveLine, AboveColumn, _}, DocDiagnostic) ->
-    try program([Token || Token <- Tokens, ern_lexer:symbol(Token) =/= doc]) of
+    try program([Token || Token <- Tokens, not is_doc(ern_lexer:symbol(Token))]) of
         _ -> DocDiagnostic
     catch
         throw:{parse_error, #diagnostic{span = {Line, Column, _}} = Diagnostic}
@@ -608,7 +634,7 @@ attribute_help() ->
 comment_help() ->
     "a comment begins with `//`".
 
-doc([{doc, _, Text} | Rest]) -> {Text, Rest};
+doc([{doc, _, DocLines} | Rest]) -> {ern_lexer:doc_text(DocLines), Rest};
 doc(Tokens) -> {undefined, Tokens}.
 
 %% Report §3.5, Appendix A's TypeDecl: without `=` the type has no
@@ -704,14 +730,14 @@ typevar(Tokens) ->
     {Variable, Position, Rest} = expect_ident_position(Tokens),
     {{Variable, ern_diagnostic:span(Position)}, Rest}.
 
-%% Report §2.2: a doc block before a constructor documents it, on the line
-%% above the constructor or above the `|` that leads it.
+%% Report §2.2: a doc block before a constructor documents it, above the
+%% constructor or above the `|` that leads it.
 constructors(Tokens) ->
     {Constructor, Rest} = constructor(Tokens),
     constructors_rest(Rest, [Constructor]).
 
-constructors_rest([{doc, _, Text}, {'|', _} | Rest], Acc) ->
-    {Constructor, Rest1} = constructor(Rest, Text),
+constructors_rest([{doc, _, DocLines}, {'|', _} | Rest], Acc) ->
+    {Constructor, Rest1} = constructor(Rest, ern_lexer:doc_text(DocLines)),
     constructors_rest(Rest1, [Constructor | Acc]);
 constructors_rest([{'|', _} | Rest], Acc) ->
     {Constructor, Rest1} = constructor(Rest),
@@ -2925,10 +2951,6 @@ meant_typename(Identifier) ->
         _ -> none
     end.
 
-line(Token) ->
-    {Line, _, _, _} = ern_lexer:position(Token),
-    Line.
-
 %% Report §11.5: the span from Position to the end of the last token
 %% Tokens gave before Rest, so an error covers a qualified name whole. Rest
 %% is a tail of Tokens, which the walk reaches after the tokens taken, so
@@ -2983,7 +3005,7 @@ describe({char, _, _}) -> "a character literal";
 describe({string, _, _}) -> "a string literal";
 describe({interpolation, _, _}) -> "an interpolation";
 describe({bool, _, Value}) -> "the reserved word `" ++ atom_to_list(Value) ++ "`";
-describe({doc, _, _}) -> "a doc block";
+describe({Kind, _, _}) when Kind =:= doc; Kind =:= module_doc -> "a doc block";
 describe({eof, _}) -> "the end of input";
 describe({Symbol, _} = Token) ->
     case reserved_word(Token) of

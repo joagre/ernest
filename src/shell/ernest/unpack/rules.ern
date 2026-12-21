@@ -1,14 +1,14 @@
-/// `ern unpack`'s rules (report §11.9), which `ern install` keeps too, so
-/// that the toolchain opens an archive by one set of rules: an archive's
-/// members judged, a package's `ebin` held to the host's modules and to the
-/// other packages', a package written into a `lib` under a name that begins
-/// with a dot and renamed, what a run left beside a package's name removed,
-/// and the job's lock. What the two jobs differ in each function is given:
-/// the `lib` and how its paths are written, the path a refusal names and
-/// whose version an archive is held to, and the modes a package is written
-/// with. The host reads an archive, as its `erl_tar` reads one, a piece at
-/// a time, holds the lock and knows its own modules; the rest is Ernest
-/// over `Fs`.
+//! `ern unpack`'s rules (report §11.9), which `ern install` keeps too, so
+//! that the toolchain opens an archive by one set of rules: an archive's
+//! members judged, a package's `ebin` held to the host's modules and to the
+//! other packages', a package written into a `lib` under a name that begins
+//! with a dot and renamed, what a run left beside a package's name removed,
+//! and the job's lock. What the two jobs differ in each function is given:
+//! the `lib` and how its paths are written, the path a refusal names and
+//! whose version an archive is held to, and the modes a package is written
+//! with. The host reads an archive, as its `erl_tar` reads one, a piece at
+//! a time, holds the lock and knows its own modules; the rest is Ernest
+//! over `Fs`.
 
 /// An entry of a manifest, of its form and the first of its name, as the
 /// toolchain's reader read it, with its `url` and its `sha256` where it has

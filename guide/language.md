@@ -2096,7 +2096,7 @@ A name is written in its shortest form: `Shop.Order.parse` in `shop/cart.ern` is
 
 **A module's own name hides the prelude's.** A module may declare its own `Unknown`, and throughout the module `Unknown` then names that declaration. `Prelude.Unknown` still names the prelude's `Unknown`.
 
-**Documenting a module.** A `///` block, on lines of its own, documents the declaration on the line after it. A `///` block first in the file, with a blank line after it, documents the module. The text is CommonMark. `ern doc` renders the module as a page. The shell's `:doc` shows the section of that page for one declaration, or the head of a module, rendered for the terminal. The block above `parse` says when its `Option` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
+**Documenting a module.** A `///` block, on lines of its own, documents the declaration after it. `//!` lines at the head of the file, before anything but comments, document the module. The text is CommonMark. `ern doc` renders the module as a page. The shell's `:doc` shows the section of that page for one declaration, or the head of a module, rendered for the terminal. The block above `parse` says when its `Option` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
 
 **Testing a module.** A test is a top-level `let` of the type `Test.Case(m)`, a name and a function returning `Test.Passed` or `Test.Failed(text)` (report Appendix E.24). `Test.equal(actual, expected)` is the comparison most tests make: `Test.Passed` where the two are equal, and otherwise `Test.Failed("expected 2, got 3")`, each value as `Io.show` writes it. Several values are compared at once as a tuple, `Test.equal(#(add(1, 1), add(0, 3)), #(2, 3))`. A module with two tests and a doc example, `checks.ern` beside `main.ern`:
 
@@ -2465,6 +2465,7 @@ The same form serves the two sets. Here an operation answers another such record
 
 ```ernest
 // bag.ern  (namespace Bag)
+
 /// A set of either representation, which carries its operations and shows
 /// no representation, so that a list may hold both.
 type Bag(a) = Bag(contains : (a) -> Bool, put : (a) -> Bag(a), toList : () -> List(a))
@@ -3489,6 +3490,7 @@ $ echo '{"ernest": "0.11.0", "packages": []}' > leaf-1.2.0/package.conf
 
 ```ernest
 // leaf-1.2.0/src/leaf.ern  (namespace Leaf)
+
 /// The words of a text, each once, in the order they first stand.
 export fn words(text : String) : List(String) =
     List.unique(String.words(text))

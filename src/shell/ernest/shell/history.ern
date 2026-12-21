@@ -1,11 +1,11 @@
-/// The shell's history (report §11.2): the inputs of the sessions before
-/// this one, kept in `$HOME/.ernest/history`, one input a line with a
-/// newline written `\n` and a backslash `\\`.
-///
-/// It is ordinary Ernest over `Os`, `Fs`, `String` and `List`: the home
-/// directory from the environment, and the reading, the appending, the
-/// escaping and the trimming, which is where the line between Ernest and
-/// `foreign` runs (the log's *Where `foreign` Stops*).
+//! The shell's history (report §11.2): the inputs of the sessions before
+//! this one, kept in `$HOME/.ernest/history`, one input a line with a
+//! newline written `\n` and a backslash `\\`.
+//!
+//! It is ordinary Ernest over `Os`, `Fs`, `String` and `List`: the home
+//! directory from the environment, and the reading, the appending, the
+//! escaping and the trimming, which is where the line between Ernest and
+//! `foreign` runs (the log's *Where `foreign` Stops*).
 
 /// Report §11.2: how many inputs the history keeps, in the session and in
 /// the file.

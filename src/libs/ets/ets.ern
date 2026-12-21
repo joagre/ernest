@@ -1,63 +1,63 @@
-/// Tables that live in the runtime, outside any one process.
-///
-/// A table maps keys to values, as a `Map` does, but it is not a value: it
-/// is changed in place, and every process that holds it sees the change.
-/// Use a table where several processes read and write the same state. For
-/// state that one process holds, a `Map` in that process is the usual
-/// choice, and the simpler one.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **A table's life.** A table belongs to the process that made it. It ends
-/// when that process ends, or when any process that holds it calls
-/// `close`. Every operation on a table that has ended faults. `size` faults
-/// with the cause `the table has ended`, and the other operations with the
-/// host's cause, such as `foreign function ets:lookup/2 raised error:badarg`,
-/// which also means that the table has ended.
-///
-/// **Sharing.** A table is not copied when it is sent in a message or
-/// captured by a spawned function: the other process reads and writes the
-/// same table. Nothing orders the writes of two processes but the order in
-/// which they run. A `get` followed by a `put` is two operations: another
-/// process may write between them, and one of the two updates is then lost.
-/// State that is changed by reading it and then writing it belongs in one
-/// process, as a `Map` in the loop of that process. A table stays on the node
-/// that made it.
-///
-/// **Keys.** The key type needs equality, which the `=` in `Table(k=, v)`
-/// says, and two keys are one key where `==` holds for them.
-///
-/// ## Examples
-///
-/// A value put at a key and read back:
-///
-/// ```ernest
-/// {
-///     let table = Ets.new();
-///     Ets.put(table, "a", 1);
-///     Ets.get(table, "a")
-/// }
-/// // => Some(1)
-/// ```
-///
-/// An entry removed, and the table as it is afterwards:
-///
-/// ```ernest
-/// {
-///     let table = Ets.new();
-///     Ets.put(table, 1, "one");
-///     Ets.remove(table, 1);
-///     #(Ets.contains(table, 1), Ets.size(table))
-/// }
-/// // => #(false, 0)
-/// ```
-///
-/// ## See also
-///
-/// `Map` for a map that is a value, held by one process.
-///
-/// since 0.1.0
+//! Tables that live in the runtime, outside any one process.
+//!
+//! A table maps keys to values, as a `Map` does, but it is not a value: it
+//! is changed in place, and every process that holds it sees the change.
+//! Use a table where several processes read and write the same state. For
+//! state that one process holds, a `Map` in that process is the usual
+//! choice, and the simpler one.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **A table's life.** A table belongs to the process that made it. It ends
+//! when that process ends, or when any process that holds it calls
+//! `close`. Every operation on a table that has ended faults. `size` faults
+//! with the cause `the table has ended`, and the other operations with the
+//! host's cause, such as `foreign function ets:lookup/2 raised error:badarg`,
+//! which also means that the table has ended.
+//!
+//! **Sharing.** A table is not copied when it is sent in a message or
+//! captured by a spawned function: the other process reads and writes the
+//! same table. Nothing orders the writes of two processes but the order in
+//! which they run. A `get` followed by a `put` is two operations: another
+//! process may write between them, and one of the two updates is then lost.
+//! State that is changed by reading it and then writing it belongs in one
+//! process, as a `Map` in the loop of that process. A table stays on the node
+//! that made it.
+//!
+//! **Keys.** The key type needs equality, which the `=` in `Table(k=, v)`
+//! says, and two keys are one key where `==` holds for them.
+//!
+//! ## Examples
+//!
+//! A value put at a key and read back:
+//!
+//! ```ernest
+//! {
+//!     let table = Ets.new();
+//!     Ets.put(table, "a", 1);
+//!     Ets.get(table, "a")
+//! }
+//! // => Some(1)
+//! ```
+//!
+//! An entry removed, and the table as it is afterwards:
+//!
+//! ```ernest
+//! {
+//!     let table = Ets.new();
+//!     Ets.put(table, 1, "one");
+//!     Ets.remove(table, 1);
+//!     #(Ets.contains(table, 1), Ets.size(table))
+//! }
+//! // => #(false, 0)
+//! ```
+//!
+//! ## See also
+//!
+//! `Map` for a map that is a value, held by one process.
+//!
+//! since 0.1.0
 
 /// A table from keys of type `k` to values of type `v`. The `=` in `k=`
 /// says that the key type needs equality.

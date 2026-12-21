@@ -1,84 +1,84 @@
-/// Markdown documents, read and laid out as text for a terminal or as a manual
-/// page.
-///
-/// Use it to show a document that a program holds. `parse` reads CommonMark
-/// 0.31 text with GitHub's tables into blocks. CommonMark 0.31 is the
-/// specification at commonmark.org. For a program that names a line, `located`
-/// answers the headings, paragraphs, code blocks, rules, HTML blocks and tables
-/// of a text, each with the number of its first line. `render` lays the blocks
-/// out as rows for a terminal, and `roff` writes them as a manual page. The
-/// shell's `:doc` shows documentation with `render`, and `ern doc` writes
-/// manual pages with `roff`.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **What it reads.** `parse` reads headings, paragraphs, code blocks, block
-/// quotes, lists, thematic breaks and tables, and inside them code spans,
-/// emphasis, strong emphasis, links, images and hard line breaks. An image is
-/// read as a `Link`. A line may end in a line feed, a carriage return and a
-/// line feed, or a carriage return.
-///
-/// **What it keeps as written.** An HTML block is a `Raw` block, and inline
-/// HTML, an entity and a link by reference stay in the text. `parse` answers
-/// no empty `Paragraph`, `Items` or `Raw`, and a table has one column at
-/// least.
-///
-/// **Emphasis, more simply than CommonMark.** A run of `*` or `_` opens
-/// emphasis where a character other than a space, a tab or a line's end
-/// follows it. A run that follows such a character closes the nearest run of
-/// as many of the same mark still open before it. A `_` opens nothing after a
-/// letter or a digit, and closes nothing before one, so `snake_case` is text.
-/// A run of three or more marks is text.
-///
-/// **HTML blocks, more simply than CommonMark.** An HTML block begins with a
-/// comment, a declaration, a processing instruction or a CDATA section,
-/// whatever follows it on the line. It also begins with a tag alone on its line
-/// outside a paragraph. Inside a paragraph such a tag is text. A comment runs
-/// to the line that holds `-->`, a processing instruction to one that holds
-/// `?>`, a CDATA section to one that holds `]]>`, and a declaration to one that
-/// holds `>`. The line that holds the closing `-->`, `?>`, `]]>` or `>` may be
-/// the first line of the block. Where no line holds the closing mark, the block
-/// runs to the end of the input. A tag runs to a blank line.
-///
-/// **Tables, more simply than GitHub's.** A table begins after a blank line or
-/// another block, never inside a paragraph, at a line that begins no other
-/// block. Its first line is followed by a delimiter row with as many cells as
-/// the line has, and both lines hold a `|`. A delimiter cell is one or more
-/// `-`s, with a `:` at either end or both. A cell is the trimmed text between
-/// two `|`s that no backslash escapes, and a `|` at the line's start or end
-/// bounds none. Each
-/// `\|` in a cell is `|`, in a code span too. The rows run to a blank line or a
-/// line that begins another block. A row with too few cells gains empty cells,
-/// and a row with too many loses the cells past the last column.
-///
-/// **Tabs.** A tab in a line's indentation, quote marks and list markers
-/// reaches to the next multiple of four columns. A tab elsewhere is kept, in
-/// text and in the content of a code block alike.
-///
-/// ## Examples
-///
-/// A heading and a paragraph rendered plain, 80 columns wide; plain text keeps
-/// emphasis between `*`s:
-///
-/// ```ernest
-/// Markdown.render(Markdown.parse("# Title\n\nSome *words*."), 80, Markdown.Plain)
-/// // => ["Title", "", "Some *words*."]
-/// ```
-///
-/// A bullet list rendered plain:
-///
-/// ```ernest
-/// Markdown.render(Markdown.parse("- one\n- two"), 80, Markdown.Plain)
-/// // => ["• one", "• two"]
-/// ```
-///
-/// ## See also
-///
-/// `String.lines` for splitting text into lines; `parse` also ends a line at a
-/// lone carriage return, which `String.lines` does not.
-///
-/// since 0.1.0
+//! Markdown documents, read and laid out as text for a terminal or as a manual
+//! page.
+//!
+//! Use it to show a document that a program holds. `parse` reads CommonMark
+//! 0.31 text with GitHub's tables into blocks. CommonMark 0.31 is the
+//! specification at commonmark.org. For a program that names a line, `located`
+//! answers the headings, paragraphs, code blocks, rules, HTML blocks and tables
+//! of a text, each with the number of its first line. `render` lays the blocks
+//! out as rows for a terminal, and `roff` writes them as a manual page. The
+//! shell's `:doc` shows documentation with `render`, and `ern doc` writes
+//! manual pages with `roff`.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **What it reads.** `parse` reads headings, paragraphs, code blocks, block
+//! quotes, lists, thematic breaks and tables, and inside them code spans,
+//! emphasis, strong emphasis, links, images and hard line breaks. An image is
+//! read as a `Link`. A line may end in a line feed, a carriage return and a
+//! line feed, or a carriage return.
+//!
+//! **What it keeps as written.** An HTML block is a `Raw` block, and inline
+//! HTML, an entity and a link by reference stay in the text. `parse` answers
+//! no empty `Paragraph`, `Items` or `Raw`, and a table has one column at
+//! least.
+//!
+//! **Emphasis, more simply than CommonMark.** A run of `*` or `_` opens
+//! emphasis where a character other than a space, a tab or a line's end
+//! follows it. A run that follows such a character closes the nearest run of
+//! as many of the same mark still open before it. A `_` opens nothing after a
+//! letter or a digit, and closes nothing before one, so `snake_case` is text.
+//! A run of three or more marks is text.
+//!
+//! **HTML blocks, more simply than CommonMark.** An HTML block begins with a
+//! comment, a declaration, a processing instruction or a CDATA section,
+//! whatever follows it on the line. It also begins with a tag alone on its line
+//! outside a paragraph. Inside a paragraph such a tag is text. A comment runs
+//! to the line that holds `-->`, a processing instruction to one that holds
+//! `?>`, a CDATA section to one that holds `]]>`, and a declaration to one that
+//! holds `>`. The line that holds the closing `-->`, `?>`, `]]>` or `>` may be
+//! the first line of the block. Where no line holds the closing mark, the block
+//! runs to the end of the input. A tag runs to a blank line.
+//!
+//! **Tables, more simply than GitHub's.** A table begins after a blank line or
+//! another block, never inside a paragraph, at a line that begins no other
+//! block. Its first line is followed by a delimiter row with as many cells as
+//! the line has, and both lines hold a `|`. A delimiter cell is one or more
+//! `-`s, with a `:` at either end or both. A cell is the trimmed text between
+//! two `|`s that no backslash escapes, and a `|` at the line's start or end
+//! bounds none. Each
+//! `\|` in a cell is `|`, in a code span too. The rows run to a blank line or a
+//! line that begins another block. A row with too few cells gains empty cells,
+//! and a row with too many loses the cells past the last column.
+//!
+//! **Tabs.** A tab in a line's indentation, quote marks and list markers
+//! reaches to the next multiple of four columns. A tab elsewhere is kept, in
+//! text and in the content of a code block alike.
+//!
+//! ## Examples
+//!
+//! A heading and a paragraph rendered plain, 80 columns wide; plain text keeps
+//! emphasis between `*`s:
+//!
+//! ```ernest
+//! Markdown.render(Markdown.parse("# Title\n\nSome *words*."), 80, Markdown.Plain)
+//! // => ["Title", "", "Some *words*."]
+//! ```
+//!
+//! A bullet list rendered plain:
+//!
+//! ```ernest
+//! Markdown.render(Markdown.parse("- one\n- two"), 80, Markdown.Plain)
+//! // => ["• one", "• two"]
+//! ```
+//!
+//! ## See also
+//!
+//! `String.lines` for splitting text into lines; `parse` also ends a line at a
+//! lone carriage return, which `String.lines` does not.
+//!
+//! since 0.1.0
 
 /// A span of text inside a block.
 ///

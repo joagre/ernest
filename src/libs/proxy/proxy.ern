@@ -1,50 +1,50 @@
-/// A proxy for a service a peer offers: one address for the service, the same
-/// after the service ends and comes back.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **What it does.** `start` spawns the proxy's process and answers the proxy's
-/// address, which the program sends to. The process finds the service, and
-/// forwards to the service each message it is sent. When the find fails, the
-/// service ends or its node is lost, the process finds the service again when
-/// the next message comes. A message that comes while a find is under way waits
-/// for it and shares its outcome, so that one find is under way at a time.
-///
-/// A message that comes while the service is away, and whose find fails, goes
-/// to the last address held. At that address, the message is lost as a message
-/// to an ended process is lost, or reaches the service where the node of the
-/// service is back. Where no address is held, the message is lost. A call
-/// through the proxy's address then answers `None` when its own time runs out,
-/// and the `None` says nothing of whether the request ran. A service the
-/// configuration does not list is never found. A find that answers `OtherType`
-/// does not mean the service is away: the two builds disagree on a protocol.
-/// The process then faults, naming the service, and the address is dead from
-/// then on.
-///
-/// The process ends with the process that called `start`. At a shell prompt,
-/// the caller of `start` is the input's process, which ends with the input, so
-/// a proxy used from the prompt is started in a process that lives on.
-///
-/// **What it is not.** The proxy is an ordinary process in the path of each
-/// message sent through it. A message through the proxy may overtake a
-/// message sent to the service directly, and the proxy keeps nothing of a
-/// message it could not deliver. A program that is to monitor the service
-/// itself holds the address `Peer.find` gives (report §8.7).
-///
-/// ## Examples
-///
-/// A client of the counter, whose calls go to the counter wherever it is
-/// back:
-///
-/// ```ernest
-/// {
-///     let service : Peer.Service(Int) = Peer.service("counter");
-///     Proxy.start(service, 5000)
-/// }
-/// ```
-///
-/// since 0.4.0
+//! A proxy for a service a peer offers: one address for the service, the same
+//! after the service ends and comes back.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **What it does.** `start` spawns the proxy's process and answers the proxy's
+//! address, which the program sends to. The process finds the service, and
+//! forwards to the service each message it is sent. When the find fails, the
+//! service ends or its node is lost, the process finds the service again when
+//! the next message comes. A message that comes while a find is under way waits
+//! for it and shares its outcome, so that one find is under way at a time.
+//!
+//! A message that comes while the service is away, and whose find fails, goes
+//! to the last address held. At that address, the message is lost as a message
+//! to an ended process is lost, or reaches the service where the node of the
+//! service is back. Where no address is held, the message is lost. A call
+//! through the proxy's address then answers `None` when its own time runs out,
+//! and the `None` says nothing of whether the request ran. A service the
+//! configuration does not list is never found. A find that answers `OtherType`
+//! does not mean the service is away: the two builds disagree on a protocol.
+//! The process then faults, naming the service, and the address is dead from
+//! then on.
+//!
+//! The process ends with the process that called `start`. At a shell prompt,
+//! the caller of `start` is the input's process, which ends with the input, so
+//! a proxy used from the prompt is started in a process that lives on.
+//!
+//! **What it is not.** The proxy is an ordinary process in the path of each
+//! message sent through it. A message through the proxy may overtake a
+//! message sent to the service directly, and the proxy keeps nothing of a
+//! message it could not deliver. A program that is to monitor the service
+//! itself holds the address `Peer.find` gives (report §8.7).
+//!
+//! ## Examples
+//!
+//! A client of the counter, whose calls go to the counter wherever it is
+//! back:
+//!
+//! ```ernest
+//! {
+//!     let service : Peer.Service(Int) = Peer.service("counter");
+//!     Proxy.start(service, 5000)
+//! }
+//! ```
+//!
+//! since 0.4.0
 
 // What the proxy's process takes: a message for the service, and the end
 // of the service it holds or of the process that started it.

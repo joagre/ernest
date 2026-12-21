@@ -1,65 +1,65 @@
-/// A group of processes, restarted together when one of them faults.
-///
-/// Use it where processes depend on one another, so that a fault in one must
-/// restart others too. Use it also where independent processes should share one
-/// restart limit and stop together, such as one child per connection. For a
-/// single process that restarts alone, use `restarting`. Spawn
-/// `group(strategy, limit)` as the supervisor, then spawn
-/// `child(supervisor, f)` for each child, where `f` is the work the child does.
-/// The caller spawns the supervisor and each child, as it spawns what
-/// `restarting` answers, so a fault line names the binding that holds the
-/// process, and a service binding can reach it (report §6.5).
-///
-/// **What restarts.** A child that faults runs `f` again in place, keeping its
-/// address, as under `restarting`. The `Strategy` says which of its siblings
-/// restart with it. The child that faulted runs again once each sibling that
-/// restarts with it has restarted or ended, so a call to it after its fault is
-/// answered by the group restarted whole.
-///
-/// **When a sibling restarts.** A sibling restarts at its next wait: in a
-/// `receive`, in `Clock.sleep`, or for the answer to a call or to a load. It
-/// runs on until then, and a sibling that never waits never restarts. It keeps
-/// its address, and its mailbox is emptied, as every restart empties it.
-///
-/// **The limit.** A group whose children fault more often than `limit` allows
-/// faults itself. A supervisor that is itself a child of another group then
-/// restarts in place, and asks each of its own children to restart. A child
-/// that waits to run again, such as the child at whose fault the group gave up,
-/// is not asked, and runs again once each child asked has restarted or ended.
-///
-/// **Stopping a group.** `kill(Process.fromAddress(supervisor))` stops the
-/// group: when a supervisor dies, its children are killed after it, the last
-/// spawned first, and each child is killed once the child killed before it has
-/// ended. A child that must finish its work is sent a message of its own
-/// protocol before the group is stopped, since a killed process runs nothing
-/// more.
-///
-/// ## Examples
-///
-/// A group of one, a child that answers, and the group stopped. The child's
-/// mailbox takes a bare `Reply(Int)`, so the call makes its message with
-/// `fn(reply) = reply`:
-///
-/// ```ernest
-/// {
-///     let supervisor =
-///         spawn(Supervisor.group(Supervisor.OneForOne,
-///                                RestartLimit(restarts = 3, within = 5000)));
-///     let echo = spawn(Supervisor.child(supervisor, fn() : Unit receiving Reply(Int) = receive {
-///         reply -> answer(reply, 42)
-///     }));
-///     let answered = Address.callForever(echo, fn(reply) = reply);
-///     kill(Process.fromAddress(supervisor));
-///     answered
-/// }
-/// // => 42
-/// ```
-///
-/// ## See also
-///
-/// `restarting`, which restarts one process in place; `kill`; `monitor`.
-///
-/// since 0.1.0
+//! A group of processes, restarted together when one of them faults.
+//!
+//! Use it where processes depend on one another, so that a fault in one must
+//! restart others too. Use it also where independent processes should share one
+//! restart limit and stop together, such as one child per connection. For a
+//! single process that restarts alone, use `restarting`. Spawn
+//! `group(strategy, limit)` as the supervisor, then spawn
+//! `child(supervisor, f)` for each child, where `f` is the work the child does.
+//! The caller spawns the supervisor and each child, as it spawns what
+//! `restarting` answers, so a fault line names the binding that holds the
+//! process, and a service binding can reach it (report §6.5).
+//!
+//! **What restarts.** A child that faults runs `f` again in place, keeping its
+//! address, as under `restarting`. The `Strategy` says which of its siblings
+//! restart with it. The child that faulted runs again once each sibling that
+//! restarts with it has restarted or ended, so a call to it after its fault is
+//! answered by the group restarted whole.
+//!
+//! **When a sibling restarts.** A sibling restarts at its next wait: in a
+//! `receive`, in `Clock.sleep`, or for the answer to a call or to a load. It
+//! runs on until then, and a sibling that never waits never restarts. It keeps
+//! its address, and its mailbox is emptied, as every restart empties it.
+//!
+//! **The limit.** A group whose children fault more often than `limit` allows
+//! faults itself. A supervisor that is itself a child of another group then
+//! restarts in place, and asks each of its own children to restart. A child
+//! that waits to run again, such as the child at whose fault the group gave up,
+//! is not asked, and runs again once each child asked has restarted or ended.
+//!
+//! **Stopping a group.** `kill(Process.fromAddress(supervisor))` stops the
+//! group: when a supervisor dies, its children are killed after it, the last
+//! spawned first, and each child is killed once the child killed before it has
+//! ended. A child that must finish its work is sent a message of its own
+//! protocol before the group is stopped, since a killed process runs nothing
+//! more.
+//!
+//! ## Examples
+//!
+//! A group of one, a child that answers, and the group stopped. The child's
+//! mailbox takes a bare `Reply(Int)`, so the call makes its message with
+//! `fn(reply) = reply`:
+//!
+//! ```ernest
+//! {
+//!     let supervisor =
+//!         spawn(Supervisor.group(Supervisor.OneForOne,
+//!                                RestartLimit(restarts = 3, within = 5000)));
+//!     let echo = spawn(Supervisor.child(supervisor, fn() : Unit receiving Reply(Int) = receive {
+//!         reply -> answer(reply, 42)
+//!     }));
+//!     let answered = Address.callForever(echo, fn(reply) = reply);
+//!     kill(Process.fromAddress(supervisor));
+//!     answered
+//! }
+//! // => 42
+//! ```
+//!
+//! ## See also
+//!
+//! `restarting`, which restarts one process in place; `kill`; `monitor`.
+//!
+//! since 0.1.0
 
 /// What else a child's fault restarts: nothing, under `OneForOne`; every other
 /// child, under `OneForAll`; or the children spawned after it, under

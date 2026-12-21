@@ -59,7 +59,7 @@ export fn main() : Unit = {
 ")
     ;; a block comment that code follows on its line ends no line, and
     ;; the `use's stand in column zero (report §11.6)
-    ("block-comments.ern" . "/// A module.
+    ("block-comments.ern" . "//! A module.
 
 use Net.Http
 use Lib.Box

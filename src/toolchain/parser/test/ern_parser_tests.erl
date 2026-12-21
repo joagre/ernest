@@ -377,10 +377,10 @@ match_test() ->
                  expression("match a { Some(b) -> match b { 1 -> x | _ -> y } | None -> z }")).
 
 %% report §2.2: a doc block attaches to a declaration, to a constructor
-%% above it or above its `|`, to a field, or, with a blank line after it,
-%% to the module; elsewhere it is a comment
+%% above it or above its `|`, to a field, and a `//!` block to the module;
+%% elsewhere it is an error
 doc_attachment_test() ->
-    Source = <<"/// The module.\n\n/// T.\ntype T =\n    /// A.\n    A(\n    /// f.\n"
+    Source = <<"//! The module.\n\n/// T.\ntype T =\n    /// A.\n    A(\n    /// f.\n"
                "    x : Int)\n    /// B.\n  | B\n/// S.\nabstract type S = S(Int)\n">>,
     {ok, Declarations} = ern_parser:parse_string(Source),
     ?assertMatch([#module_doc{text = <<"The module.">>},
@@ -396,19 +396,30 @@ doc_attachment_test() ->
 
 %% report §11.4: a heading in the module's doc block is of level two or
 %% deeper, and in a declaration's, a constructor's or a field's of level
-%% three or deeper; one above is an error at its `///` line, and a heading
-%% in fenced code is code. A regression test: a declaration's `#` became a
-%% section of the manual page
+%% three or deeper; one above is an error at its `///` or `//!` line, and a
+%% heading in fenced code is code. A regression test: a declaration's `#`
+%% became a section of the manual page
 doc_heading_level_test() ->
-    Module = "/// The module.\n///\n/// # Wrong\n\nfn f() = 1\n",
-    ?assertMatch({error, #diagnostic{span = {3, 1, _}, help = "write it `##`" ++ _}},
+    Module = "//! The module.\n//!\n//! # Wrong\n\nfn f() = 1\n",
+    ?assertMatch({error, #diagnostic{span = {3, 1, {3, 4}}, help = "write it `##`" ++ _}},
                  ern_parser:parse_string(list_to_binary(Module))),
     Declaration = "/// F.\n///\n/// ## Wrong\nfn f() = 1\n",
     ?assertMatch({error, #diagnostic{span = {3, 1, _}, help = "write it `###`" ++ _}},
                  ern_parser:parse_string(list_to_binary(Declaration))),
-    Fine = "/// The module.\n///\n/// ## Examples\n///\n/// ```\n/// # a comment\n/// ```\n\n"
+    Fine = "//! The module.\n//!\n//! ## Examples\n//!\n//! ```\n//! # a comment\n//! ```\n\n"
            "/// F.\n///\n/// ### Errors\nfn f() = 1\n",
     ?assertMatch({ok, _}, ern_parser:parse_string(list_to_binary(Fine))).
+
+%% report §11.4, §2.2: a heading's line is its own, whatever blank lines
+%% and comments stand among the block's lines before it, and its column
+%% its `///`'s or its `//!`'s
+shallow_heading_across_blank_lines_test() ->
+    Module = "//! The module.\n\n// a note\n  //! # Wrong\n",
+    ?assertMatch({error, #diagnostic{code = 'shallow-heading', span = {4, 3, {4, 6}}}},
+                 ern_parser:parse_string(list_to_binary(Module))),
+    Declaration = "/// F.\n\n/// ```\n\n/// # code\n/// ```\n\n/// ## Wrong\nfn f() = 1\n",
+    ?assertMatch({error, #diagnostic{code = 'shallow-heading', span = {8, 1, _}}},
+                 ern_parser:parse_string(list_to_binary(Declaration))).
 
 %% report §2.2: the one reader of a doc block's fenced code, CommonMark's:
 %% a fence of three or more backticks or tildes after up to three spaces,
@@ -1294,17 +1305,11 @@ doc_comments_test() ->
                  declarations("/// Adds one.\n/// Really.\nfn inc(n) = n + 1")),
     ?assertMatch([#type_declaration{doc = <<"A table">>}],
                  declarations("/// A table\nexport type T = T")),
-    %% a blank line breaks the attachment; first in the file, the block is then
-    %% the module's documentation, and anywhere else it documents nothing and
-    %% is an error: after a blank line, inside an expression, above a `fn` in
-    %% a block, or second before the first declaration
-    ?assertMatch([#module_doc{text = <<"first">>}, #fn_declaration{doc = undefined}],
-                 declarations("/// first\n\nfn inc(n) = n + 1")),
+    %% a doc block documents nothing and is an error inside an expression,
+    %% above a `fn` in a block, and after the last declaration
     Nothing = "a doc block documents nothing here",
-    ?assertEqual(Nothing, refusal("fn a() = 1\n/// lost\n\nfn inc(n) = n + 1")),
     ?assertEqual(Nothing, refusal("fn f() = {\n    /// not a doc\n    1\n}")),
     ?assertEqual(Nothing, refusal("fn f() = {\n    /// not a doc\n    fn g() = 1;\n    g()\n}")),
-    ?assertEqual(Nothing, refusal("/// first\n\n/// second\n\nfn inc(n) = n + 1")),
     ?assertEqual(Nothing, refusal("fn inc(n) = n + 1\n/// at the end\n")),
     %% and so is one above a lambda, which `fn` before a bracket opens and
     %% no declaration; it had failed as an expression expected (regression
@@ -1312,6 +1317,72 @@ doc_comments_test() ->
     ?assertEqual(Nothing, refusal("let f =\n    /// not a doc\n    fn(x) = x")),
     ?assertEqual(Nothing, refusal("fn g() =\n    List.map(xs,\n             /// not a doc\n"
                                   "             fn(x) = x)")).
+
+%% report §2.2: `///` lines with no token between them are one doc block,
+%% whatever blank lines and comments stand among them, and it documents
+%% the declaration, the constructor or the field that begins at the token
+%% after it, a blank line between them or none
+doc_block_across_blank_lines_test() ->
+    ?assertMatch([#fn_declaration{doc = <<"One.\nTwo.">>}],
+                 declarations("/// One.\n\n// a note\n/// Two.\n\nfn f() = 1")),
+    ?assertMatch([#fn_declaration{doc = undefined}, #fn_declaration{doc = <<"F.">>}],
+                 declarations("fn a() = 1\n/// F.\n\n\nfn f() = 1")),
+    ?assertMatch([#type_declaration{constructors = [#constructor{doc = <<"A.">>},
+                                                    #constructor{doc = <<"B.">>}]}],
+                 declarations("type T =\n    /// A.\n\n    A\n    /// B.\n\n  | B")),
+    ?assertMatch([#type_declaration{
+                     constructors = [#constructor{fields = {named, [#field{doc = <<"x.">>}]}}]}],
+                 declarations("type T = T(\n    /// x.\n\n    x : Int)")).
+
+%% report §2.2: a `///` block first in the file, a blank line after it or
+%% none, documents the first declaration, and the module has no doc block
+first_doc_block_documents_the_first_declaration_test() ->
+    ?assertMatch([#fn_declaration{doc = <<"first">>}],
+                 declarations("/// first\n\nfn inc(n) = n + 1")),
+    ?assertMatch([#fn_declaration{doc = <<"first\nsecond">>}],
+                 declarations("/// first\n\n/// second\n\nfn inc(n) = n + 1")).
+
+%% report §2.2: the `//!` lines before the module's first token and its
+%% first `///` are the module's doc block, whatever token stands after it:
+%% a `use`, a `///`, a declaration, or the end of the module
+module_doc_block_test() ->
+    ?assertMatch([#module_doc{text = <<"M.">>}, #use{}, #fn_declaration{doc = undefined}],
+                 declarations("//! M.\nuse A.B\nfn f() = 1")),
+    ?assertMatch([#module_doc{text = <<"M.\nMore.">>}, #fn_declaration{doc = <<"F.">>}],
+                 declarations("// a header\n\n//! M.\n\n// a note\n//! More.\n/// F.\nfn f() = 1")),
+    ?assertMatch([#module_doc{text = <<"M.">>}, #fn_declaration{doc = undefined}],
+                 declarations("//! M.\nfn f() = 1")),
+    ?assertMatch([#module_doc{text = <<"M.">>}], declarations("//! M.\n")),
+    ?assertMatch([#module_doc{span = {1, 1, {4, 1}}, text = <<"M.\nN.">>}],
+                 declarations("//! M.\n\n//! N.")).
+
+%% report §2.2: a `//!` anywhere but before the module's first token and
+%% its first `///` is an error: after a token, after the first token, after
+%% a `///`, and in a text with no page, an input at the prompt and a doc
+%% example (§11.2), where it is no incomplete input
+module_doc_block_misplaced_test() ->
+    Help = "a `//!` line stands at the head of a module, before its first `use`, declaration"
+           " and `///`; a comment is written `//`",
+    Refused = {"a doc block documents nothing here", Help},
+    ?assertEqual(Refused, refusal_and_help("use A.B\n//! M.\nfn f() = 1")),
+    ?assertEqual(Refused, refusal_and_help("fn f() = 1\n\n//! M.\n")),
+    ?assertEqual(Refused, refusal_and_help("fn f() = {\n    //! M.\n    1\n}")),
+    ?assertEqual(Refused, refusal_and_help("/// F.\n//! M.\nfn f() = 1")),
+    ?assertEqual(Refused, refusal_and_help("//! M.\n/// F.\n//! N.\nfn f() = 1")),
+    ?assertMatch({error, #diagnostic{span = {2, 1, _}, help = Help, incomplete = false}},
+                 ern_parser:parse_string("fn f() =\n//! M.\n")),
+    NoPage = fun(Text) -> ern_parser:parse_string(Text, [no_module_doc]) end,
+    ?assertMatch({error, #diagnostic{span = {1, 1, _}, help = Help, incomplete = false}},
+                 NoPage("//! M.\nfn f() = 1")),
+    ?assertMatch({error, #diagnostic{help = Help, incomplete = false}}, NoPage("//! M.")),
+    ?assertMatch({ok, [#fn_declaration{doc = <<"F.">>}]}, NoPage("/// F.\nfn f() = 1")),
+    ?assertMatch({error, #diagnostic{help = Help, incomplete = false}},
+                 ern_parser:parse_expr("//! M.\n1")),
+    ?assertMatch({error, #diagnostic{help = Help, incomplete = false}},
+                 ern_parser:parse_statement("//! M.")),
+    %% a `///` at the input's end stays incomplete, since the declaration it
+    %% documents may follow
+    ?assertMatch({error, #diagnostic{incomplete = true}}, NoPage("/// F.\n")).
 
 %% report §2.2: a tuple's `#(` opens a bracket as `(` does, so a
 %% declaration after a type that holds a tuple type still ends the type,
@@ -3216,7 +3287,7 @@ uses_test() ->
                   #use{target = ['A', 'B', 'C']},
                   #use{target = ['Io']},
                   #fn_declaration{name = f}],
-                 declarations("/// The module.\n\nuse A.B.C\nuse Io\n\nfn f() = 1")),
+                 declarations("//! The module.\n\nuse A.B.C\nuse Io\n\nfn f() = 1")),
     ?assertMatch([#use{target = ['A']}, #use{target = ['B']}, #fn_declaration{}],
                  declarations("use A use B fn f() = 1")),
     ?assertMatch([#use{target = ['A', 'B']}, #type_declaration{name = 'T'}],
@@ -3247,7 +3318,7 @@ gleam_use_at_the_head_test() ->
                                      help = Use}},
                  ern_parser:parse_string("use x <- f()\nfn g() = x")),
     ?assertEqual({"expected a type name instead of the name `x`", Use},
-                 refusal_and_help("/// The module.\n\nuse A.B\nuse x <- f()")),
+                 refusal_and_help("//! The module.\n\nuse A.B\nuse x <- f()")),
     ?assertEqual({"expected a type name instead of `(`", undefined},
                  refusal_and_help("use (A)")).
 
@@ -3360,17 +3431,20 @@ alias_before_a_namespace_test() ->
     ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
                  help("fn f() = { alias A.B; 1 }")).
 
-%% report §2.2: the module's doc block stands before its first `use`; a doc
-%% block directly before a `use`, or below the `use`s with a blank line
-%% after it, documents nothing and is an error
+%% report §2.2: the module's doc block, its `//!` lines, stands before its
+%% first `use`; a `///` block before a `use`, or below the `use`s with no
+%% declaration after it, documents nothing and is an error, and one below
+%% the `use`s documents the declaration after it, whatever blank lines
+%% stand between
 doc_blocks_beside_uses_test() ->
     Nothing = "a doc block documents nothing here",
     ?assertMatch([#use{}, #fn_declaration{doc = <<"f">>}],
                  declarations("use A.B\n\n/// f\nfn f() = 1")),
+    ?assertMatch([#use{}, #fn_declaration{doc = <<"f">>}],
+                 declarations("use A.B\n/// f\n\nfn f() = 1")),
     ?assertEqual(Nothing, refusal("/// directly before\nuse A.B\n\nfn f() = 1")),
-    ?assertEqual(Nothing, refusal("/// The module.\n\n/// directly before\nuse A.B")),
-    ?assertEqual(Nothing, refusal("use A.B\n/// below\n\nfn f() = 1")),
-    ?assertEqual(Nothing, refusal("use A.B\n\n/// below\n\nfn f() = 1")),
+    ?assertEqual(Nothing, refusal("/// first\n\nuse A.B\n\nfn f() = 1")),
+    ?assertEqual(Nothing, refusal("//! The module.\n\n/// directly before\nuse A.B")),
     ?assertEqual(Nothing, refusal("use A.B\nuse C.D\n\n/// below\n")),
     ?assertEqual(Nothing, refusal("use A.B\n/// between\nuse C.D")).
 

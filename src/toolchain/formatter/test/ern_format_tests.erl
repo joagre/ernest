@@ -948,6 +948,89 @@ doc_example_fences_test() ->
                        "/// ```",
                        "export fn f(n : Int) : Int = n + 1"])).
 
+%% report §11.6: a module's doc block stands with one blank line after it,
+%% whatever follows it, a `use`, a `///` block, a comment or a declaration,
+%% and with none where nothing does
+module_doc_block_layout_test() ->
+    laid_as(["//! The module.", "", "use A.B"], ["//! The module.", "use A.B"]),
+    laid_as(["//! The module.", "", "/// F.", "fn f() =", "    1"],
+            ["//! The module.", "/// F.", "fn f() = 1"]),
+    laid_as(["//! The module.", "", "// a note", "fn f() =", "    1"],
+            ["//! The module.", "// a note", "fn f() = 1"]),
+    laid_as(["//! The module.", "", "fn f() =", "    1"],
+            ["//! The module.", "", "", "fn f() = 1"]),
+    fixed(["//! The module."]).
+
+%% report §11.6: any other doc block stands directly above what it
+%% documents, a declaration, a constructor or a field, and no blank line
+%% stands among a doc block's lines; a `///` block first in the file
+%% documents the first declaration, and stands directly above it
+doc_block_directly_above_test() ->
+    laid_as(["/// F.", "///", "/// More.", "fn f() =", "    1"],
+            ["/// F.", "///", "", "/// More.", "", "", "fn f() = 1"]),
+    laid_as(["fn a() =", "    1", "", "/// F.", "/// More.", "fn f() =", "    1"],
+            ["fn a() = 1", "/// F.", "", "/// More.", "", "fn f() = 1"]),
+    laid_as(["type T =",
+             "    /// A.",
+             "    A(",
+             "        /// x.",
+             "        x : Int)",
+             "  /// B.",
+             "  | B"],
+            ["type T =", "    /// A.", "", "    A(", "    /// x.", "", "    x : Int)",
+             "    /// B.", "", "  | B"]).
+
+%% report §11.6: a comment among a doc block's lines stays where it is, and
+%% so does one between a doc block and what it documents, with no blank
+%% line among them
+doc_block_comments_stay_test() ->
+    laid_as(["/// F.", "// a note", "/// More.", "fn f() =", "    1"],
+            ["/// F.", "", "// a note", "", "/// More.", "fn f() = 1"]),
+    laid_as(["//! M.", "/* a", "   block */", "//! More.", "", "fn f() =", "    1"],
+            ["//! M.", "/* a", "   block */", "", "//! More.", "fn f() = 1"]),
+    laid_as(["/// F.", "// a note", "fn f() =", "    1"],
+            ["/// F.", "", "// a note", "", "fn f() = 1"]).
+
+%% report §11.6: a comment above a doc block stands one blank line apart
+%% from it, the module's and any other
+comment_above_doc_block_test() ->
+    laid_as(["// Header.", "", "//! M.", "", "fn f() =", "    1"],
+            ["// Header.", "//! M.", "fn f() = 1"]),
+    laid_as(["fn a() =", "    1", "", "// about f", "", "/// F.", "fn f() =", "    1"],
+            ["fn a() = 1", "", "// about f", "/// F.", "fn f() = 1"]),
+    fixed(["// Header.", "", "//! M.", "", "// about f", "", "/// F.", "fn f() =", "    1"]).
+
+%% report §11.6: each line of an example in the module's doc block is
+%% measured with the `//! ` before it, as one in a `///` block is with the
+%% `/// `; an example that a comment stands among the lines of is left as
+%% it is, since its layout could not keep the comment in its place
+module_doc_example_test() ->
+    laid_as(["//! M.",
+             "//!",
+             "//! ```ernest",
+             "//! match f(1) {",
+             "//!     2 -> true",
+             "//!   | _ -> false",
+             "//! }",
+             "//! ```",
+             "",
+             "fn f(x) =",
+             "    x + 1"],
+            ["//! M.",
+             "//!",
+             "//! ```ernest",
+             "//! match f(1) { 2 -> true | _ -> false }",
+             "//! ```",
+             "fn f(x) = x + 1"]),
+    fixed(["/// F.",
+           "///",
+           "/// ```ernest",
+           "/// match f(1) { 2 -> true | _ -> false }",
+           "// a note",
+           "/// ```",
+           "fn f(x) =",
+           "    x + 1"]).
+
 %% report §11.6: a raw string in a doc block's example that is laid out as
 %% a body keeps its lines as written, however few or many spaces open
 %% them. A regression test: the wrapper's four columns
@@ -1321,7 +1404,7 @@ format_reductions(Text) ->
 %% the last and the first declaration; the blank line after the module's
 %% doc block stays
 uses_test() ->
-    laid_as(["/// The module.",
+    laid_as(["//! The module.",
              "",
              "use Libsodium.SecretBox",
              "use A.B.C",
@@ -1329,7 +1412,7 @@ uses_test() ->
              "",
              "fn f() =",
              "    1"],
-            ["/// The module.", "", "", "use Libsodium.SecretBox", "", "", "use A.B.C",
+            ["//! The module.", "", "", "use Libsodium.SecretBox", "", "", "use A.B.C",
              "use Io", "fn f() = 1"]),
     laid_as(["use A", "use B", "", "fn f() =", "    1"], ["use A use B fn f() = 1"]),
     laid_as(["use A.B"], ["use A", "", ".B"]),

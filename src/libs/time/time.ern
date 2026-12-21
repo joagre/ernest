@@ -1,60 +1,60 @@
-/// The civil calendar: a time read as a date and a time of day in UTC, and a
-/// date and a time of day made into a time.
-///
-/// Use it where a program reads or writes a date. A time is milliseconds since
-/// the epoch, as `Clock.now` answers it: `toCivil` reads its date and time of
-/// day, `fromCivil` makes the time from them, and `weekday` names the day of a
-/// date. A text form of a date belongs to its owner, which writes it over
-/// `toCivil`: `Clock.toString` writes the form of RFC 3339.
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **The calendar.** A date is a date of the proleptic Gregorian calendar, in
-/// UTC, with no time zone and no leap second. The calendar keeps its leap
-/// years before 1582 too. A year before 1 is numbered as astronomers number
-/// it: 0 is the year before 1, and -1 the year before 0. No time is outside
-/// the calendar.
-///
-/// **Seconds.** `toCivil` drops the milliseconds within the second, and
-/// `fromCivil` answers the time at which the second begins, so
-/// `fromCivil(toCivil(time))` is `time` rounded down to its second. A time
-/// before the epoch is held by the second that begins at or before it: `-1`
-/// is in the last second of 1969.
-///
-/// ## Examples
-///
-/// The epoch's date and time of day:
-///
-/// ```ernest
-/// Time.toCivil(0)
-/// // => Time.Civil(year = 1970, month = 1, day = 1, hour = 0, minute = 0, second = 0)
-/// ```
-///
-/// The epoch's day of the week:
-///
-/// ```ernest
-/// Time.weekday(Time.toCivil(0))
-/// // => Some(Time.Thursday)
-/// ```
-///
-/// A date and a time of day, made into a time:
-///
-/// ```ernest
-/// {
-///     let leapDay =
-///         Time.Civil(year = 2024, month = 2, day = 29, hour = 12, minute = 34, second = 56);
-///     Time.fromCivil(leapDay)
-/// }
-/// // => Some(1709210096000)
-/// ```
-///
-/// ## See also
-///
-/// `Clock.now` for the time now, `Clock.toString` for the time as RFC 3339
-/// writes it.
-///
-/// since 0.9.0
+//! The civil calendar: a time read as a date and a time of day in UTC, and a
+//! date and a time of day made into a time.
+//!
+//! Use it where a program reads or writes a date. A time is milliseconds since
+//! the epoch, as `Clock.now` answers it: `toCivil` reads its date and time of
+//! day, `fromCivil` makes the time from them, and `weekday` names the day of a
+//! date. A text form of a date belongs to its owner, which writes it over
+//! `toCivil`: `Clock.toString` writes the form of RFC 3339.
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **The calendar.** A date is a date of the proleptic Gregorian calendar, in
+//! UTC, with no time zone and no leap second. The calendar keeps its leap
+//! years before 1582 too. A year before 1 is numbered as astronomers number
+//! it: 0 is the year before 1, and -1 the year before 0. No time is outside
+//! the calendar.
+//!
+//! **Seconds.** `toCivil` drops the milliseconds within the second, and
+//! `fromCivil` answers the time at which the second begins, so
+//! `fromCivil(toCivil(time))` is `time` rounded down to its second. A time
+//! before the epoch is held by the second that begins at or before it: `-1`
+//! is in the last second of 1969.
+//!
+//! ## Examples
+//!
+//! The epoch's date and time of day:
+//!
+//! ```ernest
+//! Time.toCivil(0)
+//! // => Time.Civil(year = 1970, month = 1, day = 1, hour = 0, minute = 0, second = 0)
+//! ```
+//!
+//! The epoch's day of the week:
+//!
+//! ```ernest
+//! Time.weekday(Time.toCivil(0))
+//! // => Some(Time.Thursday)
+//! ```
+//!
+//! A date and a time of day, made into a time:
+//!
+//! ```ernest
+//! {
+//!     let leapDay =
+//!         Time.Civil(year = 2024, month = 2, day = 29, hour = 12, minute = 34, second = 56);
+//!     Time.fromCivil(leapDay)
+//! }
+//! // => Some(1709210096000)
+//! ```
+//!
+//! ## See also
+//!
+//! `Clock.now` for the time now, `Clock.toString` for the time as RFC 3339
+//! writes it.
+//!
+//! since 0.9.0
 
 /// A date and a time of day of the civil calendar, in UTC, to the second.
 /// A `Civil` that `toCivil` answers is a date and a time of day that the

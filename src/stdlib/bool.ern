@@ -1,19 +1,19 @@
-/// Operations on `Bool`, the type of `true` and `false`.
-///
-/// The language itself has `&&`, `||`, `!` and `if`. This module holds the
-/// rest, `toString` and `compare`. `<` on two `Bool`s orders `false` before
-/// `true`.
-///
-/// ## Examples
-///
-/// A `Bool` as text:
-///
-/// ```ernest
-/// Bool.toString(true)
-/// // => "true"
-/// ```
-///
-/// since 0.1.0
+//! Operations on `Bool`, the type of `true` and `false`.
+//!
+//! The language itself has `&&`, `||`, `!` and `if`. This module holds the
+//! rest, `toString` and `compare`. `<` on two `Bool`s orders `false` before
+//! `true`.
+//!
+//! ## Examples
+//!
+//! A `Bool` as text:
+//!
+//! ```ernest
+//! Bool.toString(true)
+//! // => "true"
+//! ```
+//!
+//! since 0.1.0
 
 /// `"true"` or `"false"`, which `String.toBool` reads back.
 export fn toString(bool : Bool) : String =

@@ -4,12 +4,13 @@
 %% columns in code points, then where it ends and where the token before it
 %% ended.
 %%
-%% Tokens: {int | float | char | string | bool | ident | typename | doc,
-%% Position, Value} and {Symbol, Position} for reserved words, operators,
-%% and delimiters. A doc token holds a `///` block joined with "\n"; its
-%% last line is Line plus the number of "\n" in the text. With `comments`,
-%% an ordinary comment is a token {comment, Position, Text} too
-%% (tokenize/2).
+%% Tokens: {int | float | char | string | bool | ident | typename | doc |
+%% module_doc, Position, Value} and {Symbol, Position} for reserved words,
+%% operators, and delimiters. A doc token holds a `///` block's lines, a
+%% module_doc token a `//!` block's, each line with where its `///` or
+%% `//!` stands (report §2.2); doc_text/1 joins them. With `comments`, an
+%% ordinary comment is a token {comment, Position, Text} too, one among a
+%% doc block's lines after the block's token (tokenize/2).
 %%
 %% A string between double quotes that holds a hole is {interpolation,
 %% Position, Parts} (report §2.5): its text runs, each a binary that is not
@@ -18,11 +19,11 @@
 %% outside a string. One without a hole is a `string` token.
 -module(ern_lexer).
 
--export([tokenize/1, tokenize/2, symbol/1, position/1]).
+-export([tokenize/1, tokenize/2, doc_text/1, symbol/1, position/1]).
 
 -include_lib("shared/include/ern_diagnostic.hrl").
 
--export_type([position/0, token/0, part/0]).
+-export_type([position/0, token/0, part/0, doc_line/0]).
 
 -type position() :: ern_diagnostic:position().
 %% line, column, the end (exclusive) as line and column, and the end of the
@@ -36,9 +37,13 @@
   | {bool, position(), boolean()}
   | {ident, position(), atom()}
   | {typename, position(), atom()}
-  | {doc, position(), unicode:unicode_binary()}
+  | {doc | module_doc, position(), [doc_line()]}
   | {comment, position(), unicode:unicode_binary()}
   | {atom(), position()}.
+
+%% Report §2.2: a doc block's line, the line and the column of its `///`
+%% or `//!` and its text.
+-type doc_line() :: {pos_integer(), pos_integer(), unicode:unicode_binary()}.
 
 %% Report §2.5: an interpolation's text run, or one of its holes.
 -type part() :: unicode:unicode_binary() | {hole, position(), [token()]}.
@@ -135,16 +140,14 @@ lex([$\n | Rest], Line, _Column, PreviousEnd, Acc, Lexing) ->
 lex([Char | Rest], Line, Column, PreviousEnd, Acc, Lexing)
   when Char =:= $\s; Char =:= $\t; Char =:= $\r ->
     lex(Rest, Line, Column + 1, PreviousEnd, Acc, Lexing);
-%% report §2.2: `///` begins a doc comment and `////` an ordinary one
+%% report §2.2: `///` begins a doc comment, `//!` a module's doc comment
+%% and `////` an ordinary one
 lex("////" ++ Rest, Line, Column, PreviousEnd, Acc, Lexing) ->
     lex_line_comment("////", Rest, Line, Column, PreviousEnd, Acc, Lexing);
 lex("///" ++ Rest, Line, Column, PreviousEnd, Acc, Lexing) ->
-    AfterCode = "a doc comment `///` stands on a line of its own; a note after code is written"
-                " `//`",
-    not is_after_token(Acc, Line) orelse error_at(Line, Column, 'trailing-doc-comment', AfterCode),
-    {Text, Rest1, EndLine} = doc_block(Rest, Line, []),
-    lex(Rest1, EndLine, 1, {EndLine, 1},
-        [{doc, {Line, Column, {EndLine, 1}, PreviousEnd}, Text} | Acc], Lexing);
+    lex_doc(doc, Rest, Line, Column, PreviousEnd, Acc, Lexing);
+lex("//!" ++ Rest, Line, Column, PreviousEnd, Acc, Lexing) ->
+    lex_doc(module_doc, Rest, Line, Column, PreviousEnd, Acc, Lexing);
 lex("//" ++ Rest, Line, Column, PreviousEnd, Acc, Lexing) ->
     lex_line_comment("//", Rest, Line, Column, PreviousEnd, Acc, Lexing);
 lex("/*" ++ Rest, Line, Column, PreviousEnd, Acc, Lexing) ->
@@ -219,8 +222,29 @@ lex_line_comment(Opener, Input, Line, Column, PreviousEnd, Acc, Lexing) ->
                      {Line, Column, {Line, EndColumn}, PreviousEnd}, Acc),
         Lexing).
 
+%% Report §2.2: a doc block, of `///` lines or of `//!` lines, Kind, whose
+%% first line's text is Input, a token of its own; with `comments`, the
+%% comments among its lines follow it. A doc comment after a token on its
+%% line is an error.
+lex_doc(Kind, Input, Line, Column, PreviousEnd, Acc, Lexing) ->
+    not is_after_token(Acc, Line)
+        orelse error_at(Line, Column, 'trailing-doc-comment',
+                        ["a doc comment `", opener(Kind), "` stands on a line of its own; a note"
+                         " after code is written `//`"]),
+    {DocLines, Comments, Rest, EndLine} = doc_block(Kind, Input, Line, Column, PreviousEnd, []),
+    Token = {Kind, {Line, Column, {EndLine, 1}, PreviousEnd}, DocLines},
+    Among = case Lexing#lexing.comments of
+                true -> Comments;
+                false -> []
+            end,
+    lex(Rest, EndLine, 1, {EndLine, 1}, Among ++ [Token | Acc], Lexing).
+
+opener(doc) -> "///";
+opener(module_doc) -> "//!".
+
 %% Report §2.2: whether a token stands before this point on the line.
-is_after_token([{Kind, _, _} | Before], Line) when Kind =:= comment; Kind =:= doc ->
+is_after_token([{Kind, _, _} | Before], Line)
+  when Kind =:= comment; Kind =:= doc; Kind =:= module_doc ->
     is_after_token(Before, Line);
 is_after_token([Token | _], Line) ->
     {_, _, {EndLine, _}, _} = position(Token),
@@ -233,16 +257,25 @@ with_comment(true, Text, Position, Acc) ->
 with_comment(false, _Text, _Position, Acc) ->
     Acc.
 
-%% Consecutive /// lines join with "\n". One space after /// is dropped.
-%% Returns the rest starting at the line after the block.
-doc_block(Input, Line, DocLines) ->
+%% Report §2.2: a doc block's lines, from the text after the first one's
+%% `///` or `//!`, Input: each line of its Kind after it with no token
+%% between, whatever blank lines and comments stand among them. One space
+%% after the `///` or the `//!` is dropped. Answers the lines, the comments
+%% among them as tokens, reversed, the rest from the line after the last
+%% one, and that line's number.
+doc_block(Kind, Input, Line, Column, PreviousEnd, Lines) ->
     Content = case Input of [$\s | Rest] -> Rest; _ -> Input end,
-    {DocLine, Rest1} = line(Content),
-    DocLines1 = [DocLine | DocLines],
-    case next_doc_line(Rest1) of
-        {yes, Rest2} -> doc_block(Rest2, Line + 1, DocLines1);
-        no -> {unicode:characters_to_binary(lists:join($\n, lists:reverse(DocLines1))),
-               after_newline(Rest1), Line + 1}
+    {Text, Rest1} = line(Content),
+    Lines1 = [{Line, Column, unicode:characters_to_binary(Text)} | Lines],
+    %% Rest1 is the line's line feed and what follows, or nothing, so no
+    %% column is read before the next line's
+    case next_doc_line(Kind, Rest1, Line, Column, PreviousEnd, []) of
+        {yes, Rest2, NextLine, NextColumn, Comments} ->
+            {DocLines, Later, Rest3, EndLine} =
+                doc_block(Kind, Rest2, NextLine, NextColumn, PreviousEnd, Lines1),
+            {DocLines, Later ++ Comments, Rest3, EndLine};
+        no ->
+            {lists:reverse(Lines1), [], after_newline(Rest1), Line + 1}
     end.
 
 line(Input) -> line(Input, []).
@@ -254,15 +287,48 @@ line([Char | Rest], Acc) -> line(Rest, [Char | Acc]).
 after_newline([$\n | Rest]) -> Rest;
 after_newline(Rest) -> Rest.
 
-%% Is the next line (after optional blanks) another /// line?
-next_doc_line([$\n | Rest]) -> next_doc_line_start(Rest);
-next_doc_line(_) -> no.
+%% The next line of a doc block of Kind, past blank lines and comments, the
+%% comments gathered reversed: the text after its `///` or `//!`, where it
+%% stands, and the comments; no where a token, the end of the input or a
+%% doc comment of the other kind comes first.
+next_doc_line(Kind, [$\n | Rest], Line, _Column, PreviousEnd, Comments) ->
+    next_doc_line(Kind, Rest, Line + 1, 1, PreviousEnd, Comments);
+next_doc_line(Kind, [Char | Rest], Line, Column, PreviousEnd, Comments)
+  when Char =:= $\s; Char =:= $\t; Char =:= $\r ->
+    next_doc_line(Kind, Rest, Line, Column + 1, PreviousEnd, Comments);
+next_doc_line(Kind, "////" ++ _ = Input, Line, Column, PreviousEnd, Comments) ->
+    among_comment(Kind, Input, Line, Column, PreviousEnd, Comments);
+next_doc_line(doc, "///" ++ Rest, Line, Column, _PreviousEnd, Comments) ->
+    {yes, Rest, Line, Column, Comments};
+next_doc_line(module_doc, "//!" ++ Rest, Line, Column, _PreviousEnd, Comments) ->
+    {yes, Rest, Line, Column, Comments};
+next_doc_line(_Kind, "///" ++ _, _Line, _Column, _PreviousEnd, _Comments) ->
+    no;
+next_doc_line(_Kind, "//!" ++ _, _Line, _Column, _PreviousEnd, _Comments) ->
+    no;
+next_doc_line(Kind, "//" ++ _ = Input, Line, Column, PreviousEnd, Comments) ->
+    among_comment(Kind, Input, Line, Column, PreviousEnd, Comments);
+next_doc_line(Kind, "/*" ++ Rest, Line, Column, PreviousEnd, Comments) ->
+    {Text, Rest1, EndLine, EndColumn} =
+        block_comment(Rest, 1, Line, Column + 2, Line, Column, "*/"),
+    Comment = {comment, {Line, Column, {EndLine, EndColumn}, PreviousEnd},
+               unicode:characters_to_binary(Text)},
+    next_doc_line(Kind, Rest1, EndLine, EndColumn, PreviousEnd, [Comment | Comments]);
+next_doc_line(_Kind, _Input, _Line, _Column, _PreviousEnd, _Comments) ->
+    no.
 
-next_doc_line_start([Char | Rest]) when Char =:= $\s; Char =:= $\t; Char =:= $\r ->
-    next_doc_line_start(Rest);
-next_doc_line_start("////" ++ _) -> no;
-next_doc_line_start("///" ++ Rest) -> {yes, Rest};
-next_doc_line_start(_) -> no.
+%% A line comment among a doc block's lines, and the next line after it.
+among_comment(Kind, Input, Line, Column, PreviousEnd, Comments) ->
+    {Text, Rest} = line(Input),
+    EndColumn = Column + length(Text),
+    Comment = {comment, {Line, Column, {Line, EndColumn}, PreviousEnd},
+               unicode:characters_to_binary(Text)},
+    next_doc_line(Kind, Rest, Line, EndColumn, PreviousEnd, [Comment | Comments]).
+
+%% Report §2.2: a doc block's text, its lines joined by line feeds.
+-spec doc_text([doc_line()]) -> unicode:unicode_binary().
+doc_text(DocLines) ->
+    iolist_to_binary(lists:join(<<"\n">>, [Text || {_, _, Text} <- DocLines])).
 
 %% A block comment's text, from its `/*` to its `*/`, gathered reversed in
 %% Seen as it is read, and what follows it.

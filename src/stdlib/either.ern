@@ -1,45 +1,45 @@
-/// Operations on a value or the cause of its absence, `Either(e, a)`:
-/// `Right(a)`, the value, or `Left(e)`, the cause.
-///
-/// A function that can fail for a cause the caller can act on answers an
-/// `Either`: `Fs.read` answers `Left(Io.NotFound)` for a file that is not
-/// there. Where there is no cause to tell, an `Option` serves.
-///
-/// A `match` takes an `Either` apart. In a block, `let x <- e` unwraps a
-/// `Right` and goes on. Where `e` is a `Left`, `let x <- e` ends the block with
-/// that `Left` (report §5.5).
-///
-/// ## Examples
-///
-/// `map` changes the value of a `Right`:
-///
-/// ```ernest
-/// {
-///     let found : Either(String, Int) = Right(2);
-///     Either.map(found, fn(n) = n * 10)
-/// }
-/// // => Right(20)
-/// ```
-///
-/// `andThen` chains a step that can fail, and here it fails:
-///
-/// ```ernest
-/// Either.andThen(Right(3), fn(n) = if n > 5 then Right(n) else Left("small"))
-/// // => Left("small")
-/// ```
-///
-/// `withDefault` answers the default for a `Left`:
-///
-/// ```ernest
-/// Either.withDefault(Left("gone"), 0)
-/// // => 0
-/// ```
-///
-/// ## See also
-///
-/// `Option`, when the absence needs no cause.
-///
-/// since 0.1.0
+//! Operations on a value or the cause of its absence, `Either(e, a)`:
+//! `Right(a)`, the value, or `Left(e)`, the cause.
+//!
+//! A function that can fail for a cause the caller can act on answers an
+//! `Either`: `Fs.read` answers `Left(Io.NotFound)` for a file that is not
+//! there. Where there is no cause to tell, an `Option` serves.
+//!
+//! A `match` takes an `Either` apart. In a block, `let x <- e` unwraps a
+//! `Right` and goes on. Where `e` is a `Left`, `let x <- e` ends the block with
+//! that `Left` (report §5.5).
+//!
+//! ## Examples
+//!
+//! `map` changes the value of a `Right`:
+//!
+//! ```ernest
+//! {
+//!     let found : Either(String, Int) = Right(2);
+//!     Either.map(found, fn(n) = n * 10)
+//! }
+//! // => Right(20)
+//! ```
+//!
+//! `andThen` chains a step that can fail, and here it fails:
+//!
+//! ```ernest
+//! Either.andThen(Right(3), fn(n) = if n > 5 then Right(n) else Left("small"))
+//! // => Left("small")
+//! ```
+//!
+//! `withDefault` answers the default for a `Left`:
+//!
+//! ```ernest
+//! Either.withDefault(Left("gone"), 0)
+//! // => 0
+//! ```
+//!
+//! ## See also
+//!
+//! `Option`, when the absence needs no cause.
+//!
+//! since 0.1.0
 
 /// The order of two values of an `Either`: any `Left` before any `Right`,
 /// two `Left`s by the `compare` of their causes, and two `Right`s by the

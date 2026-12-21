@@ -96,7 +96,7 @@ since_line_test() ->
 %% regression test: a package's release was written as Ernest's is,
 %% *Since 0.1.0.*
 package_since_test() ->
-    Source = "/// Requests.\n///\n/// since 0.1.0\n\n"
+    Source = "//! Requests.\n//!\n//! since 0.1.0\n\n"
              "/// Gets.\n///\n/// since 0.2.0\nexport fn get() : Int = 1\n",
     {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Http'], Source),
     {ok, _, Beam} = ern_compile:compile(['Http'], Typed, Interface, Env),
@@ -114,10 +114,24 @@ package_since_test() ->
     [?assertMatch({_, _}, binary:match(Manual, Line))
      || Line <- [<<"\\fISince http 0.1.0.\\fR">>, <<"\\fISince http 0.2.0.\\fR">>]].
 
+%% report §11.4, §2.2: a module's page holds its doc block, its `//!` lines,
+%% and a declaration's section the text of its `///` lines, whatever blank
+%% lines and comments stand among them, which add nothing to the text
+page_of_doc_blocks_test() ->
+    Source = "// A header.\n\n//! Requests.\n\n// a note\n//! More.\n\n"
+             "/// Gets.\n\n/// Once.\nexport fn get() : Int = 1\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Http'], Source),
+    {ok, _, Beam} = ern_compile:compile(['Http'], Typed, Interface, Env),
+    Page = unicode:characters_to_binary(ern_page:page(Beam, "http.ern")),
+    [?assertMatch({_, _}, binary:match(Page, Text))
+     || Text <- [<<"# Ernest module Http\n\nRequests.\nMore.\n">>, <<"\n\nGets.\nOnce.\n">>]],
+    ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(ern_page:module_head(Beam)),
+                                      <<"Requests.\nMore.">>)).
+
 %% report §11.4, §11.9: a module under a package's top writes the package's
 %% name, the first segment of its path, `net` of `Net.Http`
 package_since_under_test() ->
-    Source = "/// Requests.\n///\n/// since 0.1.0\n\nexport fn get() : Int = 1\n",
+    Source = "//! Requests.\n//!\n//! since 0.1.0\n\nexport fn get() : Int = 1\n",
     {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Net', 'Http'], Source),
     {ok, _, Beam} = ern_compile:compile(['Net', 'Http'], Typed, Interface, Env),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "net/http.ern")),

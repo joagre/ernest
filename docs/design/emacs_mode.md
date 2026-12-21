@@ -8,7 +8,7 @@ Status: the Emacs mode's design note, which changes when the mode does. It is no
 
 Derived from `prog-mode`, not from CC Mode.
 
-- A syntax table for `//` and `/* */` comments, `///` doc comments with a face of their own, `////` being an ordinary comment, strings, in which `\` escapes, so that a hole's `\{` opens no bracket, and backtick raw strings that may span lines, and a `syntax-propertize-function` for char literals.
+- A syntax table for `//` and `/* */` comments, `///` and `//!` doc comments with a face of their own, `////` being an ordinary comment, strings, in which `\` escapes, so that a hole's `\{` opens no bracket, and backtick raw strings that may span lines, and a `syntax-propertize-function` for char literals.
 - Font lock from report §2: reserved words, the words read by their position where they stand, `use` before its target among them (§4.2), uppercase-initial names as types and constructors, the name a declaration introduces, qualified names, operators, and the numeric literals of §2.5.
 - Indentation to the layout `ern format` writes (report §11.6).
 - `imenu`, `beginning-of-defun`, `end-of-defun` and `add-log-current-defun-function`.

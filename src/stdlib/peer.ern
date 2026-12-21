@@ -1,84 +1,84 @@
-/// Other nodes: a service offered to this node's peers and found on a peer, a
-/// process started on a peer, a function run on a peer for its value, and how
-/// busy each peer is.
-///
-/// A node started with `--config-dir` has peers, the nodes listed by name in
-/// the `ernest.conf` of its configuration directory. A program does with a
-/// process of another node what it does with a process of its own: a send, a
-/// call, a monitor, a `kill`. This module gives a program the address of a
-/// process of another node, to start from (report §8.7).
-///
-/// A service is offered under its name at its message type. It is found on the
-/// peers that `services` in `ernest.conf` lists for the name, asked in the
-/// order `services` lists them. The configuration decides where a service
-/// lives: a find names no node.
-///
-/// Work on a peer is a process spawned there or a function run there for its
-/// value. The result of a spawned process reaches another process as a
-/// message. The caller waits for the value of a function run there as it
-/// waits for the answer to a call. A spawn names its peer, and so does
-/// `compute`; `computeAnywhere` runs on a peer the node picks by the
-/// utilizations it holds. Each node that lists peers tells them how busy it
-/// is every `utilization-interval` of its `ernest.conf`, and holds what each
-/// peer told it. An attached shell's own node tells no peer how busy it is
-/// (report §11.2). `computeAnywhere` draws two peers and takes the less busy.
-/// `utilizations` answers the table the node holds, for a program with a rule
-/// of its own. A program that knows better than its node how busy it is says
-/// so with `setUtilization`.
-///
-/// A find, a spawn, a compute and a utilization wait for the peer at most the
-/// milliseconds they are given, including the time to open a connection. They
-/// answer what they found or an `Io.Error`. The first steps the runtime takes
-/// to dial are not counted in the milliseconds given. They end at the latest
-/// when a dial that nothing answers is given up, so an answer may come later
-/// by as long as those steps take (report Appendix E.27).
-///
-/// A find, a spawn, a compute or a utilization never faults for what the
-/// network or a peer does. A compute faults only for a fault in the function it
-/// runs. A node started without `--config-dir` has no peers, so a find, a
-/// spawn, a compute and a utilization answer `NotListed` there. A node started
-/// with `--config-dir` dials only once its bindings have their values, so a
-/// find, a spawn, a compute or a utilization in an initializer answers
-/// `Unreachable`. A node holds no utilization until a peer has told it one.
-///
-/// ## Examples
-///
-/// A service offered, and found; on a node started without `--config-dir`,
-/// which lists no peer, the find answers `NotListed`:
-///
-/// ```ernest
-/// {
-///     let service : Peer.Service(Int) = Peer.service("squares");
-///     let _ = Peer.offer(service, spawn(fn() : Unit receiving Int = receive {
-///         _ -> Unit
-///     }));
-///     Peer.find(service, 1000)
-/// }
-/// // => Left(Io.NotListed)
-/// ```
-///
-/// A worker started on the peer named `worker`, which a node started without
-/// `--config-dir` does not list:
-///
-/// ```ernest
-/// Peer.spawn("worker", fn() = Io.println("working"), 5000)
-/// // => Left(Io.NotListed)
-/// ```
-///
-/// A value computed on the peer named `worker`, and on a peer the node picks:
-///
-/// ```ernest
-/// #(Peer.compute("worker", fn() = 6 * 7, 5000), Peer.computeAnywhere(fn() = 6 * 7, 5000))
-/// // => #(Left(Io.NotListed), Left(Io.NotListed))
-/// ```
-///
-/// ## See also
-///
-/// `Address.call` for a call to a process of another node, and `monitor` for
-/// learning that a process of another node ended or that its node went out of
-/// reach.
-///
-/// since 0.4.0
+//! Other nodes: a service offered to this node's peers and found on a peer, a
+//! process started on a peer, a function run on a peer for its value, and how
+//! busy each peer is.
+//!
+//! A node started with `--config-dir` has peers, the nodes listed by name in
+//! the `ernest.conf` of its configuration directory. A program does with a
+//! process of another node what it does with a process of its own: a send, a
+//! call, a monitor, a `kill`. This module gives a program the address of a
+//! process of another node, to start from (report §8.7).
+//!
+//! A service is offered under its name at its message type. It is found on the
+//! peers that `services` in `ernest.conf` lists for the name, asked in the
+//! order `services` lists them. The configuration decides where a service
+//! lives: a find names no node.
+//!
+//! Work on a peer is a process spawned there or a function run there for its
+//! value. The result of a spawned process reaches another process as a
+//! message. The caller waits for the value of a function run there as it
+//! waits for the answer to a call. A spawn names its peer, and so does
+//! `compute`; `computeAnywhere` runs on a peer the node picks by the
+//! utilizations it holds. Each node that lists peers tells them how busy it
+//! is every `utilization-interval` of its `ernest.conf`, and holds what each
+//! peer told it. An attached shell's own node tells no peer how busy it is
+//! (report §11.2). `computeAnywhere` draws two peers and takes the less busy.
+//! `utilizations` answers the table the node holds, for a program with a rule
+//! of its own. A program that knows better than its node how busy it is says
+//! so with `setUtilization`.
+//!
+//! A find, a spawn, a compute and a utilization wait for the peer at most the
+//! milliseconds they are given, including the time to open a connection. They
+//! answer what they found or an `Io.Error`. The first steps the runtime takes
+//! to dial are not counted in the milliseconds given. They end at the latest
+//! when a dial that nothing answers is given up, so an answer may come later
+//! by as long as those steps take (report Appendix E.27).
+//!
+//! A find, a spawn, a compute or a utilization never faults for what the
+//! network or a peer does. A compute faults only for a fault in the function it
+//! runs. A node started without `--config-dir` has no peers, so a find, a
+//! spawn, a compute and a utilization answer `NotListed` there. A node started
+//! with `--config-dir` dials only once its bindings have their values, so a
+//! find, a spawn, a compute or a utilization in an initializer answers
+//! `Unreachable`. A node holds no utilization until a peer has told it one.
+//!
+//! ## Examples
+//!
+//! A service offered, and found; on a node started without `--config-dir`,
+//! which lists no peer, the find answers `NotListed`:
+//!
+//! ```ernest
+//! {
+//!     let service : Peer.Service(Int) = Peer.service("squares");
+//!     let _ = Peer.offer(service, spawn(fn() : Unit receiving Int = receive {
+//!         _ -> Unit
+//!     }));
+//!     Peer.find(service, 1000)
+//! }
+//! // => Left(Io.NotListed)
+//! ```
+//!
+//! A worker started on the peer named `worker`, which a node started without
+//! `--config-dir` does not list:
+//!
+//! ```ernest
+//! Peer.spawn("worker", fn() = Io.println("working"), 5000)
+//! // => Left(Io.NotListed)
+//! ```
+//!
+//! A value computed on the peer named `worker`, and on a peer the node picks:
+//!
+//! ```ernest
+//! #(Peer.compute("worker", fn() = 6 * 7, 5000), Peer.computeAnywhere(fn() = 6 * 7, 5000))
+//! // => #(Left(Io.NotListed), Left(Io.NotListed))
+//! ```
+//!
+//! ## See also
+//!
+//! `Address.call` for a call to a process of another node, and `monitor` for
+//! learning that a process of another node ended or that its node went out of
+//! reach.
+//!
+//! since 0.4.0
 
 /// A service as the node's peers name it: the name it is offered and found
 /// under, and the hash of its message type, which the compiler gives where the

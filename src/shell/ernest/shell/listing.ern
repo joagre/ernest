@@ -1,8 +1,8 @@
-/// The lines `:processes` writes (report §11.2), designed in
-/// docs/design/shell.md: each live process by its spawn site, its activity
-/// and its memory, and after them a line for each cycle of calls without
-/// limit that stood when the listing began. Pure, and tested by `ern test`;
-/// the session reads the processes and names their callees.
+//! The lines `:processes` writes (report §11.2), designed in
+//! docs/design/shell.md: each live process by its spawn site, its activity
+//! and its memory, and after them a line for each cycle of calls without
+//! limit that stood when the listing began. Pure, and tested by `ern test`;
+//! the session reads the processes and names their callees.
 
 // A call: its callee and the moment it began.
 type Call = Call(callee : Process, since : Int)

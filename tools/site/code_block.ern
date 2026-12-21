@@ -776,6 +776,35 @@ let marksWordsByPosition =
 // The class of a word colored as one.
 let keyword : Option(String) = Some("tok-keyword")
 
+/// A module's doc comment, a `//!` line, is painted as a doc comment is,
+/// and so is each line of a doc block that a blank line and a comment stand
+/// among, the comment painted as one (report §2.2).
+let paintsDocComments =
+    Test.Case(name = "paints a module's doc comment and a doc block's lines", run = fn() = {
+        let code =
+            String.join(["//! The module.",
+                         "",
+                         "/// One.",
+                         "",
+                         "// a note",
+                         "/// Two.",
+                         "fn f() = 1"],
+                        "\n");
+        let painted = match tokens(code) {
+            Some(#(found, _)) -> List.map(found, fn(token) = #(token.text, class(token.kind)))
+          | None -> []
+        };
+        Test.equal(List.take(painted, 5),
+                   [#("//! The module.\n", comment),
+                    #("/// One.\n", comment),
+                    #("// a note", comment),
+                    #("/// Two.\n", comment),
+                    #("fn", keyword)])
+    })
+
+// The class of a comment and a doc comment.
+let comment : Option(String) = Some("tok-comment")
+
 /// A qualified name in a block links through the block's own `use`s, its
 /// first segment looked up among them before anything else, and a `use`'s
 /// target links as its own whole name (report §4.2). A block's `use`s reach

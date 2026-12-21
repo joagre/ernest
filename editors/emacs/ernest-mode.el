@@ -168,20 +168,20 @@ bracket pair (report §5.11)."
 
 (defface ernest-doc-comment-face
   '((t :inherit font-lock-doc-face))
-  "Face for `///' doc comments."
+  "Face for `///' and `//!' doc comments."
   :group 'ernest)
 
 (defun ernest-syntactic-face (state)
   "The face for the string or comment STATE describes.
-A comment opening with `///', and no fourth slash, is a doc comment
-where no code stands before it on its line, block comments aside;
-`////' opens an ordinary one, and a `///' after code is an error, as
-report §2.2 says."
+A comment opening with `///', and no fourth slash, or with `//!', a
+module's, is a doc comment where no code stands before it on its line,
+block comments aside; `////' opens an ordinary one, and a `///' or a
+`//!' after code is an error, as report §2.2 says."
   (cond ((nth 3 state) 'font-lock-string-face)
         ((nth 4 state)
          (save-excursion
            (goto-char (nth 8 state))
-           (if (and (looking-at-p "///\\(?:[^/]\\|$\\)")
+           (if (and (looking-at-p "\\(?:///\\(?:[^/]\\|$\\)\\|//!\\)")
                     (ernest--no-code-before-p))
                'ernest-doc-comment-face
              'font-lock-comment-face)))))
@@ -1125,7 +1125,9 @@ A buffer that does not parse is saved as it was typed."
   :syntax-table ernest-mode-syntax-table
   (setq-local comment-start "// ")
   (setq-local comment-end "")
-  (setq-local comment-start-skip "//+[ \t]*")
+  ;; a doc comment's opener, `///' or `//!', is continued and filled as
+  ;; written (report §2.2)
+  (setq-local comment-start-skip "\\(?://!\\|//+\\)[ \t]*")
   (setq-local font-lock-defaults
               '(ernest-font-lock-keywords nil nil nil nil
                 (font-lock-syntactic-face-function . ernest-syntactic-face)))

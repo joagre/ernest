@@ -22,13 +22,23 @@
 %% character stands on.
 -type token() :: {'Token', binary(), pos_integer()}.
 
-%% Ernest's lexemes with their comments, for the site.
+%% Ernest's lexemes with their comments, for the site, in the order they
+%% stand: a doc block's are its lines, each to its line's end, since
+%% blank lines and comments may stand among them (report §2.2).
 -spec lexed(unicode:unicode_binary()) -> {'Some', [lexeme()]} | 'None'.
 lexed(Code) ->
     case ern_lexer:tokenize(Code, [comments, no_new_names]) of
-        {ok, Tokens} -> {'Some', [lexeme(Token) || Token <- Tokens, element(1, Token) =/= eof]};
+        {ok, Tokens} -> {'Some', lists:keysort(3, [Lexeme || Token <- Tokens,
+                                                         element(1, Token) =/= eof,
+                                                         Lexeme <- lexemes(Token)])};
         {error, _} -> 'None'
     end.
+
+lexemes({Kind, _, DocLines}) when Kind =:= doc; Kind =:= module_doc ->
+    [{'Lexeme', 'DocBlock', {'Position', Line, Column}, {'Position', Line + 1, 1}}
+     || {Line, Column, _} <- DocLines];
+lexemes(Token) ->
+    [lexeme(Token)].
 
 lexeme(Token) ->
     {Line, Column, {EndLine, EndColumn}, _} = element(2, Token),
@@ -46,7 +56,6 @@ kind({interpolation, _, _}) -> 'StringLiteral';
 kind({bool, _, _}) -> 'BoolLiteral';
 kind({ident, _, _}) -> 'Name';
 kind({typename, _, _}) -> 'TypeName';
-kind({doc, _, _}) -> 'DocBlock';
 kind({comment, _, _}) -> 'Comment';
 kind({Symbol, _}) ->
     case atom_to_list(Symbol) of

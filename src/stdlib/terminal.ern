@@ -1,41 +1,41 @@
-/// The terminal read key by key, its size, and the columns text takes on it.
-///
-/// Use it for a program that answers each key as it is pressed: an editor, a
-/// menu, a game. A program that reads whole lines uses `Io.readLine` instead.
-/// The terminal is read one way or the other: a program that has read a line
-/// cannot subscribe, and one that has subscribed cannot read lines.
-///
-/// **Subscribing.** `subscribe` sends the caller every key pressed from the
-/// call on, as an `Event` wrapped for the caller's own mailbox, the way
-/// `monitor` and `Clock.alarm` deliver. Keys are not echoed while a program is
-/// subscribed, and the runtime gives the terminal back as it found it when the
-/// program ends. Where standard input is not a terminal there are no keys, and
-/// `subscribe` answers `Left(NotATerminal)`, so that the program can read lines
-/// instead.
-///
-/// **Pastes, resizes and Ctrl-C.** A paste arrives as one `Pasted` with its
-/// text, and a change of the window's size as `Resized`. While a program is
-/// subscribed, the interrupt, Ctrl-C, arrives as `Interrupt` and does not end
-/// the program (report §12.1).
-///
-/// ## Examples
-///
-/// Keys where standard input is a terminal, and lines where it is not:
-///
-/// ```ernest
-/// match Terminal.subscribe(fn(event) = event) {
-///     Right(_) -> "keys"
-///   | Left(Io.NotATerminal) -> "lines"
-///   | Left(_) -> "neither"
-/// }
-/// ```
-///
-/// ## See also
-///
-/// `Io.readLine`, for reading the same terminal as lines, and
-/// `Clock.alarm`, for another message that arrives later.
-///
-/// since 0.1.0
+//! The terminal read key by key, its size, and the columns text takes on it.
+//!
+//! Use it for a program that answers each key as it is pressed: an editor, a
+//! menu, a game. A program that reads whole lines uses `Io.readLine` instead.
+//! The terminal is read one way or the other: a program that has read a line
+//! cannot subscribe, and one that has subscribed cannot read lines.
+//!
+//! **Subscribing.** `subscribe` sends the caller every key pressed from the
+//! call on, as an `Event` wrapped for the caller's own mailbox, the way
+//! `monitor` and `Clock.alarm` deliver. Keys are not echoed while a program is
+//! subscribed, and the runtime gives the terminal back as it found it when the
+//! program ends. Where standard input is not a terminal there are no keys, and
+//! `subscribe` answers `Left(NotATerminal)`, so that the program can read lines
+//! instead.
+//!
+//! **Pastes, resizes and Ctrl-C.** A paste arrives as one `Pasted` with its
+//! text, and a change of the window's size as `Resized`. While a program is
+//! subscribed, the interrupt, Ctrl-C, arrives as `Interrupt` and does not end
+//! the program (report §12.1).
+//!
+//! ## Examples
+//!
+//! Keys where standard input is a terminal, and lines where it is not:
+//!
+//! ```ernest
+//! match Terminal.subscribe(fn(event) = event) {
+//!     Right(_) -> "keys"
+//!   | Left(Io.NotATerminal) -> "lines"
+//!   | Left(_) -> "neither"
+//! }
+//! ```
+//!
+//! ## See also
+//!
+//! `Io.readLine`, for reading the same terminal as lines, and
+//! `Clock.alarm`, for another message that arrives later.
+//!
+//! since 0.1.0
 
 /// The terminal's window, in rows and columns, as the terminal reports it.
 ///

@@ -27,14 +27,16 @@
 %% The cursor of the second pass: the next code token, the comments not
 %% yet written, the last line written from the source, the symbol of what
 %% was written last, a code token or a comment's kind, whether a blank
-%% line must come before what comes next, and whether none may.
+%% line must come before what comes next, and whether none may; whether a
+%% doc block was written since the last code token, and whether a comment
+%% on a line of its own was written last (report §11.6).
 -record(cursor, {index = 1, trivia = [], last_line = 0, previous = none, force_blank = false,
-                 tight = false}).
+                 tight = false, after_doc = false, comment_above = false}).
 
 %% A comment or a doc block, which the second pass writes between the code
-%% tokens: its kind, which is line, block or doc; the line and the column
-%% it begins at; the line it ends on; and its text, a doc block's as the
-%% layout of its lines.
+%% tokens: its kind, which is line, block, doc or module_doc; the line and
+%% the column it begins at; the line it ends on; and its text, a doc
+%% block's as the layout of its lines and the comments among them.
 -record(trivium, {kind, line, column, end_line, text}).
 
 %% A module in the layout, or the diagnostic that stopped it.
@@ -185,11 +187,25 @@ source_lines(Text) ->
 %% blocks, as #trivium{}s, Before columns standing before each line.
 split(Tokens, SourceLines, Before) ->
     {CodeTokens, Trivia} = lists:partition(fun(Token) -> not is_trivium(Token) end, Tokens),
-    {relink(CodeTokens, {1, 1}), [trivium(Token, SourceLines, Before) || Token <- Trivia]}.
+    {relink(CodeTokens, {1, 1}), trivia(Trivia, SourceLines, Before)}.
 
 is_trivium({comment, _, _}) -> true;
 is_trivium({doc, _, _}) -> true;
+is_trivium({module_doc, _, _}) -> true;
 is_trivium(_) -> false.
+
+%% Report §2.2, §11.6: the trivia, each comment among a doc block's lines,
+%% which the lexer gives after the block, written with the block's lines.
+trivia([{Kind, {_, _, {EndLine, _}, _}, _} = Doc | Rest], SourceLines, Before)
+  when Kind =:= doc; Kind =:= module_doc ->
+    {Among, Later} = lists:splitwith(fun({comment, {Line, _, _, _}, _}) -> Line < EndLine;
+                                        (_) -> false
+                                     end, Rest),
+    [doc_trivium(Doc, Among, SourceLines, Before) | trivia(Later, SourceLines, Before)];
+trivia([Comment | Rest], SourceLines, Before) ->
+    [trivium(Comment, SourceLines, Before) | trivia(Rest, SourceLines, Before)];
+trivia([], _SourceLines, _Before) ->
+    [].
 
 relink([Token | Tokens], PreviousEnd) ->
     {Line, Column, End, _} = ern_lexer:position(Token),
@@ -199,30 +215,63 @@ relink([], _) ->
 
 trivium({comment, {Line, Column, {EndLine, _}, _}, Text}, _SourceLines, _Before) ->
     Kind = case Text of <<"/*", _/binary>> -> block; _ -> line end,
-    #trivium{kind = Kind, line = Line, column = Column, end_line = EndLine, text = Text};
-trivium({doc, {Line, Column, {EndLine, _}, _}, _}, SourceLines, Before) ->
-    %% a doc block is kept as written, but for where its lines begin, which
-    %% its examples are measured from
-    Lines = [unicode:characters_to_binary(string:trim(tuple_to_list(element(Number, SourceLines)),
-                                                      leading))
-             || Number <- lists:seq(Line, EndLine - 1)],
-    LayoutOf = fun(Indent) -> lists:join(hardline, doc_lines(Lines, Before + Indent)) end,
-    #trivium{kind = doc, line = Line, column = Column, end_line = EndLine - 1,
+    #trivium{kind = Kind, line = Line, column = Column, end_line = EndLine, text = Text}.
+
+%% Report §11.6: a doc block is kept as written, but for where its lines
+%% begin, which its examples are measured from, and the blank lines among
+%% them, which it loses; a comment among them stays where it is.
+doc_trivium({Kind, {Line, Column, {EndLine, _}, _}, DocLines}, Among, SourceLines, Before) ->
+    Written = [{{DocLine, DocColumn},
+                unicode:characters_to_binary(columns(element(DocLine, SourceLines), DocColumn,
+                                                     tuple_size(element(DocLine, SourceLines))))}
+               || {DocLine, DocColumn, _} <- DocLines],
+    Comments = [{{CommentLine, CommentColumn}, Text}
+                || {comment, {CommentLine, CommentColumn, _, _}, Text} <- Among],
+    LayoutOf = fun(Indent) ->
+                       lists:join(hardline, doc_lines(Kind, Written, Comments, Before + Indent))
+               end,
+    #trivium{kind = Kind, line = Line, column = Column, end_line = EndLine - 1,
              text = {nesting, LayoutOf}}.
 
-%% A doc block's lines, each Ernest example in it, a fenced `ernest`
-%% block (report §11.2), laid out, each of its lines measured with the
-%% Column columns and the `/// ` before it (report §11.6); a line outside
-%% an example, and an example that does not change, as written.
-doc_lines(Lines, Column) ->
+%% A doc block's lines, Written, and the comments among them, in source
+%% order, each Ernest example in it, a fenced `ernest` block (report
+%% §11.2), laid out, each of its lines measured with the Column columns and
+%% the `/// ` or the `//! ` before it (report §11.6); a line outside an
+%% example, an example that does not change and one a comment stands
+%% among the lines of, which the layout could not keep in its place, as
+%% written.
+doc_lines(Kind, Written, Comments, Column) ->
     IsExample = fun(Language) -> Language =:= <<"ernest">> end,
-    fences(Lines, fun doc_content/1, {fun doc_line/1, IsExample, Column + 4}).
+    Laying = {fun(Line) -> doc_line(Kind, Line) end, IsExample, Column + 4},
+    Parts = ern_parser:fenced([doc_content(Text) || {_, Text} <- Written]),
+    Placed = placed_doc(Parts, Written, Comments, Laying),
+    lists:append([Lines || {_, Lines} <- lists:merge(Placed, [{Key, [Text]}
+                                                             || {Key, Text} <- Comments])]).
+
+%% The parts of a doc block, each with where its first line stands.
+placed_doc([#fence{} = Fence | Parts], Written, Comments, Laying) ->
+    {Own, Rest} = lists:split(ern_parser:line_count(Fence), Written),
+    {First, _} = hd(Own),
+    {Last, _} = lists:last(Own),
+    Laid = case [Key || {Key, _} <- Comments, Key > First, Key < Last] of
+               [] -> [{First, laid_fence(Fence, [Text || {_, Text} <- Own], Laying)}];
+               _ -> [{Key, [Text]} || {Key, Text} <- Own]
+           end,
+    Laid ++ placed_doc(Parts, Rest, Comments, Laying);
+placed_doc([_Line | Parts], [{Key, Text} | Rest], Comments, Laying) ->
+    [{Key, [Text]} | placed_doc(Parts, Rest, Comments, Laying)];
+placed_doc([], [], _Comments, _Laying) ->
+    [].
 
 doc_content(<<"/// ", Rest/binary>>) -> Rest;
-doc_content(<<"///", Rest/binary>>) -> Rest.
+doc_content(<<"///", Rest/binary>>) -> Rest;
+doc_content(<<"//! ", Rest/binary>>) -> Rest;
+doc_content(<<"//!", Rest/binary>>) -> Rest.
 
-doc_line(<<>>) -> <<"///">>;
-doc_line(Line) -> <<"/// ", Line/binary>>.
+doc_line(doc, <<>>) -> <<"///">>;
+doc_line(doc, Line) -> <<"/// ", Line/binary>>;
+doc_line(module_doc, <<>>) -> <<"//!">>;
+doc_line(module_doc, Line) -> <<"//! ", Line/binary>>.
 
 code(CodeTokens, SourceLines) ->
     Indexed = lists:zip(lists:seq(1, length(CodeTokens)), CodeTokens),
@@ -932,7 +981,8 @@ pun(Pair, Code, #cursor{index = Index, trivia = Trivia} = Cursor) ->
             {Lead, Cursor1} = lead_trivia(Cursor, Code),
             Blank = blank_before(Cursor1, Line, ident),
             Cursor2 = Cursor1#cursor{index = Index + 3, last_line = EndLine, previous = ident,
-                                     force_blank = false},
+                                     force_blank = false, after_doc = false,
+                                     comment_above = false},
             {Trailing, Cursor3} = trailing(Cursor2, Code, EndLine),
             {[Lead, Blank, <<"=">>, element(Index, Code#code.texts), Trailing], Cursor3}
     end.
@@ -1060,7 +1110,8 @@ consume(Expected, Code, Cursor) ->
     {Line, _, {EndLine, _}, _} = ern_lexer:position(Token),
     Blank = blank_before(Cursor1, Line, ern_lexer:symbol(Token)),
     Cursor2 = Cursor1#cursor{index = Cursor1#cursor.index + 1, last_line = EndLine,
-                             previous = ern_lexer:symbol(Token), force_blank = false},
+                             previous = ern_lexer:symbol(Token), force_blank = false,
+                             after_doc = false, comment_above = false},
     {Trailing, Cursor3} = trailing(Cursor2, Code, EndLine),
     {[Lead, Blank, element(Cursor#cursor.index, Code#code.texts), Trailing], Cursor3}.
 
@@ -1072,16 +1123,26 @@ lead_trivia(#cursor{trivia = [#trivium{kind = Kind, line = Line, column = Column
         true ->
             %% comments directly under a declaration, with a blank line after
             %% them, are the declaration's, and the blank line between two
-            %% declarations comes after them
-            Stays = Cursor#cursor.force_blank
+            %% declarations comes after them; a doc block is what follows it,
+            %% and the module's doc block stands with a blank line after it
+            IsDoc = Kind =:= doc orelse Kind =:= module_doc,
+            Stays = Cursor#cursor.force_blank andalso not IsDoc
+                andalso Cursor#cursor.previous =/= module_doc
                 andalso ends_before_gap(Cursor#cursor.last_line, Cursor#cursor.trivia,
                                         {NextLine, NextColumn}, true),
-            Blank = case Stays of
-                        true -> [];
-                        false -> blank_before(Cursor, Line, none)
+            %% report §11.6: a comment above a doc block stands one blank
+            %% line apart from it
+            Blank = case {Stays, IsDoc andalso Cursor#cursor.comment_above} of
+                        {true, _} -> [];
+                        {false, true} -> blank;
+                        {false, false} -> blank_before(Cursor, Line, none)
                     end,
             Cursor1 = Cursor#cursor{trivia = Rest, last_line = EndLine, previous = Kind,
-                                    force_blank = Stays},
+                                    force_blank = Stays orelse Kind =:= module_doc,
+                                    after_doc = Kind =:= doc
+                                                orelse (Cursor#cursor.after_doc
+                                                        andalso not IsDoc),
+                                    comment_above = not IsDoc},
             {More, Cursor2} = lead_trivia(Cursor1, Code),
             {[hardline, Blank, Text, hardline, More], Cursor2};
         false -> {[], Cursor}
@@ -1109,7 +1170,7 @@ ends_before_gap(Last, _, {NextLine, _}, IsFirst) ->
 trailing(#cursor{trivia = [#trivium{kind = Kind, line = Line, column = Column,
                                     end_line = EndLine, text = Text} | Rest]} = Cursor,
          Code, TokenLine)
-  when Line =:= TokenLine, Kind =/= doc ->
+  when Line =:= TokenLine, Kind =/= doc, Kind =/= module_doc ->
     Next = next_token(Cursor, Code),
     {NextLine, NextColumn, _, _} = ern_lexer:position(Next),
     case {Line, Column} < {NextLine, NextColumn} of
@@ -1140,6 +1201,10 @@ trailing(Cursor, _Code, _TokenLine) ->
 blank_before(#cursor{force_blank = true}, _Line, _Symbol) ->
     blank;
 blank_before(#cursor{tight = true}, _Line, _Symbol) ->
+    [];
+blank_before(#cursor{after_doc = true}, _Line, _Symbol) ->
+    %% report §11.6: a doc block stands directly above what it documents,
+    %% a comment between them where it stands
     [];
 blank_before(#cursor{last_line = Last, previous = Previous}, Line, Symbol) ->
     case Last > 0 andalso Line - Last >= 2 andalso not is_opening(Previous)

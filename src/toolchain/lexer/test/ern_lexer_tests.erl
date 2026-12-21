@@ -10,6 +10,8 @@ tokens(Text) ->
     {ok, Tokens} = ern_lexer:tokenize(Text),
     [without_position(Token) || Token <- Tokens, element(1, Token) =/= eof].
 
+without_position({Kind, _Position, DocLines}) when Kind =:= doc; Kind =:= module_doc ->
+    {Kind, ern_lexer:doc_text(DocLines)};
 without_position({Kind, _Position, Value}) -> {Kind, Value};
 without_position({Symbol, _Position}) -> Symbol.
 
@@ -268,11 +270,46 @@ comment_tokens_test() ->
 %% report §2.2
 doc_block_test() ->
     ?assertEqual([{doc, <<"one\ntwo">>}, {ident, a}], tokens("/// one\n/// two\na")),
-    ?assertEqual([{doc, <<"one">>}, {doc, <<"two">>}, {ident, a}],
-                 tokens("/// one\n\n/// two\na")),
     ?assertEqual([{doc, <<"x">>}, {ident, a}], tokens("  /// x\r\n  a")),
     ?assertEqual([{doc, <<"no space">>}], tokens("///no space")),
     ?assertEqual([{doc, <<"">>}], tokens("///")).
+
+%% report §2.2: `///` lines with no token between them are one doc block,
+%% whatever blank lines and comments stand among them, and a blank line
+%% adds nothing to its text; an empty line of it is written `///`
+doc_block_across_blank_lines_and_comments_test() ->
+    ?assertEqual([{doc, <<"one\ntwo">>}, {ident, a}], tokens("/// one\n\n\n/// two\na")),
+    ?assertEqual([{doc, <<"one\ntwo\nthree">>}, {ident, a}],
+                 tokens("/// one\n// a note\n/// two\n/* a\nblock */ //// ruler\n/// three\na")),
+    ?assertEqual([{doc, <<"one\n\ntwo">>}, {ident, a}], tokens("/// one\n///\n/// two\na")),
+    ?assertEqual([{doc, <<"one">>}, {ident, a}, {doc, <<"two">>}, {ident, b}],
+                 tokens("/// one\na\n/// two\nb")),
+    %% each line with where its `///` stands
+    {ok, [{doc, Position, DocLines}, {ident, {6, 1, _, _}, a} | _]} =
+        ern_lexer:tokenize("/// one\n\n  // a note\n    /// two\n\na"),
+    ?assertEqual({1, 1, {5, 1}, {1, 1}}, Position),
+    ?assertEqual([{1, 1, <<"one">>}, {4, 5, <<"two">>}], DocLines).
+
+%% report §2.2, §11.6: with `comments`, the comments among a doc block's
+%% lines follow the block's token, in the order they stand, and a comment
+%% after the block's last line follows as any other does
+comments_among_doc_lines_test() ->
+    {ok, Tokens} = ern_lexer:tokenize("/// one\n// a\n\n/* b */\n/// two\n// c\nx", [comments]),
+    ?assertEqual([{doc, {1, 1}}, {comment, {2, 1}}, {comment, {4, 1}}, {comment, {6, 1}},
+                  {ident, {7, 1}}, {eof, {7, 2}}],
+                 [{element(1, Token), {Line, Column}}
+                  || Token <- Tokens, {Line, Column, _, _} <- [ern_lexer:position(Token)]]).
+
+%% report §2.2: `//!` to end of line is a module's doc comment, and its
+%% lines with no token between them form one doc block, read as a `///`
+%% block's; a `///` line ends it, as a `//!` line ends a `///` block
+module_doc_comment_test() ->
+    ?assertEqual([{module_doc, <<"The module.">>}, {ident, use}],
+                 tokens("//! The module.\nuse")),
+    ?assertEqual([{module_doc, <<"one\n\n  two">>}], tokens("//! one\n//!\n\n// note\n//!   two")),
+    ?assertEqual([{module_doc, <<"m">>}, {doc, <<"d">>}, fn], tokens("//! m\n/// d\nfn")),
+    ?assertEqual([{doc, <<"d">>}, {module_doc, <<"m">>}], tokens("/// d\n\n//! m")),
+    ?assertEqual([{module_doc, <<"x">>}], tokens("//!x")).
 
 %% report §2.2: a `///` after a token on its line is an error, where the
 %% `///` stands; one after a block comment alone begins a doc block, and
@@ -284,6 +321,13 @@ doc_comment_after_code_test() ->
     ?assertEqual({2, 11, Said}, refusal("f(\n    x, y) /// note\n")),
     ?assertEqual([{doc, <<"doc">>}, {ident, a}], tokens("/* c */ /// doc\na")),
     ?assertEqual([{ident, a}, {ident, b}], tokens("a //// ruler\nb")).
+
+%% report §2.2: a `//!` after a token on its line is an error, as a `///`
+%% is, with the message the `///` has and the `//!` in its place
+module_doc_comment_after_code_test() ->
+    Said = "a doc comment `//!` stands on a line of its own; a note after code is written `//`",
+    ?assertEqual({1, 3, Said}, refusal("a //! note\nb")),
+    ?assertMatch({ok, _}, ern_lexer:tokenize("/* c */ //! doc\na")).
 
 %% report §11.5 (line and column in errors)
 positions_test() ->

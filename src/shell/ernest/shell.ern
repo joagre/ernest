@@ -1,14 +1,14 @@
-/// The Ernest shell (report §11.2), designed in docs/design/shell.md.
-///
-/// An input is checked against the session, compiled as a module of its own
-/// and run in a process of its own; its value is printed with its type, or
-/// what it declared is. The session holds the state, the reader edits the
-/// keys, and the screen is the only writer, which the sinks are bound to;
-/// the local half holds the terminal and the files on the shell's own node,
-/// beside the session in a plain shell, and on the operator's machine in a
-/// shell attached to a node, which runs the session, the reader and the
-/// screen. Where standard input is not a terminal, or standard output has
-/// no size, the shell reads lines instead.
+//! The Ernest shell (report §11.2), designed in docs/design/shell.md.
+//!
+//! An input is checked against the session, compiled as a module of its own
+//! and run in a process of its own; its value is printed with its type, or
+//! what it declared is. The session holds the state, the reader edits the
+//! keys, and the screen is the only writer, which the sinks are bound to;
+//! the local half holds the terminal and the files on the shell's own node,
+//! beside the session in a plain shell, and on the operator's machine in a
+//! shell attached to a node, which runs the session, the reader and the
+//! screen. Where standard input is not a terminal, or standard output has
+//! no size, the shell reads lines instead.
 
 // The front end's values, handles the shell never looks inside (report
 // §3.8); the front end's functions are at the foot of the file.
@@ -45,6 +45,7 @@ type Outcome =
 // it compiled again and the session's number; and the monitors on the
 // reader, the screen and the local half `ReaderDied`, `ScreenDied` and
 // `LocalEnded` for their ends (report §11.2).
+
 /// What the session is told (report §11.2).
 export abstract type ShellMsg =
     Typed(String)
@@ -204,6 +205,7 @@ type alias IoReply(a) = Reply(Either(Io.Error, a))
 // The terminal sends `Pressed` for each event, and the monitors on the
 // session, on the root of an attached session's chain and on the reader of
 // lines `SessionEnded`, `EntryEnded` and `LinesEnded`.
+
 /// What the local half is told, on the shell's own node (report §11.2).
 export abstract type LocalMsg =
     Attached(session : Process,

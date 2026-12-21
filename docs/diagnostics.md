@@ -327,6 +327,19 @@ example.ern:1:27: [trailing-doc-comment] a doc comment `///` stands on a line of
   |                           ^
 ```
 
+### `trailing-doc-comment`: A module's doc comment after code (§2.2)
+
+```ernest-rejected
+export fn one() : Int = 1 //! the one
+```
+
+```console
+$ ern build example.ern
+example.ern:1:27: [trailing-doc-comment] a doc comment `//!` stands on a line of its own; a note after code is written `//`
+1 | export fn one() : Int = 1 //! the one
+  |                           ^
+```
+
 ### `detached-doc-block`: A doc block that documents nothing (§2.2)
 
 ```ernest-rejected
@@ -343,6 +356,23 @@ example.ern:2:5: [detached-doc-block] a doc block documents nothing here
 2 |     /// stray
   |     ^^^^^^^^^
   | = help: a doc block stands directly above a top-level declaration, a constructor or a named field; a comment is written `//`
+```
+
+### `detached-doc-block`: A module's doc comment after its head (§2.2)
+
+```ernest-rejected
+export fn one() : Int = 1
+
+//! The module.
+```
+
+```console
+$ ern build example.ern
+example.ern:3:1: [detached-doc-block] a doc block documents nothing here
+2 |
+3 | //! The module.
+  | ^^^^^^^^^^^^^^^
+  | = help: a `//!` line stands at the head of a module, before its first `use`, declaration and `///`; a comment is written `//`
 ```
 
 ## The parser (report §4, §5, Appendix A)
@@ -387,9 +417,9 @@ input 1:1:18: [let-beside-declaration] a `let` at the prompt is an input of its 
 ### `shallow-heading`: A heading of level 1 in the module's doc block (§11.4)
 
 ```ernest-rejected
-/// # Title
-///
-/// The text.
+//! # Title
+//!
+//! The text.
 
 export fn one() : Int = 1
 ```
@@ -397,7 +427,7 @@ export fn one() : Int = 1
 ```console
 $ ern build example.ern
 example.ern:1:1: [shallow-heading] a heading of level 1 in the module's doc block, which the page's title is
-1 | /// # Title
+1 | //! # Title
   | ^^^
   | = help: write it `##` or deeper: the module's page has its title at level 1
 ```

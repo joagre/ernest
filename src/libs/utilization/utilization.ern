@@ -1,38 +1,38 @@
-/// How busy this node is, by the host's measures: the processes waiting to
-/// run, the schedulers' time, and the processor, the memory and the disks
-/// the host's services watch.
-///
-/// A program reads the numbers of its own node here. To ask how busy a peer is,
-/// it calls `Peer.utilization`, which each node answers with the measure of the
-/// run queue, or with what its program set (report §12.8).
-///
-/// The library is on the load path of every job, so a program needs no
-/// option to use it (report Appendix G).
-///
-/// **The host's services.** `cpu`, `memory` and `disk` read the host's
-/// services `cpu_sup`, `memsup` and `disksup`, which a node starts where
-/// its `ernest.conf` names `cpu`, `memory` and `disk` under `measures`
-/// (report §12.5). Where the service does not run, as on a node started
-/// without `--config-dir`, each answers `None`. `runQueue` and `schedulers`
-/// read the runtime itself, and answer in any program.
-///
-/// ## Examples
-///
-/// The processes waiting to run, none or more:
-///
-/// ```ernest
-/// Utilization.runQueue() >= 0
-/// // => true
-/// ```
-///
-/// A node started without `--config-dir` runs none of the host's services:
-///
-/// ```ernest
-/// #(Utilization.cpu(), Utilization.memory(), Utilization.disk())
-/// // => #(None, None, None)
-/// ```
-///
-/// since 0.4.0
+//! How busy this node is, by the host's measures: the processes waiting to
+//! run, the schedulers' time, and the processor, the memory and the disks
+//! the host's services watch.
+//!
+//! A program reads the numbers of its own node here. To ask how busy a peer is,
+//! it calls `Peer.utilization`, which each node answers with the measure of the
+//! run queue, or with what its program set (report §12.8).
+//!
+//! The library is on the load path of every job, so a program needs no
+//! option to use it (report Appendix G).
+//!
+//! **The host's services.** `cpu`, `memory` and `disk` read the host's
+//! services `cpu_sup`, `memsup` and `disksup`, which a node starts where
+//! its `ernest.conf` names `cpu`, `memory` and `disk` under `measures`
+//! (report §12.5). Where the service does not run, as on a node started
+//! without `--config-dir`, each answers `None`. `runQueue` and `schedulers`
+//! read the runtime itself, and answer in any program.
+//!
+//! ## Examples
+//!
+//! The processes waiting to run, none or more:
+//!
+//! ```ernest
+//! Utilization.runQueue() >= 0
+//! // => true
+//! ```
+//!
+//! A node started without `--config-dir` runs none of the host's services:
+//!
+//! ```ernest
+//! #(Utilization.cpu(), Utilization.memory(), Utilization.disk())
+//! // => #(None, None, None)
+//! ```
+//!
+//! since 0.4.0
 
 /// The processes ready to run and waiting for a scheduler, over all of the
 /// node's schedulers, as the host counts them at the call. The running ones
