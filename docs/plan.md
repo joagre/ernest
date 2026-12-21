@@ -36,6 +36,11 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
+Once items 329 to 335 close, the release review's effort is decided with the user, and
+0.16.0 is released. The session then writes a message for each project's session, which the
+user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
+on it.
+
 - **325. A module named by its last segment**, built (the log's *A Module Named by Its Last
   Segment* and its builds' entries after it, the last *`use` in the Editor, the Site and the
   Guide, Built*); the sweep that gives the repository's Ernest its `use`s is item 328.
