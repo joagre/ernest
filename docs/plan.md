@@ -124,14 +124,8 @@ on it.
 
 - **344. What the front pages leave out**, built (the log's *What the Front Pages Leave Out*).
 
-- **345. The claims, consistent and strong** (the log's *The Claims and the Examples, Read
-  Again*). *Why Ernest* holds seven claims: the check of foreign code becomes a paragraph of
-  the mailbox's claim, the deadlock stands fourth and the restart fifth, *Abstract types and
-  requirements* becomes *Generic code names what it needs*, and the sentences of the
-  distribution, the restart and *Little else* are rewritten as the log has them. The README,
-  the homepage, the questions, the guide and their links follow, and a test holds *Little
-  else*'s count of reserved words to §2.4. The session's own writing, read cold, committed on
-  `make test-full`. Waits for nothing.
+- **345. The claims, consistent and strong**, built (the log's *The Claims, Consistent and
+  Strong, Built*).
 
 - **346. A TLS listener's refused file is said** (the log's *The TLS Handshake Test's Flake,
   Diagnosed*). Where the host refuses a listener's certificate or key file, a handshake fails

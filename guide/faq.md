@@ -90,7 +90,7 @@ Nothing catches `Address.callForever` on a callee that lives on and never answer
 
 Not as a construct. The members of a type are the functions its own module declares under the type's name, such as `Int.compare`, so a type has one `compare`. A member is declared by `fn T.compare` or `derives compare`. A function generic in `a` that needs the `compare` of `a` writes a requirement, `needs a.compare`, which names members of a closed set and is written, never inferred. A call writes nothing, since the compiler supplies the type's own member (report §4.9). Code written once over several representations takes a record of functions the program declares, and `Operations(..Set)` fills each field from the declaration of the same name in the module `Set` (the guide's §7.3).
 
-*Abstract types and requirements* in [Why Ernest](why.md) shows an abstract type, a requirement and an operations record in code, with what sets a requirement apart from a class and what the closed set rules out.
+*Generic code names what it needs* in [Why Ernest](why.md#generic-code-names-what-it-needs) shows a requirement, an abstract type and an operations record, with what sets a requirement apart from a class and what its closed set rules out.
 
 ### What does "built for a WAN" mean?
 

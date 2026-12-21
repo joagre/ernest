@@ -6,11 +6,11 @@
 %% the paths the documents and the toolchain's comments name, the release's
 %% pages, the third parties' licenses, the glossary, the fault causes, the
 %% log's index, the runtime's tables and frames as its design note, §12.6 and
-%% the map name them, why.md's claims and the README's, the reviews' counts
-%% of their readers, the shell's modules and the loads are each current; and
-%% the lists docs/development.md's *Lists in two places* names are kept by
-%% hand. What a user reads, CHANGES.md among it, names no step of the
-%% plan.
+%% the map name them, why.md's claims and the README's, why.md's count of
+%% the reserved words, the reviews' counts of their readers, the shell's
+%% modules and the loads are each current; and the lists
+%% docs/development.md's *Lists in two places* names are kept by hand. What
+%% a user reads, CHANGES.md among it, names no step of the plan.
 -module(ern_docs_tests).
 
 -include_lib("eunit/include/eunit.hrl").
@@ -405,6 +405,32 @@ list_after(Document, Lead) ->
 %% Every match of a pattern at the start of a line of a text.
 line_matches(Text, Pattern) ->
     lists:append([matches(Line, Pattern) || Line <- binary:split(Text, <<"\n">>, [global])]).
+
+%% report §2.4, guide/why.md *Little else*: the reserved words why.md's
+%% claim counts in words are the ones §2.4 counts in its opening sentence,
+%% and both are as many as the backticked words of the *Reserved* column of
+%% §2.4's table. Written with the rule; it does not read the words read by
+%% position.
+reserved_words_counted_test() ->
+    [_, AfterHead] = binary:split(ern_repository:read("report/language.md"),
+                                  <<"\n### 2.4 Reserved words\n">>),
+    [Section | _] = binary:split(AfterHead, <<"\n### ">>),
+    Reserved = lists:append([matches(Cell, "`([^`]+)`")
+                             || <<"|", _/binary>> = Row <- binary:split(Section, <<"\n">>,
+                                                                        [global]),
+                                [_, _, Cell | _] <- [binary:split(Row, <<"|">>, [global])]]),
+    ?assert(length(Reserved) > 3),
+    Count = number_word(length(Reserved)),
+    Why = list_after(ern_repository:read("guide/why.md"),
+                     <<"What Ernest adds is where the parts meet">>),
+    Claim = "^- \\*\\*Little else\\.\\*\\* .*?\\b([A-Za-z-]+) reserved words\\b",
+    ?assertEqual([{"report §2.4's sentence", Count}, {"guide/why.md's *Little else*", Count}],
+                 [{Where, string:lowercase(Word)}
+                  || {Where, Text, Pattern}
+                         <- [{"report §2.4's sentence", Section,
+                              "\\b([A-Za-z-]+) words are reserved\\."},
+                             {"guide/why.md's *Little else*", Why, Claim}],
+                     [[Word] | _] <- [line_matches(Text, Pattern)]]).
 
 %% docs/reviews/full.md, docs/reviews/principles.md, docs/reviews/release.md:
 %% each review counts its readers as its *The readers* lists them, a reader
