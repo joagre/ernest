@@ -221,7 +221,7 @@ fn isClaimsLead(block : Markdown.Block) : Bool =
 // The shell's page, shell.html, whose limits the script writes from the
 // server's client (site.md *The other pages*).
 fn shellWritten(run : Run.Run) : Either(String, Unit) = {
-    let main <- Run.filled(run, "shell.html", []);
+    let main <- Run.filled(run, "shell.html", [#("tag", Template.Plain(run.tag))]);
     Run.pageWritten(run,
                     Run.Output(address = "/shell/",
                                title = Run.titled("Shell"),

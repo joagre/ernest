@@ -1092,6 +1092,11 @@ td.right {
     font-size: .9rem;
 }
 
+/* The session's list beside the other notes, one under the other. */
+.shell-notes section:first-child {
+    grid-row: 1 / span 2;
+}
+
 .shell-notes h2 {
     margin: 0 0 .4rem;
     font-size: 1rem;
@@ -1153,6 +1158,10 @@ td.right {
     .shell-notes {
         grid-template-columns: minmax(0, 1fr);
         gap: 1.25rem;
+    }
+
+    .shell-notes section:first-child {
+        grid-row: auto;
     }
 
     .contents {

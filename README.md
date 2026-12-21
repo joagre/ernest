@@ -52,7 +52,7 @@ Some(5) : Option(Int)
 
 You can run this in your browser. The front page of [ernest-lang.org](https://ernest-lang.org) has the same counter with a Try it button, and each visitor gets a shell and a bare `foo` of their own. The site and its shell are served by [a web server written in Ernest](https://github.com/joagre/ernest-httpd).
 
-The compiler checks more than sends. `count` receives from the mailbox of the process that runs it, so a call from a `main` with another mailbox is refused before the program runs. A Gleam `Subject` lets the same mistake through: a receive on a subject that another process made compiles, and panics at run time. [Why Ernest](guide/why.md#the-mailbox-in-the-functions-type) shows Gleam's call and the refused program, `other.ern`, whole.
+The compiler checks more than sends. `count` receives from the mailbox of the process that runs it, so a call from a `main` with another mailbox is refused before the program runs. A Gleam `Subject` lets the same mistake through: a receive on a subject that another process made compiles, and panics at run time. [Why Ernest](guide/why.md#the-mailbox-in-the-functions-type) shows Gleam's call and the refused program, `other.ern`, whole. [The soundness argument](docs/soundness.md) says what a checked program never does, in prose that no machine checks.
 
 ```console
 $ ern build other.ern
@@ -72,6 +72,7 @@ What Ernest adds, which [Why Ernest](guide/why.md) argues:
 - [The mailbox in the function's type](guide/why.md#the-mailbox-in-the-functions-type)
 - [Foreign code is checked, not trusted](guide/why.md#foreign-code-is-checked-not-trusted)
 - [A distribution built for a WAN](guide/why.md#a-distribution-built-for-a-wan)
+- [A restart keeps the address](guide/why.md#a-restart-keeps-the-address)
 - [A deadlock of the whole program is found](guide/why.md#a-deadlock-of-the-whole-program-is-found)
 - [Abstract types and requirements](guide/why.md#abstract-types-and-requirements)
 

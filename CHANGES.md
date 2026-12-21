@@ -56,6 +56,8 @@ What changed:
 - The site's page of projects becomes Packages, at `/packages/` and in the header, where it was reached from the footer: each package with its version, the least Ernest it is written for, the packages it needs, the platform of its compiled C, its license, a link to its archive and a button that copies its entry of `package.conf`, with the steps that take a package into a project and those that begin one of your own; the packages' module pages under `/packages/` too; and the homepage leading to Install after the tour, the guide and the report: §11.9, `site/packages.md`.
 - The site on a phone showing a page's title first, its contents list folded until it is tapped, and no page wider than the screen; and a module's long name breaking after a dot, in the lists of modules and in its page's title: §11.4, `site/`.
 - The homepage's session showing a send the compiler refuses, `send(far, "five")`, with the shell's refusal, and Try it standing under the opening's text, where it stood under the session; and the carets under what a diagnostic refuses painted in every session and console on the site: §11.5, `site/`.
+- The argument for Ernest gaining an eighth claim, that a restart keeps the address, with its cost, and saying that no load of a module ends a process, that the shell is an Ernest program whose code crosses to a node of another patch release, and where the soundness argument stands: `guide/why.md`.
+- The site's page of the shell saying how the shell is written, with a link to its code, and the footer saying that Ernest programs build and serve the site: §11.2, `site/`.
 
 ## 0.15.0, 2026-12-20
 

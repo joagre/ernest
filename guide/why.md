@@ -1,6 +1,6 @@
 # Why Ernest
 
-The argument for the design, in seven claims. [*Programming in Ernest*](language.md), the guide, teaches the language; this document says why it is as it is.
+The argument for the design, in eight claims. [*Programming in Ernest*](language.md), the guide, teaches the language; this document says why it is as it is.
 
 Ernest's parts come from elsewhere: Unison's small core and code known by the hash of its definition; ML's types, which Gleam made ordinary on the Erlang runtime; and Erlang's processes.
 
@@ -10,6 +10,7 @@ What Ernest adds is where the parts meet:
 - **The mailbox in the function's type.** The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches.
 - **Foreign code is checked, not trusted.** A value is checked against the declared type where foreign code answers it, passes it to a program or sends it to an address the program gave that code. A wrong value is therefore a fault where it crosses.
 - **A distribution built for a WAN.** A node lists its peers in a file, each by name, public key and address. It accepts a connection only from a key it lists, and opens one TLS connection to a peer at the first operation towards that peer.
+- **A restart keeps the address.** A process started under `restarting` runs its function again when it faults, in the same process, so whoever holds its address still reaches it. OTP's supervisor starts a new process, with a new pid.
 - **A deadlock of the whole program is found.** Under `ern run` and `ern test`, a program started without a configuration directory faults with a trace when every process waits for a message none can send. The host, the Erlang runtime beneath it, would wait forever.
 - **Abstract types and requirements.** A type declared abstract keeps its constructor to its own module, so the representation can change and no caller knows. A function generic in a type names what it needs of that type.
 - **Little else.** Functions and processes are the whole language, with one way to do each thing.
@@ -71,7 +72,9 @@ send(counter, Upgrade(next = countTwice))
 
 `=next` is `next = next`, the field bound to a variable of its own name. `next` is of the counter's own type, `receiving CounterMsg`, so the loop that a message may install reads this mailbox and no other. A message that carries a loop changes the loop and not the messages. A process keeps its mailbox type for life, so changing the messages takes a new process, started beside the old one or in its place.
 
-In the shell the versions are visible. `:reload` compiles again every module edited since it was loaded. A module compiled again is a new version beside the old one, and a binding made before the reload keeps the old version.
+Erlang keeps two versions of a module, and loading a third kills the processes that still run the first. Ernest keeps each version beside the others, and no load ends a process. The cost is memory, since a version stays loaded while its node lives.
+
+In the shell the versions are visible. `:reload` compiles again every module edited since it was loaded, and a binding made before the reload keeps the old version.
 
 Here the counter is the module `Counter`, and `CounterMsg` gained a `Reset` between the two spawns. Both processes run. A message of the new type to the old process is refused by the compiler, with the reason. `Counter.Inc(1)` is refused the same way, since every constructor is of the new type.
 
@@ -99,13 +102,13 @@ A version's name, `Counter$1`, is printed and cannot be written. The old version
 
 ### The mailbox in the function's type
 
-The counter's mailbox type, `CounterMsg`, is in the type of `count`, so a `send` of anything else to the counter's address is refused before the program runs. A `String` is refused with `the argument does not fit send: expected CounterMsg, found String`. `counter`, the program's counter, is bound at the top of the module, so any module sends to it by name. It is started under `restarting`, so a fault in `count` starts it again with the address kept:
+The counter's mailbox type, `CounterMsg`, is in the type of `count`, so a `send` of anything else to the counter's address is refused before the program runs. A `String` is refused with `the argument does not fit send: expected CounterMsg, found String`. `counter`, the program's counter, is bound at the top of the module, so any module sends to it by name. Here is the program:
 
 ```ernest
 export type CounterMsg = Inc(Int) | Get(Reply(Int))
 
 export let counter : Address(CounterMsg) =
-    spawn(restarting(RestartLimit(restarts = 3, within = 5000), fn() = count(0)))
+    spawn(fn() = count(0))
 
 export fn main() : Unit = {
     send(counter, Inc(5));
@@ -133,8 +136,6 @@ count is 8
 ```
 
 `main` receives nothing, so its type names no mailbox. The counter is spawned on this node as the program starts, before `main` runs (report §8.5). `Address.call` gives `Get` a `Reply(Int)` of its own, and the counter answers that reply with `answer`. `Address.call` waits for the answer at most 1000 milliseconds: `None` says that no answer came.
-
-A fault, such as a division by zero or a `fault` call, ends the process, and nothing catches it. When the process ends, whoever monitors it hears a `Down` with the reason, wrapped as a message of the monitoring process's own type. After a fault, a process started under `restarting` runs its function again from the beginning, with its mailbox emptied and its address kept. The name `counter` stays good, and a request that waited in the mailbox is lost (the guide's §6.5).
 
 A function that receives runs only in a process of the mailbox type it names. `spawn` takes the type of the address from the function: `spawn(fn() = count(0))` is an `Address(CounterMsg)` and nothing else. The one channel a call makes is a `Reply`, which the caller hands over in its request (report §6.6). A bare `process.spawn` in Gleam answers a `Pid`, which takes no message. The child makes a `Subject` with `process.new_subject()` and sends it back to its parent before the parent can send to the child. A parent skips that step if it registers the child's `Pid` under a `Name` and sends through `process.named_subject`.
 
@@ -168,6 +169,8 @@ other.ern:6:5: [wrong-mailbox] count needs mailbox CounterMsg, and the mailbox h
 
 The difference that remains is what the function's type says. A function that receives is refused in a process of another mailbox, as above. `process.receive` in Gleam takes any subject in hand. In a process that does not own the subject, it panics, or receives nothing on a named subject. A `Peer.spawn` of a function whose mailbox type is bound to its node is refused before the run. A test's mailbox type is in its type, `Test.Case(m)`. And `receive` takes the first message that matches a clause, wherever it waits in the mailbox (the guide's §4.4). A Gleam process takes the next message of a subject, or of a `Selector` over several subjects. Gleam's documentation gives two ways to take messages in another order: a subject for each kind of message, or Erlang code.
 
+What a checked program never does, such as take a message of another type than its mailbox's, is set out in [the soundness argument](../docs/soundness.md), with what it does not argue. It is prose, and no machine checks it. The repository's tests generate programs the compiler accepts and run them, to find one that breaks it.
+
 The claim has its costs. Every higher-order function carries an effect variable, `receiving e`, and a callback annotated without it takes only a function that receives nothing (the guide's §3.4). A parent that gives its own address to a child takes it first, with `let me = self()`. The type of a function that receives whatever the caller's mailbox holds is printed with a mark, `receiving e+`, that is never written (the guide's §4.4). And a library that waits on messages of its own runs in a process of its own (the guide's §4.5).
 
 ### Foreign code is checked, not trusted
@@ -185,7 +188,7 @@ So a mailbox type holds for messages the host sends to an address the program ga
 
 ### A distribution built for a WAN
 
-Every running Ernest program is a node. A node started from a configuration directory has peers, whether it runs a program or none. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding that a peer is lost ([the questions](faq.md#what-does-built-for-a-wan-mean)). What is Ernest's is who connects, and when. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A node accepts a connection only from a listed key, under the name that key gives. It dials the one connection to a peer over TLS when an operation first needs that connection:
+Every running Ernest program is a node. A node started from a configuration directory has peers, whether it runs a program or none. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding that a peer is lost ([the questions](faq.md#what-does-built-for-a-wan-mean)). What is Ernest's is who connects, and when. There is no shared secret, no port mapper and no mesh. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A node accepts a connection only from a listed key, under the name that key gives. It dials the one connection to a peer over TLS when an operation first needs that connection:
 
 ```json
 {
@@ -210,6 +213,53 @@ When a peer goes out of reach, whoever monitors a process on it receives the mon
 A listed peer is trusted whole. One that may spawn on a node may run anything on it, so the list of peers is the whole of the trust.
 
 The same trust gives the operator access to a node. `ern shell --config-dir ops --attach foo` runs a shell whose every input runs on `foo`. At the prompt the operator lists the processes of `foo`, reads their faults, and loads and reloads its modules. A binding made at the prompt lives on the node while its name is in scope. The operator's machine keeps only the terminal and the files. The shell is a node of its own, which `foo` lists under the shell's key, so attaching is a connection like any other and nothing is installed on `foo` first. `:quit` leaves `foo` running. The deployment guide's §5 looks into a node this way. The tour's chapter 8 moves a fix from a prompt on a node that was started with none of the program's code.
+
+The shell is itself [a program written in Ernest](../src/shell/README.md), and it travels. If `foo` runs another patch release of `ern`, it is sent the shell's code as it would be any program's (report §11.2).
+
+### A restart keeps the address
+
+In OTP, a supervisor starts a new process in place of one that crashed, with a new pid. A pid that a program kept is then stale, so a server that must be reached after a crash is reached by a registered name.
+
+In Ernest, a process started under `restarting` runs its function again when it faults, in the same process. Its address holds wherever it was kept, in a variable, in a message or on another node:
+
+```ernest
+type CounterMsg = Inc(Int) | Share(ways : Int, reply : Reply(Int))
+
+export fn main() : Unit = {
+    let counter = spawn(restarting(Unlimited, fn() = count(0)));
+    send(counter, Inc(6));
+    Io.println(Io.show(share(counter, 2)));
+    Io.println(Io.show(share(counter, 0)));
+    Io.println(Io.show(share(counter, 2)))
+}
+
+fn share(counter : Address(CounterMsg), ways : Int) : Option(Int) =
+    Address.call(counter, fn(reply) = Share(=ways, =reply), 1000)
+
+fn count(total : Int) : Unit receiving CounterMsg =
+    receive {
+        Inc(amount) ->
+            count(total + amount)
+      | Share(=ways, =reply) -> {
+            answer(reply, total / ways);
+            count(total)
+        }
+    }
+```
+
+```console
+$ ern run shares.erc
+Some(3)
+the process of Shares.main:4 faulted, restarted: division by zero
+    erlang:'div'/2
+    Shares.count:19
+None
+Some(0)
+```
+
+`share(counter, 0)` faults the counter. The call that waits on the counter ends at once with `None`, and the next call reaches the same address. What the loop held is gone, and so is what waited in its mailbox, so the count begins at zero again. `RestartLimit` in place of `Unlimited` ends the process after too many faults. The children of a `Supervisor` are restarted in place too (the guide's §6.5, §6.6).
+
+The claim has a cost. A new pid tells whoever kept the old one that the state is gone, and a kept address tells nothing. `monitor` hears of the process's end and of no restart, and a `None` may be a timeout. A process that must know asks with `monitorRestarts`, which is told of each restart.
 
 ### A deadlock of the whole program is found
 
@@ -289,7 +339,7 @@ Mutual.main faulted: deadlock
     1 process of Mutual.main:7 waits in Mutual.secondLoop:28 on Mutual.main:6
 ```
 
-The fault names the deadlock and the processes it left waiting. On Erlang a bare `receive` waits forever, and a `gen_server:call` gives up after five seconds with an exit that names the timeout and not the cause. A programmer learns of the deadlock from that exit, from a dashboard or from a user. A call given a deadline waits on the clock too, so it is in no deadlock. It answers `None` when the deadline passes, where a `gen_server:call` exits instead (the guide's §4.5).
+The fault names the deadlock and the processes it left waiting. On Erlang a bare `receive` waits forever, and a `gen_server:call` gives up, by default after five seconds, with an exit that names the timeout and not the cause. A programmer learns of the deadlock from that exit, from a dashboard or from a user. A call given a deadline waits on the clock too, so it is in no deadlock. It answers `None` when the deadline passes, where a `gen_server:call` exits instead (the guide's §4.5).
 
 Ernest can decide whether a program is deadlocked because the runtime owns every source of a message but one, named below. A process is spawned by the runtime, which monitors it. The clock, the file system and TCP are system processes, and a socket and a running program are processes of the runtime, each counting what it holds. Foreign code is entered through a declaration, and a process inside it is read as able to deliver.
 
@@ -429,5 +479,7 @@ $ ern run unique.erc
 ## Reading on
 
 No program shows the last claim, *Little else*. Its evidence is the report under [`report/`](../report/): the language, the runtime, the toolchain, the shell and the library, a file each, which state everything the programs above rely on.
+
+The tools keep to the claim. `ern` is the one command, and `ern format` writes one layout and takes no settings (report §11.6). An example in a module's documentation is a test, which `ern test` runs. An example of what Ernest refuses ends in the error code, `// refused: wrong-mailbox`, and passes only while it is refused so (report §11.2).
 
 The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. [The questions](faq.md) answer what a reader brings, such as the likeness to Gleam. The log, [`docs/log/`](../docs/log/README.md), gives the reasons behind each rule, dated. The [packages](../site/packages.md), libraries and programs each in a repository of its own, are built against Ernest's release alone, as a stranger builds with it, and never against its source.

@@ -118,15 +118,7 @@ on it.
 - **343. The homepage shows a refused send**, built (the log's *The Homepage Shows a Refused
   Send*).
 
-- **344. What the front pages leave out** (the log's *What the Front Pages Leave Out*). *Why
-  Ernest* says under *Code travels* that the shell is an Ernest program, which crosses to a
-  node of another release as any program does, and links the soundness argument under *The
-  mailbox in the function's type*. The README links the argument too. The page `/shell/`
-  gains a note, How it is written, which says the same of the shell and links its code. The
-  site's footer says that Ernest programs write and serve the site. *Why Ernest* gains an
-  eighth claim, that a restart keeps the address, and shows the tools under *Little else*.
-  The session's own writing, the note and the footer looked at on a laptop's and a phone's
-  width, committed on `make test`. Waits for nothing.
+- **344. What the front pages leave out**, built (the log's *What the Front Pages Leave Out*).
 
 ---
 
