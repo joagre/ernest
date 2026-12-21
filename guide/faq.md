@@ -90,11 +90,11 @@ Nothing catches `Address.callForever` on a callee that lives on and never answer
 
 Not as a construct. The members of a type are the functions its own module declares under the type's name, such as `Int.compare`, so a type has one `compare`. A member is declared by `fn T.compare` or `derives compare`. A function generic in `a` that needs the `compare` of `a` writes a requirement, `needs a.compare`, which names members of a closed set and is written, never inferred. A call writes nothing, since the compiler supplies the type's own member (report §4.9). Code written once over several representations takes a record of functions the program declares, and `Operations(..Set)` fills each field from the declaration of the same name in the module `Set` (the guide's §7.3).
 
-*Generic code names what it needs* in [Why Ernest](why.md#generic-code-names-what-it-needs) shows a requirement, an abstract type and an operations record, with what sets a requirement apart from a class and what its closed set rules out.
+*Little else* in [Why Ernest](why.md#little-else) shows a requirement, an abstract type and an operations record, with what sets a requirement apart from a class and what its closed set rules out.
 
-### What does "built for a WAN" mean?
+### What does "needs no trusted network" mean?
 
-That two nodes on two networks are the ordinary case. Nodes talk over Erlang's own distribution, which Ernest sets up in one fixed way and not through the distribution's options. A node knows a peer by a name, a public key and an address in its own configuration. The node accepts a connection only from a listed key, under the name made from that key, and opens one TLS connection to a peer when an operation first needs it (report §8.7, §12.5).
+That two nodes on two networks are the ordinary case, and the network between them is not trusted. Nodes talk over Erlang's own distribution, which Ernest sets up in one fixed way and not through the distribution's options. A node knows a peer by a name, a public key and an address in its own configuration. The node accepts a connection only from a listed key, under the name made from that key, and opens one TLS connection to a peer when an operation first needs it (report §8.7, §12.5).
 
 A program's nodes talk where its configuration says and nowhere else, so there is no mesh. A node listens on one port at most, for its *carrier*, the host's distribution as a node runs it. A node finds a peer by the peer's listed address, so there is no port mapper. The carrier and the listed address are also why a plain Erlang node, started without Ernest, cannot be a peer. The key is the identity, so the configuration is the whole of what an operator reads to know who talks to whom ([the deployment guide](deployment.md)). The cookie on a node's command line is no secret and grants nothing (the deployment guide's §2.2).
 

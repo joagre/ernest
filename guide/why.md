@@ -1,6 +1,6 @@
 # Why Ernest
 
-The argument for the design, in seven claims. [*Programming in Ernest*](language.md), the guide, teaches the language; this document says why it is as it is.
+The argument for the design, in six claims. [*Programming in Ernest*](language.md), the guide, teaches the language; this document says why it is as it is.
 
 Ernest's parts come from elsewhere: Unison's small core and code known by the hash of its definition; ML's types, which Gleam made ordinary on the Erlang runtime; and Erlang's processes.
 
@@ -8,11 +8,10 @@ What Ernest adds is where the parts meet:
 
 - **Code travels.** Each function is known by a hash of its definition, so the function crosses to a node that lacks it. The hash covers the names of the function and of its module.
 - **The mailbox in the function's type.** The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches.
-- **A distribution built for a WAN.** Two nodes on two networks need only each other's key and address: no cookie, no port mapper and no mesh. A node lists its peers in a file and accepts a connection only from a key it lists.
+- **Distribution needs no trusted network.** Ernest runs Erlang's own distribution over TLS, and a node accepts a connection only from a public key its file lists. Two nodes on two networks need each other's key and address, and no cookie, port mapper or mesh.
 - **A deadlock of the whole program is found.** A program started without a configuration directory faults with a trace when every process waits for a message none can send, where the Erlang runtime would wait forever. It is found under `ern run` and `ern test`.
 - **A restart keeps the address.** A process started under `restarting` runs its function again when it faults, in the same process, so an address kept anywhere, on another node too, still reaches it, with no registry. OTP's supervisor starts a new process, with a new pid.
-- **Generic code names what it needs.** A function generic in a type names what it needs of that type, such as a `compare` or a `+`, and the compiler supplies it at each call. The set of what can be named is closed, and no program declares a type class, an interface or a trait.
-- **Little else.** Functions and processes are the whole language, written with seventeen reserved words. There is no macro, no mutable variable and no behavior to implement: a server is a `receive` loop.
+- **Little else.** The language has seventeen reserved words, and no macro, no mutable variable and no behavior with callbacks: a server is a `receive` loop, and a supervision tree is the library's `Supervisor`. Generic code names what it needs of a type, and the compiler supplies it.
 
 Ernest is for programs written in it from the start. An Ernest program is not an OTP application, and its own code is Ernest. What ships with Erlang/OTP is reached through declarations that give it Ernest types. So is any other library of the host, such as a package from hex, the BEAM's package index. A program may write such declarations for itself. The guide's §10 and [the questions](faq.md) say what an OTP programmer finds in place of OTP's parts. For `sys` see [*Where are `gen_server` and the supervisors?*](faq.md#where-are-gen_server-and-the-supervisors), and for releases see [*Where are ETS, tracing, `observer`, `global`, `pg`, back pressure and releases?*](faq.md#where-are-ets-tracing-observer-global-pg-back-pressure-and-releases).
 
@@ -183,9 +182,9 @@ What a checked program never does, such as take a message of another type than i
 
 The claim has its costs. Every higher-order function carries an effect variable, `receiving e`, and a callback annotated without it takes only a function that receives nothing (the guide's §3.4). A parent that gives its own address to a child takes it first, with `let me = self()`. The type of a function that receives whatever the caller's mailbox holds is printed with a mark, `receiving e+`, that is never written (the guide's §4.4). And a library that waits on messages of its own runs in a process of its own (the guide's §4.5).
 
-### A distribution built for a WAN
+### Distribution needs no trusted network
 
-Every running Ernest program is a node. A node started from a configuration directory has peers, whether it runs a program or none. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding that a peer is lost ([the questions](faq.md#what-does-built-for-a-wan-mean)). What is Ernest's is who connects, and when. There is no shared secret, no port mapper and no mesh. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A node accepts a connection only from a listed key, under the name that key gives. It dials the one connection to a peer over TLS when an operation first needs that connection:
+Every running Ernest program is a node. A node started from a configuration directory has peers, whether it runs a program or none. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding that a peer is lost ([the questions](faq.md#what-does-needs-no-trusted-network-mean)). Run as Erlang sets it up, the distribution assumes a trusted network: a shared cookie guards a node, the port mapper answers anyone, and every node connects to every other. What is Ernest's is who connects, and when. There is no shared secret, no port mapper and no mesh. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A node accepts a connection only from a listed key, under the name that key gives. It dials the one connection to a peer over TLS when an operation first needs that connection:
 
 ```json
 {
@@ -348,9 +347,11 @@ Some(0)
 
 The claim has a cost. A new pid tells whoever kept the old one that the state is gone, and a kept address tells nothing. `monitor` hears of the process's end and of no restart, and a `None` may be a timeout. A process that must know asks with `monitorRestarts`, which is told of each restart.
 
-### Generic code names what it needs
+### Little else
 
-A *requirement* names what a generic function needs of its type, and the compiler supplies it at each call. It is a type class's constraint, and each generic caller declares it again. It differs in two things: its set is closed, and a member is declared in the module of its type. No program declares a type class, an interface or a trait. Two more forms follow it here: an *operations record*, a record of functions as Gleam writes one, and an *abstract type*, Gleam's opaque type with one difference.
+The report's first sentence says it: Ernest has two concepts, functions and processes, and everything else is a rule for how the two show up in each other. The seventeen reserved words are those of the report's §2.4. A reader who hears that no program declares a type class, an interface or a trait asks how generic code is written, and three forms answer.
+
+A *requirement* names what a generic function needs of its type, and the compiler supplies it at each call. It is a type class's constraint, and each generic caller declares it again. It differs in two things: its set is closed, and a member is declared in the module of its type. The closed set is a limit chosen on purpose, and it is less than a class or a trait gives. Two more forms follow it here: an *operations record*, a record of functions as Gleam writes one, and an *abstract type*, Gleam's opaque type with one difference.
 
 A requirement may name a type's `compare`, `negate`, one of the six operators `+`, `-`, `*`, `/`, `%` and `<>`, or `show`. One `needs` names several, separated by commas. `sorted` needs a `compare` of `a`, the type of the list's elements, since `List.sort` needs one. Written over `List(Int)` it would sort integers alone. When `sorted` is written with `needs`, the caller writes nothing more, and the compiler finds the `compare` declared under the name of the element type.
 
@@ -475,7 +476,7 @@ $ ern run main.erc
 
 ## Reading on
 
-No program shows the last claim, *Little else*. The seventeen reserved words are those of the report's §2.4. The claim's evidence is the report under [`report/`](../report/): the language, the runtime, the toolchain, the shell and the library, a file each, which state everything the programs above rely on.
+The rest of the evidence for *Little else* is the report under [`report/`](../report/): the language, the runtime, the toolchain, the shell and the library, a file each, which state everything the programs above rely on.
 
 The tools keep to the claim. `ern` is the one command, and `ern format` writes one layout and takes no settings (report §11.6). An example in a module's documentation is a test, which `ern test` runs. An example of what Ernest refuses ends in the error code, `// refused: wrong-mailbox`, and passes only while it is refused so (report §11.2).
 

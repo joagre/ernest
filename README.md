@@ -70,10 +70,10 @@ What Ernest adds, which [Why Ernest](guide/why.md) argues:
 
 - [Code travels](guide/why.md#code-travels)
 - [The mailbox in the function's type](guide/why.md#the-mailbox-in-the-functions-type)
-- [A distribution built for a WAN](guide/why.md#a-distribution-built-for-a-wan)
+- [Distribution needs no trusted network](guide/why.md#distribution-needs-no-trusted-network)
 - [A deadlock of the whole program is found](guide/why.md#a-deadlock-of-the-whole-program-is-found)
 - [A restart keeps the address](guide/why.md#a-restart-keeps-the-address)
-- [Generic code names what it needs](guide/why.md#generic-code-names-what-it-needs)
+- [Little else](guide/why.md#little-else)
 
 Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a supervision tree is the library's `Supervisor`, and a process's end arrives as a message from a monitor. [The questions](guide/faq.md) say what stands in place of the behaviors, and how Ernest differs from Gleam and Unison. A program calls Erlang through a `foreign fn`. A plain Erlang node cannot be a peer.
 

@@ -123,7 +123,7 @@ $ ern config --config-dir bar --peer-dir a
 
 Every program and every shell runs as a node, and one started with a configuration directory has peers. `ern config` makes the directory: a key, a certificate, and `ernest.conf`, which holds the port the node listens on where `--listen` gives one. `a` only dials. `foo` and `bar` each get a port, since two nodes on one machine cannot share one. `--peer-dir` lists one node in the file of another, by three things of the listed node: the name of its directory, its key and its address. `ern config` reads all three from that directory, and `a` only dials, so `foo` and `bar` list `a` with no address (the deployment guide's §1.1 and §2.1).
 
-A node accepts a connection only from a listed key, and nothing else is set up. Two nodes are two configuration files, each naming the other, with no cluster to join and no shared secret. That is *Why Ernest*'s claim *A distribution built for a WAN*.
+A node accepts a connection only from a listed key, and nothing else is set up. Two nodes are two configuration files, each naming the other, with no cluster to join and no shared secret. That is *Why Ernest*'s claim *Distribution needs no trusted network*.
 
 In two more terminals, run `ern run --config-dir foo` in one and `ern run --config-dir bar` in the other. Each says where it listens, `listening on 127.0.0.1:8655` for `foo`, and waits. `foo` and `bar` are *bare nodes*, started with no program: they hold none of the counter's code and wait for work. Then `:quit` the shell of chapter 1 and start it again in your directory as a node:
 

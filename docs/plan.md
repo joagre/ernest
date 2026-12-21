@@ -125,7 +125,7 @@ on it.
 - **344. What the front pages leave out**, built (the log's *What the Front Pages Leave Out*).
 
 - **345. The claims, consistent and strong**, built (the log's *The Claims, Consistent and
-  Strong, Built*).
+  Strong, Built* and *Three Claims Read Again*).
 
 - **346. A TLS listener's refused file is said** (the log's *The TLS Handshake Test's Flake,
   Diagnosed*). Where the host refuses a listener's certificate or key file, a handshake fails
