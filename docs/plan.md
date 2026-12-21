@@ -99,9 +99,11 @@ on it.
   committed on `make test`. Waits for nothing.
 
 - **337. A `foreign fn` names a module Erlang quotes**, built (the log's *A `foreign fn`
-  Names a Module Erlang Quotes, Built*). Whether E.27's `NotLoaded` texts write a host
-  module and function as Erlang writes them, `the module 'Elixir.Foo', which M.f calls, is
-  not here`, waits for the user.
+  Names a Module Erlang Quotes, Built*). E.27's `NotLoaded` texts write a host module and
+  function as the host writes them, `the module 'Elixir.Foo', which M.f calls, is not
+  here`, as §12.3's causes do (the log's *`NotLoaded` Writes a Host Name as the Host
+  Does*). E.27 changes first. One agent's build, committed on `make test`. Waits for
+  nothing.
 
 ---
 
