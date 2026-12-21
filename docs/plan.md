@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 344 close, the release review's effort is decided with the user, and
+Once items 330 to 345 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -96,18 +96,22 @@ on it.
   `docs/release.md` gives that address, once ernest-lang.org is deployed on 0.16.0, since
   the old addresses then lead nowhere.
 
-- **340. The examples on the site** (the log's *The Examples on the Site*). A page lists the
-  programs of `examples/` in two groups, Bread and butter and What Ernest adds, each line
-  with the program's length and each group its shortest first. Each program has a page of its
-  own, painted and linked as the site's other code is, with what it prints. The tour, the
-  guide and the footer lead there, with no door on the homepage and no link in the header.
+- **340. The examples on the site** (the log's *The Examples on the Site* and *The Claims
+  and the Examples, Read Again*). A page renders `examples/README.md`, whose programs stand
+  in two tables, Bread and butter and What Ernest adds, shortest first, each with its lines
+  after the opening comment, which a test holds. What Ernest adds gains `philosophers`, which
+  ends in the deadlock's report, and `mandelbrot`, rows computed on peers; `lease_broker`
+  goes, its client's restart moving to `services`. Each program's page renders its opening
+  comment as Markdown, then its code, and each comment's console shows what its run prints,
+  under the integration tests. The homepage's Report door becomes Examples, the footer and the
+  tour's end lead there, and each section of *Why Ernest* with a whole program ends with a
+  link to it.
 
-  To decide with the user first, in a design session: which programs the second group gains,
-  one with `Peer.compute`, one with a foreign function whose answer does not fit its type and
-  one of a restart that a client notices being recommended, and one that ends in the
-  deadlock's report, since the group is to hold a short program for each claim of *Why
-  Ernest*, which links to it; what becomes of `lease_broker`; and, on a rendered page,
-  whether a program's opening comment stands as the page's text.
+  Its proposal under `docs/proposals/` comes first, with the page's address and template,
+  `upgrade/`'s page, what the Lines column counts and how `snake`'s picture is made. It is
+  read against each owner it touches, with `philosophers`, `mandelbrot` and a comment through
+  the site's Markdown run first. The item is built after item 345, once the user calls the
+  proposal ready.
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).
@@ -119,6 +123,15 @@ on it.
   Send*).
 
 - **344. What the front pages leave out**, built (the log's *What the Front Pages Leave Out*).
+
+- **345. The claims, consistent and strong** (the log's *The Claims and the Examples, Read
+  Again*). *Why Ernest* holds seven claims: the check of foreign code becomes a paragraph of
+  the mailbox's claim, the deadlock stands fourth and the restart fifth, *Abstract types and
+  requirements* becomes *Generic code names what it needs*, and the sentences of the
+  distribution, the restart and *Little else* are rewritten as the log has them. The README,
+  the homepage, the questions, the guide and their links follow, and a test holds *Little
+  else*'s count of reserved words to §2.4. The session's own writing, read cold, committed on
+  `make test-full`. Waits for nothing.
 
 ---
 
