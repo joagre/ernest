@@ -118,6 +118,11 @@ on it.
   `examples/`. With item 348 built, `ern_nodes_tests` holds
   `mandelbrot`'s `peers computed 24 of 24 rows`. `make test-full` closes it.
 
+  The examples are built (the log's *The Examples, Built*), and the site's pages are left.
+  **Decision for the user:** `snake`'s frame at 40 columns, whose status line of 53
+  characters a real terminal of that width wraps; recommended, the frame at 60 columns and
+  the status line cut to the board's width.
+
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).
 

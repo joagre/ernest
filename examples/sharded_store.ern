@@ -37,8 +37,8 @@
 //!     the store holds its shards on peers, and this node lists none
 //!
 //! As three nodes, make `a`, `b` and `c` with `ern config`, `b` and `c`
-//! listening, list `b` and `c` in `a` and `a` in each of them (guide §8.1);
-//! each `ern config` that makes a directory prints its public key. Start `b`
+//! listening, list `b` and `c` in `a` and `a` in each of them (guide §8.1).
+//! Each `ern config` that makes a directory prints its public key. Start `b`
 //! and `c` each in a terminal of its own, with no program: they hold none of
 //! this module's code. Then run the program on `a`:
 //!

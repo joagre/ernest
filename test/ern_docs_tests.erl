@@ -226,6 +226,55 @@ readme_counter_is_the_tours_test() ->
     ?assertEqual(string:chomp(ern_repository:read("tour/2/counter.ern")),
                  iolist_to_binary(lists:join(<<"\n">>, Code))).
 
+%% examples/README.md: each row of its two tables gives the lines of its
+%% program's code, the file's lines after its module doc block and the
+%% blank lines after that, as `wc -l` counts them, the sum of its files for
+%% a row that names a directory, and each table lists its programs
+%% shortest first. Written with the tables.
+example_lines_test() ->
+    Tables = example_tables(binary:split(ern_repository:read("examples/README.md"), <<"\n">>,
+                                         [global]), []),
+    ?assertEqual(2, length(Tables)),
+    [?assertEqual({Rows, lists:sort(Counts)},
+                  {[{Program, code_lines(Program)} || {Program, _} <- Rows], Counts})
+     || Rows <- Tables, Counts <- [[Count || {_, Count} <- Rows]]].
+
+%% The README's tables, each its rows' programs as their links name them
+%% and their counts of lines, in their order.
+example_tables(Lines, Tables) ->
+    case lists:dropwhile(fun(Line) -> not is_example_row(Line) end, Lines) of
+        [] ->
+            lists:reverse(Tables);
+        Table ->
+            {Rows, Rest} = lists:splitwith(fun is_example_row/1, Table),
+            example_tables(Rest, [[example_row(Row) || Row <- Rows] | Tables])
+    end.
+
+is_example_row(Line) ->
+    re:run(Line, "^\\| \\[`", [{capture, none}]) =:= match.
+
+example_row(Row) ->
+    {match, [Program, Count]} = re:run(Row, "^\\| \\[`([^`]+)`\\].* \\| ([0-9]+) \\|$",
+                                       [{capture, all_but_first, list}]),
+    {Program, list_to_integer(Count)}.
+
+%% The lines of an example's code: a file's after its doc block and the
+%% blank lines after that, or the sum of a directory's files.
+code_lines(Program) ->
+    case lists:last(Program) of
+        $/ ->
+            lists:sum([code_lines(string:prefix(File, "examples/"))
+                       || File <- ern_repository:files(["examples/" ++ Program ++ "**/*.ern"])]);
+        _ ->
+            Lines = binary:split(ern_repository:read("examples/" ++ Program), <<"\n">>,
+                                 [global]),
+            Code = lists:dropwhile(fun(Line) -> Line =:= <<>> end,
+                                   lists:dropwhile(fun(<<"//!", _/binary>>) -> true;
+                                                      (_) -> false
+                                                   end, Lines)),
+            length(Code) - 1
+    end.
+
 %% docs/development.md *Building*, `make unchecked`: a test records a block
 %% it checks, its document's path from the repository's root and the line
 %% after its fence, its code's first line, beneath the line of the run that
@@ -323,7 +372,10 @@ anchored(Heads) ->
 %% site/packages.md, whose steps name those of a reader's own program, the
 %% plan and a proposal paths not yet written, and the findings' lists the
 %% paths of the tree their readers read, so every other document is
-%% checked. A regression
+%% checked. CHANGES.md is read up to its first released note: a note is
+%% the history of its release, read here while it stood unreleased, and
+%% names a file the release held, `examples/lease_broker.ern` in 0.14.0's,
+%% which a later release may remove. A regression
 %% test for the paths a document writes from its own directory, which went
 %% unchecked once src/shell/ and docs/proposals/ left the top of the
 %% repository
@@ -835,7 +887,7 @@ tops() ->
 %% `report/5`, is a function and its arity.
 paths(Tops, File) ->
     Beside = [Name ++ "/" || Name <- subdirectories(filename:dirname(File))],
-    Pieces = binary:split(ern_repository:read(File), <<"`">>, [global]),
+    Pieces = binary:split(described_text(File), <<"`">>, [global]),
     [binary_to_list(Piece) || {Index, Piece} <- lists:zip(lists:seq(1, length(Pieces)), Pieces),
                               Index rem 2 =:= 0,
                               lists:any(fun(Top) -> lists:prefix(Top, binary_to_list(Piece)) end,
@@ -843,6 +895,16 @@ paths(Tops, File) ->
                               binary:match(Piece, [<<"*">>, <<"<">>]) =:= nomatch,
                               binary:last(Piece) =/= $/,
                               re:run(Piece, "^\\w+/\\d+$") =:= nomatch].
+
+%% A document's text as document_paths_test reads it: CHANGES.md's up to
+%% its first release's heading, and every other whole.
+described_text("CHANGES.md") ->
+    Lines = binary:split(ern_repository:read("CHANGES.md"), <<"\n">>, [global]),
+    iolist_to_binary(lists:join(<<"\n">>, lists:takewhile(fun(Line) ->
+                                                              not is_release_heading(Line)
+                                                          end, Lines)));
+described_text(File) ->
+    ern_repository:read(File).
 
 %% The directories in a directory of the repository, by their names.
 subdirectories(Dir) ->

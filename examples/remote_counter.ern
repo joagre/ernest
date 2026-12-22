@@ -1,20 +1,32 @@
-//
-// A remote counter
-//
-// A counter whose mailbox has one type, on a node of its own, b, reached
-// from another node, a, as a service. Node b runs serve, which offers the
-// counter as the service; node a runs main, which finds it and calls it.
-//
-// Run it from this directory. Without `--config-dir` it has no peers, and
-// its find answers Left(NotListed). As two nodes, make a and b with ern
-// config, list each other, b with its address, and give a the service
-// "counter" on b (guide §8.1, guide §8.2); then
-//
-//     ern build remote_counter.ern
-//     ern run --config-dir b --main serve remote_counter.erc &
-//     ern run --config-dir a remote_counter.erc
-//     ern stop --config-dir b
-//
+//! A remote counter
+//!
+//! A counter whose mailbox has one type, on a node of its own, `b`, reached
+//! from another node, `a`, as a service. Node `b` runs `serve`, which offers
+//! the counter as the service; node `a` runs `main`, which finds it and
+//! calls it.
+//!
+//! Run it from `examples/`. Without `--config-dir` the node lists no peer,
+//! and its find answers `Left(NotListed)`:
+//!
+//!     $ ern build remote_counter.ern
+//!     $ ern run remote_counter.erc
+//!     no counter found: not listed
+//!
+//! As two nodes, make `a` and `b` with `ern config`, `b` listening, and list
+//! each in the other (guide §8.1). Then write `"services": {"counter": ["b"]}`
+//! into `a/ernest.conf` in place of its `"services": {}`, so that `a` finds
+//! the service `"counter"` on `b` (guide §8.2). Start `b` in a terminal of its
+//! own, and then run the program on `a`:
+//!
+//!     ern config --config-dir a
+//!     ern config --config-dir b --listen 127.0.0.1:8655
+//!     ern config --config-dir a --peer-dir b
+//!     ern config --config-dir b --peer-dir a
+//!     ern run --config-dir b --main serve remote_counter.erc
+//!     ern run --config-dir a remote_counter.erc
+//!
+//! `b` prints `offered`, and `a` prints `total on b: Some(5)`. `ern stop
+//! --config-dir b` ends `b`.
 
 type CounterMsg = Add(Int) | Get(Reply(Int))
 

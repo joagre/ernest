@@ -64,6 +64,7 @@ What changed:
 - The homepage's session showing a send the compiler refuses, `send(far, "five")`, with the shell's refusal, and Try it standing under the opening's text, where it stood under the session; and the carets under what a diagnostic refuses painted in every session and console on the site: §11.5, `site/`.
 - The argument for Ernest in six claims: the check of foreign code part of the mailbox's claim, a distribution that needs no trusted network, a deadlock found fourth, a restart that keeps the address fifth, with its cost, and little else, seventeen reserved words and generic code that names what it needs; and saying that no load of a module ends a process, that the shell is an Ernest program whose code crosses to a node of another patch release, and where the soundness argument stands: `guide/why.md`.
 - The site's page of the shell saying how the shell is written, with a link to its code, and the footer saying that Ernest programs build and serve the site: §11.2, `site/`.
+- Three examples, `philosophers`, the dining philosophers, which end in the deadlock's report on every run, `mandelbrot`, the Mandelbrot set with its rows computed on peers, and `sharded_store`, a store whose shards `Peer.spawnMonitored` starts on peers that never saw its code; `services`' `main` told of the store's restart by a restart monitor, at which it asks the new run what it holds; and `lease_broker` gone, its deadlock now `philosophers`' and its restart monitor `services`': `examples/`, `guide/language.md`, §5.4, §6.5.
 
 ## 0.15.0, 2026-12-20
 

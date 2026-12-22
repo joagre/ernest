@@ -98,6 +98,8 @@ input 5:1:11: [type-mismatch] the argument does not fit send: expected Counter$1
 
 A version's name, `Counter$1`, is printed and cannot be written. The old version's types are gone from the session, so a process of the old version is reached only through a value bound while those types were there, here `old` (the guide's §9.3).
 
+Whole programs: [`examples/mandelbrot.ern`](../examples/mandelbrot.ern), [`examples/sharded_store.ern`](../examples/sharded_store.ern) and [`examples/upgrade/`](../examples/upgrade/v1/counter.ern).
+
 ### The mailbox in the function's type
 
 The counter's mailbox type, `CounterMsg`, is in the type of `count`, so a `send` of anything else to the counter's address is refused before the program runs. A `String` is refused with `the argument does not fit send: expected CounterMsg, found String`. `counter`, the program's counter, is bound at the top of the module, so any module sends to it by name. Here is the program:
@@ -182,6 +184,8 @@ What a checked program never does, such as take a message of another type than i
 
 The claim has its costs. Every higher-order function carries an effect variable, `receiving e`, and a callback annotated without it takes only a function that receives nothing (the guide's §3.4). A parent that gives its own address to a child takes it first, with `let me = self()`. The type of a function that receives whatever the caller's mailbox holds is printed with a mark, `receiving e+`, that is never written (the guide's §4.4). And a library that waits on messages of its own runs in a process of its own (the guide's §4.5).
 
+A whole program: [`examples/services.ern`](../examples/services.ern).
+
 ### Distribution needs no trusted network
 
 Every running Ernest program is a node. A node started from a configuration directory has peers, whether it runs a program or none. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding that a peer is lost ([the questions](faq.md#what-does-needs-no-trusted-network-mean)). Run as Erlang sets it up, the distribution assumes a trusted network: a shared cookie guards a node, the port mapper answers anyone, and every node connects to every other. What is Ernest's is who connects, and when. There is no shared secret, no port mapper and no mesh. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A node accepts a connection only from a listed key, under the name that key gives. It dials the one connection to a peer over TLS when an operation first needs that connection:
@@ -211,6 +215,8 @@ A listed peer is trusted whole. One that may spawn on a node may run anything on
 The same trust gives the operator access to a node. `ern shell --config-dir ops --attach foo` runs a shell whose every input runs on `foo`. At the prompt the operator lists the processes of `foo`, reads their faults, and loads and reloads its modules. A binding made at the prompt lives on the node while its name is in scope. The operator's machine keeps only the terminal and the files. The shell is a node of its own, which `foo` lists under the shell's key, so attaching is a connection like any other and nothing is installed on `foo` first. `:quit` leaves `foo` running. The deployment guide's §5 looks into a node this way. The tour's chapter 8 moves a fix from a prompt on a node that was started with none of the program's code.
 
 The shell is itself [a program written in Ernest](../src/shell/README.md), and it travels. If `foo` runs another patch release of `ern`, it is sent the shell's code as it would be any program's (report §11.2).
+
+A whole program: [`examples/remote_counter.ern`](../examples/remote_counter.ern).
 
 ### A deadlock of the whole program is found
 
@@ -302,6 +308,8 @@ A process stuck while another can still run or deliver is not found: two workers
 
 Finding a deadlock rests on a count, and the count costs a running program a message at each spawn, at each monitor and when each process ends. The check itself runs only once the program has been quiet. In a checkout of the repository, `make bench` measures a counted spawn and a counted monitor against the host's own spawn and monitor. Measured on one scheduler of a machine of twelve cores on 2026-12-20, a counted spawn took 3.4 microseconds where the host's took 0.8. In the same run, a counted spawn with its monitor and its `Down` received took 7.0 where the host's took 1.2. A program started with `--config-dir`, by `ern run` or `ern test`, looks for no deadlock, since a peer can always deliver to it (report §8.6). It still sends the same message at each spawn, for the record that `Process.live` and `Process.status` read.
 
+A whole program: [`examples/philosophers.ern`](../examples/philosophers.ern).
+
 ### A restart keeps the address
 
 In OTP, a supervisor starts a new process in place of one that crashed, with a new pid. A pid that a program kept is then stale, so a server that must be reached after a crash is reached by a registered name.
@@ -346,6 +354,8 @@ Some(0)
 `share(counter, 0)` faults the counter. The call that waits on the counter ends at once with `None`, and the next call reaches the same address. What the loop held is gone, and so is what waited in its mailbox, so the count begins at zero again. What the faulted run asked the runtime for, its alarms and its monitors among them, is canceled, and what it spawned lives on (report §6.9). `RestartLimit` in place of `Unlimited` ends the process after too many faults. The children of a `Supervisor` are restarted in place too (the guide's §6.5, §6.6).
 
 The claim has a cost. A new pid tells whoever kept the old one that the state is gone, and a kept address tells nothing. `monitor` hears of the process's end and of no restart, and a `None` may be a timeout. A process that must know asks with `monitorRestarts`, which is told of each restart.
+
+A whole program: [`examples/services.ern`](../examples/services.ern).
 
 ### Little else
 
@@ -473,6 +483,8 @@ $ ern run main.erc
 ```
 
 `Stack.Stack([])` in `main.ern` is refused, so a caller holds a stack through `empty`, `push` and `size` alone. The list inside can become anything, and no caller knows.
+
+A whole program: [`examples/word_frequency.ern`](../examples/word_frequency.ern).
 
 ## Reading on
 

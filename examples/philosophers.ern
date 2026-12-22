@@ -1,41 +1,39 @@
-//
-// The dining philosophers
-//
-// Five philosophers sit at a round table with a fork between each two, and
-// each needs the forks on both sides to eat. Each fork is a process, which
-// one philosopher holds at a time. A philosopher takes the fork on their
-// left, then the one on their right. The table, the program's entry
-// process, lets them reach for the right fork only once all five have told
-// it they hold their left, so every run meets the order the problem warns
-// of: each right fork is held as a neighbor's left, every philosopher
-// waits, and nothing can go on. The runtime finds this and ends the program
-// with status 1.
-//
-// What to look at:
-//
-// - A fork that is held takes no `PickUp` until it is put down: a `receive`
-//   takes the first message its clauses match and leaves the rest in the
-//   mailbox (report §6.3).
-// - A philosopher takes a fork with `Address.callForever`, which waits for
-//   the fork's answer without a limit (report §6.6).
-// - When every process waits and nothing can wake one, the entry process
-//   faults with `deadlock` (report §8.6). Beneath its trace the report lists
-//   the processes left waiting, a line for each spawn site, the frame its
-//   processes wait in and the site of the process they call: five
-//   philosophers wait in `dine` on a fork, and five forks wait in `held`
-//   (report §12.4). A node started with `--config-dir` finds no deadlock.
-//
-// Run it from `examples/`. The lines from the fault on are `ern run`'s
-// report, on standard error (report §11.2):
-//
-//     $ ern build philosophers.ern
-//     $ ern run philosophers.erc
-//     each philosopher holds the fork on their left
-//     Philosophers.main faulted: deadlock
-//         Philosophers.eating:70
-//         5 processes of Philosophers.layFork:78 wait in Philosophers.held:91
-//         5 processes of Philosophers.seatPhilosopher:99 wait in Philosophers.dine:111 on Philosophers.layFork:78
-//
+//! The dining philosophers
+//!
+//! Five philosophers sit at a round table with a fork between each two, and
+//! each needs the forks on both sides to eat. Each fork is a process, which
+//! one philosopher holds at a time. A philosopher takes the fork on their
+//! left, then the one on their right. The table, the program's entry
+//! process, lets them reach for the right fork only once all five have told
+//! it they hold their left, so every run meets the order the problem warns
+//! of. Each right fork is held as a neighbor's left, every philosopher
+//! waits, and nothing can go on. The runtime finds this and ends the program
+//! with status 1.
+//!
+//! What to look at:
+//!
+//! - A fork that is held takes no `PickUp` until it is put down: a `receive`
+//!   takes the first message its clauses match and leaves the rest in the
+//!   mailbox (report §6.3).
+//! - A philosopher takes a fork with `Address.callForever`, which waits for
+//!   the fork's answer without a limit (report §6.6).
+//! - When every process waits and nothing can wake one, the entry process
+//!   faults with `deadlock` (report §8.6). Beneath its trace the report
+//!   lists the processes left waiting, a line for each spawn site, the frame
+//!   its processes wait in and the site of the process they call (report
+//!   §12.4). Here five philosophers wait in `dine` on a fork, and five forks
+//!   wait in `held`. A node started with `--config-dir` finds no deadlock.
+//!
+//! Run it from `examples/`. The lines from the fault on are `ern run`'s
+//! report, on standard error (report §11.2):
+//!
+//!     $ ern build philosophers.ern
+//!     $ ern run philosophers.erc
+//!     each philosopher holds the fork on their left
+//!     Philosophers.main faulted: deadlock
+//!         Philosophers.eating:68
+//!         5 processes of Philosophers.layFork:76 wait in Philosophers.held:89
+//!         5 processes of Philosophers.seatPhilosopher:97 wait in Philosophers.dine:109 on Philosophers.layFork:76
 
 // A fork on the table, taken by one philosopher at a time.
 type ForkMsg = PickUp(Reply(Unit)) | PutDown

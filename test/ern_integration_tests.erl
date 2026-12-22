@@ -11,7 +11,8 @@
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("kernel/include/file.hrl").
 
--export([del/1, shown/2, printed/1, build/1, sh/1, sh/2, succeed/1, succeed/2]).
+-export([del/1, block/2, shown/2, quotes/2, printed/1, build/1, sh/1, sh/2, succeed/1,
+         succeed/2]).
 
 %% Report §11.1: an example compiled into test/build, the libraries' builds
 %% on its load path as on every job's (Appendix G), libs/ansi among them,
@@ -21,27 +22,21 @@
 %% A program kept for the tests, compiled into test/build.
 -define(BUILD_PROGRAM, "--source-root fixtures/programs --build-root build ").
 
-%% The examples that end of themselves given nothing, and the programs kept
-%% for the tests. Every other example is built and run, or connected to, by
-%% a test of its own below, snake but played by ern_terminal_tests.
--define(EXAMPLES, ["hello", "remote_counter"]).
+%% The programs kept for the tests. Each example is built and run, or
+%% connected to, by a test of its own below, snake but played by
+%% ern_terminal_tests.
 -define(PROGRAMS, ["counter", "upgrade", "pingpong", "stack", "patterns", "kv_parser"]).
 
 %% report §8.1, §8.6, §11.1, §11.2, and per program: §6.4 (pingpong),
 %% §6.6 (counter), §6.10 (upgrade), §5.10 (patterns), §5.5 (kv_parser),
-%% §4.4 (stack), §8.7 and Appendix E.27 (remote_counter, run without
-%% `--config-dir`, its find answering NotListed); remote_counter is
-%% a regression test written with it
+%% §4.4 (stack)
 %% Each program is compiled and run apart from the others, so they run in
 %% parallel.
 programs_test_() ->
     {inparallel,
      [{Name, ern_harness:counted_test({waits, 2},
-              fun() -> program(?BUILD ++ "../examples/", Name) end)}
-      || Name <- ?EXAMPLES]
-     ++ [{Name, ern_harness:counted_test({waits, 2},
-                 fun() -> program(?BUILD_PROGRAM ++ "fixtures/programs/", Name) end)}
-         || Name <- ?PROGRAMS]}.
+              fun() -> program(?BUILD_PROGRAM ++ "fixtures/programs/", Name) end)}
+      || Name <- ?PROGRAMS]}.
 
 program(Build, Name) ->
     0 = build(Build ++ Name ++ ".ern"),
@@ -68,21 +63,28 @@ compiles(Build, Name) ->
     0 = build(Build ++ Name ++ ".ern"),
     ?assert(filelib:is_regular("build/" ++ Name ++ ".erc")).
 
+%% report §8.1, §11.1, §11.2: hello as its doc block runs it. A regression
+%% test, written with the example.
+hello_test_() ->
+    ern_harness:counted_test({waits, 2},
+                             fun() -> ?assertEqual([0, 0], as_shown("hello.ern")) end).
+
 %% report §8.1, §8.6, Appendix E.17, E.23: wc counts the files its
-%% command line names, a total last; a file it cannot read is named on
-%% standard error and the status is 1; with no file it says how it is
-%% called and the status is 2. A regression test, written with the example.
-%% A last line with no line feed counts for no line, as `wc` counts it: a
-%% regression test, written after the fix, which counted it. A line that
-%% ends with a carriage return and a line feed counts too: a regression
-%% test, which counted none (report Appendix E.5)
+%% command line names, a total last, as its doc block runs it; a file it
+%% cannot read is named on standard error and the status is 1; with no
+%% file it says how it is called and the status is 2. A regression test,
+%% written with the example. A last line with no line feed counts for no
+%% line, as `wc` counts it: a regression test, written after the fix,
+%% which counted it. A line that ends with a carriage return and a line
+%% feed counts too: a regression test, which counted none (report Appendix
+%% E.5). Its steps: the doc block's three commands, the build here and
+%% four runs.
 wc_test_() ->
-    ern_harness:counted_test({waits, 6}, fun wc/0).
+    ern_harness:counted_test({waits, 8}, fun wc/0).
 
 wc() ->
+    ?assertEqual([0, 0, 0], as_shown("wc.ern")),
     0 = build(?BUILD ++ "../examples/wc.ern"),
-    ?assertEqual({0, <<"2 5 24 fixtures/input/two_lines.txt\n2 5 24 total\n">>},
-                 sh("../bin/ern run build/wc.erc fixtures/input/two_lines.txt")),
     ?assertEqual({1, <<"wc: fixtures/input/absent.txt: no such file or directory\n"
                        "2 5 24 fixtures/input/two_lines.txt\n2 5 24 total\n">>},
                  sh("../bin/ern run build/wc.erc fixtures/input/absent.txt"
@@ -120,111 +122,110 @@ snake_own_tests_test_() ->
                                          binary:match(Line, <<": passed">>) =/= nomatch]))
      end).
 
-%% report §6.5, §6.6, §6.9, Appendix E.22: services reads a command a line
-%% from standard input and ends at its end; a take of more than the store
-%% holds faults the store, the call waiting on it answering nothing, and
-%% RestForOne restarts it with the two services spawned after it, each
-%% reached by its name and answering from its first state, the restart's
-%% line on standard error naming the store's declaration; a line that is no
-%% command is answered with the commands. A regression test, written with
-%% the example. After the fault the input asks the store first, which
-%% answers once its group has restarted whole (Appendix E.22); a command
-%% that asks the audit before the restart is done is not covered
+%% report §6.5, §6.6, §6.9, Appendix E.22: services as its doc block runs
+%% it: a take of more than the store holds faults the store, the call
+%% waiting on it answering nothing, and RestForOne restarts it with the two
+%% services spawned after it, each answering from its first state, the
+%% fault's line naming the store's declaration;
+%% `main`'s restart monitor tells it of the restart, at which it asks the
+%% new run. The lines are compared as a multiset, since the restart's line
+%% may follow the answer after it and standard error's have no place among
+%% standard output's. Then an audit of two changes, and a line that is no
+%% command, answered with the commands. A regression test, written with the
+%% example; a command that asks the audit before the restart is done is not
+%% covered. Its steps: the block's three commands, the build here and the
+%% run.
 services_test_() ->
-    ern_harness:counted_test({waits, 2}, fun services/0).
+    ern_harness:counted_test({waits, 5}, fun services/0).
 
 services() ->
+    ?assertEqual([0, 0, 0], as_shown("services.ern", fun lists:sort/1)),
     0 = build(?BUILD ++ "../examples/services.ern"),
-    {0, Output} = sh("../bin/ern run build/services.erc < fixtures/input/services.in"),
-    ?assertEqual(expected("services"), untraced(unstamped(lines(Output)))).
+    ?assertEqual({0, <<"pears: 5\napples: 1\naudit: #1 add pears 5, #2 add apples 1\n"
+                       "commands: add KEY COUNT, take KEY COUNT, count KEY, audit\n">>},
+                 sh("printf 'add pears 5\\nadd apples 1\\naudit\\nsell pears 1\\n'"
+                    " | ../bin/ern run build/services.erc")).
 
-%% report §3.10, §4.9, §6.5, §6.6, §6.9, §8.6, §12.4, §11.2, Appendix E.24: the
-%% lease broker as its first comment runs it, each run printing the lines
-%% its console block shows there, in any order, since several processes
-%% print: four clients, a restarted client's lease taken back and lent to
-%% the client that waits, a killed client's the same, and a ledger of pairs
-%% sorted by holder, then lease; with the argument deadlock, three clients
-%% that each hold a lease and wait for a second, status 1, the deadlock's
-%% report listing the processes left waiting by site and frame; its own
-%% tests, the broker's fault among them; and a word it does not take,
-%% status 2.
-%%
-%% A regression test, written with the example. It does not cover a
-%% waiting request dropped at its client's end, since no run orders the end
-%% before the lease that would answer it; the two nodes are
-%% ern_nodes_tests' lease_broker_test_.
-lease_broker_test_() ->
-    ern_harness:counted_test({waits, 5}, fun lease_broker/0).
+%% report §5.4, §6.3, §6.6, §8.6, §11.2, §12.4: the dining philosophers as
+%% the doc block runs them, each run ending in the deadlock's report, the
+%% processes left waiting listed by their sites, frames and callees, and
+%% status 1. A regression test, written with the example.
+philosophers_test_() ->
+    ern_harness:counted_test({waits, 2},
+                             fun() -> ?assertEqual([0, 1], as_shown("philosophers.ern")) end).
 
-lease_broker() ->
-    0 = build(?BUILD ++ "../examples/lease_broker.ern"),
-    Run = fun(Arguments) -> sh("../bin/ern run build/lease_broker.erc" ++ Arguments) end,
-    {0, Played} = Run(""),
-    ?assertEqual(shown("lease_broker.ern", "ern run lease_broker.erc"), printed(Played)),
-    {1, Deadlocked} = Run(" deadlock"),
-    ?assertEqual(shown("lease_broker.ern", "ern run lease_broker.erc deadlock"),
-                 printed(Deadlocked)),
-    {0, Tested} = sh("../bin/ern test build/lease_broker.erc"),
-    ?assertEqual(shown("lease_broker.ern", "ern test lease_broker.erc"), printed(Tested)),
-    ?assertEqual({2, <<"usage: lease_broker [deadlock]\n">>}, Run(" holiday")).
+%% report §6.7, §8.7, Appendix E.21, E.27: mandelbrot as its doc block runs
+%% it alone, a node that lists no peer, every row computed here. Its run on
+%% two nodes is ern_nodes_tests' mandelbrot_test_. A regression test,
+%% written with the example.
+mandelbrot_test_() ->
+    ern_harness:counted_test({waits, 2},
+                             fun() -> ?assertEqual([0, 0], as_shown("mandelbrot.ern")) end).
 
-%% report §3.10, §4.9, §5.6, Appendix E.2, E.3, E.26: word_frequency counts the
-%% words of the file its command line names in both maps, the ordered
-%% map's alphabetically and the hash map's in an order E.3 leaves
-%% unspecified, so the two lines are compared as sets of counts, and names
-%% the two most frequent, of two seen as often the first in order; with no
-%% file it says how it is called, status 2, and a file it cannot read is
-%% named on standard error, status 1. A regression test, written with the
-%% example
+%% report §8.7, Appendix E.27: sharded_store as its doc block runs it
+%% alone, a node that lists no peer and so holds no shard, status 1. Its
+%% run on three nodes is ern_nodes_tests' sharded_store_test_. A regression
+%% test, written with the example.
+sharded_store_test_() ->
+    ern_harness:counted_test({waits, 2},
+                             fun() -> ?assertEqual([0, 1], as_shown("sharded_store.ern")) end).
+
+%% report §8.7, Appendix E.27: remote_counter as its doc block runs it
+%% alone, without `--config-dir`, its find answering NotListed. Its run on
+%% two nodes is ern_nodes_tests' remote_counter_test_. A regression test,
+%% written with the example.
+remote_counter_test_() ->
+    ern_harness:counted_test({waits, 2},
+                             fun() -> ?assertEqual([0, 0], as_shown("remote_counter.ern")) end).
+
+%% report §3.10, §4.9, §5.6, Appendix E.2, E.3, E.26: word_frequency as its
+%% doc block runs it, counting the words of the file its command line names
+%% in both maps, the ordered map's alphabetically and the hash map's in an
+%% order E.3 leaves unspecified, so that line is compared as a set of
+%% counts, and naming the two most frequent, of two seen as often the first
+%% in order; with no file it says how it is called, status 2, and a file it
+%% cannot read is named on standard error, status 1. A regression test,
+%% written with the example. Its steps: the doc block's three commands, the
+%% build here and two runs.
 word_frequency_test_() ->
-    ern_harness:counted_test({waits, 4}, fun word_frequency/0).
+    ern_harness:counted_test({waits, 6}, fun word_frequency/0).
 
 word_frequency() ->
+    ?assertEqual([0, 0, 0], as_shown("word_frequency.ern", fun hashed_as_set/1)),
     0 = build(?BUILD ++ "../examples/word_frequency.ern"),
-    {0, Output} = sh("../bin/ern run build/word_frequency.erc fixtures/input/words.txt"),
-    [<<"by hash: ", Hashed/binary>>, <<"in order: ", Ordered/binary>>, Frequent] =
-        binary:split(Output, <<"\n">>, [global, trim]),
-    ?assertEqual(<<"and 1, cat 1, dog 1, log 1, mat 1, on 2, sat 2, the 4">>, Ordered),
-    ?assertEqual(lists:sort(binary:split(Ordered, <<", ">>, [global])),
-                 lists:sort(binary:split(Hashed, <<", ">>, [global]))),
-    ?assertEqual(<<"most frequent: the, on">>, Frequent),
     ?assertEqual({2, <<"usage: word_frequency file\n">>},
                  sh("../bin/ern run build/word_frequency.erc")),
     ?assertEqual({1, <<"word_frequency: fixtures/input/absent.txt: no such file or directory\n">>},
                  sh("../bin/ern run build/word_frequency.erc fixtures/input/absent.txt")).
 
-%% report §6.10, §8.7, §11.1, Appendix E.28: the upgrade example's two
-%% builds of one module, each built as a directory, as its first comment
-%% builds it; the second, run without `--config-dir`, has no peer and
-%% moves a counter of its own. The first is a node's counter, which
-%% ern_deployment_tests runs beside the second's tool. A regression test,
-%% written with the example. Its steps: the two builds and the run.
+%% report §6.10, §8.7, §11.1, Appendix E.28: the upgrade example's second
+%% build, built as a directory and run without `--config-dir`, as its doc
+%% block runs it: it has no peer and moves a counter of its own. Its two
+%% builds on two nodes are ern_nodes_tests' upgrade_example_test_. A
+%% regression test, written with the example.
 upgrade_example_test_() ->
-    ern_harness:counted_test({waits, 3}, fun upgrade_example/0).
+    ern_harness:counted_test({waits, 2},
+                             fun() -> ?assertEqual([0, 0], as_shown("upgrade/v2/counter.ern"))
+                             end).
 
-upgrade_example() ->
-    [0 = build("--build-root build/upgrade/" ++ Build ++ " ../examples/upgrade/" ++ Build)
-     || Build <- ["v1", "v2"]],
-    ?assert(filelib:is_regular("build/upgrade/v1/counter.erc")),
-    {0, Output} = sh("../bin/ern run build/upgrade/v2/counter.erc"),
-    ?assertEqual(lists:sort([<<"here: 1 moved">>, <<"inc 3">>, <<"total: Some(5)">>]),
-                 unstamped(lines(Output))).
-
-%% examples/interpreter.ern: the interpreter reads stdin and ends at end of input, so
-%% its run is bounded by its input. The last two lines are the point of the
-%% program: an expression that does not terminate is killed after two
-%% seconds, and the next expression still works. An application's argument
-%% that does not parse is the line's error, `f (1 +` an end of input: a
+%% examples/interpreter.ern: the interpreter reads stdin and ends at end of
+%% input. Its doc block's run shows the point of the program: an
+%% expression that does not terminate is killed after two seconds, and the
+%% next still works. The fixture's lines hold a function as a value, its
+%% application, and lines that do not parse. An application's argument that
+%% does not parse is the line's error, `f (1 +` an end of input: a
 %% regression test, written after the fix, which read it as no argument and
 %% said `unexpected (`. A number the host cannot hold, which `String.toInt`
 %% answers `None` for, is the line's error too: a regression test, where the
 %% lexer faulted; the test writes that line, past a million digits.
 %% report §6.9 (monitor), §8.2 (Io's stdin), Appendix E.1 (Io.readLine),
-%% Appendix E.5 (String.toInt)
+%% Appendix E.5 (String.toInt). Its steps: the doc block's three commands,
+%% the build here and two runs.
 interpreter_test_() ->
-    ern_harness:counted_test({waits, 3}, fun interpreter/0).
+    ern_harness:counted_test({waits, 6}, fun interpreter/0).
 
 interpreter() ->
+    ?assertEqual([0, 0, 0], as_shown("interpreter.ern")),
     0 = build(?BUILD ++ "../examples/interpreter.ern"),
     {0, Output} = sh("../bin/ern run build/interpreter.erc < fixtures/input/interpreter.in"),
     ?assertEqual(expected("interpreter"), lines(Output)),
@@ -234,30 +235,35 @@ interpreter() ->
     ?assertEqual([<<"3">>, <<"number too large at 4">>, <<"12">>],
                  binary:split(LongOutput, <<"\n">>, [global, trim])).
 
-%% examples/file_sync.ern: the syncer runs until it is stopped, so the harness
-%% gives it two prepared directories, lets it run, stops it, and reads the
-%% directories back. One file on each side crosses, and the pair that
-%% differs leaves a conflict beside the newer copy.
+%% examples/file_sync.ern: the syncer runs until it is stopped, so the
+%% harness makes its two directories as its doc block does, each command of
+%% the block before its run printing nothing, lets it run, stops it, and
+%% reads the directories back. One file on each side crosses, and the pair
+%% that differs leaves a conflict beside the newer copy, the one line the
+%% block shows the run printing. The test stops it by termination, which
+%% ends it as a return of `main` does, its output written, where the block
+%% stops it with `C-c`, the host's interrupt, which ends it at once.
 %% report §8.2 (Fs's reference), §6.6 (Address.call), Appendix E.17 (Fs.list)
-%% Its steps: the build, its own tests' run, run_for/4's wait and the end.
+%% Its steps: the block's seven commands before its run, its own tests'
+%% run, run_for/4's wait and the end.
 file_sync_test_() ->
-    ern_harness:counted_test({waits, 4}, fun file_sync/0).
+    ern_harness:counted_test({waits, 10}, fun file_sync/0).
 
 file_sync() ->
-    0 = build(?BUILD ++ "../examples/file_sync.ern"),
+    Example = shown_copy("file_sync.ern"),
+    {Made, [{<<"cd sync">>, []}, {Run, Printed}]} =
+        lists:splitwith(fun({Command, _}) -> Command =/= <<"cd sync">> end,
+                        runs("file_sync.ern")),
+    [?assertEqual({Command, [], {0, <<>>}},
+                  {Command, Shown, sh(launched(Command), [{cd, Example}])})
+     || {Command, Shown} <- Made],
     %% its own tests: a peer's path is stored only where it names a file in
     %% the directory, a regression test: a peer's `../x` was written outside
     %% it
     ?assertEqual({0, <<"a peer's path is stored only where it names a file here: passed\n"
                        "1 case, 0 failed\n">>},
-                 sh("../bin/ern test build/file_sync.erc")),
-    Dir = "build/file_sync",
-    ok = reset(Dir),
-    ok = file:write_file(Dir ++ "/a/greeting.txt", <<"hello from a\n">>),
-    ok = file:write_file(Dir ++ "/b/other.txt", <<"only in b\n">>),
-    ok = file:write_file(Dir ++ "/a/notes.txt", <<"old note\n">>),
-    ok = file:write_file(Dir ++ "/b/notes.txt", <<"new note\n">>),
-    ok = make_older(Dir ++ "/a/notes.txt"),
+                 sh(launched(<<"ern test file_sync.erc">>), [{cd, Example}])),
+    Dir = filename:join(Example, "sync"),
     Mtime = fun(Relative) ->
                 {ok, #file_info{mtime = Seconds}} = file:read_file_info(Dir ++ Relative,
                                                                         [{time, posix}]),
@@ -276,16 +282,12 @@ file_sync() ->
                      andalso Mtime("/a/greeting.txt") =:= Mtime("/b/greeting.txt")
                      andalso Mtime("/b/other.txt") =:= Mtime("/a/other.txt")
              end,
-    {Status, Output} = run_for(Dir, "../../../bin/ern run ../../build/file_sync.erc", Synced,
-                               "TERM"),
+    {Status, Output} = run_for(Dir, launched(Run), Synced, "TERM"),
     %% report §8.6, §12.4, §11.2: the signal ends the program as returning from main
     %% does, so what was written is there and the runtime says nothing of its
     %% own, and the status is 128 plus the signal's number
     ?assertEqual(143, Status),
-    ?assert(lists:member(<<"conflict: notes.txt">>, Output)),
-    ?assertEqual([],
-                 [Line || Line <- Output,
-                          binary:match(Line, <<"conflict: notes.txt">>) =:= nomatch]),
+    ?assertEqual(Printed, Output),
     ?assertEqual({ok, <<"hello from a\n">>}, file:read_file(Dir ++ "/b/greeting.txt")),
     ?assertEqual({ok, <<"only in b\n">>}, file:read_file(Dir ++ "/a/other.txt")),
     %% b's copy is the newer one, so a takes it and b keeps its own beside the conflict
@@ -738,10 +740,12 @@ interrupt() ->
     ?assertEqual({130, <<>>}, ern_harness:collected(Program, 1)).
 
 %% report Appendix E.18, §8.6: shout listens on the port the system gives
-%% it, which it prints, answers each line a client sends in capitals, a
-%% connection's lines one after another, two lines of one write, and a line
-%% sent in two writes, and serves until it is stopped. A regression test,
-%% written when the example became a server. A line sent in two writes may
+%% it, which it prints as its doc block shows the line, `PORT` there,
+%% answers each line a client sends in capitals, a connection's lines one
+%% after another as the block's lines typed to `nc` and their answers, two
+%% lines of one write, and a line sent in two writes, and serves until it
+%% is stopped. A regression test, written when the example became a server
+%% and the doc block's lines when it gained them. A line sent in two writes may
 %% reach the server in one read, so the test covers a line that arrives in
 %% parts only where the reads part it; it does not cover a line that is no
 %% UTF-8 text, nor a connection silent past the server's minute. Its steps:
@@ -756,12 +760,15 @@ shout() ->
                        [exit_status, stderr_to_stdout, binary]),
     {os_pid, OsPid} = erlang:port_info(Server, os_pid),
     try
-        Port = listening_port(Server),
+        [Listening] = shown("shout.ern", "ern run shout.erc"),
+        Port = listening_port(Server, binary:replace(Listening, <<"PORT">>, <<"([0-9]+)">>)),
         Socket = ern_harness:connected(Port, [{packet, line}]),
-        ok = gen_tcp:send(Socket, <<"hello\n">>),
-        ?assertEqual({ok, <<"HELLO\n">>}, ern_harness:received(Socket, 0)),
-        ok = gen_tcp:send(Socket, <<"ernest\n">>),
-        ?assertEqual({ok, <<"ERNEST\n">>}, ern_harness:received(Socket, 0)),
+        Typed = shown("shout.ern", "nc 127.0.0.1 PORT"),
+        ?assertEqual(4, length(Typed)),
+        [begin
+             ok = gen_tcp:send(Socket, <<Line/binary, "\n">>),
+             ?assertEqual({ok, <<Answer/binary, "\n">>}, ern_harness:received(Socket, 0))
+         end || {Line, Answer} <- pairs(Typed)],
         ok = gen_tcp:send(Socket, <<"one\ntwo\n">>),
         ?assertEqual({ok, <<"ONE\n">>}, ern_harness:received(Socket, 0)),
         ?assertEqual({ok, <<"TWO\n">>}, ern_harness:received(Socket, 0)),
@@ -816,19 +823,31 @@ held(Port, Deadline, Sockets) ->
 %% arrived whole: one step of the harness's, which fails where nothing more
 %% comes within it, as said_line/2's does.
 listening_port(Server) ->
-    ern_harness:step({listening, Server}),
-    listening_port(Server, <<>>).
+    listening_port(Server, <<"listening on 127.0.0.1:([0-9]+)">>).
 
-listening_port(Server, Said) ->
-    case re:run(Said, "listening on 127\\.0\\.0\\.1:([0-9]+)\n",
-                [{capture, all_but_first, list}]) of
+%% The port the server the port Server runs listens on, once it has written
+%% the line Pattern, a regular expression whose one group is the port, in
+%% which a dot is a dot: one step.
+listening_port(Server, Pattern) ->
+    ern_harness:step({listening, Server}),
+    Escaped = binary:replace(Pattern, <<".">>, <<"\\.">>, [global]),
+    listening_port(Server, <<Escaped/binary, "\n">>, <<>>).
+
+listening_port(Server, Pattern, Said) ->
+    case re:run(Said, Pattern, [{capture, all_but_first, list}]) of
         {match, [Digits]} ->
             list_to_integer(Digits);
         nomatch ->
-            receive {Server, {data, Bytes}} -> listening_port(Server, <<Said/binary, Bytes/binary>>)
+            receive
+                {Server, {data, Bytes}} ->
+                    listening_port(Server, Pattern, <<Said/binary, Bytes/binary>>)
             after ern_harness:wait_ms() -> erlang:error({not_said, Said})
             end
     end.
+
+%% Lines taken two at a time, each line typed and its answer.
+pairs([Line, Answer | Rest]) -> [{Line, Answer} | pairs(Rest)];
+pairs([]) -> [].
 
 %% Until the program the port runs has written Line: one step of the
 %% harness's, which fails where nothing more comes within it.
@@ -2946,22 +2965,112 @@ unstamped(Lines) ->
     lists:sort([re:replace(Line, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ", "", [{return, binary}])
                 || Line <- Lines]).
 
-%% The lines a console block of an example's first comment shows a command
-%% printing, as a terminal shows them: those after the block's line
-%% `$ Command`, up to its next command or the comment's next line of prose,
-%% sorted as lines/1 sorts what a run prints. Example is a file of
-%% examples/, read from this directory.
--spec shown(string(), string()) -> [binary()].
-shown(Example, Command) ->
+%% Report §2.2: the lines of an example's module doc block, each without its
+%% `//!` and the one space after it. Example is a path under examples/,
+%% read from this directory.
+doc(Example) ->
     {ok, Text} = file:read_file("../examples/" ++ Example),
-    Prompt = iolist_to_binary(["//     $ ", Command]),
-    [_ | After] = lists:dropwhile(fun(Line) -> Line =/= Prompt end,
-                                  binary:split(Text, <<"\n">>, [global])),
-    Block = lists:takewhile(fun(<<"//     $ ", _/binary>>) -> false;
-                               (<<"//     ", _/binary>>) -> true;
-                               (_) -> false
-                            end, After),
-    lists:sort([Line || <<"//     ", Line/binary>> <- Block]).
+    [case Line of
+         <<"//! ", Rest/binary>> -> Rest;
+         <<"//!">> -> <<>>
+     end
+     || Line <- lists:takewhile(fun(<<"//!", _/binary>>) -> true; (_) -> false end,
+                                binary:split(Text, <<"\n">>, [global]))].
+
+%% The code blocks of an example's doc block, each its lines without the
+%% four spaces that indent them.
+blocks(Example) ->
+    blocks(doc(Example), []).
+
+blocks(Lines, Blocks) ->
+    case lists:dropwhile(fun(Line) -> not is_code(Line) end, Lines) of
+        [] ->
+            lists:reverse(Blocks);
+        Code ->
+            {Block, Rest} = lists:splitwith(fun is_code/1, Code),
+            blocks(Rest, [[Line || <<"    ", Line/binary>> <- Block] | Blocks])
+    end.
+
+is_code(<<"    ", _/binary>>) -> true;
+is_code(_) -> false.
+
+%% The code block of an example's doc block that begins with First, whole.
+-spec block(string(), binary()) -> [binary()].
+block(Example, First) ->
+    [Block] = [Block || [Line | _] = Block <- blocks(Example), Line =:= First],
+    Block.
+
+%% The commands of the doc block's code blocks that begin with one, each
+%% after its `$ `, in order, each with the lines below it up to the next.
+runs(Example) ->
+    lists:append([commands(Block) || [<<"$ ", _/binary>> | _] = Block <- blocks(Example)]).
+
+commands([<<"$ ", Command/binary>> | Rest]) ->
+    {Printed, Next} = lists:splitwith(fun(<<"$ ", _/binary>>) -> false; (_) -> true end, Rest),
+    [{Command, Printed} | commands(Next)];
+commands([]) ->
+    [].
+
+%% The lines an example's doc block shows Command printing, as a terminal
+%% shows them, in their order.
+-spec shown(string(), binary() | string()) -> [binary()].
+shown(Example, Command) ->
+    [Printed] = [Printed || {Shown, Printed} <- runs(Example),
+                            Shown =:= iolist_to_binary(Command)],
+    Printed.
+
+%% Whether an example's doc block quotes Text as code, `Text`, its lines
+%% joined as a reader reads them, a span that a line break parts among
+%% them.
+-spec quotes(string(), iodata()) -> boolean().
+quotes(Example, Text) ->
+    Joined = iolist_to_binary(lists:join(<<" ">>, doc(Example))),
+    binary:match(Joined, iolist_to_binary(["`", Text, "`"])) =/= nomatch.
+
+%% Report §11.1, §11.2: each run an example's doc block shows, run as a
+%% reader runs it from examples/: the commands of each block that begins
+%% with one, in order, from a directory of the test's own that holds a
+%% copy of the example at its path under examples/, `ern` this checkout's
+%% launcher. What each command printed, standard error's lines without
+%% the time each begins with, is compared with the lines below it, Normal
+%% applied to both; the statuses are answered in order. One step for each
+%% command.
+as_shown(Example) ->
+    as_shown(Example, fun(Lines) -> Lines end).
+
+as_shown(Example, Normal) ->
+    Dir = shown_copy(Example),
+    [begin
+         {Status, Output} = sh(launched(Command), [{cd, Dir}]),
+         ?assertEqual({Command, Normal(Printed)},
+                      {Command, Normal(unstamped_lines(Output))}),
+         Status
+     end || {Command, Printed} <- runs(Example)].
+
+%% A directory of the test's own, made anew, that holds a copy of Example
+%% at its path under examples/.
+shown_copy(Example) ->
+    Dir = filename:absname("build/shown/" ++ filename:rootname(Example)),
+    ok = del(Dir),
+    Copy = filename:join(Dir, Example),
+    ok = filelib:ensure_dir(Copy),
+    {ok, _} = file:copy("../examples/" ++ Example, Copy),
+    Dir.
+
+%% A command a doc block shows, its `ern` this checkout's launcher.
+launched(<<"ern ", Rest/binary>>) ->
+    filename:absname("../bin/ern") ++ " " ++ binary_to_list(Rest);
+launched(Command) ->
+    binary_to_list(Command).
+
+%% Report Appendix E.3: word_frequency's lines, the hash map's counts as a
+%% set, since the order a hash map gives its keys in is its own.
+hashed_as_set(Lines) ->
+    [case Line of
+         <<"by hash: ", Counts/binary>> ->
+             {by_hash, lists:sort(binary:split(Counts, <<", ">>, [global]))};
+         _ -> Line
+     end || Line <- Lines].
 
 %% Report §11.2: what a run printed, standard output and standard error,
 %% its lines sorted as a terminal shows them (unstamped/1).

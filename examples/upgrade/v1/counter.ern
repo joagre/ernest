@@ -1,28 +1,29 @@
-//
-// An upgrade, the first build: a counter
-//
-// A counter's first build, run as a node's own process. Its second build,
-// ../v2/counter.ern, is the same module, Counter, with a new loop and a tool
-// that moves this build's counters to it while they run, their totals kept.
-// Diff the two directories to see what the second build adds.
-//
-// What to look at:
-//
-// - The message type carries `Upgrade`, by which a process that runs
-//   `count` is handed its new loop, and switches to it with a tail call
-//   (report §6.10).
-// - The second build writes `count` and its message type as this build
-//   does, so a definition of either has one hash in both builds; the
-//   second build's tool finds the processes this build started by `count`'s
-//   name and that type (report §8.7, Appendix E.28).
-//
-// Run it from examples/ with `--config-dir` b, a directory made with ern
-// config (guide §8.1); the second build's first comment runs the tool
-// beside it, and then stops it:
-//
-//     ern build upgrade/v1
-//     ern run --config-dir b --main serve upgrade/v1/counter.erc &
-//
+//! An upgrade, the first build: a counter
+//!
+//! A counter's first build, run as a node's own process. Read it first, and
+//! then [the second build](../v2/counter.ern), which is the same module,
+//! `Counter`, with a new loop and a tool that moves this build's counters to
+//! it while they run, their totals kept. Diff the two directories to see
+//! what the second build adds.
+//!
+//! What to look at:
+//!
+//! - The message type carries `Upgrade`, by which a process that runs
+//!   `count` is handed its new loop, and switches to it with a tail call
+//!   (report §6.10).
+//! - The second build writes `count` and its message type as this build
+//!   does, so a definition of either has one hash in both builds. The second
+//!   build's tool finds the processes this build started by `count`'s name
+//!   and message type (report §8.7, Appendix E.28).
+//!
+//! Run it from `examples/`, built as a directory, on a node `b` made with
+//! `ern config` (guide §8.1):
+//!
+//!     ern build upgrade/v1
+//!     ern run --config-dir b --main serve upgrade/v1/counter.erc
+//!
+//! The counter prints nothing. [The second build](../v2/counter.ern) runs
+//! its tool on a node `a` beside it, and then stops `b`.
 
 type CounterMsg = Inc(Int) | Get(Reply(Int)) | Upgrade(next : (Int) -> Unit receiving CounterMsg)
 

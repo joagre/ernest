@@ -498,6 +498,24 @@ snake() ->
                                                  end, Heads),
     ?assert(lists:any(fun({Column, _}) -> Column < Turned end, After)).
 
+%% report §12.1, Appendix E.13, E.15, E.16, examples/snake.ern: the frame
+%% snake's doc block shows is the one the game draws at a terminal of 12
+%% rows and 40 columns after 20 ticks with no key pressed, known by its
+%% status line; the seed and the ticks fix the apple and the snake. A
+%% regression test, written with the doc block. Its steps: the build, the
+%% frame and the end.
+snake_frame_test_() ->
+    ern_harness:counted_test({waits, 3}, fun snake_frame/0).
+
+snake_frame() ->
+    ok = build("../examples/snake.ern", "../examples"),
+    {0, Screen} = ern_pty:run("../bin/ern run build/examples/snake.erc",
+                              [{expect, "tick 20 "}, {send, "1b"}], [{size, 12, 40}]),
+    [Frame] = [Frame || Frame <- binary:split(Screen, ?CLEAR, [global]),
+                        binary:match(Frame, <<"tick 20 ">>) =/= nomatch],
+    ?assertEqual(ern_integration_tests:shown("snake.ern", "ern run snake.erc"),
+                 binary:split(Frame, <<"\r\n">>, [global, trim])).
+
 %% report §12.1: C-c, which the terminal delivers as `Interrupt` while a
 %% subscriber claims it, leaves the game as `Escape` does. A regression
 %% test: the game ignored it

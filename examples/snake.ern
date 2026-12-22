@@ -1,32 +1,42 @@
-//
-// Snake
-//
-// A snake game in the terminal. The world, which holds its players by
-// number, is updated ten times a second; the player steers with the arrow
-// keys between ticks; apples appear at random on free cells, and the score
-// is counted. Escape or C-c ends it.
-//
-// What to look at:
-//
-// - The whole game is one value, `World`, changed by pure functions and
-//   updated with `..`, the record update (report §5.6); `main` runs the loop
-//   that holds it.
-// - The ticks keep to a deadline, so they do not drift however long a frame
-//   takes to draw (Clock, report Appendix E.15).
-// - Keys arrive as messages from the terminal, faster than ticks, and the
-//   loop takes them between ticks (Terminal, report Appendix E.16).
-// - Randomness is a seed passed from step to step, so every step is pure and
-//   no hidden source decides where an apple lands (Random, report Appendix
-//   E.13).
-// - The program's own tests, `ern test`, check two of its rules.
-//
-// It draws with the library libs/ansi, which is on the load path already,
-// as every library of the toolchain's is. Run it at a terminal, from this
-// directory:
-//
-//     ern build snake.ern
-//     ern run snake.erc
-//
+//! Snake
+//!
+//! A snake game in the terminal. The world, which holds its players by
+//! number, is updated ten times a second; the player steers with the arrow
+//! keys between ticks; apples appear at random on free cells, and the score
+//! is counted. Escape or `C-c` ends it.
+//!
+//! What to look at:
+//!
+//! - The whole game is one value, `World`, changed by pure functions and
+//!   updated with `..`, the record update (report §5.6); `main` runs the loop
+//!   that holds it.
+//! - The ticks keep to a deadline, so they do not drift however long a frame
+//!   takes to draw (`Clock`, report Appendix E.15).
+//! - Keys arrive as messages from the terminal, faster than ticks, and the
+//!   loop takes them between ticks (`Terminal`, report Appendix E.16).
+//! - Randomness is a seed passed from step to step, so every step is pure and
+//!   no hidden source decides where an apple lands (`Random`, report Appendix
+//!   E.13).
+//! - The program's own tests, `ern test`, check two of its rules.
+//!
+//! It draws with the library `libs/ansi`, which is on the load path already,
+//! as every library of the toolchain's is. Run it at a terminal, from
+//! `examples/`. The board is the terminal's window, here 12 rows and 40
+//! columns, and this is its frame after 20 ticks with no key pressed:
+//!
+//!     $ ern build snake.ern
+//!     $ ern run snake.erc
+//!     ........................................
+//!     .....................................*..
+//!     ........................................
+//!     ........................................
+//!     ........................................
+//!     ................................o@......
+//!     ........................................
+//!     ........................................
+//!     ........................................
+//!     ........................................
+//!     tick 20   player 1: 0   (arrows steer, Escape leaves)
 
 //
 // Types

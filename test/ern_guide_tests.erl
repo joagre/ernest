@@ -273,8 +273,8 @@ why_reload_session() ->
 %% guide/language.md §4.4, §5.4, §7.1, §8.1, §8.4, §9.2, §9.3 and §12,
 %% guide/deployment.md section 5; report §6.9, §11.2, §12.4: each line a
 %% guide quotes of a run is what the run prints, the line read from the
-%% guide by the text before it. The lease broker run with `deadlock` writes
-%% §5.4's line among its deadlock's report. The site of the counter
+%% guide by the text before it. The dining philosophers write §5.4's line
+%% among their deadlock's report. The site of the counter
 %% `examples/upgrade`'s tool spawns is the one `:processes` lists after
 %% `Counter.main()` at the prompt: plain in a session that loaded the
 %% second build, and with the version's number in one that loaded the
@@ -292,7 +292,7 @@ why_reload_session() ->
 %%
 %% Written with the lines, which the guides quoted and no test held. It
 %% reads prose and no fenced block, so it records none. Its limit is the
-%% sum of its thirty-three waits: the broker's build and run, the build
+%% sum of its thirty-three waits: the philosophers' build and run, the build
 %% of the programs and five runs of them, each session's first prompt, a
 %% prompt after each input, its end and what it printed, and the compute's
 %% eight (not_loaded/1).
@@ -304,10 +304,9 @@ quoted_runs() ->
 
 quoted_runs(Base) ->
     ?assertEqual(0, ern_harness:built(["--source-root", "../examples", "--build-root", Base,
-                                       "../examples/lease_broker.ern"])),
-    {1, Deadlocked} = sh("../bin/ern run " ++ filename:join(Base, "lease_broker.erc")
-                         ++ " deadlock"),
-    Waiting = quoted(?GUIDE, <<"which call the broker: `">>),
+                                       "../examples/philosophers.ern"])),
+    {1, Deadlocked} = sh("../bin/ern run " ++ filename:join(Base, "philosophers.erc")),
+    Waiting = quoted(?GUIDE, <<"each waiting on a fork: `">>),
     ?assertEqual([Waiting], [Line || Line <- [string:trim(Written, leading)
                                               || Written <- lines(Deadlocked)],
                                      Line =:= Waiting]),

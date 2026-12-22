@@ -1,50 +1,64 @@
-//
-// An upgrade, the second build: the counter and its tool
-//
-// A counter moved to new code while it runs, its total kept, by the
-// program's own message (report §6.10): Code.running lists the processes
-// that run the old loop, and each is sent the Upgrade by which it switches
-// to the new one with a tail call. This file is the counter's second build,
-// the same module, Counter, as its first, ../v1/counter.ern: `count` stands
-// as the first build wrote it, and `countAloud`, which says each Inc, and the
-// tool, `main`, are new. Nothing of the runtime orders the upgrade: the list
-// is the program's, and so is the order it sends in.
-//
-// What to look at:
-//
-// - `count` and its message type are written as the first build writes
-//   them, so each has one hash in both builds, and `Code.running(count)`
-//   finds the processes the first build started by `count`'s name and that
-//   type, as it would after a fix in `count` that left the type as it is
-//   (report §8.7, Appendix E.28).
-// - `moving` spawns on a peer a process that moves the peer's counters and
-//   tells the tool how many it moved. The spawn carries to a peer of the
-//   first build what its function names that the peer lacks, `countAloud`,
-//   `moved` and `ToolMsg` among it (report §8.7).
-// - A peer the tool could not start on is said with its failure, a value,
-//   and passed over.
-// - `moved` is exported, so that it runs at the prompt of a shell attached
-//   to a node of the first build, once `:reload` there has compiled this
-//   build on the node from its source (report §11.2; the deployment guide's
-//   §6.3).
-//
-// Run without `--config-dir`, it has no peers: it moves a counter of its
-// own. As nodes, a counter of the first build runs on b, and the tool runs
-// on a. Make a and b with ern config, each listing the other, b with its
-// address (guide §8.1); then, from examples/,
-//
-//     ern build upgrade/v1
-//     ern run --config-dir b --main serve upgrade/v1/counter.erc &
-//     ern build upgrade/v2
-//     ern run --config-dir a upgrade/v2/counter.erc
-//     ern stop --config-dir b
-//
-// Or move b's counter at b's own prompt, from a node ops that b lists
-// without an address (the deployment guide's §5), with `:reload` and then
-// `Counter.moved()` typed there:
-//
-//     ern shell --config-dir ops --attach b --source-root upgrade/v2
-//
+//! An upgrade, the second build: the counter and its tool
+//!
+//! A counter moved to new code while it runs, its total kept, by the
+//! program's own message (report §6.10). Read it after [the first
+//! build](../v1/counter.ern). This file is the counter's second build, the
+//! same module, `Counter`: `count` stands as the first build wrote it, and
+//! `countAloud`, which says each `Inc`, and the tool, `main`, are new.
+//! `Code.running` lists the processes that run the old loop, and each is
+//! sent the `Upgrade` by which it switches to the new one with a tail call.
+//! Nothing of the runtime orders the upgrade: the list is the program's,
+//! and so is the order it sends in.
+//!
+//! What to look at:
+//!
+//! - `count` and its message type are written as the first build writes
+//!   them, so each has one hash in both builds. `Code.running(count)` finds
+//!   the processes the first build started by `count`'s name and message
+//!   type, as it would after a fix in `count` that left the message type as
+//!   it is (report §8.7, Appendix E.28).
+//! - `moving` spawns on a peer a process that moves the peer's counters and
+//!   tells the tool how many it moved. The spawn carries to a peer of the
+//!   first build what its function names that the peer lacks, `countAloud`,
+//!   `moved` and `ToolMsg` among it (report §8.7).
+//! - A peer the tool could not start on is said with its failure, a value,
+//!   and passed over.
+//! - `moved` is exported, so that it runs at the prompt of a shell attached
+//!   to a node of the first build. At that prompt, `:reload` first compiles
+//!   this build on the node from its source (report §11.2; the deployment
+//!   guide's §6.3).
+//!
+//! Run it from `examples/`. Without `--config-dir` it has no peers, and moves
+//! a counter of its own:
+//!
+//!     $ ern build upgrade/v2
+//!     $ ern run upgrade/v2/counter.erc
+//!     here: 1 moved
+//!     inc 3
+//!     total: Some(5)
+//!
+//! As nodes, a counter of the first build runs on `b`, and the tool runs on
+//! `a`. Make `a` and `b` with `ern config`, `b` listening, and list each in
+//! the other (guide §8.1). Start `b` in a terminal of its own, and then run
+//! the tool on `a`:
+//!
+//!     ern config --config-dir a
+//!     ern config --config-dir b --listen 127.0.0.1:8655
+//!     ern config --config-dir a --peer-dir b
+//!     ern config --config-dir b --peer-dir a
+//!     ern build upgrade/v1
+//!     ern run --config-dir b --main serve upgrade/v1/counter.erc
+//!     ern run --config-dir a upgrade/v2/counter.erc
+//!
+//! `a` prints the three lines above, and then `b: 1 moved`: `b`'s counter
+//! runs `countAloud` though `b` never held it. `ern stop --config-dir b` ends
+//! `b`.
+//!
+//! Or move `b`'s counter at `b`'s own prompt, from a node `ops` that `b`
+//! lists without an address (the deployment guide's §5), with `:reload` and
+//! then `Counter.moved()` typed there:
+//!
+//!     ern shell --config-dir ops --attach b --source-root upgrade/v2
 
 type CounterMsg = Inc(Int) | Get(Reply(Int)) | Upgrade(next : (Int) -> Unit receiving CounterMsg)
 

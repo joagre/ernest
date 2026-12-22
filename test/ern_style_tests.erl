@@ -78,15 +78,15 @@ long_lines(File) ->
     [Number || {Number, Line} <- Numbered, string:length(Line) > 100,
                not lists:member(Number, Quoted)].
 
-%% The numbers of an Ernest comment's lines that quote what a command
-%% wrote: each line indented as a block is, `//     `, under a command of
-%% the block, `//     $ ern run lease_broker.erc deadlock`, up to the next
-%% command or the block's end, as ern_integration_tests:shown/2 reads an
-%% example's block.
+%% The numbers of a module doc block's lines that quote what a command
+%% wrote: each line of a code block, `//!     `, under a command of the
+%% block, `//!     $ ern run philosophers.erc`, up to the next command or
+%% the block's end, as ern_integration_tests:shown/2 reads an example's
+%% block.
 quoted([], _) ->
     [];
 quoted([{Number, Line} | Rest], Under) ->
-    case {string:prefix(Line, "//     $ "), string:prefix(Line, "//     ")} of
+    case {string:prefix(Line, "//!     $ "), string:prefix(Line, "//!     ")} of
         {nomatch, nomatch} -> quoted(Rest, false);
         {nomatch, _} when Under -> [Number | quoted(Rest, true)];
         {nomatch, _} -> quoted(Rest, false);

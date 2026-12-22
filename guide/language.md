@@ -1425,7 +1425,7 @@ The *host* is the Erlang runtime Ernest runs on and the operating system under i
 
 The fault carries the trace of the entry process. A frame of a process waiting in a `receive` names the `receive`'s line (report Appendix E.21).
 
-Beneath the trace, the fault's report lists the other processes left waiting, one line for each group. The processes of a group have one spawn site, one frame they wait in and one callee. Each line also gives the count of its group. For a process waiting in a call, the line names the callee's spawn site after `on`. A process waiting in a `receive` has no callee. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes this line for its three clients, which call the broker: `3 processes of LeaseBroker.started:367 wait in LeaseBroker.holding:385 on LeaseBroker.broker:169` (report §12.4).
+Beneath the trace, the fault's report lists the other processes left waiting, one line for each group. The processes of a group have one spawn site, one frame they wait in and one callee. Each line also gives the count of its group. For a process waiting in a call, the line names the callee's spawn site after `on`. A process waiting in a `receive` has no callee. [`examples/philosophers.ern`](../examples/philosophers.ern) writes this line for its five philosophers, each waiting on a fork: `5 processes of Philosophers.seatPhilosopher:97 wait in Philosophers.dine:109 on Philosophers.layFork:76` (report §12.4).
 
 A node started with `--config-dir` detects no deadlock: it goes on waiting where every process waits. Only such a node can wait on a process of another node, and that wait is never found to be a deadlock (report §8.6). Nor does a shell detect one while it holds the terminal. There `C-c` ends an input left waiting. A line then names where the input waited, as the line of waiting processes above does: its frame and, in a call, the callee's spawn site after `on`. Such a line reads `Killed, waiting in Stuck.ask:12 on Stuck.start:9` (§9.3).
 
@@ -1934,7 +1934,7 @@ Killed, taken back: []
 
 The `Restarted` reaches the watcher before anything the new run sends. The restart waits until the wrap of each restart monitor has placed its message, so a wrap that does not finish holds the restart up (report §6.9).
 
-A watcher that also calls the process it watches takes each answer without reading its mailbox. When it then reads a `Restarted`, the restart came before the answer was sent or after it, and nothing in the mailbox says which. So such a watcher does not work out which run answered. At each `Restarted` it asks the new run what stands, and takes the answer in place of what it knew. The client of [`examples/lease_broker.ern`](../examples/lease_broker.ern) asks its broker this way (report §6.9).
+A watcher that also calls the process it watches takes each answer without reading its mailbox. When it then reads a `Restarted`, the restart came before the answer was sent or after it, and nothing in the mailbox says which. So such a watcher does not work out which run answered. At each `Restarted` it asks the new run what stands, and takes the answer in place of what it knew. The `main` of [`examples/services.ern`](../examples/services.ern) asks its store this way (report §6.9).
 
 ### 6.6 A supervisor
 
@@ -2955,7 +2955,7 @@ While the service is away and the proxy's find fails, a message sent through the
 
 The proxy is one more process on a message's way, so a message through the proxy may pass a message sent to the service directly. A program that is to monitor the service holds the address `Peer.find` gives.
 
-A `restarting` loop keeps its address and its offer through its restarts. A restart monitor, `monitorRestarts`, on a process of another node is told of each restart before anything the new run sends, by the runtime's own frames between the nodes. It is told of the process's end and of a loss (*A loss*, below) as `monitor` is (report §6.9, §8.7). [`examples/lease_broker.ern`](../examples/lease_broker.ern) runs its broker and its clients on two nodes so.
+A `restarting` loop keeps its address and its offer through its restarts. A restart monitor, `monitorRestarts`, on a process of another node is told of each restart before anything the new run sends, by the runtime's own frames between the nodes. It is told of the process's end and of a loss (*A loss*, below) as `monitor` is (report §6.9, §8.7).
 
 **A loss.** A loss is a connection that breaks or a peer that falls silent. A node that ends in order is no loss to the peers connected then: a monitor on its processes gives `ProgramEnd`, and a `callForever` on one of them faults with `callee ended with its program`. *A node's end waits for neither*, below, says what such an end may drop. A peer that fell silent is found silent in 45 to 75 seconds, and given up when the host closes the connection (the deployment guide's §2.3). One whose connection closed is given up at once.
 
@@ -3083,7 +3083,7 @@ On a peer, the move is made at the peer's own prompt, from a shell attached to i
 
 A reload starts a service binding's service a second time, beside the old (§9.3), and the old version's processes run on.
 
-`:processes` and `Process.status` list each process under the site its version gave it. A site from the build is plain, such as `Counter.main:57` for the counter that the tool of `examples/upgrade` spawns. A site from a reload carries the version's number, such as `Counter$2.main:57`. The entry process's site is the entry point's name, with no line (report §6.9). A frame of a trace carries the number of the version whose code it runs, which need not be the version that spawned its process. `:processes` and `Process.status` find the processes where `Code.running` cannot, after a new build changed the message type of the function they run. Each such process is ended by `kill`. It is moved by a message of its own type, as above, only where the program kept an address of that type, since a `Process` takes no message.
+`:processes` and `Process.status` list each process under the site its version gave it. A site from the build is plain, such as `Counter.main:71` for the counter that the tool of `examples/upgrade` spawns. A site from a reload carries the version's number, such as `Counter$2.main:71`. The entry process's site is the entry point's name, with no line (report §6.9). A frame of a trace carries the number of the version whose code it runs, which need not be the version that spawned its process. `:processes` and `Process.status` find the processes where `Code.running` cannot, after a new build changed the message type of the function they run. Each such process is ended by `kill`. It is moved by a message of its own type, as above, only where the program kept an address of that type, since a `Process` takes no message.
 
 A type that carries `Upgrade` holds a function, so it is bound to its node (§8.3). A process reached from another node, a service or a process spawned on a peer, is offered through an adapted address (§5.5) whose type has no `Upgrade`. Its upgrade is sent on its own node.
 
@@ -3758,7 +3758,7 @@ The rules of the guide follow from the five principles of report §0, which also
 
 ## 13. Reading further
 
-The programs under [`examples/`](../examples/README.md) are complete, each larger than a section can hold, and [`examples/README.md`](../examples/README.md) lists them by topic, with what each shows.
+The programs under [`examples/`](../examples/README.md) are complete, each read in one sitting. [`examples/README.md`](../examples/README.md) lists them in two groups, *Bread and butter*, work you know written in Ernest, and *What Ernest adds*, with what each shows and how long it is.
 
 Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/packages.md`](../site/packages.md).
 

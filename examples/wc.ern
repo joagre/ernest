@@ -1,29 +1,30 @@
-//
-// wc: lines, words and bytes of the files named
-//
-// A command-line tool in the manner of `wc`. For each file named on the
-// command line it prints its lines, its words and its bytes, and then the
-// total. A file it cannot read is reported on standard error by name, the
-// others are still counted, and the program ends with status 1. Run with no
-// file, it says how it is called and ends with status 2.
-//
-// What to look at:
-//
-// - `Os.arguments` is the command line after the program's own name, and
-//   `Os.exit` ends the program with a status (report Appendix E.23).
-// - `measured` is pure: it counts the text it is given. Reading the file is
-//   the one thing that acts, and its failure is a value, an `Either`, which
-//   `counted` turns into a line on standard error (report §7.1).
-// - `<-` takes the `Right` of an `Either` and gives up at the first `Left`
-//   (report §5.5).
-// - `Counts` is a record, read by field, `counts.words`, and summed with an
-//   operator it declares, `Counts.+` (report §4.8).
-//
-// Run it from this directory, on two of the examples:
-//
-//     ern build wc.ern
-//     ern run wc.erc hello.ern wc.ern
-//
+//! wc: lines, words and bytes of the files named
+//!
+//! A command-line tool in the manner of `wc`. For each file named on the
+//! command line it prints its lines, its words and its bytes, and then the
+//! total. A file it cannot read is reported on standard error by name, the
+//! others are still counted, and the program ends with status 1. Run with no
+//! file, it says how it is called and ends with status 2.
+//!
+//! What to look at:
+//!
+//! - `Os.arguments` is the command line after the program's own name, and
+//!   `Os.exit` ends the program with a status (report Appendix E.23).
+//! - `measured` is pure: it counts the text it is given. Reading the file is
+//!   the one thing that acts, and its failure is a value, an `Either`, which
+//!   `counted` turns into a line on standard error (report §7.1).
+//! - `<-` takes the `Right` of an `Either` and gives up at the first `Left`
+//!   (report §5.5).
+//! - `Counts` is a record, read by field, `counts.words`, and summed with an
+//!   operator it declares, `Counts.+` (report §4.8).
+//!
+//! Run it from `examples/`, on a file of two lines:
+//!
+//!     $ printf 'one two\nthree\n' > words.txt
+//!     $ ern build wc.ern
+//!     $ ern run wc.erc words.txt
+//!     2 3 14 words.txt
+//!     2 3 14 total
 
 type Counts = Counts(lines : Int, words : Int, bytes : Int)
 

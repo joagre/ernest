@@ -1,40 +1,58 @@
-//
-// Three services under one supervisor
-//
-// A stock of named things, kept by three services the module declares and
-// starts under one supervisor (report Appendix E.22): a store of the stock,
-// a source of ids, and an audit log of the changes. It reads a command a
-// line from standard input, and ends at the end of its input:
-//
-//     add KEY COUNT     puts COUNT more of KEY in stock
-//     take KEY COUNT    takes COUNT of KEY out of stock
-//     count KEY         says how many of KEY are in stock
-//     audit             lists the changes made, each with its id
-//
-// A take of more than the stock holds is a change the store cannot take,
-// and it faults. Under the strategy RestForOne the store is restarted, and
-// so are the two services started after it; each is still reached by the
-// same name, and each answers from its first state.
-//
-// What to look at:
-//
-// - A service is a top-level binding whose value is a process's address, so
-//   any function of the module reaches it by name (report §6.5).
-// - A restart keeps the address and loses the state, so a client needs no
-//   new address after a fault (report §6.9).
-// - A call waiting on the store when it faults ends with no answer, and one
-//   made after it is answered once the group has restarted whole (report
-//   §6.6, Appendix E.22).
-// - The line the restart writes on standard error names the service and the
-//   line of its declaration.
-//
-// Run it from this directory, and type a command a line:
-//
-//     ern build services.ern
-//     ern run services.erc
-//
-// For example, `add apples 3`, then `take apples 5`, then `count apples`.
-//
+//! Three services under one supervisor
+//!
+//! A stock of named things, kept by three services: a store of the stock, a source
+//! of ids, and an audit log of the changes. The module declares the services and
+//! starts them under one supervisor (report Appendix E.22). It reads a command a
+//! line from standard input, and ends at the end of its input:
+//!
+//!     add KEY COUNT     puts COUNT more of KEY in stock
+//!     take KEY COUNT    takes COUNT of KEY out of stock
+//!     count KEY         says how many of KEY are in stock
+//!     audit             lists the changes made, each with its id
+//!
+//! A take of more than the stock holds is a change the store cannot take,
+//! and it faults. Under the strategy `RestForOne` the store is restarted, and
+//! so are the two services started after it; each is still reached by the
+//! same name, and each answers from its first state. `main` is told of the
+//! store's restart, and says what the store holds after it.
+//!
+//! What to look at:
+//!
+//! - A service is a top-level binding whose value is a process's address, so
+//!   any function of the module reaches it by name (report §6.5).
+//! - A restart keeps the address and loses the state, so a client needs no
+//!   new address after a fault (report §6.9).
+//! - A call waiting on the store when it faults ends with no answer, and one
+//!   made after it is answered once the group has restarted whole (report
+//!   §6.6, Appendix E.22).
+//! - `main` watches the store with `monitorRestarts`, which tells it of each
+//!   restart (report §6.9). Its mailbox takes both the restart and the
+//!   lines, which a process of their own reads, so the restart is said while
+//!   `main` waits for a line.
+//! - `main` calls the store too, so it cannot tell which run answered a call
+//!   made around the restart. At each restart it asks the new run what it
+//!   holds of each key `main` knew, and takes the answers in place of what it
+//!   knew.
+//! - The line the fault writes on standard error names the service and the
+//!   line of its declaration.
+//!
+//! Run it from `examples/`, its commands in a file:
+//!
+//!     $ printf 'add apples 3\ntake apples 5\ncount apples\nadd pears 2\naudit\n' > stock.txt
+//!     $ ern build services.ern
+//!     $ ern run services.erc < stock.txt
+//!     apples: 3
+//!     the process of Services.store:87 faulted, restarted: apples: cannot take 5 of 3
+//!         Services.storing:97
+//!     take apples 5: no answer
+//!     the store restarted, and holds apples 0
+//!     apples: 0
+//!     pears: 2
+//!     audit: #1 add pears 2
+//!
+//! The fault's lines are `ern run`'s, on standard error, and the restart's
+//! line may follow the answer after it, since `main` reads the restart only
+//! once it waits for a line.
 
 //
 // Types
@@ -54,6 +72,10 @@ type Command =
   | Take(key : String, count : Int)
   | Count(String)
   | Audit
+
+// What `main` takes: a line of input, which its reader waits for `main` to
+// obey, the end of input, and what the restart monitor on the store tells.
+type MainMsg = Line(line : String, reply : Reply(Unit)) | InputEnded | Watched(Down)
 
 //
 // Services
@@ -110,50 +132,99 @@ fn recording(entries : List(String)) : Unit receiving AuditMsg =
 // Program
 //
 
-export fn main() : Unit =
-    match Io.readLine() {
-        None ->
-            Unit // end of input
-      | Some(line) -> {
-            match parsed(line) {
-                Some(command) -> obey(command, String.trim(line))
-              | None -> Io.println("commands: add KEY COUNT, take KEY COUNT, count KEY, audit")
-            };
-            main()
+export fn main() : Unit receiving MainMsg = {
+    monitorRestarts(Process.fromAddress(store), Watched);
+    let me = self();
+    let _ = spawn(fn() = readLines(me));
+    serving(Map.empty)
+}
+
+// Each line obeyed, and the store's restart said, as they come, with what
+// `main` knows of each key's stock, the store's last answer for it.
+fn serving(known : Map(String, Int)) : Unit receiving MainMsg =
+    receive {
+        Line(=line, =reply) -> {
+            let known = obeyed(line, known);
+            answer(reply, Unit);
+            serving(known)
+        }
+      | InputEnded ->
+            Unit
+      | Watched(Down(reason = Restarted)) -> {
+            let known = Map.map(known, fn(key, held) = Option.withDefault(stockOf(key), held));
+            Io.println("the store restarted, and holds " <> stocked(known));
+            serving(known)
         }
     }
 
-fn obey(command : Command, line : String) : Unit =
-    match command {
-        Add(=key, =count) ->
-            change(key, count, line)
-      | Take(=key, =count) ->
-            change(key, -count, line)
-      | Count(key) ->
-            match Address.call(store, fn(reply) = Get(=key, =reply), 5000) {
-                Some(held) -> Io.println("\{key}: \{held}")
-              | None -> Io.println("\{line}: no answer")
-            }
-      | Audit ->
-            match asked(audit, Entries) {
-                Some(entries) -> Io.println("audit: " <> audited(entries))
-              | None -> Io.println("\{line}: no answer")
-            }
-    }
-
-// A change to a key's stock, recorded with an id once the store has taken it.
-fn change(key : String, by : Int, line : String) : Unit =
-    match Address.call(store, fn(reply) = Change(=key, =by, =reply), 5000) {
-        Some(held) -> {
-            match asked(ids, NextId) {
-                Some(id) -> send(audit, Record("#\{id} \{line}"))
-              | None -> Io.println("\{line}: no answer")
-            };
-            Io.println("\{key}: \{held}")
+// Each line of standard input, handed to `main`, which answers once it has
+// obeyed it, and then the end of input. A line waits in the input until
+// then and not in `main`'s mailbox, where a restart would wait behind it.
+fn readLines(main : Address(MainMsg)) : Unit =
+    match Io.readLine() {
+        Some(line) -> {
+            Address.callForever(main, fn(reply) = Line(=line, =reply));
+            readLines(main)
         }
       | None ->
-            Io.println("\{line}: no answer")
+            send(main, InputEnded)
     }
+
+// The command a line writes obeyed, and what `main` knows of the stock
+// after it.
+fn obeyed(line : String, known : Map(String, Int)) : Map(String, Int) = {
+    let command = String.trim(line);
+    match parsed(line) {
+        Some(Add(=key, =count)) ->
+            told(known, key, change(key, count, command), command)
+      | Some(Take(=key, =count)) ->
+            told(known, key, change(key, -count, command), command)
+      | Some(Count(key)) ->
+            told(known, key, stockOf(key), command)
+      | Some(Audit) -> {
+            match asked(audit, Entries) {
+                Some(entries) -> Io.println("audit: " <> audited(entries))
+              | None -> Io.println("\{command}: no answer")
+            };
+            known
+        }
+      | None -> {
+            Io.println("commands: add KEY COUNT, take KEY COUNT, count KEY, audit");
+            known
+        }
+    }
+}
+
+// The store's answer for a key said, and kept as what `main` knows of it.
+fn told(known : Map(String, Int),
+        key : String,
+        held : Option(Int),
+        command : String) : Map(String, Int) =
+    match held {
+        Some(count) -> {
+            Io.println("\{key}: \{count}");
+            Map.put(known, key, count)
+        }
+      | None -> {
+            Io.println("\{command}: no answer");
+            known
+        }
+    }
+
+// How many of a key the store holds.
+fn stockOf(key : String) : Option(Int) =
+    Address.call(store, fn(reply) = Get(=key, =reply), 5000)
+
+// A change to a key's stock, recorded with an id once the store has taken
+// it, and the stock after it.
+fn change(key : String, by : Int, command : String) : Option(Int) = {
+    let held = Address.call(store, fn(reply) = Change(=key, =by, =reply), 5000);
+    Option.forEach(held, fn(_) = match asked(ids, NextId) {
+        Some(id) -> send(audit, Record("#\{id} \{command}"))
+      | None -> Io.println("\{command}: no answer")
+    });
+    held
+}
 
 // A service's answer, asked once more where none came: a service that
 // restarts while it is asked answers nothing (report §6.6), and its new run
@@ -188,3 +259,6 @@ fn inStock(stock : Map(String, Int), key : String) : Int =
 
 fn audited(entries : List(String)) : String =
     if List.isEmpty(entries) then "none" else String.join(entries, ", ")
+
+fn stocked(known : Map(String, Int)) : String =
+    String.join(List.map(Map.toList(known), fn(#(key, held)) = "\{key} \{held}"), ", ")

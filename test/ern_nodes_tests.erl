@@ -2620,7 +2620,7 @@ peer_fault(Base) ->
     ?assertEqual(nomatch, string:find(ErrB, "Squares.spawning:46 faulted: division by zero,")),
     %% the line as the deployment guide quotes it
     ern_deployment_tests:cataloged(ErrB, "7", "spawned by the peer",
-                                   [{"Counter.moving:106", "Squares.main:20"}, {"a", "a"}]).
+                                   [{"Counter.moving:120", "Squares.main:20"}, {"a", "a"}]).
 
 %% report §8.7, §6.3, Appendix E.27, §11.2: a compute's function that
 %% returns with a fault standing has its value answered to the caller, and
@@ -9345,23 +9345,23 @@ proxy_finds_again(Base) ->
     ern_harness:stop(Other, WaitOther).
 
 %% report §8.7, §6.6, Appendix E.27: examples/remote_counter.ern as
-%% two nodes, as its first comment runs them: b runs serve, which offers
-%% the counter as its service, and a runs main, which finds the counter on
-%% b and calls it across the nodes. A regression test, written with the
-%% example; a find at another type is program_test_'s
+%% two nodes, as its doc block runs them: b runs serve, which offers the
+%% counter as its service, and a runs main, which finds the counter on b and
+%% calls it across the nodes, each printing what the block quotes. A
+%% regression test, written with the example; a find at another type is
+%% program_test_'s
 remote_counter_test_() ->
     ern_harness:nodes_test({waits, 5}, fun remote_counter/1).
 
 remote_counter(Base) ->
-    BuildRoot = filename:join(Base, "build"),
-    0 = ern_harness:built(["--source-root", "../examples", "--build-root", BuildRoot,
-                           "../examples/remote_counter.ern"]),
-    Program = filename:join(BuildRoot, "remote_counter.erc"),
+    Program = example_built(Base, "remote_counter.ern"),
     PortB = ern_harness:free_port(),
     ConfigDirA = ern_harness:made(Base, "a", none),
     ConfigDirB = ern_harness:made(Base, "b", PortB),
     ern_harness:lists(ConfigDirA, [{"b", ConfigDirB, PortB}]),
     ern_harness:lists(ConfigDirB, [{"a", ConfigDirA, none}]),
+    ?assert(ern_integration_tests:quotes("remote_counter.ern",
+                                         "\"services\": {\"counter\": [\"b\"]}")),
     ern_harness:edit(ConfigDirA,
                      fun(Configuration) ->
                          Configuration#{<<"services">> => #{<<"counter">> => [<<"b">>]}}
@@ -9372,60 +9372,147 @@ remote_counter(Base) ->
     ?assertEqual(0, (ern_harness:start(ConfigDirA, Program, []))()),
     ern_harness:stop(ConfigDirB, WaitB),
     {OutA, _} = ern_harness:said(ConfigDirA),
-    ern_harness:has(OutA, "total on b: Some(5)").
+    ?assertEqual([<<"total on b: Some(5)">>], quoted_lines("remote_counter.ern", OutA)),
+    ?assert(ern_integration_tests:quotes("remote_counter.ern", "offered")).
 
-%% report §6.6, §6.9, §8.7, Appendix E.27: examples/lease_broker.ern as two
-%% nodes, as its first comment runs them. b runs serve, which offers the
-%% broker as its service and says where it listens, the port the host
-%% picked, at which a lists it once it has said so. a runs visit, whose two
-%% clients borrow from b's broker; bob restarts, which visit's restart
-%% monitor on bob's node is told of and so is the broker's on b, which
-%% takes his lease back, Restarted, before his new run sends anything, so
-%% that the ledger a reads once his new run has answered lists ann's lease
-%% alone, and the broker takes ann's back as a's program ends, ProgramEnd
-%% (the log's *A Restart Told Across Nodes*).
-%%
-%% Each node prints the lines its console block shows, a without its
-%% listening line, since it does not listen here, and b at its port. A
-%% regression test, written with the example; a loss, which the comment
-%% says a restart monitor is told of, is across/1's
-lease_broker_test_() ->
-    ern_harness:nodes_test({waits, 9}, fun lease_broker/1).
+%% report §6.10, §8.7, Appendix E.28: examples/upgrade as two nodes, as the
+%% second build's doc block runs them: b runs the first build's counter,
+%% and a runs the second build's tool, which prints what its run alone
+%% prints, the lines the block shows above, and then that it moved b's
+%% counter, which runs code b never held. A regression test, written with
+%% the doc block; the deployment guide's run of the same two builds on
+%% three nodes is ern_deployment_tests' runbook_test_. Its steps: the two
+%% builds, b's line, a's end, b's end and what a said.
+upgrade_example_test_() ->
+    ern_harness:nodes_test({waits, 6}, fun upgrade_example/1).
 
-lease_broker(Base) ->
-    BuildRoot = filename:join(Base, "build"),
-    0 = ern_harness:built(["--source-root", "../examples", "--build-root", BuildRoot,
-                           "../examples/lease_broker.ern"]),
-    Program = filename:join(BuildRoot, "lease_broker.erc"),
+upgrade_example(Base) ->
+    [First, Second] =
+        [begin
+             Build = filename:join([Base, "build", Version]),
+             0 = ern_harness:built(["--build-root", Build, "../examples/upgrade/" ++ Version]),
+             filename:join(Build, "counter.erc")
+         end || Version <- ["v1", "v2"]],
+    PortB = ern_harness:free_port(),
     A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    {_, WaitB} = ern_harness:launched(B, [?ERN, " run --config-dir ", B, " --main serve ",
-                                          Program]),
-    PortB = ern_harness:bound_port(B),
+    B = ern_harness:made(Base, "b", PortB),
     ern_harness:lists(A, [{"b", B, PortB}]),
-    ern_harness:edit(A, fun(Conf) -> Conf#{<<"services">> => #{<<"leases">> => [<<"b">>]}} end),
-    ern_harness:prints(B, "offered"),
-    {_, WaitA} = ern_harness:launched(A, [?ERN, " run --config-dir ", A, " --main visit ",
-                                          Program]),
-    ?assertEqual(0, WaitA()),
-    ern_harness:prints(B, "the broker took back 2 from bob: Restarted"),
-    ern_harness:prints(B, "the broker took back 1 from ann: ProgramEnd"),
+    ern_harness:lists(B, [{"a", A, none}]),
+    {_, WaitB} = ern_harness:launched(B, [?ERN, " run --config-dir ", B, " --main serve ", First]),
+    ern_harness:says(B, "listening on "),
+    ?assertEqual(0, (ern_harness:start(A, Second, []))()),
+    ern_harness:stop(B, WaitB),
+    {OutA, _} = ern_harness:said(A),
+    ?assert(ern_integration_tests:quotes("upgrade/v2/counter.ern", "b: 1 moved")),
+    ?assertEqual(ern_integration_tests:shown("upgrade/v2/counter.ern",
+                                             "ern run upgrade/v2/counter.erc")
+                 ++ [<<"b: 1 moved">>],
+                 lines(OutA)).
+
+%% report §6.7, §8.7, Appendix E.21, E.27: examples/mandelbrot.ern as two
+%% nodes, as its doc block runs them: b a node with no program, which holds
+%% none of the module's code, and a the program, which sends every row to
+%% b and prints the picture the block shows the program printing alone,
+%% and then that peers computed every row. Each node says what the block
+%% quotes of it. A regression test, written with the example. Its steps:
+%% the build, b's line, a's end, b's two lines, b's end and what each said.
+mandelbrot_test_() ->
+    ern_harness:nodes_test({waits, 8}, fun mandelbrot/1).
+
+mandelbrot(Base) ->
+    Program = example_built(Base, "mandelbrot.ern"),
+    PortB = ern_harness:free_port(),
+    A = ern_harness:made(Base, "a", none),
+    B = ern_harness:made(Base, "b", PortB),
+    ern_harness:lists(A, [{"b", B, PortB}]),
+    ern_harness:lists(B, [{"a", A, none}]),
+    WaitB = ern_harness:bare_started(B, []),
+    ern_harness:says(B, "listening on "),
+    ?assertEqual(0, (ern_harness:start(A, Program, []))()),
+    ern_harness:says(B, "the peer a connected"),
+    ern_harness:says(B, "the peer a ended"),
     ern_harness:stop(B, WaitB),
     {OutA, ErrA} = ern_harness:said(A),
-    {OutB, ErrB} = ern_harness:said(B),
-    Shown = fun(Command) -> ern_integration_tests:shown("lease_broker.ern", Command) end,
-    ?assertEqual(Shown("ern run --config-dir a --main visit lease_broker.erc")
-                     -- [<<"listening on 0.0.0.0:8654">>],
-                 ern_integration_tests:printed([OutA, ErrA])),
-    %% the last line of b's standard error, `Terminated`, is the line the
-    %% shell launched/2 runs the node under writes of its end by the signal
-    ?assertEqual(lists:sort([<<"listening on 127.0.0.1:", (integer_to_binary(PortB))/binary>>,
-                             <<"Terminated">>
-                             | Shown("ern run --config-dir b --main serve"
-                                     " lease_broker.erc")
-                               -- [<<"listening on 127.0.0.1:8655">>]]),
-                 ern_integration_tests:printed([OutB, ErrB])).
+    {_, ErrB} = ern_harness:said(B),
+    Alone = ern_integration_tests:shown("mandelbrot.ern", "ern run mandelbrot.erc"),
+    Computed = <<"peers computed 24 of 24 rows">>,
+    ?assert(ern_integration_tests:quotes("mandelbrot.ern", Computed)),
+    ?assertEqual(lists:droplast(Alone) ++ [Computed], lines(OutA)),
+    ?assertEqual([<<"the peer b connected">>], quoted_lines("mandelbrot.ern", ErrA)),
+    %% b's port is the harness's, where the block's is 8655
+    ?assertEqual([<<"listening on 127.0.0.1:8655">>, <<"the peer a connected">>,
+                  <<"the peer a ended">>],
+                 quoted_lines("mandelbrot.ern",
+                              string:replace(ErrB, ":" ++ integer_to_list(PortB), ":8655"))).
+
+%% report §6.6, §6.9, §8.7, Appendix E.27: examples/sharded_store.ern on
+%% three nodes, as its doc block runs them: b and c run no program, and a
+%% runs it, typed the block's commands, each answered by the line below it
+%% there. Then c is killed, as `C-c` ends it, and a says the loss on each
+%% stream, each compared with its own lines, since the two have no order
+%% between them. After the loss a key that was on c goes with it, and one
+%% on b stays. The test ends a by termination where the block types `C-d`,
+%% since a port cannot close its writes alone. A regression test, written
+%% with the example. Its steps: the build, b's and c's lines, the answers
+%% before the loss, c's end, the loss's two lines, the answers after it,
+%% a's end, b's end, and what a said.
+sharded_store_test_() ->
+    ern_harness:nodes_test({waits, 11}, fun sharded_store/1).
+
+sharded_store(Base) ->
+    Program = example_built(Base, "sharded_store.ern"),
+    [PortB, PortC] = [ern_harness:free_port() || _ <- [b, c]],
+    A = ern_harness:made(Base, "a", none),
+    B = ern_harness:made(Base, "b", PortB),
+    C = ern_harness:made(Base, "c", PortC),
+    ern_harness:lists(A, [{"b", B, PortB}, {"c", C, PortC}]),
+    [ern_harness:lists(Dir, [{"a", A, none}]) || Dir <- [B, C]],
+    [WaitB, WaitC] = [ern_harness:bare_started(Dir, []) || Dir <- [B, C]],
+    [ern_harness:says(Dir, "listening on ") || Dir <- [B, C]],
+    {Input, WaitA} = ern_harness:started(A, Program, []),
+    Session = ern_integration_tests:block("sharded_store.ern", <<"put apple red">>),
+    Lost = <<"the shard on c is lost: Unreachable">>,
+    After = ern_integration_tests:block("sharded_store.ern", Lost),
+    true = port_command(Input, [[Line, "\n"] || Line <- Session, is_typed(Line)]),
+    ern_harness:prints(A, binary_to_list(lists:last(Session))),
+    {ok, Pid} = file:read_file(filename:join(C, "ernest.pid")),
+    _ = os:cmd("kill -KILL " ++ string:trim(binary_to_list(Pid))),
+    ?assertEqual(137, WaitC()),
+    ern_harness:prints(A, binary_to_list(Lost)),
+    ern_harness:says(A, "the peer c was lost: it closed"),
+    true = port_command(Input, [[Line, "\n"] || Line <- After, is_typed(Line)]),
+    ern_harness:prints(A, binary_to_list(lists:last(After)), 2, ern_harness:wait_ms()),
+    ern_harness:stop(A, WaitA),
+    ern_harness:stop(B, WaitB),
+    {OutA, ErrA} = ern_harness:said(A),
+    ?assertEqual([Line || Line <- Session ++ After, not is_typed(Line)], lines(OutA)),
+    ?assertEqual([<<"the peer b connected">>, <<"the peer c connected">>,
+                  <<"the peer c was lost: it closed">>],
+                 lists:sort(quoted_lines("sharded_store.ern", ErrA))).
+
+%% A line of sharded_store's session typed at a, a command: the lines
+%% below each are what a printed.
+is_typed(<<"put ", _/binary>>) -> true;
+is_typed(<<"get ", _/binary>>) -> true;
+is_typed(_) -> false.
+
+%% An example built into a build root of the test's own, and its compiled
+%% file.
+example_built(Base, Example) ->
+    BuildRoot = filename:join(Base, "build"),
+    0 = ern_harness:built(["--source-root", "../examples", "--build-root", BuildRoot,
+                           "../examples/" ++ Example]),
+    filename:join(BuildRoot, filename:rootname(Example) ++ ".erc").
+
+%% A stream's lines, each without the time a line of standard error begins
+%% with where it is a file.
+lines(Text) ->
+    [re:replace(Line, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ", "", [{return, binary}])
+     || Line <- string:split(unicode:characters_to_binary(Text), "\n", all), Line =/= <<>>].
+
+%% The lines of a stream that an example's doc block quotes, in their order.
+quoted_lines(Example, Text) ->
+    [Line || Line <- lines(Text), ern_integration_tests:quotes(Example, Line)].
 
 %% report §8.7, Appendix E.27, C, G.4: a compute on a peer the desk picks,
 %% the store and the desk telling every `utilization-interval` of their

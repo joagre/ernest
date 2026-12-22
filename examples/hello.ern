@@ -1,14 +1,13 @@
-//
-// Hello world
-//
-// The smallest program: a `main` that prints a line. It receives nothing,
-// so its type names no mailbox.
-//
-// Run it from this directory:
-//
-//     ern build hello.ern
-//     ern run hello.erc
-//
+//! Hello world
+//!
+//! The smallest program: a `main` that prints a line. It receives nothing,
+//! so its type names no mailbox.
+//!
+//! Run it from `examples/`:
+//!
+//!     $ ern build hello.ern
+//!     $ ern run hello.erc
+//!     hello, world
 
 export fn main() : Unit =
     Io.println("hello, world")

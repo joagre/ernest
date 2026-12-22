@@ -99,7 +99,7 @@ parts({Base, Ms}) ->
 %% written after the code that installs them, when the guide
 %% was found linking seven programs and the note that turns the Emacs mode
 %% on that no installation held. The examples are built as one directory,
-%% not each as its first comment builds it, and none is run here; nor is a
+%% not each as its doc block builds it, and none is run here; nor is a
 %% checkout staged by another user than its owner, root among them, or a
 %% tree git does not hold.
 %%

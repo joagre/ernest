@@ -54,7 +54,7 @@ docs/proposals/    what is designed, a directory for each proposal: the proposal
                    programs; never authoritative; one refused or not taken up stays
                    as a record, and a built one goes
 examples/          Ernest programs written for a reader of the language, which
-                   examples/README.md lists by topic
+                   examples/README.md lists in two groups
 test/              what spans the roots of src/: the integration, nodes, deployment guide,
                    tour, installation, manual pages', document, style, guide, site,
                    grammar, generated-program, shell and terminal tests; ern_harness.erl,

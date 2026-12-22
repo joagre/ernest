@@ -1,27 +1,33 @@
-//
-// An interpreter
-//
-// An interpreter of a small language of numbers, `let`, and functions of
-// one argument. It reads an expression a line, prints its value or what is
-// wrong with it, and ends at the end of its input.
-//
-// What to look at:
-//
-// - The lexer, the parser and the evaluator are pure functions, and each
-//   answers its errors as a value, an `Either`, which the loop turns into a
-//   line of output (report §7.1).
-// - Each expression is evaluated in a process of its own by `Process.run`,
-//   which a helper waits on and answers to a call; one that does not end
-//   within two seconds is killed with its helper, and the loop goes on
-//   (report §6.6, §6.9, Appendix E.21).
-//
-// Run it from this directory, and type an expression a line:
-//
-//     ern build interpreter.ern
-//     ern run interpreter.erc
-//
-// For example, `let x = 21`, then `x * 2`, then `(fun n -> n * n) 9`.
-//
+//! An interpreter
+//!
+//! An interpreter of a small language of numbers, `let`, and functions of
+//! one argument. It reads an expression a line, prints its value or what is
+//! wrong with it, and ends at the end of its input.
+//!
+//! What to look at:
+//!
+//! - The lexer, the parser and the evaluator are pure functions, and each
+//!   answers its errors as a value, an `Either`, which the loop turns into a
+//!   line of output (report §7.1).
+//! - Each expression is evaluated in a process of its own by `Process.run`,
+//!   which a helper waits on and answers to a call. An expression that does
+//!   not end within two seconds is killed with its helper, and the loop goes
+//!   on (report §6.6, §6.9, Appendix E.21).
+//!
+//! Run it from `examples/`, its expressions in a file:
+//!
+//!     $ printf 'let x = 21\nx * 2\nx / 0\ny\n(fun f -> f f) (fun f -> f f)\nx + 1\n' > lines.txt
+//!     $ ern build interpreter.ern
+//!     $ ern run interpreter.erc < lines.txt
+//!     21
+//!     42
+//!     error: division by zero
+//!     error: unbound y
+//!     aborted after 2 s
+//!     22
+//!
+//! The fifth expression never ends, and is killed after two seconds; the
+//! next is evaluated as before.
 
 //
 // Types

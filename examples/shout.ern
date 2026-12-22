@@ -1,39 +1,48 @@
-//
-// Shout: a TCP server
-//
-// A server that answers each line it is sent in capitals, until it is
-// stopped. Each connection it accepts is served by a process of its own, so
-// a slow client holds up no other.
-//
-// What to look at:
-//
-// - A socket is a process, and its address is how the program talks to it:
-//   `Tcp.readLine`, `Tcp.write` and `Tcp.close` take the address (report
-//   Appendix E.18).
-// - Port 0 asks the system for a free port, and `Tcp.port` says which it
-//   gave, so the server never collides with another on a fixed one.
-// - `serve` reads a line at a time with `Tcp.readLine`, which answers the
-//   bytes through the next line feed, the line feed among them, however the
-//   line arrived. A line longer than `longestLine`, 4096 bytes, comes in
-//   parts of that many, each shouted as it comes, so a client cannot make
-//   the server hold more.
-// - The process that accepts a connection owns its socket, and `Tcp.give`
-//   hands it to the process that serves it, so that the socket is closed
-//   when that process ends, however it ends.
-// - The accept waits without a limit, `Tcp.acceptForever`, since the server
-//   accepts for as long as it runs; every other wait has a limit in
-//   milliseconds, and an error is a value: a connection silent for a
-//   minute, or one the client has closed, is closed here too.
-// - The server ends where it cannot accept, with status 1, so that a
-//   service manager restarts it.
-//
-// Run it from this directory, and talk to it from a second terminal on the
-// port it prints, a line at a time:
-//
-//     ern build shout.ern
-//     ern run shout.erc
-//     nc 127.0.0.1 PORT
-//
+//! Shout: a TCP server
+//!
+//! A server that answers each line it is sent in capitals, until it is
+//! stopped. Each connection it accepts is served by a process of its own, so
+//! a slow client holds up no other.
+//!
+//! What to look at:
+//!
+//! - A socket is a process, and its address is how the program talks to it:
+//!   `Tcp.readLine`, `Tcp.write` and `Tcp.close` take the address (report
+//!   Appendix E.18).
+//! - Port 0 asks the system for a free port, and `Tcp.port` says which it
+//!   gave, so the server never collides with another on a fixed one.
+//! - `serve` reads a line at a time with `Tcp.readLine`, which answers the
+//!   bytes through the next line feed, the line feed among them, however the
+//!   line arrived. A line longer than `longestLine`, 4096 bytes, comes in
+//!   parts of that many, each shouted as it comes, so a client cannot make
+//!   the server hold more.
+//! - The process that accepts a connection owns its socket, and `Tcp.give`
+//!   hands it to the process that serves it, so that the socket is closed
+//!   when that process ends, however it ends.
+//! - The accept waits without a limit, `Tcp.acceptForever`, since the server
+//!   accepts for as long as it runs. Every other wait has a limit in
+//!   milliseconds, and an error is a value: a connection silent for a
+//!   minute, or one the client has closed, is closed here too.
+//! - The server ends where it cannot accept, with status 1, so that a
+//!   service manager restarts it.
+//!
+//! Run it from `examples/`. It says the port the system gave it, `PORT`
+//! here:
+//!
+//!     $ ern build shout.ern
+//!     $ ern run shout.erc
+//!     listening on 127.0.0.1:PORT
+//!
+//! Then talk to it from a second terminal on that port. Below the command,
+//! each line typed and the server's answer to it:
+//!
+//!     $ nc 127.0.0.1 PORT
+//!     hello
+//!     HELLO
+//!     ernest
+//!     ERNEST
+//!
+//! `C-c` in each terminal ends the client and the server.
 
 export fn main() : Unit =
     match Tcp.listen("127.0.0.1", 0) {

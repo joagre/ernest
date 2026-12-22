@@ -26,7 +26,7 @@ The project's own documents: what each file and directory here is, the READMEs t
 - **[`proposals/`](proposals/)**: what is designed, a directory for each proposal, whose `README.md` says what its files are and which is current.
 - **[`src/shell/README.md`](../src/shell/README.md)**: a guide to the shell's code.
 - **[`editors/emacs/README.md`](../editors/emacs/README.md)**: how to install the Emacs mode, and what it leaves to the reader's configuration.
-- **[`examples/README.md`](../examples/README.md)**: the example programs by topic, with what each shows and how to run it.
+- **[`examples/README.md`](../examples/README.md)**: the example programs in two groups, work you know written in Ernest and what Ernest adds, with what each shows and how long it is, and how to run one.
 - **[`release/README.md`](../release/README.md)**: what a reader of the release archive, or of an installation, needs first.
 - **[`assets/README.md`](../assets/README.md)**: the logos, and where each is used.
 - **[`site/README.md`](../site/README.md)** and **[`site/templates/README.md`](../site/templates/README.md)**: the website's own files, and the tokens each template binds.

@@ -1,38 +1,51 @@
-//
-// File sync
-//
-// Copies each new or changed file of two directories, a and b, to the
-// other. Each is watched by a process of its own, which sends what changed
-// to its peer; a file the peer sends where this side's copy is newer is
-// saved beside it as a conflict. It runs until it is stopped.
-//
-// What it does not do:
-//
-// - A removal is not carried: a file removed on one side stays on the other.
-// - A change is seen by a later modification time, which is read to the
-//   second (report Appendix E.17). A change in the same second as the one
-//   before is not seen.
-//
-// What to look at:
-//
-// - The two processes learn each other's address from a message, `Link`,
-//   since an address is a value that travels like any other (report §6.5).
-// - A process asks the file system and the clock through the standard
-//   library, and a failure comes back as a value (Fs and Clock, report
-//   Appendix E.17 and E.15).
-// - The program's own tests, `ern test`, check that a file the peer names is
-//   stored only inside the directory.
-//
-// Both directories are served on one node. Each side knows its peer only by
-// an address, and an address reaches a process on another node as it
-// reaches one on this (report §6.5, §8.7).
-//
-// Run it from this directory, in a directory of its own:
-//
-//     ern build file_sync.ern
-//     mkdir -p /tmp/sync/a /tmp/sync/b
-//     cd /tmp/sync && ern run $OLDPWD/file_sync.erc
-//
+//! File sync
+//!
+//! Copies each new or changed file of two directories, `a` and `b`, to the
+//! other. Each is watched by a process of its own, which sends what changed
+//! to its peer; a file the peer sends where this side's copy is newer is
+//! saved beside it as a conflict. It runs until it is stopped.
+//!
+//! What it does not do:
+//!
+//! - A removal is not carried: a file removed on one side stays on the other.
+//! - A change is seen by a later modification time, which is read to the
+//!   second (report Appendix E.17). A change in the same second as the one
+//!   before is not seen.
+//!
+//! What to look at:
+//!
+//! - The two processes learn each other's address from a message, `Link`,
+//!   since an address is a value that travels like any other (report §6.5).
+//! - A process asks the file system and the clock through the standard
+//!   library, and a failure comes back as a value (`Fs` and `Clock`, report
+//!   Appendix E.17 and E.15).
+//! - The program's own tests, `ern test`, check that a file the peer names is
+//!   stored only inside the directory.
+//!
+//! Both directories are served on one node. Each side knows its peer only by
+//! an address, and an address reaches a process on another node as it
+//! reaches one on this (report §6.5, §8.7).
+//!
+//! Run it from `examples/`, in a directory `sync` that holds `a` and `b`.
+//! Each starts with a file of its own, and both hold `notes.txt`, `a`'s the
+//! older:
+//!
+//!     $ ern build file_sync.ern
+//!     $ mkdir -p sync/a sync/b
+//!     $ printf 'hello from a\n' > sync/a/greeting.txt
+//!     $ printf 'only in b\n' > sync/b/other.txt
+//!     $ printf 'old note\n' > sync/a/notes.txt
+//!     $ touch -t 202601010000 sync/a/notes.txt
+//!     $ printf 'new note\n' > sync/b/notes.txt
+//!     $ cd sync
+//!     $ ern run ../file_sync.erc
+//!     conflict: notes.txt
+//!
+//! `C-c` stops it. Each directory then holds the other's file, `b`'s
+//! `notes.txt` has replaced `a`'s, and `b` keeps `a`'s beside its own as
+//! `notes.txt.conflict`. Five seconds later, `b`'s next listing sends
+//! `notes.txt.conflict` to `a` as it sends any new file, and the copy then
+//! stands in both directories.
 
 //
 // Types
