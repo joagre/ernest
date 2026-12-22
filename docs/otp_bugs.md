@@ -2723,3 +2723,42 @@ The assembler's time about linear in the number of string literals, as its other
 **Affected versions**
 
 OTP 29.2, compiler 10.0.8, on Linux x86_64.
+
+### 47. `ssl:handshake/2` answers `{error, {keyfile, Reason}}`, a reason its specification leaves out
+
+Not filed, and no action is planned from us: only `make dialyzer` meets it, which takes `ern_tcp`'s clause for the reason as one that can never match, and Ernest answers the reason as `listenTls` answers for the key's file. Found on 2026-12-22 by `make test-full` in the release review before 0.16.0, after the log's *The Review's Fixes in the Runtime and the Library* added the clause, and reproduced with OTP alone the same day. A search of OTP's tracker on 2026-12-22 found no earlier issue; #12336, open, is another answer of `ssl:handshake/3` that its specification does not give.
+
+**Title:** ssl:handshake/2 returns {error, {keyfile, Reason}}, which its spec does not list, for a key file it cannot decode as the connection starts
+
+**Describe the bug**
+
+The spec of `ssl:handshake/2` gives `Reason :: closed | timeout | error_alert()` (`ssl.erl`, line 2484). A server's connection reads its key file through the PEM cache as it starts, and `ssl_config:init_private_key/3` throws `{keyfile, Reason}` for a key it cannot decode, which the handshake returns as `{error, {keyfile, Reason}}`. A listener whose key file is replaced, after `ssl:listen/2` read it, by the same key encrypted with a password meets it once the cache reads the file again, here at `ssl:clear_pem_cache/0`. Dialyzer, going by the spec, reports a clause that matches the reason as one that can never match.
+
+**To Reproduce**
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+    -keyout key.pem -out cert.pem -subj /CN=localhost -days 30
+openssl pkey -in key.pem -aes128 -passout pass:password -out encrypted.pem
+cp key.pem server.pem
+erl -noshell -eval '
+    {ok, _} = application:ensure_all_started(ssl),
+    {ok, L} = ssl:listen(0, [{certfile, "cert.pem"}, {keyfile, "server.pem"}]),
+    {ok, _} = file:copy("encrypted.pem", "server.pem"),
+    ok = ssl:clear_pem_cache(),
+    {ok, {_, Port}} = ssl:sockname(L),
+    spawn(fun() -> ssl:connect("localhost", Port, [{verify, verify_none}], 5000) end),
+    {ok, S} = ssl:transport_accept(L),
+    io:format("~p~n", [ssl:handshake(S, 5000)]),
+    halt().'
+```
+
+It prints `{error,{keyfile,badarg}}`.
+
+**Expected behavior**
+
+The spec of `ssl:handshake/2,3` admits the reason, as `ssl:listen/2`'s admits any term, or the handshake returns a reason the spec gives.
+
+**Affected versions**
+
+OTP 29.1.3, ssl 11.7.9, public_key 1.21.9, on Linux x86_64.

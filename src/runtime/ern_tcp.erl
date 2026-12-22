@@ -50,6 +50,12 @@
 %% Dialyzer would report.
 -dialyzer({nowarn_function, opened/6}).
 
+%% Report Appendix E.18: the host's handshake answers a key's file it
+%% cannot decode as the connection begins as `{keyfile, Reason}`, a reason
+%% its specification leaves out (docs/otp_bugs.md, 47), which Dialyzer
+%% would report.
+-dialyzer({no_match, handshake/2}).
+
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
 -receives({own_process, [serve/2, counted_request/2, watched_request/3, opened/6, listener_loop/1,
                          listener_closed/1, socket_process/6, writing/3, handshake_failed/2,
