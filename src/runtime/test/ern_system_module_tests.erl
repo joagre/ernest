@@ -560,13 +560,15 @@ os_command_working_directory_test() ->
     ?assertEqual(iolist_to_binary(["0 ", Physical, "\n0 ", Physical, "\n"]), Output).
 
 %% Appendix E.23: a working directory the program cannot be started in
-%% answers Other, the directory and the answer Fs gives for its path on one
-%% line, before the program is looked for: NotFound for no directory and
-%% for a path through a file, NotAFile for a file. A variable whose name is
-%% empty or holds `=` or U+0000, or whose value holds U+0000, under either
-%% environment, and a directory that holds U+0000 answer Invalid. A
-%% directory the program may not enter is not covered, since the superuser
-%% enters any
+%% answers Other, the directory and Io.errorText of the answer Fs gives for
+%% its path on one line, before the program is looked for: `no such file or
+%% directory` for no directory and for a path through a file, `the wrong
+%% kind of file` for a file. A variable whose name is empty or holds `=` or
+%% U+0000, or whose value holds U+0000, under either environment, and a
+%% directory that holds U+0000 answer Invalid. A directory the program may
+%% not enter is not covered, since the superuser enters any. Written before
+%% the code, a regression test: the text wrote the answer's constructor,
+%% `build: NotFound`
 os_command_refusals_test() ->
     Dir = ern_program:scratch(),
     ok = file:write_file(filename:join(Dir, "file"), <<>>),
@@ -586,9 +588,9 @@ os_command_refusals_test() ->
          "    Io.println(ran(\"true\", [], Os.Inherited([]), Path(\"a\\u{0}b\")))\n"
          "}\n"]),
     ok = file:del_dir_r(Dir),
-    ?assertEqual(iolist_to_binary(["Io.Other(\"", Dir, "/none: NotFound\")\n"
-                                   "Io.Other(\"", Dir, "/file: NotAFile\")\n"
-                                   "Io.Other(\"", Dir, "/file/x: NotFound\")\n"
+    ?assertEqual(iolist_to_binary(["Io.Other(\"", Dir, "/none: no such file or directory\")\n"
+                                   "Io.Other(\"", Dir, "/file: the wrong kind of file\")\n"
+                                   "Io.Other(\"", Dir, "/file/x: no such file or directory\")\n"
                                    "Io.Invalid\nIo.Invalid\nIo.Invalid\nIo.Invalid\n"
                                    "Io.Invalid\n"]),
                  Output).
@@ -877,10 +879,11 @@ last_act_closes_the_listener_test() ->
 %% answer the addresses `listen` and `connect` answer, which `accept`,
 %% `port`, `read`, `write` and `close` take, each opened at its function's
 %% site; a missing key answers `Left(Other(text))`, the file's name and
-%% `NotFound`, as `Fs` answers the path, and a `connectTls` where nothing
-%% listens `Left(Refused)`. Written after the code, a regression test of the
-%% requests the module sends TCP's process, the file named after the code
-%% too; the cases of the runtime's own are ern_tcp_tests'
+%% `no such file or directory`, `Io.errorText` of what `Fs` answers for the
+%% path, and a `connectTls` where nothing listens `Left(Refused)`. Written
+%% after the code, a regression test of the requests the module sends TCP's
+%% process, the file named after the code too; the cases of the runtime's
+%% own are ern_tcp_tests'
 tcp_tls_test() ->
     #{dir := Dir, ca := Ca, server := {Certificate, Key}} = ern_tcp_tests:pki(),
     {ok, Output} = ern_program:run(
@@ -924,7 +927,8 @@ tcp_tls_test() ->
          "}\n"]),
     ?assertEqual(iolist_to_binary(["Right(#(<<112, 105, 110, 103>>, [\"Tcp.listenTls\","
                                    " \"Tcp.connectTls\"]))\n",
-                                   filename:join(Dir, "missing.key"), ": NotFound\nIo.Refused\n"]),
+                                   filename:join(Dir, "missing.key"),
+                                   ": no such file or directory\nIo.Refused\n"]),
                  Output).
 
 %% report Appendix E.18: a `connectTls` whose handshake the far end closes
@@ -1039,7 +1043,8 @@ tcp_host_read_as_ip_address_test() ->
           ?assertEqual(iolist_to_binary([[[Form, Invalid] || Form <- Forms],
                                          "Io.Timeout Io.Timeout\n",
                                          "127.0.0.1 Right\n::1 Right\nlocalhost Right\n",
-                                         [[Host, " Io.Other(\"", Missing, ": NotFound\")\n"]
+                                         [[Host, " Io.Other(\"", Missing,
+                                           ": no such file or directory\")\n"]
                                           || Host <- Onward]]),
                        Output)
       end).

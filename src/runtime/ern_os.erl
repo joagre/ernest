@@ -1034,10 +1034,12 @@ no_terminal(Name) ->
     ern_io:helper_error(Name, fun ern_io:other/2).
 
 %% Report Appendix E.23, E.17: a working directory the helper could not
-%% enter, the directory and the answer Fs gives for its path on one line,
-%% by the error's name the helper sends; a path that names something other
-%% than a directory answers NotAFile, as Fs.list answers it, where the host
-%% says enotdir of it and of a path through a file alike.
+%% enter, the directory and Io.errorText of the answer Fs gives for its
+%% path on one line (ern_io:path_error/2), `build: no such file or
+%% directory`, by the error's name the helper sends; a path that names
+%% something other than a directory answers NotAFile, as Fs.list answers
+%% it, where the host says enotdir of it and of a path through a file
+%% alike.
 directory_error(Directory, <<"enotdir">>) ->
     ern_io:path_error(Directory, case file:read_file_info(Directory, [raw]) of
                                      {ok, _} -> 'NotAFile';

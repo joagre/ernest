@@ -45,10 +45,11 @@ What changed:
 - `Json.parse` passing over a byte-order mark at the text's start and counting positions from the character after it, where it refused the text as `unexpected byte 0xEF at line 1, column 1`: Appendix G.6.
 - `NotLoaded`'s text writing a host module and function as the host writes them, quoted where the host quotes an atom, `the module 'Elixir.Foo', which M.f calls, is not here` and `has no function 'valid?'/1 here`, as a fault's cause names them, where it wrote each bare: Appendix E.27.
 - `Io.errorText(Io.NotFound)` reading `no such file or directory`, the host's own words and those of the toolchain's refusals, where it read `not found`, which for a file written into a missing directory said that the file had to be there: Appendix E.1.
-- A TLS listener whose certificate or key file the host reads again and then cannot read or refuses failing each handshake with what `listenTls` answers for the file, `Left(Other("key.pem: Denied"))`, a read or write of the socket `accept` answered answering it, where each answered `Left(Closed)`, and a key's file never with the host's term, which could hold the key: Appendix E.18.
+- A TLS listener whose certificate or key file the host reads again and then cannot read or refuses failing each handshake with what `listenTls` answers for the file, `Left(Other("key.pem: permission denied"))`, a read or write of the socket `accept` answered answering it, where each answered `Left(Closed)`, and a key's file never with the host's term, which could hold the key: Appendix E.18.
 - The first read or write given after a socket's handshake has failed, where none waited on it, answering the handshake's failure, `Left(Other(text))`, and later ones `Left(Closed)`, where it answered `Left(Closed)` whenever the socket had learned of the failure first: Appendix E.18.
 - `listenTls` given a key's file whose key does not decode answering `key.pem: not a key`, where it answered the host's word, `key.pem: wrong_password`: Appendix E.18.
 - `listenTls` writing a file's name that holds a letter beyond ASCII as it was given in the answer for a file the host refuses, `clé.key: not one key`, where it wrote each byte of the name as a letter, `clÃ©.key`: Appendix E.18.
+- `listenTls`'s answer for a file it cannot read, and `Os.start`'s for a working directory it cannot enter, writing `Io.errorText`'s words, `cert.pem: no such file or directory` and `build: the wrong kind of file`, where each wrote the constructor, `cert.pem: NotFound`: Appendix E.18, Appendix E.23.
 
 ### The guides
 

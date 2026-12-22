@@ -417,9 +417,10 @@ export fn command(program : String, arguments : List(String)) : Command =
 ///   can be given; a variable whose name is empty or holds `=` or U+0000; or a
 ///   value or a directory that holds U+0000.
 /// - `Left(Other(text))`: the program cannot be started in
-///   `command.workingDirectory`, and `text` is the directory and the answer
-///   `Fs` gives for it, on one line, such as `build: NotFound`; or another
-///   reason, in the host's words.
+///   `command.workingDirectory`, and `text` is the directory and
+///   `Io.errorText` of the answer `Fs` gives for it, on one line, such as
+///   `build: no such file or directory`. Where the program cannot start for
+///   another reason, `text` is the host's words.
 ///
 /// The program runs in `command.workingDirectory`, a relative one taken from
 /// `Os.workingDirectory`. Its environment is `command.environment`: the

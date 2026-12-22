@@ -420,9 +420,9 @@ public_key_of(Der) ->
 %% Report Appendix E.18, E.17: a file of a listener's or a check's, by the
 %% name the host's ssl takes, found a regular file as Fs finds the file it
 %% reads: `Invalid` where its path holds U+0000, which names no file, and
-%% where the host cannot reach it or it is no regular file, what Fs answers
-%% for the path with the file's name, `cert.pem: NotAFile` for a directory
-%% among them (file_error/2).
+%% where the host cannot reach it or it is no regular file, the file's name
+%% and Io.errorText of what Fs answers for the path, `cert.pem: the wrong
+%% kind of file` for a directory among them (file_error/2).
 regular_file(Path) ->
     case binary:match(Path, <<0>>) of
         nomatch -> regular(unicode:characters_to_list(Path));
@@ -2004,11 +2004,12 @@ readable(File) ->
 
 %% Report Appendix E.1, E.18: a certificate's, a key's or a CA file's
 %% failure, Other(text), the file's name and what is wrong on one line: for
-%% a file the host cannot read, the answer Fs gives for the path, by the
-%% host's code, `cert.pem: Denied`, so that it is told from the port's; for
-%% a key that is not the certificate's, which the host takes and
-%% listening/1 refuses (`another_key`), Ernest's words; and else the host's
-%% reason as it writes it.
+%% a file the host cannot read, Io.errorText of the answer Fs gives for the
+%% path, by the host's code, `cert.pem: permission denied`, so that it is
+%% told from the port's (ern_io:path_error/2); for a key that is not the
+%% certificate's, which the host takes and listening/1 refuses
+%% (`another_key`), Ernest's words; and else the host's reason as it writes
+%% it.
 file_error(File, another_key) ->
     file_other(File, "not the certificate's key");
 file_error(File, Reason) when is_atom(Reason) ->

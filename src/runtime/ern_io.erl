@@ -70,13 +70,20 @@ is_posix_name(_) ->
 
 %% Report Appendix E.1, E.18, E.23: a file or a directory a primitive could
 %% not use beside its own work, Other(text), the path and what is wrong on
-%% one line, the Io.Error's constructor or its text, `cert.pem: Denied`, so
-%% that it is told from the primitive's own answer.
--spec path_error(unicode:chardata(), term()) -> {'Other', binary()}.
+%% one line, Io.errorText of the Io.Error, `cert.pem: permission denied`,
+%% so that it is told from the primitive's own answer. A constructor's
+%% words are the library's, its compiled Io.errorText's
+%% (ern_code:function/2), whose unit a run loads at its start
+%% (ern_rt:stdlib_modules/0), so that the call opens no file at the limit
+%% of open files (report §12); an Other's are its text, as Io.errorText
+%% answers.
+-spec path_error(unicode:chardata(), atom() | {'Other', unicode:chardata()}) ->
+          {'Other', binary()}.
 path_error(Path, {'Other', Text}) ->
     {'Other', unicode:characters_to_binary([Path, ": ", Text])};
 path_error(Path, Error) when is_atom(Error) ->
-    {'Other', unicode:characters_to_binary([Path, ": ", atom_to_binary(Error)])}.
+    {Function, 1} = ern_code:function('ern@io', ['Io', errorText]),
+    {'Other', unicode:characters_to_binary([Path, ": ", 'ern@io':Function(Error)])}.
 
 %% Report Appendix E.1: Io.Error's Other for a reason of the host's that no
 %% constructor names. It is the host's description, which Describe, the

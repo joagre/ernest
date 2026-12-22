@@ -130,13 +130,8 @@ on it.
 - **346. A TLS listener's refused file is said**, built (the log's *A TLS Listener's Refused
   File Is Said*).
 
-- **347. A file's error in a text reads as words** (the log's *`NotFound` Reads `no such file
-  or directory`*). Where a `Left(Other(text))` carries a file's error, the text writes the
-  constructor: `listenTls` gives `cert.pem: NotFound`, `cert.pem: Denied` or `cert.pem:
-  NotAFile` (E.18), and `Os.start` gives `build: NotFound` for its working directory (E.23).
-  Each takes `Io.errorText`'s words, `cert.pem: no such file or directory` among them, as a
-  program's own message does since item 335. The report changes first, then `tcp.ern`,
-  `os.ern`, the runtime behind them and their tests. The user's word, 2026-12-22.
+- **347. A file's error in a text reads as words**, built (the log's *A File's Error in a
+  Text Reads as Words*).
 
 ---
 

@@ -4029,18 +4029,20 @@ tls_read_forever_waits_for_the_handshake_test() ->
 
 %% report Appendix E.1, E.17, E.18: `listenTls` answers a certificate or
 %% key file it cannot read or refuses `Left(Other(text))`, the file's name
-%% and what is wrong on one line: for one it cannot read, what `Fs`
-%% answers for the path, `NotFound` for one missing, `Denied` for one it
-%% may not read and `NotAFile` for a directory; for one the host refuses,
-%% `not one key` for a file with no key in it and `no certificate` for one
-%% with no certificate; and `Left(Invalid)` for a path that holds U+0000.
+%% and what is wrong on one line: for one it cannot read, `Io.errorText`
+%% of what `Fs` answers for the path, `no such file or directory` for one
+%% missing, `permission denied` for one it may not read and `the wrong kind
+%% of file` for a directory; for one the host refuses, `not one key` for a
+%% file with no key in it and `no certificate` for one with no certificate;
+%% and `Left(Invalid)` for a path that holds U+0000.
 %%
 %% A regression test: the host's term stood in `Other(text)`, pretty-printed
 %% over two lines, and a missing file was not `NotFound`, and a directory
 %% was the host's words; and, written after the code, a file it could not
 %% read answered `Fs`'s answer bare, as a port refused answers, naming no
-%% file. It does not cover a key of a kind the host does not take, `not a
-%% key`
+%% file; and, written before the code, the text wrote the answer's
+%% constructor, `missing.key: NotFound`. It does not cover a key of a kind
+%% the host does not take, `not a key`
 listen_tls_refused_test() ->
     #{dir := Dir, server := {Certificate, Key}} = pki(),
     Unreadable = filename:join(Dir, "unreadable.key"),
@@ -4063,19 +4065,20 @@ listen_tls_refused_test() ->
                            listen_tls(0, {Certificate, Dir})]}
            end),
     Refused = fun(File, What) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
-    ?assertEqual([Refused(filename:join(Dir, "missing.key"), "NotFound"),
-                  Refused(Unreadable, "Denied"),
+    ?assertEqual([Refused(filename:join(Dir, "missing.key"), "no such file or directory"),
+                  Refused(Unreadable, "permission denied"),
                   Refused(Garbage, "not one key"),
-                  Refused(filename:join(Dir, "missing.pem"), "NotFound"),
+                  Refused(filename:join(Dir, "missing.pem"), "no such file or directory"),
                   Refused(Empty, "no certificate"),
                   {'Left', 'Invalid'},
-                  Refused(Dir, "NotAFile"),
-                  Refused(Dir, "NotAFile")],
+                  Refused(Dir, "the wrong kind of file"),
+                  Refused(Dir, "the wrong kind of file")],
                  ern_waits:wait(listened)).
 
 %% report Appendix E.18: where `listenTls` cannot read or refuses both of
 %% its files, its answer is `Left(Other(text))` naming one of them: two
-%% missing, two the host refuses, and one missing beside one refused
+%% missing, each `no such file or directory`, two the host refuses, and one
+%% missing beside one refused
 listen_tls_both_refused_test() ->
     Dir = ern_helpers:tmp("ern_tcp_tls_"),
     Garbage = filename:join(Dir, "garbage.key"),
@@ -4083,10 +4086,11 @@ listen_tls_both_refused_test() ->
     Empty = filename:join(Dir, "empty.pem"),
     ok = file:write_file(Empty, <<>>),
     [MissingPem, MissingKey] = [filename:join(Dir, Name) || Name <- ["missing.pem", "missing.key"]],
-    Pairs = [{{MissingPem, "NotFound"}, {MissingKey, "NotFound"}},
+    Missing = "no such file or directory",
+    Pairs = [{{MissingPem, Missing}, {MissingKey, Missing}},
              {{Empty, "no certificate"}, {Garbage, "not one key"}},
-             {{MissingPem, "NotFound"}, {Garbage, "not one key"}},
-             {{Empty, "no certificate"}, {MissingKey, "NotFound"}}],
+             {{MissingPem, Missing}, {Garbage, "not one key"}},
+             {{Empty, "no certificate"}, {MissingKey, Missing}}],
     Self = self(),
     ok = quietly(fun() ->
                      Self ! {listened, [listen_tls(0, {Certificate, Key})
@@ -4188,11 +4192,11 @@ tls_takes_a_pair_written_over_unchecked_test() ->
 %% `ssl:clear_pem_cache/0` standing in for the host's look every 2 minutes,
 %% each file's name holding a letter beyond ASCII.
 %%
-%% Each answer is the file's name and one of E.18's words, so that none
-%% holds the key, a certificate's file the host may not read
-%% `cert.pem: Denied` among them. The first is a read, a line read, a
-%% `readForever`, a `readLineForever` or, for the key's removed file, a
-%% write.
+%% Each answer is the file's name and one of E.18's words, `Io.errorText`'s
+%% for a file it cannot read, so that none holds the key, a certificate's
+%% file the host may not read `cert.pem: permission denied` among them. The
+%% first is a read, a line read, a `readForever`, a `readLineForever` or,
+%% for the key's removed file, a write.
 %%
 %% Written before the code, a regression test: each first read and write
 %% answered `Left(Closed)`, since the host's ssl refuses the handover of
@@ -4232,7 +4236,8 @@ tls_fails_each_handshake_over_a_file_it_refuses_test() ->
     Named = fun(Name, Word) ->
                 {'Left', {'Other', unicode:characters_to_binary([Name, ": ", Word])}}
             end,
-    Words = ["NotFound", "Denied", "NotAFile", "no certificate", "not one key", "not a key"],
+    Words = ["no such file or directory", "permission denied", "the wrong kind of file",
+             "no certificate", "not one key", "not a key"],
     ?assertEqual([], [{Name, First} || {Name, _, First, _, _, _} <- Refused,
                                        not lists:member(First, [Named(Name, Word)
                                                                 || Word <- Words])]),
@@ -4240,7 +4245,7 @@ tls_fails_each_handshake_over_a_file_it_refuses_test() ->
                                || {Name, _, First, _, _, _} <- Refused]),
     ?assertEqual([Named(filename:join(Dir, Name), Word)
                   || {Name, Word} <- [{"cert_emptied_é.pem", "no certificate"},
-                                      {"cert_unreadable_é.pem", "Denied"},
+                                      {"cert_unreadable_é.pem", "permission denied"},
                                       {"key_twice_é.key", "not one key"},
                                       {"key_garbled_é.key", "not a key"}]],
                  [maps:get(Name, Answered)
@@ -4330,10 +4335,10 @@ tls_leaves_the_pem_cache_settings_test() ->
 
 %% report Appendix E.18: a certificate with a key that is not its own is
 %% answered first for what is wrong with a file, as before: a key's file it
-%% may not read, `Denied`, one that holds no key, a certificate alone, and
-%% one that holds two keys, `not one key`, and a certificate's file that
-%% holds no certificate, `no certificate`. Written before the code, and
-%% passing before it
+%% may not read, `permission denied`, one that holds no key, a certificate
+%% alone, and one that holds two keys, `not one key`, and a certificate's
+%% file that holds no certificate, `no certificate`. Written before the
+%% code, and passing before it
 listen_tls_refuses_a_file_first_test() ->
     [{ec, [{Certificate, _}, {OtherCertificate, OtherKey}]}, {rsa, [{_, RsaKey}, _]} | _] =
         pairs(),
@@ -4355,7 +4360,8 @@ listen_tls_refuses_a_file_first_test() ->
                                  ++ [listen_tls(0, {Empty, OtherKey})]}
            end),
     Refused = fun(File, What) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
-    ?assertEqual([Refused(Unreadable, "Denied"), Refused(OtherCertificate, "not one key"),
+    ?assertEqual([Refused(Unreadable, "permission denied"),
+                  Refused(OtherCertificate, "not one key"),
                   Refused(Two, "not one key"), Refused(Empty, "no certificate")],
                  ern_waits:wait(listened)).
 
@@ -4422,9 +4428,10 @@ listen_tls_passes_a_key_it_cannot_sign_with_test() ->
 %% shake hands within its milliseconds `Left(Timeout)`; a file of
 %% certificates whose path holds U+0000 `Left(Invalid)`; and one that is
 %% missing, a directory and one that holds no certificate
-%% `Left(Other(text))`, as `listenTls`'s files answer, `NotFound`,
-%% `NotAFile` and `no certificate` after the file's name, read before the
-%% dial, so that each answers so towards the port where nothing listens too.
+%% `Left(Other(text))`, as `listenTls`'s files answer, `no such file or
+%% directory`, `the wrong kind of file` and `no certificate` after the
+%% file's name, read before the dial, so that each answers so towards the
+%% port where nothing listens too.
 %% Written after the code, a regression test; the file read before the dial,
 %% its directory, its want of a certificate and its name in the answer,
 %% after the code too: the file was the host's to read as it shook hands, so
@@ -4456,7 +4463,8 @@ connect_tls_refused_test() ->
     ?assertEqual({'Left', 'Timeout'}, ern_waits:wait(timeout)),
     ?assertEqual({'Left', 'Invalid'}, ern_waits:wait(invalid)),
     Refused = [{'Left', {'Other', list_to_binary([File, ": ", What])}}
-               || {File, What} <- [{Missing, "NotFound"}, {Dir, "NotAFile"},
+               || {File, What} <- [{Missing, "no such file or directory"},
+                                   {Dir, "the wrong kind of file"},
                                    {NoCertificate, "no certificate"}]],
     ?assertEqual(Refused ++ Refused, ern_waits:wait(files)).
 

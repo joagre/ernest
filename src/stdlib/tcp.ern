@@ -493,7 +493,7 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// the certificate's key fails each handshake. Where the host cannot read or
 /// refuses a file it rereads, each handshake fails as it begins, and the far
 /// end reads the connection's close. The handshake fails with what `listenTls`
-/// answers for that file, such as `Left(Other("key.pem: Denied"))`.
+/// answers for that file, such as `Left(Other("key.pem: permission denied"))`.
 ///
 /// A socket that `accept` or `acceptForever` answers on the listener shakes
 /// hands when it is first read or written, within the milliseconds of that read
@@ -507,9 +507,10 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 ///
 /// `listenTls` answers `Left(Other(text))` for a file it cannot read or
 /// refuses, where `text` is the name of the file and what is wrong, on one
-/// line. For a file it cannot read, what is wrong is what `Fs` answers for the
-/// path, so `text` is `cert.pem: NotFound`, `cert.pem: Denied` or `cert.pem:
-/// NotAFile`. For a file it refuses, `text` is `cert.pem: no certificate`,
+/// line. For a file it cannot read, what is wrong is `Io.errorText` of what
+/// `Fs` answers for the path. So `text` is `cert.pem: no such file or
+/// directory`, `cert.pem: permission denied` or `cert.pem: the wrong kind of
+/// file`. For a file it refuses, `text` is `cert.pem: no certificate`,
 /// `key.pem: not one key`, `key.pem: not a key` or `key.pem: not the
 /// certificate's key`. Otherwise it answers as `listen` does. A key is checked
 /// with a signature made with it: where the certificate's key does not verify
