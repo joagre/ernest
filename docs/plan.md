@@ -36,8 +36,8 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 349 close, the release review's effort is decided with the user, and
-0.16.0 is released. The session then writes a message for each project's session, which the
+Every item is built. The release review runs whole, `docs/reviews/release.md`'s steps 1 to 6
+(the log's *The Review of 0.16.0, Whole*), and 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
 
