@@ -259,11 +259,10 @@ export fn opening(source : String,
 
 fn firstProse(blocks : List(Markdown.Block)) : Option(List(Markdown.Inline)) =
     List.get(List.filterMap(blocks, fn(block) = match block {
-                 Markdown.Paragraph([Markdown.Emphasis(_)]) -> None
-               | Markdown.Paragraph(inlines) -> unlabeled(inlines)
-               | _ -> None
-             }),
-             0)
+        Markdown.Paragraph([Markdown.Emphasis(_)]) -> None
+      | Markdown.Paragraph(inlines) -> unlabeled(inlines)
+      | _ -> None
+    }), 0)
 
 // A paragraph's inlines after the label that opens it, where one does,
 // the space after the label left out; none for a paragraph that is a label

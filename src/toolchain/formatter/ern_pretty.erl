@@ -5,7 +5,9 @@
 %% Lindig's is, with what §11.6's layout needs beside it: alignment to a
 %% column, a layout made for the indentation it begins at, as Leijen's
 %% `nesting` is, a choice between two layouts made on the first line of
-%% the first, and a trailing comment that ends its line.
+%% the first, a bracket whose first item keeps its line where what follows
+%% that item fits on the line of its closing brace, and a trailing comment
+%% that ends its line.
 %%
 %% A layout is text, a list of layouts one after the other, or one of these:
 %%   line             a space on one line, a line break when the group
@@ -31,6 +33,13 @@
 %%                    Second
 %%   {whole, Inner}   Inner, which a clauses choice's First holds whole on
 %%                    the line it begins
+%%
+%%   {hug_first, Opening, Following, Otherwise}  Opening, a bracket's
+%%                    opening and its first item, which opens a brace, then
+%%                    Following, the items after it and the closing
+%%                    bracket, when Opening's first line fits and ends in
+%%                    that brace and Following fits flat on the line of
+%%                    its closing; else Otherwise
 %%   {suffix, Text}   Text at the end of the line, which then ends
 -module(ern_pretty).
 
@@ -50,6 +59,7 @@
                          | block_result | clauses,
                    layout(), layout()}
                 | {whole, layout()}
+                | {hug_first, layout(), layout(), layout()}
                 | {suffix, unicode:unicode_binary()}.
 
 -define(WIDTH, 100).
@@ -110,6 +120,15 @@ print([{Indent, Mode, Layout} | Rest], Printer) ->
                         end,
             print([{Indent, GroupMode, Inner} | Rest], Printer);
         {choice, _, First, _} when Mode =:= flat -> print([{Indent, flat, First} | Rest], Printer);
+        {hug_first, Opening, Following, _} when Mode =:= flat ->
+            print([{Indent, flat, [Opening, Following]} | Rest], Printer);
+        {hug_first, Opening, Following, Otherwise} ->
+            case hugged_first(Indent, Opening, Following, Rest, Printer) of
+                {true, Closed, After} -> print(After, Closed);
+                false -> print([{Indent, break, Otherwise} | Rest], Printer)
+            end;
+        %% where a hug_first's first item has closed its brace
+        {closed, Ref} -> throw({closed, Ref, Printer, Rest});
         {choice, Kind, First, Second} ->
             case accept(Kind, [{Indent, break, First}, {Indent, break, mark} | Rest], Printer) of
                 true -> print([{Indent, break, First} | Rest], Printer);
@@ -123,6 +142,32 @@ print([{Indent, Mode, Layout} | Rest], Printer) ->
                 false -> throw(not_whole)
             end;
         {suffix, Text} -> print(Rest, Printer#printer{suffixes = [Text | Printer#printer.suffixes]})
+    end.
+
+%% Report §11.6: a first item that opens a brace keeps the bracket's line
+%% where that line fits up to the brace and the items after it fit after
+%% the closing brace on its line. A trial of the bracket's line, as a
+%% hug's, then the bracket printed up to the brace's close, where
+%% Following must fit flat, as a group asks of its line; the printer at
+%% that close and what remains, which prints on from it.
+hugged_first(Indent, Opening, Following, Rest, Printer) ->
+    Group = {Indent, break, {group, Following}},
+    case accept(hug, [{Indent, break, Opening}, {Indent, break, mark}, Group | Rest], Printer) of
+        false -> false;
+        true ->
+            Ref = make_ref(),
+            try print([{Indent, break, Opening}, {Indent, break, {closed, Ref}}, Group | Rest],
+                      Printer) of
+                _ -> false
+            catch
+                throw:{closed, Ref, Closed, After} ->
+                    Room = Closed#printer.width - column(Closed),
+                    case Closed#printer.suffixes =:= []
+                        andalso fits(Room, [{Indent, flat, Following} | Rest]) of
+                        true -> {true, Closed, After};
+                        false -> false
+                    end
+            end
     end.
 
 %%
@@ -256,6 +301,9 @@ fits(Room, [{Indent, Mode, Layout} | Rest], Ended) ->
         %% a clause's head is laid out up to its arrow, as it is where the
         %% body begins the next line
         {whole, _} -> true;
+        {hug_first, Opening, Following, _} ->
+            fits(Room, [{Indent, Mode, [Opening, Following]} | Rest], Ended);
+        {closed, _} -> fits(Room, Rest, Ended);
         {suffix, _} -> fits(Room, Rest, true)
     end.
 

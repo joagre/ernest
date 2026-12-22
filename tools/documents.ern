@@ -126,14 +126,13 @@ fn headingOf(section : Section) : String =
 // which a term tells code from a word.
 fn backticked(inlines : List(Markdown.Inline)) : String =
     String.join(List.map(inlines, fn(inline) = match inline {
-                    Markdown.Text(text) -> text
-                  | Markdown.CodeSpan(code) -> "`\{code}`"
-                  | Markdown.Emphasis(inner) -> backticked(inner)
-                  | Markdown.Strong(inner) -> backticked(inner)
-                  | Markdown.Link(=text) -> backticked(text)
-                  | Markdown.Break -> " "
-                }),
-                "")
+        Markdown.Text(text) -> text
+      | Markdown.CodeSpan(code) -> "`\{code}`"
+      | Markdown.Emphasis(inner) -> backticked(inner)
+      | Markdown.Strong(inner) -> backticked(inner)
+      | Markdown.Link(=text) -> backticked(text)
+      | Markdown.Break -> " "
+    }), "")
 
 // The words of a block's text: a heading's, a paragraph's and each table
 // cell's, a code span's code among it, and a code block's lines and an HTML
@@ -310,14 +309,13 @@ fn grouped(places : List(String)) : String = {
     let pairs = List.filterMap(places, fn(place) = String.splitOnce(place, ":"));
     let files = List.unique(List.map(pairs, fn(#(file, _)) = file));
     String.join(List.map(files, fn(file) = {
-                    let lines =
-                        String.join(List.filterMap(pairs,
-                                                   fn(#(other, line)) =
-                                                       if other == file then Some(line) else None),
-                                    ",");
-                    "\{file}:\{lines}"
-                }),
-                "  ")
+        let lines =
+            String.join(List.filterMap(pairs,
+                                       fn(#(other, line)) =
+                                           if other == file then Some(line) else None),
+                        ",");
+        "\{file}:\{lines}"
+    }), "  ")
 }
 
 // Each citation of the report in the prose of a document's blocks, its key

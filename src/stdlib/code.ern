@@ -29,26 +29,29 @@
 //!
 //! fn count(total : Int) : Unit receiving CounterMsg =
 //!     receive {
-//!         Inc(amount) -> count(total + amount)
+//!         Inc(amount) ->
+//!             count(total + amount)
 //!       | Get(reply) -> {
 //!             answer(reply, total);
 //!             count(total)
 //!         }
-//!       | Upgrade(=next) -> next(total)
+//!       | Upgrade(=next) ->
+//!             next(total)
 //!     }
 //!
 //! fn countTwice(total : Int) : Unit receiving CounterMsg =
 //!     receive {
-//!         Inc(amount) -> countTwice(total + 2 * amount)
+//!         Inc(amount) ->
+//!             countTwice(total + 2 * amount)
 //!       | Get(reply) -> {
 //!             answer(reply, total);
 //!             countTwice(total)
 //!         }
-//!       | Upgrade(=next) -> next(total)
+//!       | Upgrade(=next) ->
+//!             next(total)
 //!     }
 //!
-//! List.forEach(Code.running(count),
-//!              fn(process) = send(process, Upgrade(next = countTwice)))
+//! List.forEach(Code.running(count), fn(process) = send(process, Upgrade(next = countTwice)))
 //! // => Unit
 //! ```
 //!

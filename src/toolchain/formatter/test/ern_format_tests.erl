@@ -382,6 +382,45 @@ hug_test() ->
                   <<"})">>],
                  laid(["let s = spawn(fn() = { tick(); s })"])).
 
+%% report §11.6: a first item that opens a brace keeps the bracket's line
+%% where the items after it fit after the closing brace on its line, the
+%% block's lines a step in as a last item's are; where they do not fit,
+%% the bracket holds one item a line. Written with the rule: the first item
+%% was laid one item a line, its block a step in from the column after the
+%% parenthesis
+first_item_hug_test() ->
+    laid_as(["fn f(doomed, limit) = {",
+             "    let _ = spawnMonitored(fn() = {",
+             "        let _ = Address.call(doomed, Calls.Hold, limit);",
+             "        Unit",
+             "    }, fn(down) = Ended(down));",
+             "    1",
+             "}"],
+            ["fn f(doomed, limit) = {",
+             "    let _ = spawnMonitored(fn() = {",
+             "                               let _ = Address.call(doomed, Calls.Hold, limit);",
+             "                               Unit",
+             "                           },",
+             "                           fn(down) = Ended(down));",
+             "    1",
+             "}"]),
+    laid_as(["fn g(x) =",
+             "    h(match x {",
+             "        A -> 1",
+             "      | B -> 2",
+             "    }, y, z)"],
+            ["fn g(x) = h(match x { A -> 1 | B -> 2 }, y, z)"]),
+    laid_as(["fn k() =",
+             "    spawnMonitored(fn() = {",
+             "                       a();",
+             "                       b()",
+             "                   },",
+             "                   fn(down) = Ended(down),",
+             "                   aVeryLongNameThatGoesOnAndOn,",
+             "                   anotherVeryLongNameThatGoesOnAndOnAndOn)"],
+            ["fn k() = spawnMonitored(fn() = { a(); b() }, fn(down) = Ended(down), "
+             "aVeryLongNameThatGoesOnAndOn, anotherVeryLongNameThatGoesOnAndOnAndOn)"]).
+
 %% report §11.6: a bitstring is a bracket, so its last segment that opens a
 %% brace keeps the segments on the bracket's line, but a segment with a size
 %% or a type goes on past its brace, and the segments stand aligned. A
@@ -877,8 +916,8 @@ blank_lines_test() ->
                  laid(["fn f() = {", "", "    let a = 1;", "", "", "", "    a", "", "}",
                        "fn g() = 2"])).
 
-%% report §11.6: a doc block is kept as written, and the Ernest examples in
-%% it are laid out as a function's body is
+%% report §11.6: a doc block is kept as written, and an Ernest example in
+%% it that is a body alone is laid out as a function's body is
 doc_examples_test() ->
     ?assertEqual([<<"/// Adds one.">>,
                   <<"///">>,
@@ -898,6 +937,68 @@ doc_examples_test() ->
                        "/// // => true",
                        "/// ```",
                        "export fn f(n : Int) : Int = n + 1"])).
+
+%% report §11.6, §11.2: an example in a doc block is laid out as §11.2
+%% reads one, its `use`s, its declarations and then its body, a blank line
+%% between the declarations and the body where the example has one, and so
+%% is an Ernest block of a CommonMark text. Written with the rule: an
+%% example with declarations and a body was left as written
+doc_example_declarations_and_body_test() ->
+    laid_as(["/// Doubles.",
+             "///",
+             "/// ```ernest",
+             "/// use LibA.Deep",
+             "///",
+             "/// fn twice(x : Int) : Int =",
+             "///     x * Deep.two()",
+             "///",
+             "/// let k = 1",
+             "/// let z = twice(k);",
+             "/// z + 1",
+             "/// ```",
+             "///",
+             "/// ```ernest",
+             "/// use Lib.Box",
+             "/// Box.open(1)",
+             "/// ```",
+             "///",
+             "/// ```ernest",
+             "/// fn d(x) =",
+             "///     x * 2",
+             "///",
+             "/// // the body",
+             "/// d(3)",
+             "/// // => 6",
+             "/// ```",
+             "fn f() =",
+             "    1"],
+            ["/// Doubles.",
+             "///",
+             "/// ```ernest",
+             "/// use LibA.Deep",
+             "/// fn twice(x : Int) : Int =   x * Deep.two()",
+             "/// let k   = 1",
+             "/// let z = twice( k );",
+             "/// z+1",
+             "/// ```",
+             "///",
+             "/// ```ernest",
+             "/// use   Lib.Box",
+             "/// Box.open( 1 )",
+             "/// ```",
+             "///",
+             "/// ```ernest",
+             "/// fn d(x)  =  x * 2",
+             "///",
+             "///",
+             "/// // the body",
+             "/// d( 3 )",
+             "/// // => 6",
+             "/// ```",
+             "fn f() = 1"]),
+    Laid = <<"```ernest\nfn d(x) =\n    x * 2\n\nd(3)\n```\n">>,
+    ?assertEqual(Laid, ern_format:markdown(<<"```ernest\nfn d(x)  =  x * 2\n\nd( 3 )\n```\n">>)),
+    ?assertEqual(Laid, ern_format:markdown(Laid)).
 
 %% report §2.2, §11.6: a doc block's examples are its fenced `ernest`
 %% blocks as CommonMark finds them, as `ern test` finds them: a fence of
@@ -1153,7 +1254,8 @@ not_parsed_test() ->
                  ern_format:format(<<"fn f() : Int = {\n    /// stray\n    1\n}\n">>)).
 
 %% report §11.6: in a CommonMark text, an Ernest block that parses as a
-%% module or as a function's body is laid out, and any other is left
+%% module or that §11.2 reads as an example is laid out, and any other is
+%% left
 markdown_test() ->
     Markdown = <<"Text.\n\n```ernest\nfn f() = { a; b }\n```\n\n```ernest\n1 +\n```\n\n"
                  "```ernest-rejected\nlet x = match y { A -> 1 }\n```\n">>,

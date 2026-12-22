@@ -2512,14 +2512,13 @@ fn upToStop(inlines : List(Inline)) : List(Inline) =
 /// since 0.13.0
 export fn text(inlines : List(Inline)) : String =
     String.join(List.map(inlines, fn(inline) = match inline {
-                    Text(text) -> text
-                  | CodeSpan(code) -> code
-                  | Emphasis(inner) -> text(inner)
-                  | Strong(inner) -> text(inner)
-                  | Link(text = inner) -> text(inner)
-                  | Break -> " "
-                }),
-                "")
+        Text(text) -> text
+      | CodeSpan(code) -> code
+      | Emphasis(inner) -> text(inner)
+      | Strong(inner) -> text(inner)
+      | Link(text = inner) -> text(inner)
+      | Break -> " "
+    }), "")
 
 //
 // The tests (report §9.3), run by `ern test` as every library's are.

@@ -273,10 +273,9 @@ export fn leftoversRemoved(lib : Path, name : String) : Either(String, Unit) = {
     let left <- refusedAt(lib, Fs.list(lib, fileMs));
     let begun = ".\{name}-";
     List.tryForEach(List.filter(left, fn(found) = match Path.name(found.path) {
-                        Some(given) -> String.startsWith(given, begun)
-                      | None -> fault("an entry's path is its directory's joined with its name")
-                    }),
-                    removed)
+        Some(given) -> String.startsWith(given, begun)
+      | None -> fault("an entry's path is its directory's joined with its name")
+    }), removed)
 }
 
 /// A name removed, a directory with all it holds, and a link removed and

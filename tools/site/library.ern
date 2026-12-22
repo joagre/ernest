@@ -186,10 +186,9 @@ fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(S
                 Either.fromOption(Links.address(path),
                                   "\{index} lists \{url}, which is no module's page");
             let library = List.get(List.filterMap(rest, fn(inline) = match inline {
-                                       Markdown.CodeSpan(code) -> Some(code)
-                                     | _ -> None
-                                   }),
-                                   0);
+                Markdown.CodeSpan(code) -> Some(code)
+              | _ -> None
+            }), 0);
             let document <- Run.documentOf(root, path);
             let #(_, blocks) <- Run.titleOf(path, document);
             let #(since, rest) = sinceOf(blocks);

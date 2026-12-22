@@ -8,8 +8,8 @@
 %% before the rest, set by spanned/1.
 -module(ern_parser).
 
--export([parse/1, parse_string/1, parse_string/2, parse_example/1, parse_expr/1, parse_expr/2,
-         parse_statement/1, parse_statement/2, parse_type/1, fenced/1, line_count/1,
+-export([parse/1, parse_string/1, parse_string/2, parse_example/1, example_parts/1, parse_expr/1,
+         parse_expr/2, parse_statement/1, parse_statement/2, parse_type/1, fenced/1, line_count/1,
          is_use_expression/1, is_declaration_word/1, pattern_text/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
@@ -112,6 +112,25 @@ parse_example(Text) ->
             catch
                 throw:{parse_error, #diagnostic{} = Diagnostic} -> {error, Diagnostic}
             end;
+        {error, _} = Error ->
+            Error
+    end.
+
+%% Report §11.2: a doc example's `use`s and declarations, and its body,
+%% the text parted where the body's first token begins (parse_example/1),
+%% a column counted in code points, as the lexer counts it; or the refusal
+%% of its declarations.
+-spec example_parts(unicode:chardata()) ->
+          {ok, {unicode:unicode_binary(), unicode:unicode_binary()}}
+              | {error, ern_diagnostic:diagnostic()}.
+example_parts(Text) ->
+    case parse_example(Text) of
+        {ok, {Line, Column}} ->
+            Lines = binary:split(unicode:characters_to_binary(Text), <<"\n">>, [global]),
+            {Above, [Own | Below]} = lists:split(Line - 1, Lines),
+            {Left, Right} = lists:split(Column - 1, unicode:characters_to_list(Own)),
+            {ok, {unicode:characters_to_binary([[Kept, "\n"] || Kept <- Above] ++ [Left]),
+                  unicode:characters_to_binary(lists:join("\n", [Right | Below]))}};
         {error, _} = Error ->
             Error
     end.

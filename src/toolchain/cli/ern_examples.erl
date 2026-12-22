@@ -590,7 +590,7 @@ source_line(Number, BeforeLines, SourceLines) ->
 %% Before, with its seam, or the refusal of its declarations; and beside it
 %% what the example's last line promises (split_result/1). The parser reads
 %% the example's `use`s and declarations, and where its body begins, by its
-%% tokens alone (ern_parser:parse_example/1). The body is the body of
+%% tokens alone (ern_parser:example_parts/1). The body is the body of
 %% `docExample`, whose head stands on the body's first line, before its
 %% first token and after a space, so that it joins no token before it, and
 %% so that each line of the example stands on the line after
@@ -614,9 +614,9 @@ laid_out(Namespace, Before, Block) ->
                                        "\n})\n\n" "export fn docShown() = docExample()\n"};
                         _ -> {" fn docExample() = { ", "\n}\n"}
                     end,
-    case ern_parser:parse_example(Body) of
-        {ok, {Line, Column}} ->
-            {Declared, Rest} = parted(Body, Line, Column),
+    case ern_parser:example_parts(Body) of
+        {ok, {Declared, Rest}} ->
+            {Line, Column} = place(Declared),
             {{[Before, Declared, Head, Rest, Close],
               #seam{line = Line, column = Column, width = iolist_size(Head)}},
              Last};
@@ -624,13 +624,12 @@ laid_out(Namespace, Before, Block) ->
             {{error, Diagnostic}, Last}
     end.
 
-%% Text parted before the column Column of its line Line, a column counted
-%% in code points, as the lexer counts it (ern_lexer).
-parted(Text, Line, Column) ->
-    {Above, [Own | Below]} = lists:split(Line - 1, binary:split(Text, <<"\n">>, [global])),
-    {Left, Right} = lists:split(Column - 1, unicode:characters_to_list(Own)),
-    {[[Kept, "\n"] || Kept <- Above] ++ [unicode:characters_to_binary(Left)],
-     lists:join("\n", [unicode:characters_to_binary(Right) | Below])}.
+%% Where the body begins that follows Declared: the line after its last
+%% line break, and the column after its last line, counted in code points,
+%% as the lexer counts it (ern_lexer).
+place(Declared) ->
+    Lines = binary:split(Declared, <<"\n">>, [global]),
+    {length(Lines), length(unicode:characters_to_list(lists:last(Lines))) + 1}.
 
 %% Report §4.2: `Io.show` as the example's module writes it, plain within
 %% Io itself, which writes its own declaration qualified only where a

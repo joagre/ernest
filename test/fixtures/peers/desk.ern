@@ -298,10 +298,9 @@ fn calls() : Unit receiving Msg = {
     Io.println("echo: "
                    <> Io.show(Address.call(brittle, fn(reply) = Calls.Echo(n = 7, =reply), limit)));
     let _ = spawnMonitored(fn() = {
-                               let _ = Address.call(doomed, Calls.Hold, limit);
-                               Unit
-                           },
-                           Died);
+        let _ = Address.call(doomed, Calls.Hold, limit);
+        Unit
+    }, Died);
     Io.println("while it waits: " <> Int.toString(notes(census, doomed, 1)));
     kill(Process.fromAddress(doomed));
     ended("its callee killed");
@@ -322,10 +321,9 @@ fn calls() : Unit receiving Msg = {
                    <> " "
                    <> Int.toString(notes(census, brittle, 0)));
     let _ = spawnMonitored(fn() = {
-                               let _ = Address.call(silent, Calls.Hold, limit);
-                               Unit
-                           },
-                           Died);
+        let _ = Address.call(silent, Calls.Hold, limit);
+        Unit
+    }, Died);
     Io.println("waits again: " <> Int.toString(notes(census, silent, 1)));
     sever(Process.fromAddress(census));
     ended("its connection lost");
@@ -957,15 +955,13 @@ fn silenced() : Unit receiving Msg = {
     let local = spawn(fn() : Unit receiving Counter.Msg = counted(0));
     monitor(Process.fromAddress(counter), Died);
     let caller = spawnMonitored(fn() = {
-                                    let answer = Address.call(silent, Calls.Hold, outlasting);
-                                    Io.println("the call: " <> Io.show(answer))
-                                },
-                                Died);
+        let answer = Address.call(silent, Calls.Hold, outlasting);
+        Io.println("the call: " <> Io.show(answer))
+    }, Died);
     let forever = spawnMonitored(fn() = {
-                                     let _ = Address.callForever(silent, Calls.Hold);
-                                     Unit
-                                 },
-                                 Died);
+        let _ = Address.callForever(silent, Calls.Hold);
+        Unit
+    }, Died);
     Io.println("now stop the store");
     let _ = Io.readLine();
     let stopped = Clock.monotonic();
@@ -1173,18 +1169,17 @@ fn computes() : Unit receiving Msg = {
     // the store's stop
     let outlasting = 4 * Harness.waitMs();
     let _ = spawnMonitored(fn() = {
-                               let ended =
-                                   Peer.compute("store",
-                                                fn() : Int receiving Int = {
-                                                    send(me, Started("ending"));
-                                                    receive {
-                                                        n -> n
-                                                    }
-                                                },
-                                                outlasting);
-                               Io.println("with the store's end: " <> Io.show(ended))
-                           },
-                           Died);
+        let ended =
+            Peer.compute("store",
+                         fn() : Int receiving Int = {
+                             send(me, Started("ending"));
+                             receive {
+                                 n -> n
+                             }
+                         },
+                         outlasting);
+        Io.println("with the store's end: " <> Io.show(ended))
+    }, Died);
     receive {
         Started("ending") -> Io.println("now stop the store")
     };

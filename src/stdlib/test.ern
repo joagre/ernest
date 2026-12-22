@@ -284,7 +284,8 @@ fn verdict(ran : Either(Reason, a), cause : String) : Result = {
 /// ### Examples
 ///
 /// ```ernest
-/// fn sleeps(status : Process.Status) : Bool = status.activity == Process.Receiving
+/// fn sleeps(status : Process.Status) : Bool =
+///     status.activity == Process.Receiving
 ///
 /// {
 ///     let sleeper = Process.fromAddress(spawn(fn() = Clock.sleep(60000)));

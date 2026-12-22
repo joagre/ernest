@@ -143,17 +143,15 @@ fn sizedInBitstring(x : Int) : Bytes =
 // line, and hugged where the further item follows the comma.
 fn firstInList(x : Int) : Option(List(Int)) =
     Some([match x {
-              1 -> 2
-            | _ -> 3
-          },
-          4])
+             1 -> 2
+           | _ -> 3
+         }, 4])
 
 fn firstInTuple(x : Int) : Option(#(Int, Int)) =
     Some(#(match x {
-               1 -> 2
-             | _ -> 3
-           },
-           1))
+             1 -> 2
+           | _ -> 3
+         }, 1))
 
 fn firstBesideLambda(x : Int) : Int =
     applied(match x {

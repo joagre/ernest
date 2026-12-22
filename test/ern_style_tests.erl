@@ -793,17 +793,13 @@ unlaid_tokens() ->
     [{File, tokens(File, Lines)} || {File, Lines} <- Others] ++ document_tokens().
 
 %% Report §11.6: whether `ern format` lays out an Ernest block of the
-%% language it lays out, one that parses as a module or as a function's
-%% body, as ern_format's fence/2 asks.
+%% language it lays out, one that parses as a module or that §11.2 reads
+%% as an example, as ern_format:example/1 asks.
 laid_out(false, _Lines) ->
     false;
 laid_out(true, Lines) ->
     Text = unicode:characters_to_binary(lists:join("\n", [Line || {_, Line} <- Lines])),
-    case ern_format:format(Text) of
-        {ok, _} -> true;
-        {error, _} ->
-            element(1, ern_format:format(<<"fn f() = {\n", Text/binary, "\n}\n">>)) =:= ok
-    end.
+    element(1, ern_format:example(Text)) =:= ok.
 
 %% Each text the pun rule reads, as the lexer's tokens.
 pun_tokens() ->

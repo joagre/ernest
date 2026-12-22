@@ -15,7 +15,7 @@
 %% pass finds a node's own by the brackets' pairs.
 -module(ern_format).
 
--export([format/1, markdown/1]).
+-export([format/1, markdown/1, example/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("parser/include/ern_fence.hrl").
@@ -79,9 +79,9 @@ laid_out(Declarations, CodeTokens, Trivia, SourceLines, Before) ->
     ern_pretty:render([Layout, Tail], Before).
 
 %% A CommonMark text with each Ernest block in the layout: one that
-%% parses as a module is laid out as one, one that parses as a function's
-%% body, as a doc block's example does, as that body, and any other is
-%% left as it is (report §11.6). An Ernest block is a fenced block of the
+%% parses as a module is laid out as one, one that §11.2 reads as a doc
+%% block's example, as that example, and any other is left as it is
+%% (report §11.6). An Ernest block is a fenced block of the
 %% language `ernest`, or of one the documents name after it, `ernest-` and
 %% a word, an example that must not compile among them.
 -spec markdown(unicode:unicode_binary()) -> unicode:unicode_binary().
@@ -124,26 +124,67 @@ laid_fence(#fence{language = Language, indent = Indent, content = Content}, [Ope
             [Opening] ++ [LineOf(indent(Pad, Line)) || Line <- Formatted] ++ [lists:last(Own)]
     end.
 
-%% An example laid out as a module or as a function's body, Before
-%% columns standing before each of its lines; a body is laid out in the
-%% wrapper whose four columns its lines lose.
+%% An example's lines laid out, or as written where it is laid out as
+%% neither a module nor an example (example/2).
 fence(Lines, Before) ->
-    Text = iolist_to_binary(lists:join(<<"\n">>, Lines)),
+    case example(iolist_to_binary(lists:join(<<"\n">>, Lines)), Before) of
+        {ok, Formatted} -> Formatted;
+        {error, _} -> Lines
+    end.
+
+%% Report §11.6: an Ernest example in the layout, as a module where it
+%% parses as one, and otherwise as §11.2 reads an example, its `use`s and
+%% declarations laid out as a module's and its body as a function's
+%% (example/2); the diagnostic where it is neither.
+-spec example(unicode:unicode_binary()) ->
+          {ok, [unicode:unicode_binary()]} | {error, ern_diagnostic:diagnostic()}.
+example(Text) ->
+    example(Text, 0).
+
+%% An example's lines in the layout, Before columns standing before each:
+%% its declarations' lines, then its body's, with a blank line between
+%% them where the example has one, as report §11.6 keeps a blank line.
+example(Text, Before) ->
     case format(Text, Before) of
-        {ok, Formatted} -> lines(Formatted);
-        {error, _} ->
-            Wrapped = <<"fn f() = {\n", Text/binary, "\n}\n">>,
-            case format(Wrapped, Before - 4) of
-                {ok, Formatted} ->
-                    Inner = lists:droplast(tl(lines(Formatted))),
-                    Continued = continued_lines(Formatted),
-                    [case lists:member(Number, Continued) of
-                         true -> Line;
-                         false -> dedent(Line, 4)
-                     end
-                     || {Number, Line} <- lists:zip(lists:seq(2, length(Inner) + 1), Inner)];
-                {error, _} -> Lines
+        {ok, Formatted} -> {ok, lines(Formatted)};
+        {error, _} = Error ->
+            case ern_parser:example_parts(Text) of
+                {ok, {Declared, Body}} ->
+                    case {string:trim(Declared), body(Body, Before)} of
+                        {_, {error, _}} -> Error;
+                        {<<>>, {ok, BodyLines}} -> {ok, BodyLines};
+                        {_, {ok, BodyLines}} ->
+                            case format(Declared, Before) of
+                                {ok, Formatted} ->
+                                    Blank = [<<>> || has_blank_line(Declared)],
+                                    {ok, lines(Formatted) ++ Blank ++ BodyLines};
+                                {error, _} -> Error
+                            end
+                    end;
+                {error, _} -> Error
             end
+    end.
+
+%% Whether the space that ends a text holds a blank line.
+has_blank_line(Text) ->
+    Kept = byte_size(string:trim(Text, trailing)),
+    length(binary:matches(binary:part(Text, Kept, byte_size(Text) - Kept), <<"\n">>)) >= 2.
+
+%% An example's body laid out as a function's, Before columns standing
+%% before each of its lines, in the wrapper whose four columns its lines
+%% lose.
+body(Text, Before) ->
+    Wrapped = <<"fn f() = {\n", Text/binary, "\n}\n">>,
+    case format(Wrapped, Before - 4) of
+        {ok, Formatted} ->
+            Inner = lists:droplast(tl(lines(Formatted))),
+            Continued = continued_lines(Formatted),
+            {ok, [case lists:member(Number, Continued) of
+                      true -> Line;
+                      false -> dedent(Line, 4)
+                  end
+                  || {Number, Line} <- lists:zip(lists:seq(2, length(Inner) + 1), Inner)]};
+        {error, _} = Error -> Error
     end.
 
 %% Report §11.6: the lines on which a token goes on, a raw string's or a
@@ -484,7 +525,7 @@ head(Params, ResultType, Effect, Requirement, Kind, Code) ->
     params(Params, {Kind, Result}, Code).
 
 params(Params, After, Code) ->
-    {bracket, token('('), [param(Param, Code) || Param <- Params], ')', false, After}.
+    {bracket, token('('), [param(Param, Code) || Param <- Params], ')', none, After}.
 
 param(#param{pattern = Pattern, annotation = undefined}, Code) ->
     pattern(Pattern, Code);
@@ -557,13 +598,26 @@ constructor(#constructor{fields = {named, Fields}}, Code) ->
                           || #field{annotation = Annotation} <- Fields], ')')].
 
 %% A bracket and its items, which the second pass lays out on one line or
-%% one a line, aligned; Hug when its last item may stay on the bracket's
-%% line with the brace it opens.
+%% one a line, aligned; its hug, which of its items may keep the bracket's
+%% line with the brace it opens (report §11.6): the last, else the first,
+%% else none. First and Last are the nodes of its first item and its last
+%% that may open a brace, none where the item can open none.
 bracket(Open, Items, Close) ->
-    {bracket, Open, Items, Close, false}.
+    {bracket, Open, Items, Close, none}.
 
-bracket(Open, Items, Close, Last, Code) ->
-    {bracket, Open, Items, Close, Last =/= none andalso ending(Last, Code) =/= other}.
+bracket(Open, Items, Close, First, Last, Code) ->
+    Hug = case {opens_brace(Last, Code), opens_brace(First, Code)} of
+              {true, _} -> last;
+              {false, true} -> first;
+              {false, false} -> none
+          end,
+    {bracket, Open, Items, Close, Hug}.
+
+opens_brace(none, _Code) -> false;
+opens_brace(Node, Code) -> ending(Node, Code) =/= other.
+
+first([]) -> none;
+first([Node | _]) -> Node.
 
 last([]) -> none;
 last(Nodes) -> lists:last(Nodes).
@@ -603,19 +657,26 @@ bare_expr(#e_var{namespace = Namespace}, _) ->
 bare_expr(#e_constructor{namespace = Namespace, args = none}, _) ->
     [namespace(Namespace), token()];
 bare_expr(#e_constructor{namespace = Namespace, args = {positional, Expr}}, Code) ->
-    [namespace(Namespace), token(), bracket(token('('), [expr(Expr, Code)], ')', Expr, Code)];
+    [namespace(Namespace), token(),
+     bracket(token('('), [expr(Expr, Code)], ')', Expr, Expr, Code)];
 bare_expr(#e_constructor{namespace = Namespace, base = Base, args = {named, FieldSets}}, Code) ->
     Items = [[token('..'), expr(Base, Code)] || Base =/= undefined]
         ++ [field_set(FieldSet, Code) || FieldSet <- FieldSets],
-    Last = last([Expr || #field_set{expr = Expr} <- FieldSets]),
-    [namespace(Namespace), token(), bracket(token('('), Items, ')', Last, Code)];
+    Exprs = [Expr || #field_set{expr = Expr} <- FieldSets],
+    First = case Base of
+                undefined -> first(Exprs);
+                _ -> none
+            end,
+    [namespace(Namespace), token(), bracket(token('('), Items, ')', First, last(Exprs), Code)];
 bare_expr(#e_tuple{elements = Elements}, Code) ->
-    bracket(token('#('), [expr(Element, Code) || Element <- Elements], ')', last(Elements), Code);
+    bracket(token('#('), [expr(Element, Code) || Element <- Elements], ')', first(Elements),
+            last(Elements), Code);
 bare_expr(#e_list{elements = Elements}, Code) ->
-    bracket(token('['), [expr(Element, Code) || Element <- Elements], ']', last(Elements), Code);
+    bracket(token('['), [expr(Element, Code) || Element <- Elements], ']', first(Elements),
+            last(Elements), Code);
 bare_expr(#e_bitstring{segments = Segments}, Code) ->
     bracket(token('<<'), [segment(Segment, Code, fun expr/2) || Segment <- Segments], '>>',
-            hugging_segment(last(Segments)), Code);
+            hugging_segment(first(Segments)), hugging_segment(last(Segments)), Code);
 bare_expr(#e_block{statements = Statements}, Code) ->
     braces([statements(Statements, Code), lead_trivia]);
 bare_expr(#e_call{pipe = false, callee = Callee, args = Args}, Code) ->
@@ -657,7 +718,7 @@ bare_expr(#e_receive{clauses = Clauses, 'after' = After}, Code) ->
     [token('receive'), space(), braces([{clauses, Templates}, lead_trivia])].
 
 args(Args, Code) ->
-    bracket(token('('), [expr(Arg, Code) || Arg <- Args], ')', last(Args), Code).
+    bracket(token('('), [expr(Arg, Code) || Arg <- Args], ')', first(Args), last(Args), Code).
 
 %% Report §5.6: a path's segments, each after its dot; a pun, `=seen`, is
 %% written tight, as the report writes it, and so is a field given its own
@@ -703,9 +764,9 @@ statement(#fn_declaration{} = Declaration, Code) ->
 statement(Expr, Code) ->
     expr(Expr, Code).
 
-%% Report §11.6: the value of a bitstring's last segment, which may open a
-%% brace that keeps the segments on the bracket's line, but where a size or
-%% a type follows it, which goes on past the brace.
+%% Report §11.6: the value of a bitstring's first or last segment, which
+%% may open a brace that keeps the segments on the bracket's line, but
+%% where a size or a type follows it, which goes on past the brace.
 hugging_segment(#bit_segment{value = Value, specs = []}) -> Value;
 hugging_segment(_) -> none.
 
@@ -1042,9 +1103,11 @@ opens(Last, Code, #cursor{index = Index} = Cursor, Acc) ->
 
 %% A bracket on one line when it fits, else its first item on the
 %% bracket's line and each further one on a line of its own under it; a
-%% last item that opens a brace may keep the items on the bracket's line
-%% (report §11.6). What stands After the closing bracket, a head's result
-%% type, is laid out inside the bracket, which its fit counts.
+%% last item that opens a brace may keep the items on the bracket's line,
+%% and a first one that does, the items after it on the line of its
+%% closing brace (report §11.6). What stands After the closing bracket, a
+%% head's result type, is laid out inside the bracket, which its fit
+%% counts.
 items(Open, [], Close, _Hug, After, Code, Cursor) ->
     {OpenLayout, Cursor1} = resolve(Open, Code, Cursor),
     {Lead, Cursor2} = lead_trivia(Cursor1, Code),
@@ -1072,6 +1135,7 @@ items(Open, [First | Rest], Close, Hug, After, Code, Cursor) ->
     {CloseLayout, Cursor7} = consume(Close, Code, Cursor6),
     {AfterLayout, Cursor8} = resolve(After, Code, Cursor7),
     Closed = [CloseLayout, AfterLayout],
+    Following = [[[Comma, space(), Layout] || {Comma, Layout} <- Pairs], Lead, Closed],
     Items = [FirstLayout, [[Comma, line, Layout] || {Comma, Layout} <- Pairs], Lead],
     Broken = {bracket, [OpenLayout, {align, Items}, Closed]},
     Laid = case {Pairs, Hug} of
@@ -1079,13 +1143,13 @@ items(Open, [First | Rest], Close, Hug, After, Code, Cursor) ->
                %% line of its own, and the items a step in
                _ when Above =/= []; EndsInComment ->
                    {bracket, [OpenLayout, {nest, 4, [hardline | Items]}, Closed]};
-               {[], true} -> [OpenLayout, FirstLayout, Lead, Closed];
-               {[], false} -> [OpenLayout, {align, [FirstLayout, Lead]}, Closed];
-               {_, false} -> Broken;
-               {_, true} ->
-                   {choice, hug, [OpenLayout, FirstLayout,
-                                  [[Comma, space(), Layout] || {Comma, Layout} <- Pairs], Lead,
-                                  Closed], Broken}
+               {[], none} -> [OpenLayout, {align, [FirstLayout, Lead]}, Closed];
+               {[], _} -> [OpenLayout, FirstLayout, Lead, Closed];
+               {_, none} -> Broken;
+               {_, last} ->
+                   {choice, hug, [OpenLayout, FirstLayout, Following], Broken};
+               {_, first} ->
+                   {hug_first, [OpenLayout, FirstLayout], Following, Broken}
            end,
     {[Before, Laid], Cursor8}.
 

@@ -328,13 +328,10 @@ export fn replace(text : String, pattern : Pattern, new : String) : String =
 ///   | Left(error) -> fault(error.message)
 /// }
 ///
-/// Regex.replaceWith("due 2026-11",
-///                   date,
-///                   fn(found) =
-///                       match found.groups {
-///                           [Some(year), Some(month)] -> "\{month}/\{year}"
-///                         | _ -> found.text
-///                       })
+/// Regex.replaceWith("due 2026-11", date, fn(found) = match found.groups {
+///     [Some(year), Some(month)] -> "\{month}/\{year}"
+///   | _ -> found.text
+/// })
 /// // => "due 11/2026"
 /// ```
 ///
