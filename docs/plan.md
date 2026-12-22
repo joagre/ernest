@@ -142,3 +142,12 @@ on it.
   become loops, which covers every raise in a function `List` calls and leaves a program's
   own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
   against keeping no code only for speed.
+
+- **350. The review's asks, discussed** (the log's *The Review's Asks Wait for 0.17.0*).
+  0.16.0's release review dropped six asks on the log's entries that decided them, and
+  `docs/findings.md`'s *Dropped* names each with its entry: `List.concat` (E2.16), a
+  regular expression made a constant when the program is built (E2.18), a call's `None`
+  for a slow callee and an ended one (N18), a group's `Down` looked for with `after 0`
+  (N20), a process named (N21), and the shell's own words for `Invalid` (E2.1). Each is
+  discussed with the user, one at a time, against its entry, and so is language feedback
+  371 to 375. A verdict that changes something becomes an item of its own.
