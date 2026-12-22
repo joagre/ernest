@@ -45,6 +45,12 @@ The panel against a real shell passed, driven by an agent in a headless Chrome o
 
 `make bench` ran three times, 498 to 501 seconds each. Of 159 rows read against 0.15.0's release run, five medians stand more than a fifth above it. Two have a run within a fifth of it: deliveries in flight and the counter's program. The other three are a `foreign fn`'s result checked as `Ordering`, `String` and `Option(Int)`. Their own times are equal or lower, 15.9 ns against 20.7, 27.7 against 32.9 and 34 against 36. They stand higher as ratios because the release run measured the host's call at 10.0 ns, with a range up to 10.6, where these runs measured 6.0 to 6.3. No row is slower.
 
+Over the review's fixes, at `eb27c4e5`, on the idle machine: `make test-full` passed whole, `make load` passed in 59 seconds, and `make sections` named no section without a test. `make sanitize`, which failed at step 2 on Z4, passed whole in 405 seconds.
+
+Three `make bench` runs took 496 to 499 seconds each. Of 159 rows read against 0.15.0's release run, six medians stand more than a fifth above it. Four are step 2's. The three `foreign fn` rows took 15.8, 28.0 and 32.8 ns in the third run against 20.7, 32.9 and 36.0, and the counter's program took 55.5 to 59.0 ms against 75.4; each ratio rose because the host's own row ran faster.
+
+The other two are deliveries in flight, delivered, at 5,000 and 25,000, against the table's own row of 1,000. Within one run a delivery takes about 1,900 or about 5,500 ns, as in the release run's range, so a median of seven moves from run to run. Nothing on that path changed since the review began. Three runs of the part alone on 0.15.0's code, alternated with three on the release's, gave 0.78x to 1.37x and 0.86x to 1.20x at 5,000, and 0.97x to 1.59x and 1.08x to 1.68x at 25,000. No row is slower. `make bench-release` kept the third run as the release's, and `guide/why.md`'s figures are written from it, D7's among them.
+
 ## The lines
 
 Each line is sorted as one to decide with the user, one to fix, known, felt, or dropped. A line to fix is made at once: a sentence or prose by the session, code and tests by agents.
