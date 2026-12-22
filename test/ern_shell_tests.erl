@@ -4494,9 +4494,11 @@ use_cost_flat() ->
     ?assert(NamedAfter < 2 * NamedBefore),
     ?assert(SecondEnd - SecondStart < 1.1 * (FirstEnd - FirstStart)).
 
-%% report §11.2 *Inputs*: an input's cost does not grow with the session.
-%% One session answers two hundred inputs of `1` at its start, then again
-%% after a thousand declarations, and reads the host's count of the node's
+%% docs/known_issues.md, its line on a shell input's time: an input's
+%% work, counted in the host's reductions, does not grow with the session,
+%% though its time does; the report states neither. One session answers
+%% two hundred inputs of `1` at its start, then again after a thousand
+%% declarations, and reads the host's count of the node's
 %% reductions before and after each two hundred. The count is of work and
 %% not of time, so a load on the machine leaves the ratio as it is, where
 %% it moved a ratio of two times past any bound that still showed growth.
