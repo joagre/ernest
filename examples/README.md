@@ -1,6 +1,6 @@
 # Examples
 
-Complete Ernest programs, each read in one sitting. *Bread and butter* is work you know, written in Ernest; *What Ernest adds* shows what a program on the Erlang runtime gains from it. Each group begins with its shortest, and Lines counts a program's lines below its doc block, comments and blank lines among them. Each file opens with its module's doc block, which says what the program does, what to look at in it, and how to run it, with what the run prints.
+Complete Ernest programs, each read in one sitting. *Bread and butter* is work you know, written in Ernest; *What Ernest adds* shows what a program on the Erlang runtime gains from it. Each group begins with its shortest program. The column *Lines* counts a program's lines below its doc block, comments and blank lines among them. Each file opens with its module's doc block, which says what the program does, what to look at in it, and how to run it, with what the run prints.
 
 ## Bread and butter
 
@@ -35,7 +35,7 @@ $ ern run hello.erc
 hello, world
 ```
 
-A program that reads standard input reads what you type, or a file or a pipe. `ern run snake.erc` plays at your terminal, `ern run shout.erc` serves until you stop it, and `ern test file_sync.erc` runs a program's own tests. The tests of the repository run each program as its doc block does and compare what it prints.
+A program that reads standard input reads what you type, or a file or a pipe. `ern run snake.erc` plays at your terminal, `ern run shout.erc` serves until you stop it, and `ern test file_sync.erc` runs a program's own tests. The tests of the repository run each program by the commands of its doc block, and compare what it prints with what the doc block shows.
 
 `remote_counter.ern`, `mandelbrot.ern`, `sharded_store.ern` and [`upgrade/`](upgrade/v1/counter.ern) run as nodes too, with the configuration directories their doc blocks make. `upgrade/` is one module, `Counter`, in two directories, and each is built as a directory, `ern build upgrade/v1`. The other three build into `build/`, `ern build --build-root build mandelbrot.ern`, and run from there. A node reads every compiled module under its program's root as it starts. It refuses one that holds a module its path does not name, as `upgrade/v1/counter.erc` holds `Counter` and not `Upgrade.V1.Counter` (report §8.7, §11.2).
 

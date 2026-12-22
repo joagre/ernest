@@ -8,9 +8,9 @@ What Ernest adds is where the parts meet:
 
 - **Code travels.** Each function is known by a hash of its definition, so the function crosses to a node that lacks it. The hash covers the names of the function and of its module.
 - **The mailbox in the function's type.** The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches. What foreign code sends or answers is checked as it arrives.
-- **Distribution needs no trusted network.** Ernest runs Erlang's own distribution over TLS, and a node accepts a connection only from a public key its file lists. Two nodes on two networks need each other's key and address, and no shared secret, port mapper or mesh.
-- **A deadlock of the whole program is found.** A program started without a configuration directory faults with a trace when every process waits for a message none can send, where the Erlang runtime would wait forever. It is found under `ern run` and `ern test`.
-- **A restart keeps the address.** A process started under `restarting` runs its function again when it faults, in the same process, so an address kept anywhere, on another node too, still reaches it, with no registry. OTP's supervisor starts a new process, with a new pid.
+- **Distribution needs no trusted network.** Ernest runs Erlang's own distribution over TLS, and a node accepts a connection only from a public key that the node's configuration file lists. Two nodes on two networks need each other's key and address, and no shared secret, port mapper or mesh.
+- **A deadlock of the whole program is found.** A program started without a configuration directory faults with a trace when every process waits for a message none can send, where the Erlang runtime would wait forever. The deadlock is found under `ern run` and `ern test`.
+- **A restart keeps the address.** A process started under `restarting` runs its function again when it faults, in the same process. An address kept anywhere, on another node too, therefore still reaches it, with no registry. OTP's supervisor starts a new process, with a new pid.
 - **Little else.** The language has seventeen reserved words, and no macro, no mutable variable and no behavior with callbacks: a server is a `receive` loop, and a supervision tree is the library's `Supervisor`. Generic code names what it needs of a type, and the compiler supplies it.
 
 Ernest is for programs written in it from the start. An Ernest program is not an OTP application, and its own code is Ernest. What ships with Erlang/OTP is reached through declarations that give it Ernest types. So is any other library of the host, such as a package from hex, the BEAM's package index. A program may write such declarations for itself. The guide's §10 and [the questions](faq.md) say what an OTP programmer finds in place of OTP's parts. For `sys` see [*Where are `gen_server` and the supervisors?*](faq.md#where-are-gen_server-and-the-supervisors), and for releases see [*Where are ETS, tracing, `observer`, `global`, `pg`, back pressure and releases?*](faq.md#where-are-ets-tracing-observer-global-pg-back-pressure-and-releases).
@@ -72,7 +72,7 @@ send(counter, Upgrade(next = countTwice))
 
 Erlang keeps two versions of a module. A third loads only once the oldest is purged, and the purge kills the processes still running it. Ernest keeps each version beside the others, and no load ends a process. The cost is memory, since a version stays loaded while its node lives.
 
-In the shell the versions are visible. `:reload` compiles again every module edited since it was loaded, and a binding made before the reload keeps the old version.
+In the shell the versions are visible. `:reload` recompiles every module edited since it was loaded. A binding made before the reload keeps the old version.
 
 Here the counter is the module `Counter`, and `CounterMsg` gained a `Reset` between the two spawns. Both processes run. A message of the new type to the old process is refused by the compiler, with the reason. `Counter.Inc(1)` is refused the same way, since every constructor is of the new type.
 
@@ -169,18 +169,18 @@ other.ern:6:5: [wrong-mailbox] count needs mailbox CounterMsg, and the mailbox h
 
 The difference that remains is what the function's type says. A function that receives is refused in a process of another mailbox, as above. `process.receive` in Gleam takes any subject in hand. In a process that does not own the subject, it panics, or receives nothing on a named subject. A `Peer.spawn` of a function whose mailbox type is bound to its node is refused before the run. A test's mailbox type is in its type, `Test.Case(m)`. And `receive` takes the first message that matches a clause, wherever it waits in the mailbox (the guide's §4.4). A Gleam process takes the next message of a subject, or of a `Selector` over several subjects. Gleam's documentation gives two ways to take messages in another order: a subject for each kind of message, or Erlang code.
 
-The mailbox type holds for what the host sends too. To a program, the host's own code is *foreign code*: Erlang's libraries and whatever else runs on the runtime. A message foreign code sends to an address the program gave it is checked against the address's type as it arrives, and one that does not fit faults the receiver (report §8.4). A program calls foreign code through a `foreign fn`, which declares the Ernest type of a host function, and each answer is checked the same way (the guide's §8.5):
+The mailbox type holds for what the host sends too. To a program, the host's own code is *foreign code*: Erlang's libraries and whatever else runs on the runtime. A message that foreign code sends to an address the program gave that code is checked against the type of the address as the message arrives. A message that does not fit faults the receiver (report §8.4). A program calls foreign code through a `foreign fn`, which declares the Ernest type of a host function, and each answer is checked the same way (the guide's §8.5):
 
 ```ernest-fragment
 foreign fn systemTime() : Int =
     "erlang:system_time/0"
 ```
 
-Declared `: String` instead, `systemTime` would fault its caller at the first call, with `the return of foreign function erlang:system_time/0 does not match String: is 1795614508141772086`. A reply foreign code gives and each argument it passes to an Ernest function are checked too. The fault names the type, and for a return or an argument it also names the function.
+Declared `: String` instead, `systemTime` would fault its caller at the first call, with `the return of foreign function erlang:system_time/0 does not match String: is 1795614508141772086`. A reply that foreign code gives is checked too, and so is each argument that foreign code passes to an Ernest function. A value that fails its check is a fault, and the fault names the type. For a return or an argument the fault also names the function.
 
 A wrong value from a library is therefore a fault where it crosses, with a trace, not a crash later in code that trusted the value. A foreign function that delivers into the caller's own mailbox is trusted to deliver its declared type, and nothing checks what it delivers (the guide's §8.5). The standard library is the runtime's own and pays for no check. A check walks the value it checks, and its cost grows with the size of the value.
 
-What a checked program never does, such as take a message of another type than its mailbox's, is set out in [the soundness argument](../docs/soundness.md), with what it does not argue. It is prose, and no machine checks it. The repository's tests generate programs the compiler accepts and run them, to find one that breaks it.
+[The soundness argument](../docs/soundness.md) sets out what a checked program never does, such as take a message of a type other than its mailbox type. The argument also says what it does not argue. It is prose, and no machine checks it. The repository's tests generate programs that the compiler accepts, and run them to find a program that breaks the argument.
 
 The claim has its costs. Every higher-order function carries an effect variable, `receiving e`, and a callback annotated without it takes only a function that receives nothing (the guide's §3.4). A parent that gives its own address to a child takes it first, with `let me = self()`. The type of a function that receives whatever the caller's mailbox holds is printed with a mark, `receiving e+`, that is never written (the guide's §4.4). And a library that waits on messages of its own runs in a process of its own (the guide's §4.5).
 
@@ -188,7 +188,7 @@ A whole program: [`examples/services.ern`](../examples/services.ern).
 
 ### Distribution needs no trusted network
 
-Every running Ernest program is a node. A node started from a configuration directory has peers, whether it runs a program or none. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding that a peer is lost ([the questions](faq.md#what-does-needs-no-trusted-network-mean)). Run as Erlang sets it up, the distribution assumes a trusted network: a shared cookie guards a node, the port mapper answers anyone, and every node connects to every other. What is Ernest's is who connects, and when. There is no shared secret, no port mapper and no mesh. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A node accepts a connection only from a listed key, under the name that key gives. It dials the one connection to a peer over TLS when an operation first needs that connection:
+Every running Ernest program is a node. A node started from a configuration directory has peers, whether it runs a program or none. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding that a peer is lost ([the questions](faq.md#what-does-needs-no-trusted-network-mean)). As Erlang sets the distribution up, it assumes a trusted network: a shared cookie guards a node, the port mapper answers anyone, and every node connects to every other. What is Ernest's is who connects, and when. There is no shared secret, no port mapper and no mesh. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A node accepts a connection only from a listed key, under the name that key gives. It dials the one connection to a peer over TLS when an operation first needs that connection:
 
 ```json
 {
@@ -214,7 +214,7 @@ A listed peer is trusted whole. One that may spawn on a node may run anything on
 
 The same trust gives the operator access to a node. `ern shell --config-dir ops --attach foo` runs a shell whose every input runs on `foo`. At the prompt the operator lists the processes of `foo`, reads their faults, and loads and reloads its modules. A binding made at the prompt lives on the node while its name is in scope. The operator's machine keeps only the terminal and the files. The shell is a node of its own, which `foo` lists under the shell's key, so attaching is a connection like any other and nothing is installed on `foo` first. `:quit` leaves `foo` running. The deployment guide's §5 looks into a node this way. The tour's chapter 8 moves a fix from a prompt on a node that was started with none of the program's code.
 
-The shell is itself [a program written in Ernest](../src/shell/README.md), and it travels. If `foo` runs another patch release of `ern`, it is sent the shell's code as it would be any program's (report §11.2).
+The shell is itself [a program written in Ernest](../src/shell/README.md), and it travels. If `foo` runs another patch release of `ern`, the shell's code is sent to `foo` as the code of any program would be (report §11.2).
 
 A whole program: [`examples/remote_counter.ern`](../examples/remote_counter.ern).
 
@@ -351,17 +351,17 @@ None
 Some(0)
 ```
 
-`share(counter, 0)` faults the counter. The call that waits on the counter ends at once with `None`, and the next call reaches the same address. What the loop held is gone, and so is what waited in its mailbox, so the count begins at zero again. What the faulted run asked the runtime for, its alarms and its monitors among them, is canceled, and what it spawned lives on (report §6.9). `RestartLimit` in place of `Unlimited` ends the process after too many faults. The children of a `Supervisor` are restarted in place too (the guide's §6.5, §6.6).
+`share(counter, 0)` faults the counter. The call that waits on the counter ends at once with `None`, and the next call reaches the same address. What the loop held is gone, so the count begins at zero again. What waited in the counter's mailbox is gone too. The runtime cancels what the faulted run asked it for, its alarms and its monitors among them. What the faulted run spawned lives on (report §6.9). `RestartLimit` in place of `Unlimited` ends the process after too many faults. The children of a `Supervisor` are restarted in place too (the guide's §6.5, §6.6).
 
-The claim has a cost. A new pid tells whoever kept the old one that the state is gone, and a kept address tells nothing. `monitor` hears of the process's end and of no restart, and a `None` may be a timeout. A process that must know asks with `monitorRestarts`, which is told of each restart. And a restart waits for each peer whose process monitors or calls the process, so a silent peer holds the restart until the peer is lost (the deployment guide's §2.3).
+The claim has a cost. A new pid tells whoever kept the old one that the state is gone, and a kept address tells nothing. A process that watches with `monitor` hears when the watched process ends, and hears of no restart. A `None` from a call may be a timeout. A process that must know asks with `monitorRestarts`, which is told of each restart. And a restart waits for each peer whose process monitors or calls the process, so a silent peer holds the restart until the peer is lost (the deployment guide's §2.3).
 
 A whole program: [`examples/services.ern`](../examples/services.ern).
 
 ### Little else
 
-The report's first sentence says it: Ernest has two concepts, functions and processes, and everything else is a rule for how the two show up in each other. The reserved words are those of the report's §2.4. A reader who hears that no program declares a type class, an interface or a trait asks how generic code is written, and two forms answer.
+The report's first sentence says it: Ernest has two concepts, functions and processes, and everything else is a rule for how the two show up in each other. The report's §2.4 lists the reserved words. No program declares a type class, an interface or a trait. Two forms answer the reader who then asks how generic code is written.
 
-A *requirement* names what a generic function needs of its type, and the compiler supplies it at each call. It is a type class's constraint, and each generic caller declares it again. It differs in two things: its set is closed, and a member is declared in the module of its type. The closed set is a limit chosen on purpose, and it is less than a class or a trait gives. The second form follows it here, an *operations record*, a record of functions as Gleam writes one. Last comes an *abstract type*, Gleam's opaque type with one difference, which keeps a type's representation to its module.
+A *requirement* names what a generic function needs of its type, and the compiler supplies it at each call. A requirement is the constraint of a type class, and each generic caller declares the requirement again. A requirement differs from such a constraint in two things: its set is closed, and a member is declared in the module of its type. The closed set is a limit chosen on purpose, and it is less than a class or a trait gives. The second form follows it here, an *operations record*, a record of functions as Gleam writes one. Last comes an *abstract type*, Gleam's opaque type with one difference, which keeps a type's representation to its module.
 
 A requirement may name a type's `compare`, `negate`, one of the six operators `+`, `-`, `*`, `/`, `%` and `<>`, or `show`. One `needs` names several, separated by commas. `sorted` needs a `compare` of `a`, the type of the list's elements, since `List.sort` needs one. Written over `List(Int)` it would sort integers alone. When `sorted` is written with `needs`, the caller writes nothing more, and the compiler finds the `compare` declared under the name of the element type.
 
@@ -490,6 +490,6 @@ A whole program: [`examples/word_frequency.ern`](../examples/word_frequency.ern)
 
 The rest of the evidence for *Little else* is the report under [`report/`](../report/): the language, the runtime, the toolchain, the shell and the library, a file each, which state everything the programs above rely on.
 
-The tools keep to the claim. `ern` is the one command, and `ern format` writes one layout and takes no settings (report §11.6). An example in a module's documentation is a test, which `ern test` runs. An example of what Ernest refuses ends in the error code, `// refused: wrong-mailbox`, and passes only while it is refused so (report §11.2).
+The tools keep to the claim. `ern` is the one command, and `ern format` writes one layout and takes no settings (report §11.6). An example in a module's documentation is a test, which `ern test` runs. An example of what Ernest refuses ends in the error code, `// refused: wrong-mailbox`, and passes only while Ernest refuses it with that code (report §11.2).
 
-The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. [The questions](faq.md) answer what a reader brings, such as the likeness to Gleam. The log, [`docs/log/`](../docs/log/README.md), gives the reasons behind each rule, dated. The [packages](../site/packages.md), libraries and programs each in a repository of its own, are built against Ernest's release alone, as a stranger builds with it, and never against its source.
+The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. [The questions](faq.md) answer what a reader brings, such as the likeness to Gleam. The log, [`docs/log/`](../docs/log/README.md), gives the reasons behind each rule, dated. The [packages](../site/packages.md) are libraries and programs, each in a repository of its own. They are built against Ernest's release alone, as a stranger builds with it, and never against its source.

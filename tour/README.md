@@ -662,4 +662,4 @@ the peer foo ended
 
 The tour ends here, where the operator's work begins. The deployment guide's §8 runs this move across three nodes with `examples/upgrade/`, and the deployment guide's §6.3 is the operator's side of it. The guide's §8.4 states the rule the move rests on, and the guide's §9 names the tools.
 
-Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/packages.md`](../site/packages.md). Whole programs, each read in one sitting, are under [`examples/`](../examples/): work you know written in Ernest, and what Ernest adds to a program on the Erlang runtime.
+Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/packages.md`](../site/packages.md). Whole programs, each read in one sitting, are under [`examples/`](../examples/): work you know, written in Ernest, and what Ernest adds to a program on the Erlang runtime.

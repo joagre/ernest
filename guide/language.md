@@ -272,7 +272,7 @@ A block groups statements between `{` and `}`, separated by `;`. Its value is th
 
 Shadowing is allowed: a later `let` with the same name hides the earlier one from the next statement on. The original value is unchanged where it was already used; there is no mutation.
 
-A name begins with a lowercase letter or `_`. These words are reserved and name nothing: `match`, `when`, `receive`, `after`, `as`, `or`, `if`, `then`, `else`, `fn`, `let`, `type`, `abstract`, `foreign`, `export`, `true` and `false`. None of them is a variable or a field, so a field for what JSON calls `type` takes another name, such as `kind`. Five more are words only where they stand, and names everywhere else: `alias`, `use`, `derives`, `needs` and `receiving`. A few names mean something at one place alone (report §2.4):
+A name begins with a lowercase letter or `_`. These words are reserved and name nothing: `match`, `when`, `receive`, `after`, `as`, `or`, `if`, `then`, `else`, `fn`, `let`, `type`, `abstract`, `foreign`, `export`, `true` and `false`. None of them is a variable or a field, so a field for what JSON calls `type` takes another name, such as `kind`. Other words are reserved only where they stand, and are names everywhere else: `alias`, `use`, `derives`, `needs` and `receiving`. A few names mean something at one place alone (report §2.4):
 
 - `compare` and `equality` after `derives`;
 - `compare` and `negate` after the dot of a member's name, and those two and `show` after the dot of a requirement;
@@ -1610,7 +1610,7 @@ fn waitForTick(state : World) : Unit receiving GameMsg =
 
 A time is the milliseconds since the epoch, which `Clock.now()` answers, and elapsed time is measured by `Clock.monotonic()`, a reading that never goes back (report Appendix E.15). A program that wants a fresh seed takes the time, `Random.seed(Clock.now())`.
 
-**What does not deliver.** `Io.readLine`, `Os.read` (§8.9), `Tcp.read` and `Tcp.readLine` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come gives the reading to a process of its own. The reader hands each line by `Address.callForever` to an address it was given, and that address's process answers once it has taken the line:
+**What does not deliver.** `Io.readLine`, `Os.read` (§8.9), `Tcp.read` and `Tcp.readLine` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come has a process of its own read the input. That reader hands each line by `Address.callForever` to an address it was given, and that address's process answers once it has taken the line:
 
 ```ernest
 type ChatMsg = Line(line : String, reply : Reply(Unit)) | InputEnded | Said(String)
@@ -1647,7 +1647,7 @@ fn talk() : Unit receiving ChatMsg =
     }
 ```
 
-A line sent with `send` would stand in the mailbox, so input that comes faster than `talk` takes it would wait there whole, every `Said` behind it. Handed by a call, the input waits in its stream, and a `Said` waits behind one line at most. `talk` answers after it prints, so a `Said` that arrives meanwhile is taken before the next line.
+A line sent with `send` would stand in the mailbox. Input that comes faster than `talk` takes it would then all wait in the mailbox, and every `Said` would wait behind that input. Where a call hands each line, the input waits in its stream, and a `Said` waits behind one line at most. `talk` answers after it prints, so a `Said` that arrives meanwhile is taken before the next line.
 
 ### 5.6 The word counter at once
 
@@ -2128,13 +2128,13 @@ The namespace of a library that ships with the toolchain, such as `Json` (report
 
 A name is written in its shortest form: `Shop.Order.parse` in `shop/cart.ern` is an error whose help writes `Order.parse`. A trace and a site print a name whole, from the root (report §4.2); a diagnostic and `ern doc` print a module's own names plain (report §11.4, §11.5).
 
-**A `use` names a module by its last segment.** The `use`s stand at the head of the file, after the module's doc block and before its first declaration. Under `use Shop.Order`, `Order` names `Shop.Order` throughout the module, wherever a qualified name's first segment stands. A `use` brings no name in unqualified, so `parse` alone names nothing of `Shop.Order`. The shortest form holds under it too: `Shop.Order.parse` is an error whose help writes `Order.parse`. Two `use`s of one last segment, `use Shop.Order` and `use Billing.Order`, are an error. Report §4.2 has the rest: the module a `use` hides, a directory as a target, and the help that tells two modules of one last segment apart.
+**A `use` names a module by its last segment.** The `use`s stand at the head of the file, after the module's doc block and before its first declaration. Under `use Shop.Order`, an `Order` that is the first segment of a qualified name names `Shop.Order`, throughout the module. A `use` names the module and none of its names, so `parse` alone names nothing of `Shop.Order`. Under a `use` a name is still written in its shortest form: `Shop.Order.parse` is an error whose help writes `Order.parse`. Two `use`s of one last segment, `use Shop.Order` and `use Billing.Order`, are an error. Report §4.2 has the rest: the module a `use` hides, a directory as a target, and the help that tells two modules of one last segment apart.
 
 **`export` marks the boundary.** A declaration with `export` is visible from other modules, and one without is the module's own. There is no export list. The constructors of an exported type are exported with it; an abstract type's constructors are visible only in its own module (§7.2). An exported declaration's type, and the fields of an exported type that is not abstract, may name only exported types. A function's mailbox type is exempt, so an exported `main` may receive a private message type (report §4.2).
 
 **A module's own name hides the prelude's.** A module may declare its own `Unknown`, and throughout the module `Unknown` then names that declaration. `Prelude.Unknown` still names the prelude's `Unknown`.
 
-**Documenting a module.** A `///` block, on lines of its own, documents the declaration after it. `//!` lines at the head of the file, before anything but comments, document the module. The text is CommonMark. `ern doc` renders the module as a page. The shell's `:doc` shows the section of that page for one declaration, or the head of a module, rendered for the terminal. The block above `parse` says when its `Option` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
+**Documenting a module.** A `///` block, on lines of its own, documents the declaration after it. `//!` lines at the head of the file, with nothing but comments before them, document the module. The text is CommonMark. `ern doc` renders the module as a page. The shell's `:doc` shows the section of that page for one declaration, or the head of a module, rendered for the terminal. The block above `parse` says when its `Option` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
 
 **Testing a module.** A test is a top-level `let` of the type `Test.Case(m)`, a name and a function returning `Test.Passed` or `Test.Failed(text)` (report Appendix E.24). `Test.equal(actual, expected)` is the comparison most tests make: `Test.Passed` where the two are equal, and otherwise `Test.Failed("expected 2, got 3")`, each value as `Io.show` writes it. Several values are compared at once as a tuple, `Test.equal(#(add(1, 1), add(0, 3)), #(2, 3))`. A module with two tests and a doc example, `checks.ern` beside `main.ern`:
 
@@ -2180,7 +2180,7 @@ A process that a test started, directly or through another process it started, i
 
 `ern test` then runs the module's doc examples as cases. A doc example is an `ernest` block in a declaration's doc block, the `///` lines above it, and is named by the declaration, `Checks.add example 1`. An example in the module's own doc block is named by the module, `module Checks example 1`. An example whose last line is `// => v`, alone on its line, passes where `Io.show` of its value is `v`. An example whose last line is `// refused: c` passes as `refused` where it is refused with the error code `c`, which report Appendix I lists. An example with neither line is reported `compiled` where it compiles.
 
-An example may declare what a module declares, and its body begins at its first expression, or at a `fn` or a `let` that a `;` ends (report §11.2). In this one `twice` is a declaration, and the body begins at the `let`:
+An example may hold declarations of the kinds a module holds. Its body begins at its first expression, or at a `fn` or a `let` that ends in a `;` (report §11.2). In this one `twice` is a declaration, and the body begins at the `let`:
 
 ```ernest-fragment
 /// ```ernest
@@ -2734,7 +2734,7 @@ The node picks by what its peers tell it. A node that lists peers tells each con
 
 Where no peer has told a utilization the node may use, the compute answers `Left(Io.Unreachable)`. Where the node lists no peer, as a node started without `--config-dir` lists none, it answers `Left(Io.NotListed)`. At either answer, `placed.ern` runs the work, `heavy(n)`, on this node, since `compute` takes a peer's name and a node has no name for itself.
 
-`Peer.utilization(name, ms)` asks one peer how busy it is now. A telling opens no connection, so a node holds a peer's utilization only once an operation has connected the two. A program that picks a peer as soon as it starts first asks each of the peers its configuration lists, whose names `Peer.peers()` gives. The node holds each answer as it holds a telling, so a `Peer.computeAnywhere` right after the asks can pick a peer (report Appendix E.27).
+`Peer.utilization(name, ms)` asks one peer how busy it is now. A telling opens no connection, so a node holds a peer's utilization only once an operation has connected the two. A program that picks a peer as soon as it starts begins by asking each peer that its configuration lists. `Peer.peers()` gives the names of those peers. The node holds each answer as it holds a telling, so a `Peer.computeAnywhere` that runs right after the program has asked can pick a peer (report Appendix E.27).
 
 A rule of the program's own is a function over `Peer.utilizations()`, the utilizations the node holds. Each entry gives a peer's name, its utilization and the milliseconds since that utilization came. The entries come in the configuration's order, and the list leaves out a peer not heard from. The least busy of them all:
 
@@ -3373,9 +3373,10 @@ fn session(socket : Address(Tcp.SocketMsg)) : Unit receiving Session = {
     talk(socket)
 }
 
-// Each line the socket gives, handed to the session, which answers once it
-// has written the line back, and then the connection's end. A line waits in
-// the socket until then, and not in the session's mailbox.
+// Hands the session each line the socket gives, and then the connection's
+// end. The session answers once it has written the line back. Until the
+// session answers, a line waits in the socket, and not in the session's
+// mailbox.
 fn reader(socket : Address(Tcp.SocketMsg), talker : Address(Session)) : Unit =
     match Tcp.readLineForever(socket, 65536) {
         Right(line) -> {
@@ -3409,7 +3410,7 @@ fn writeOrClose(socket : Address(Tcp.SocketMsg), bytes : Bytes) : Unit =
     }
 ```
 
-A socket lives until `Tcp.close`, unless a kill, a fault or its owner's death ends it. The session therefore closes the socket when a write answers a `Left`, and when its reader finds the connection gone. A close ends the reader's read too, so the session ends at its reader's `Ended`, and never while its reader waits in `Address.callForever`, which would fault the reader (§4.5). A socket is owned by the process that accepted it and is killed when its owner dies. So the loop that accepts gives each socket to its session, `Tcp.give`, and a session that faults takes its connection with it. The processes of the socket and of the listener belong to the program. `Process.live` lists them, and a fault in one is reported under the function that opened it, `Tcp.listen` for the listener and `Tcp.acceptForever` for a socket (report Appendix E.18).
+A socket lives until `Tcp.close`, unless a kill, a fault or its owner's death ends it. The session therefore closes the socket when a write answers a `Left`, and when its reader finds the connection gone. A close ends the reader's read too, so the session ends when it takes its reader's `Ended`. The session never ends while its reader waits in `Address.callForever`: that end would fault the reader (§4.5). A socket is owned by the process that accepted it and is killed when its owner dies. So the loop that accepts gives each socket to its session, `Tcp.give`, and a session that faults takes its connection with it. The processes of the socket and of the listener belong to the program. `Process.live` lists them, and a fault in one is reported under the function that opened it, `Tcp.listen` for the listener and `Tcp.acceptForever` for a socket (report Appendix E.18).
 
 A socket `Tcp.connect` opens is owned the same way, by the process that connected. So where a function connects and may give up before it closes, as a block's `<-` gives up at a `Left`, it runs under `Process.run` (§5.2). Its process then ends as the function returns, and closes what the function opened.
 
@@ -3683,7 +3684,7 @@ $ ern run build/main.erc
 to be or not
 ```
 
-The entry names the package and the version the checkout's `VERSION` holds. It needs no `url` and no `sha256`, `{"name": "leaf", "version": "1.2.0"}`, since `ern unpack` skips a package that stands at its entry's version. `ern build src` writes the checkout's own `build`, `../leaf/build`, before the program's, so an edit in the checkout is in the program's next build.
+The entry names the package and the version the checkout's `VERSION` holds, `{"name": "leaf", "version": "1.2.0"}`. It needs no `url` and no `sha256`, since `ern unpack` skips a package that stands at its entry's version. `ern build src` writes the checkout's own `build`, `../leaf/build`, before the program's, so an edit in the checkout is in the program's next build.
 
 When the checkout's `VERSION` moves on, the build refuses the link until the entry follows it:
 
@@ -3693,9 +3694,9 @@ $ ern build src
 ern build: package.conf: the entry for leaf says 1.2.0, and lib/leaf holds 1.3.0; change the entry to 1.3.0 to build the link
 ```
 
-`ern unpack` run meanwhile takes the link away, since `lib` still holds the entry's archive, and unpacks 1.2.0 in its place. Once 1.3.0 is released, the entry gains its archive's `url` and `sha256`, and removing the link lets `ern unpack` unpack the archive in its place.
+`ern unpack` run meanwhile takes the link away, since `lib` still holds the entry's archive, and unpacks 1.2.0 in its place. Once 1.3.0 is released, the entry gains the `url` and the `sha256` of the 1.3.0 archive. Removing the link then lets `ern unpack` unpack that archive where the link stood.
 
-**A release.** A release of a package is a commit whose `VERSION` says its version, a tag on that commit, and an archive made from the tag. The checkout linked above is made a git repository here, as a package's checkout already is:
+**A release.** A release of a package is a commit whose `VERSION` says its version, a tag on that commit, and an archive made from the tag. A package's checkout is already a git repository. The checkout linked above is made one here:
 
 ```console
 $ cd ../leaf
@@ -3708,11 +3709,11 @@ $ sha256sum leaf-1.3.0.tar.gz
 b7b07d25…  leaf-1.3.0.tar.gz
 ```
 
-`git archive` packs the files that git holds at the tag, under the directory that `--prefix` names, and leaves out what a build wrote. The archive that GitHub makes of a tag does not serve. Its directory is named after the repository, which is often named otherwise than the package. `ern unpack` refuses such an archive, here one of a repository `ernest-leaf`: `ernest-leaf-1.3.0 stands outside leaf-1.3.0`.
+`git archive` packs the files that git holds at the tag, under the directory that `--prefix` names, and leaves out what a build wrote. The archive that GitHub makes of a tag does not serve as the package's archive. Its directory is named after the repository, and the name of the repository often differs from the name of the package. `ern unpack` refuses such an archive, here one of a repository `ernest-leaf`: `ernest-leaf-1.3.0 stands outside leaf-1.3.0`.
 
-Publish the archive where its `url` will say, on GitHub as a file of the tag's release. Never put another archive in its place: other projects' entries hold its digest, so a changed archive is a new version. The package's README gives the entry, with its `url` and its `sha256`, for a reader to copy.
+Publish the archive at the address its `url` will give, on GitHub as a file of the tag's release. Never put another archive in its place: other projects' entries hold its digest, so a changed archive is a new version. The package's README gives the entry, with its `url` and its `sha256`, for a reader to copy.
 
-A package with Erlang or C has its `ebin` and its `priv` built, not held by git, so `git archive` leaves them out. `make release` of [ernest-template](https://github.com/ernest-language/ernest-template) builds them and packs them into the archive. *A package that calls C*, above, says which machines such an archive serves.
+The `ebin` and the `priv` of a package with Erlang or C are built and not held by git, so `git archive` leaves them out. `make release` of [ernest-template](https://github.com/ernest-language/ernest-template) builds them and packs them into the archive. *A package that calls C*, above, says which machines such an archive serves.
 
 ## 10. From Erlang
 
@@ -3820,7 +3821,7 @@ Without the second clause, job 2 is misreported on nearly every run. Where job 1
 
 ## 13. Reading further
 
-The programs under [`examples/`](../examples/README.md) are complete, each read in one sitting. [`examples/README.md`](../examples/README.md) lists them in two groups, *Bread and butter*, work you know written in Ernest, and *What Ernest adds*, with what each shows and how long it is.
+The programs under [`examples/`](../examples/README.md) are complete, each read in one sitting. [`examples/README.md`](../examples/README.md) lists them in two groups, with what each shows and how long it is. *Bread and butter* is work you know, written in Ernest, and the other group is *What Ernest adds*.
 
 Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/packages.md`](../site/packages.md).
 
