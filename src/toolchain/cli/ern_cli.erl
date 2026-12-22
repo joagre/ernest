@@ -2164,6 +2164,12 @@ quiet_signals() ->
 %% module, which Warned holds (is_new_warning/3). Where the function raised,
 %% the emulator's report of the process that ran it, whose outermost frame
 %% is the host's loader's, is dropped: the warning holds the raise too.
+%%
+%% Report §11, Appendix E.18: the host's report of a crash of its process
+%% of a connection over TLS, and its supervisor's report of the child it
+%% lost, are dropped: a key the host does not take ends that process as it
+%% begins, the handshake fails with the key's words (ern_tcp's
+%% handed_over/4), and both reports hold the whole key.
 -spec said_otherwise(logger:log_event(), ets:table()) -> logger:filter_return().
 said_otherwise(#{msg := {report, #{label := {gen_server, terminate}, name := net_kernel,
                                    reason := {system_limit, _}}}}, _) ->
@@ -2207,6 +2213,18 @@ said_otherwise(#{msg := {report, #{label := {error_logger, warning_msg},
     end;
 said_otherwise(#{msg := {report, #{label := {erl_prim_loader, file_error}}}}, _) ->
     stop;
+said_otherwise(#{msg := {report, #{label := {proc_lib, crash}, report := [Crash | _]}}}, _)
+  when is_list(Crash) ->
+    case lists:keyfind(initial_call, 1, Crash) of
+        {initial_call, {ssl_gen_statem, init, _}} -> stop;
+        _ -> ignore
+    end;
+said_otherwise(#{msg := {report, #{label := {supervisor, child_terminated},
+                                   report := Report}}}, _) when is_list(Report) ->
+    case lists:keyfind(supervisor, 1, Report) of
+        {supervisor, {_, tls_dyn_connection_sup}} -> stop;
+        _ -> ignore
+    end;
 said_otherwise(#{msg := {"~s~n", ["beam/beam_load.c(" ++ Report]},
                  meta := #{error_logger := #{emulator := true}}}, _) ->
     case unit_refused(Report) of

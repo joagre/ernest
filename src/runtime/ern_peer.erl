@@ -13,11 +13,11 @@
 %% too, its frame the call's first note, and its process answers the
 %% function's value, or its fault, through the caller's alias, its call the
 %% runtime's (ern_rt:compute/4), on the peer named or on one the node picks
-%% by the utilizations its peers told it (pick/0), which the gateway holds
-%% (hold_utilization/3). A utilization asks the peer's gateway, which
-%% answers it (ern_gateway), and the process that asked holds the answer
-%% as the gateway holds a telling where the peer tells this node
-%% (hold_answer/3).
+%% by the utilizations its peers told or answered it (pick/0), which the
+%% gateway holds (hold_utilization/3). A utilization asks the peer's
+%% gateway, which answers it (ern_gateway), and the process that asked
+%% holds the answer as the gateway holds a telling where the peer tells
+%% this node (hold_answer/3).
 %%
 %% A node's peers and services are the carrier's to give (configure/2); a
 %% node started without `--config-dir` has none. A wait has no upper bound:
@@ -31,9 +31,9 @@
 
 -export([configure/2, tables/0, name/1, peer_of/1, host_of/1, digest/1, service/1, service/2,
          offer/2, find/2, spawn/3, spawn/4, spawn_monitored/4, spawn_monitored/5, compute/3,
-         compute/4, compute_anywhere/2, compute_anywhere/3, pick/0, utilization/2, peers/0,
-         utilizations/0, set_utilization/1, hold_utilization/3, hold_answer/3,
-         drop_utilization/1, frame/2,
+         compute/4, compute_anywhere/2, compute_anywhere/3, pick/0, utilization/2,
+         utilization_answered/2, peers/0, utilizations/0, set_utilization/1, hold_utilization/3,
+         hold_answer/3, drop_utilization/1, frame/2,
          restart_told/1, watchers_told/1, lacking/1, failed/4, unstarted/2, ms/1, reach_lacked/2,
          foreign_lacked/1, lost/2]).
 
@@ -393,15 +393,15 @@ computed(Node, Name, Spawned, Ms, Site) ->
 
 %% Report Appendix E.27: the peer a compute that names none runs on, the one
 %% picked: of the peers whose utilization this node may use, each heard from
-%% within two of its own intervals, which its telling carried, so that a
-%% peer that tells seldom is as usable as one that tells often, two drawn at
-%% random, by the host's generator, and the less busy taken, the first drawn
-%% of two equally busy, and one taken as it is; `NotListed` where no peer is
-%% listed, and `Unreachable` where none has a utilization to use, in an
-%% initializer among them, before the node holds any. The peer is answered
-%% by its name on the carrier and the name the configuration lists it under
-%% as it was picked, which a compute's carried fault names. A read of the
-%% peers' rows and a draw, and no frame (§10).
+%% within two of its own intervals, which its telling or its answer
+%% carried, so that a peer that tells seldom is as usable as one that tells
+%% often, two drawn at random, by the host's generator, and the less busy
+%% taken, the first drawn of two equally busy, and one taken as it is;
+%% `NotListed` where no peer is listed, and `Unreachable` where none has a
+%% utilization to use, in an initializer among them, before the node holds
+%% any. The peer is answered by its name on the carrier and the name the
+%% configuration lists it under as it was picked, which a compute's carried
+%% fault names. A read of the peers' rows and a draw, and no frame (§10).
 -spec pick() -> {picked, node(), binary()} | 'NotListed' | 'Unreachable'.
 pick() ->
     case peers() of
@@ -411,7 +411,7 @@ pick() ->
             Now = ern_rt:monotonic(),
             drawn(list_to_tuple([{Utilization, Node, Name}
                                  || Name <- Names, Node <- [node_of(Name)],
-                                    {Utilization, At, Interval} <- told_utilization(Node),
+                                    {Utilization, At, Interval} <- held_utilization(Node),
                                     Now - At =< 2 * Interval]))
     end.
 
@@ -440,11 +440,8 @@ drawn(Usable) ->
 
 %% Report §12.6, Appendix E.27: how busy the peer named is, the Float its
 %% gateway answers through an alias, as a find's is answered, within the
-%% time; `Unreachable` where its gateway cannot be reached. A peer that
-%% tells this node answers the interval of its tellings beside it, and the
-%% answer is held as a telling is before it is answered (hold_answer/3); an
-%% attached shell's own node tells none and answers the Float alone, which
-%% is not held.
+%% time; `Unreachable` where its gateway cannot be reached
+%% (utilization_answered/2).
 %%
 %% The hold always finds the table: the node asks a peer only once it is on
 %% the carrier, whose start starts the gateway, which makes the table,
@@ -461,18 +458,30 @@ utilization(Name, Ms) ->
             Since = ern_rt:monotonic(),
             Deadline = ern_rt:deadline(Since, Ms),
             {Alias, MonitorRef} = ask(Node, fun(To) -> {utilization, To} end),
-            case on_peer(Since, fun() -> gateway_answer(Alias, MonitorRef, Deadline) end) of
-                {Utilization, Interval} when is_float(Utilization) ->
-                    ok = hold_answer(Node, Utilization, Interval),
-                    {'Right', Utilization};
-                Utilization when is_float(Utilization) ->
-                    {'Right', Utilization};
-                timeout ->
-                    {'Left', 'Timeout'};
-                Error ->
-                    {'Left', Error}
-            end
+            utilization_answered(
+              Node, on_peer(Since, fun() -> gateway_answer(Alias, MonitorRef, Deadline) end))
     end.
+
+%% Report §12.6, Appendix E.27: what `Peer.utilization` answers for the
+%% Answer of Node's gateway. A peer that tells this node answers the
+%% interval of its tellings beside its Float, and the answer is held as a
+%% telling is before it is answered (hold_answer/3), where it passes the
+%% check a telling passes (ern_gateway), a utilization of 0.0 or above and
+%% an interval of 1 or more; an attached shell's own node tells none and
+%% answers the Float alone, which is not held, and no other answer is held.
+-spec utilization_answered(node(), term()) -> {'Right', float()} | {'Left', atom()}.
+utilization_answered(Node, {Utilization, Interval})
+  when is_float(Utilization), Utilization >= 0.0, is_integer(Interval), Interval >= 1 ->
+    ok = hold_answer(Node, Utilization, Interval),
+    {'Right', Utilization};
+utilization_answered(_, {Utilization, _}) when is_float(Utilization) ->
+    {'Right', Utilization};
+utilization_answered(_, Utilization) when is_float(Utilization) ->
+    {'Right', Utilization};
+utilization_answered(_, timeout) ->
+    {'Left', 'Timeout'};
+utilization_answered(_, Error) ->
+    {'Left', Error}.
 
 %% Report §8.7: the peers this node lists, in the configuration's order.
 -spec peers() -> [binary()].
@@ -480,19 +489,20 @@ peers() ->
     persistent_term:get({?MODULE, names}, []).
 
 %% Report Appendix E.27: the utilizations this node holds, each listed
-%% peer's name, its utilization and the milliseconds since its telling came,
-%% in the configuration's order; a peer not heard from is left out, and a
-%% utilization too old for a pick to use is answered as it is, with its age.
+%% peer's name, its utilization and the milliseconds since its telling or
+%% its answer came, in the configuration's order; a peer not heard from is
+%% left out, and a utilization too old for a pick to use is answered as it
+%% is, with its age.
 -spec utilizations() -> [{binary(), float(), integer()}].
 utilizations() ->
     Now = ern_rt:monotonic(),
     [{Name, Utilization, Now - At}
-     || Name <- peers(), {Utilization, At, _} <- told_utilization(node_of(Name))].
+     || Name <- peers(), {Utilization, At, _} <- held_utilization(node_of(Name))].
 
-%% The utilization a peer last told, with its moment and the peer's
-%% interval, or none: none heard, or no table, on a node started without
-%% `--config-dir` and in an initializer, before the gateway starts.
-told_utilization(Node) ->
+%% The utilization a peer last told or answered, with its moment and the
+%% peer's interval, or none: none heard, or no table, on a node started
+%% without `--config-dir` and in an initializer, before the gateway starts.
+held_utilization(Node) ->
     try ets:lookup(?UTILIZATIONS, Node) of
         [{_, Utilization, At, Interval}] -> [{Utilization, At, Interval}];
         [] -> []

@@ -159,7 +159,7 @@ utilizations_test() ->
 %% held after the gateway dropped the peer's row at its loss leaves no row:
 %% here the peer is no node this host is connected to. Written before the
 %% code; a table that takes no other process's row fails it too
-answer_held_test() ->
+answer_dropped_without_a_connection_test() ->
     listing([{<<"b">>, 'b@node.ernest'}],
             fun() ->
                 Hold = fun() -> ok = ern_peer:hold_answer('b@node.ernest', 0.75, 5000) end,
@@ -170,6 +170,51 @@ answer_held_test() ->
                 ?assertEqual([], ern_peer:utilizations()),
                 ?assertEqual('Unreachable', ern_peer:pick())
             end).
+
+%% report Appendix E.27, §12.6: an asked peer's answer is held only where
+%% it passes the check a telling passes, a Float of 0.0 or above beside an
+%% Integer interval of 1 or more, which `Peer.utilization` answers held:
+%% an answer below 0.0, one whose interval is no Integer, one of 0, and
+%% a Float alone are answered as they are and not held. A hold is seen by
+%% the host's trace of the asking process's call that writes the row
+%% (ern_peer:hold_utilization/3), since the peer is no node this host is
+%% connected to, whose row a hold drops again. Written with the fix,
+%% without which each pair with a Float was held
+answer_held_where_a_telling_would_be_test() ->
+    Node = 'b@node.ernest',
+    listing([{<<"b">>, Node}],
+            fun() ->
+                ?assertEqual([{{'Right', 0.5}, true}, {{'Right', -2.0}, false},
+                              {{'Right', 0.5}, false}, {{'Right', 0.5}, false},
+                              {{'Right', 0.5}, false}],
+                             [answered(Node, Answer)
+                              || Answer <- [{0.5, 5000}, {-2.0, 5000}, {0.5, foo}, {0.5, 0},
+                                            0.5]])
+            end).
+
+%% What `Peer.utilization` answers for Answer from Node's gateway, in a
+%% process of its own, and whether the process held it.
+answered(Node, Answer) ->
+    MFA = {ern_peer, hold_utilization, 3},
+    1 = erlang:trace_pattern(MFA, true, [local]),
+    Self = self(),
+    try
+        {Asker, MonitorRef} =
+            spawn_monitor(fun() ->
+                              receive go -> ok end,
+                              Self ! {answered, ern_peer:utilization_answered(Node, Answer)}
+                          end),
+        1 = erlang:trace(Asker, true, [call]),
+        Asker ! go,
+        normal = receive {'DOWN', MonitorRef, process, Asker, ExitReason} -> ExitReason end,
+        Answered = receive {answered, Got} -> Got end,
+        Held = receive {trace, Asker, call, {ern_peer, hold_utilization, _}} -> true
+               after 0 -> false
+               end,
+        {Answered, Held}
+    after
+        erlang:trace_pattern(MFA, false, [local])
+    end.
 
 %% report Appendix E.27: the pick's rules over the utilizations a node
 %% holds, the configuration's order a, b, c, d, e. A single usable peer is
@@ -415,7 +460,7 @@ program_lives_in_each_run_test() ->
 %% Report Appendix E.27: the module is written as the host writes it,
 %% quoted where the host quotes an atom, `'Elixir.ErnPeerTests.Absent'`;
 %% that case written with the code
-spawn_by_identity_test() ->
+spawn_by_identity_and_a_quoted_lack_test() ->
     Unit = 'ern@peerreach',
     Hashes = loaded(['Peerreach'], ?REACHING),
     [Lambda] = [{Hash, Position, Arity}

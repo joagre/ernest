@@ -1471,7 +1471,7 @@ In a text `format` and `encode` write `"` and `\` as `\"` and `\\`; a line feed,
 type Value = Null | Boolean(Bool) | Integer(Int) | Real(Float) | Text(String)
   | Array(List(Value)) | Object(Map(String, Value))
 type Position = Position(line : Int, column : Int)
-type Error = UnexpectedEnd | UnexpectedCharacter(character : Char, at : Position)
+type Error = UnexpectedEnd | UnexpectedCharacter(char : Char, at : Position)
   | UnexpectedSequence(text : String, at : Position) | RepeatedMember(name : String, at : Position)
 Json.parse : (String) -> Either(Error, Value)
 Json.format : (Value) -> String

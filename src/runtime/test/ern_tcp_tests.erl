@@ -51,6 +51,13 @@
 -define(TLS_CLOSE_ROUNDS, 500).
 -define(KILL_ROUNDS, 10).
 
+%% Report Appendix E.18: what a listener answers once a file of its is
+%% broken under it (refused_at_the_handshake/4): the broken file, what a
+%% client's connect answers, what the first read or write on the socket
+%% the listener accepted answers and the read after it, what a `listenTls`
+%% over the two files answers then, and which side the listener's port is.
+-record(refused, {file, connected, first, next, listened, lives}).
+
 %% Appendix E.18, E.0 shape rule 8: a read given no time, 0 or below, has
 %% run out as it begins and answers `Left(Timeout)`, whatever has arrived,
 %% and takes nothing: the far end's bytes go to the read with time after it,
@@ -4027,14 +4034,10 @@ tls_read_forever_waits_for_the_handshake_test() ->
            end),
     ?assertEqual({'Right', <<"slow">>}, ern_waits:wait(read)).
 
-%% report Appendix E.1, E.17, E.18: `listenTls` answers a certificate or
-%% key file it cannot read or refuses `Left(Other(text))`, the file's name
-%% and what is wrong on one line: for one it cannot read, `Io.errorText`
-%% of what `Fs` answers for the path, `no such file or directory` for one
-%% missing, `permission denied` for one it may not read and `the wrong kind
-%% of file` for a directory; for one the host refuses, `not one key` for a
-%% file with no key in it and `no certificate` for one with no certificate;
-%% and `Left(Invalid)` for a path that holds U+0000.
+%% report Appendix E.1, E.17, E.18: what `listenTls` answers for a file it
+%% cannot read or refuses, for one missing, one it may not read and a
+%% directory, a key's file with no key in it and a certificate's with no
+%% certificate; and `Left(Invalid)` for a path that holds U+0000.
 %%
 %% A regression test: the host's term stood in `Other(text)`, pretty-printed
 %% over two lines, and a missing file was not `NotFound`, and a directory
@@ -4097,8 +4100,8 @@ listen_tls_both_refused_test() ->
                                         || {{Certificate, _}, {Key, _}} <- Pairs]}
                  end),
     Refused = fun({File, What}) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
-    [?assert(lists:member(Answer, [Refused(Certificate), Refused(Key)]))
-     || {{Certificate, Key}, Answer} <- lists:zip(Pairs, ern_waits:wait(listened))].
+    [?assert(lists:member(Answer, [Refused(CertificateRefused), Refused(KeyRefused)]))
+     || {{CertificateRefused, KeyRefused}, Answer} <- lists:zip(Pairs, ern_waits:wait(listened))].
 
 %% report Appendix E.18: `listenTls` refuses a key that is not the
 %% certificate's, `Left(Other(text))`, the key's file named, `key.pem: not
@@ -4230,19 +4233,20 @@ tls_fails_each_handshake_over_a_file_it_refuses_test() ->
     Refused = ern_waits:wait(refused),
     Closed = {'Left', 'Closed'},
     ?assertEqual([{Name, Closed, Listened, Closed, 'Right'}
-                  || {Name, _, _, _, Listened, _} <- Refused],
+                  || #refused{file = Name, listened = Listened} <- Refused],
                  [{Name, Connected, First, Next, Lives}
-                  || {Name, Connected, First, Next, _, Lives} <- Refused]),
+                  || #refused{file = Name, connected = Connected, first = First, next = Next,
+                              lives = Lives} <- Refused]),
     Named = fun(Name, Word) ->
                 {'Left', {'Other', unicode:characters_to_binary([Name, ": ", Word])}}
             end,
     Words = ["no such file or directory", "permission denied", "the wrong kind of file",
              "no certificate", "not one key", "not a key"],
-    ?assertEqual([], [{Name, First} || {Name, _, First, _, _, _} <- Refused,
+    ?assertEqual([], [{Name, First} || #refused{file = Name, first = First} <- Refused,
                                        not lists:member(First, [Named(Name, Word)
                                                                 || Word <- Words])]),
     Answered = maps:from_list([{filename:basename(Name), First}
-                               || {Name, _, First, _, _, _} <- Refused]),
+                               || #refused{file = Name, first = First} <- Refused]),
     ?assertEqual([Named(filename:join(Dir, Name), Word)
                   || {Name, Word} <- [{"cert_emptied_é.pem", "no certificate"},
                                       {"cert_unreadable_é.pem", "permission denied"},
@@ -4252,13 +4256,114 @@ tls_fails_each_handshake_over_a_file_it_refuses_test() ->
                   || Name <- ["cert_emptied_é.pem", "cert_unreadable_é.pem",
                               "key_twice_é.key", "key_garbled_é.key"]]).
 
+%% report Appendix E.18: a key's file the host cannot decode as a connection
+%% begins fails each handshake as one it refuses does, with what
+%% `listenTls` answers for it, and never with the host's reason, which
+%% holds the key: a key encrypted with a password, which the host answers
+%% naming no file, and a key's block that says it is encrypted and is not,
+%% each `key.pem: not a key`. Written with the fix, without which the first
+%% answered the host's term and the second `not one key`
+tls_fails_each_handshake_over_a_key_it_cannot_decode_test() ->
+    #{dir := Dir, self_signed := Pair} = pki(),
+    Read = fun(Socket) -> read(Socket, 5000) end,
+    Breaks = [{"key_encrypted", key, rewritten(fun encrypted/1), Read},
+              {"key_stray_line", key, rewritten(fun stray_line/1), Read}],
+    Self = self(),
+    ok = quietly(fun() ->
+                     Self ! {refused, [refused_at_the_handshake(Dir, Pair, Break)
+                                       || Break <- Breaks]}
+                 end),
+    Refused = ern_waits:wait(refused),
+    Closed = {'Left', 'Closed'},
+    NotAKey = fun(File) ->
+                  {'Left', {'Other', unicode:characters_to_binary([File, ": not a key"])}}
+              end,
+    ?assertEqual([{NotAKey(File), Closed, NotAKey(File), 'Right'}
+                  || #refused{file = File} <- Refused],
+                 [{First, Next, Listened, Lives}
+                  || #refused{first = First, next = Next, listened = Listened,
+                              lives = Lives} <- Refused]).
+
+%% report Appendix E.18, §11: a file the host cannot decode as it begins a
+%% connection, written over a running listener's, ends the host's process
+%% of the connection as that process starts, a key of a kind the host does
+%% not take, an X25519 key, and a certificate's block that says it is
+%% encrypted and is not among such files. Run as `ern run` runs it, the
+%% host reading the file again at `ssl:clear_pem_cache/0`, which stands in
+%% for its look every 2 minutes: the accept waiting answers the socket,
+%% whose first read answers what `listenTls` answers for the file,
+%% `key.pem: not a key` and `cert.pem: no certificate`, and nothing reaches
+%% the run's standard error, where the host's reports of the process, which
+%% hold the key, would stand. Each runs through bin/ern, whose standard
+%% error is the run's.
+%%
+%% Written with the fix, without which the accept never answered and the
+%% reports were written
+tls_fails_a_handshake_the_host_cannot_begin_test_() ->
+    {timeout, 60, fun tls_fails_a_handshake_the_host_cannot_begin/0}.
+
+tls_fails_a_handshake_the_host_cannot_begin() ->
+    #{dir := Dir, self_signed := Pair} = pki(),
+    ern_helpers:write(Dir, "src/broken.ern",
+        "foreign fn cleared() : Foreign.Term = \"ssl:clear_pem_cache/0\"\n"
+        "export fn main() : Unit =\n"
+        "    match Os.arguments {\n"
+        "        [certificate, key, broken, over] ->\n"
+        "            match Tcp.listenTls(\"127.0.0.1\", 0, Path(certificate), Path(key)) {\n"
+        "                Right(listener) -> served(listener, Path(broken), Path(over))\n"
+        "              | Left(error) -> Io.println(Io.show(error))\n"
+        "            }\n"
+        "      | _ -> Unit\n"
+        "    }\n"
+        "fn served(listener : Address(Tcp.ListenerMsg), broken : Path, over : Path) : Unit = {\n"
+        "    let _ = match Fs.read(broken, 5000) {\n"
+        "        Right(bytes) -> Fs.write(over, bytes, 5000)\n"
+        "      | Left(error) -> Left(error)\n"
+        "    };\n"
+        "    let _ = cleared();\n"
+        "    match Tcp.port(listener) {\n"
+        "        Right(port) -> {\n"
+        "            let _ = spawn(fn() = connected(port));\n"
+        "            match Tcp.accept(listener, 5000) {\n"
+        "                Right(socket) -> Io.println(Io.show(Tcp.read(socket, 5000)))\n"
+        "              | Left(error) -> Io.println(Io.show(error))\n"
+        "            }\n"
+        "        }\n"
+        "      | Left(error) -> Io.println(Io.show(error))\n"
+        "    }\n"
+        "}\n"
+        "fn connected(port : Int) : Unit = {\n"
+        "    let _ = Tcp.connectTls(\"127.0.0.1\", port, Tcp.Unverified, 5000);\n"
+        "    Unit\n"
+        "}\n"),
+    ?assertEqual(0, ern_cli:ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    {ok, CertificatePem} = file:read_file(element(1, Pair)),
+    Unusable = ern_helpers:write(Dir, "x25519.key", unusable_key()),
+    StrayLine = ern_helpers:write(Dir, "stray_line.pem", stray_line(CertificatePem)),
+    Ran = fun(Name, Broken, Which, Word) ->
+              {Certificate, Key} = copied(Dir, Name ++ "_served", Pair),
+              Over = case Which of
+                         certificate -> Certificate;
+                         key -> Key
+                     end,
+              [Output, Errors] = [filename:join(Dir, Name ++ Stream) || Stream <- [".out", ".err"]],
+              Arguments = [Dir ++ "/build/broken.erc", Certificate, Key, Broken, Over],
+              Status = os:cmd(lists:flatten(["bin/ern run", [[" '", Argument, "'"]
+                                                             || Argument <- Arguments],
+                                             " >'", Output, "' 2>'", Errors, "'; echo $?"])),
+              {ok, Written} = file:read_file(Output),
+              {ok, Said} = file:read_file(Errors),
+              {{"0\n", iolist_to_binary(["Left(Io.Other(\"", Over, ": ", Word, "\"))\n"]), <<>>},
+               {Status, Written, Said}}
+          end,
+    [?assertEqual(Expected, Got)
+     || {Expected, Got} <- [Ran("unusable", Unusable, key, "not a key"),
+                            Ran("stray_line", StrayLine, certificate, "no certificate")]].
+
 %% A listener over copies of Pair's files in Dir, named Name, which serves a
 %% client before Break breaks its certificate's file or its key's, as Which
-%% says, and the host's cache is cleared: the broken file's name, what a
-%% client's connect answers on a connection after, what First answers on
-%% the socket the listener accepted, given once `accept` has answered, and
-%% the read after it; what a `listenTls` over the two files answers then,
-%% and which side the listener's port is.
+%% says, and the host's cache is cleared: what it answers then, `#refused{}`,
+%% First given once `accept` has answered.
 refused_at_the_handshake(Dir, Pair, {Name, Which, Break, First}) ->
     {Certificate, Key} = Served = copied(Dir, Name ++ "_é", Pair),
     Broken = case Which of
@@ -4278,7 +4383,8 @@ refused_at_the_handshake(Dir, Pair, {Name, Which, Break, First}) ->
     Given = First(Socket),
     Next = read(Socket, 5000),
     Connected = receive {connected, Answer} -> Answer end,
-    {Broken, Connected, Given, Next, listen_tls(0, Served), ern_helpers:side(port(Listener))}.
+    #refused{file = Broken, connected = Connected, first = Given, next = Next,
+             listened = listen_tls(0, Served), lives = ern_helpers:side(port(Listener))}.
 
 %% A file replaced by a directory of its name.
 made_a_directory(File) ->
@@ -4290,6 +4396,37 @@ made_a_directory(File) ->
 garbled(Pem) ->
     [{Type, Der, not_encrypted}] = public_key:pem_decode(Pem),
     public_key:pem_encode([{Type, binary:part(Der, 0, byte_size(Der) - 8), not_encrypted}]).
+
+%% A break that writes Change of a file's text over the file.
+rewritten(Change) ->
+    fun(File) ->
+        {ok, Pem} = file:read_file(File),
+        file:write_file(File, Change(Pem))
+    end.
+
+%% A file in PEM of an EC key, the key encrypted with a password, which
+%% the host reads with none as a connection begins and cannot decode.
+encrypted(Pem) ->
+    [Entry] = public_key:pem_decode(Pem),
+    public_key:pem_encode([public_key:pem_entry_encode(
+                             'ECPrivateKey', public_key:pem_entry_decode(Entry),
+                             {{"AES-128-CBC", crypto:strong_rand_bytes(16)}, "password"})]).
+
+%% A file in PEM whose first block says it is encrypted and holds none of
+%% an encrypted block's other lines, at which the host's decoder raises,
+%% the next line, the block's base64, in the raise.
+stray_line(Pem) ->
+    [First, Rest] = binary:split(Pem, <<"\n">>),
+    iolist_to_binary([First, <<"\nProc-Type: 4,ENCRYPTED\n">>, Rest]).
+
+%% A key's file in PEM whose key is an X25519 key in PKCS #8, of a kind the
+%% host does not take for a server: it refuses the key as a listener
+%% starts, and a process of its connection that begins with the key ends
+%% as it starts.
+unusable_key() ->
+    Der = <<16#30, 16#2e, 2, 1, 0, 16#30, 5, 6, 3, 16#2b, 16#65, 16#6e, 4, 16#22, 4, 16#20,
+            (crypto:strong_rand_bytes(32))/binary>>,
+    public_key:pem_encode([{'PrivateKeyInfo', Der, not_encrypted}]).
 
 %% Once the process of Socket, a socket over TLS that `accept` answered,
 %% has taken its handshake's failure: its writer, which shook hands, waits
@@ -4378,6 +4515,37 @@ listen_tls_refuses_a_garbled_key_test() ->
     Self = self(),
     ok = quietly(fun() -> Self ! {listened, listen_tls(0, {Certificate, Garbled})} end),
     ?assertEqual({'Left', {'Other', list_to_binary([Garbled, ": not a key"])}},
+                 ern_waits:wait(listened)).
+
+%% report Appendix E.18: `listenTls` answers a file whose text the host
+%% cannot decode, at which its decoder raises, with the file's name and
+%% E.18's words, and never with the raise, which holds the key: a key's
+%% block that says it is encrypted and is not, and one whose text is no
+%% base64, `key.pem: not a key`; a certificate's file whose block says so,
+%% and one that holds such a key's block after its certificate,
+%% `cert.pem: no certificate`. Written with the fix, without which the
+%% answers were the raises, the key's base64 among them, naming no file
+listen_tls_refuses_a_file_it_cannot_decode_test() ->
+    #{dir := Dir, self_signed := {Certificate, Key}} = pki(),
+    {ok, KeyPem} = file:read_file(Key),
+    {ok, CertificatePem} = file:read_file(Certificate),
+    StrayKey = ern_helpers:write(Dir, "stray_line.key", stray_line(KeyPem)),
+    [Begin | _] = Lines = binary:split(KeyPem, <<"\n">>, [global, trim_all]),
+    NoBase64 = ern_helpers:write(Dir, "no_base64.key",
+                                 [Begin, <<"\nnot base64\n">>, lists:last(Lines), <<"\n">>]),
+    StrayCertificate = ern_helpers:write(Dir, "stray_line.pem", stray_line(CertificatePem)),
+    Combined = ern_helpers:write(Dir, "combined.pem", [CertificatePem, stray_line(KeyPem)]),
+    Self = self(),
+    ok = quietly(fun() ->
+                     Self ! {listened, [listen_tls(0, Pair)
+                                        || Pair <- [{Certificate, StrayKey},
+                                                    {Certificate, NoBase64},
+                                                    {StrayCertificate, Key}, {Combined, Key}]]}
+                 end),
+    Refused = fun(File, What) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
+    ?assertEqual([Refused(StrayKey, "not a key"), Refused(NoBase64, "not a key"),
+                  Refused(StrayCertificate, "no certificate"),
+                  Refused(Combined, "no certificate")],
                  ern_waits:wait(listened)).
 
 %% report Appendix E.18: a certificate's file holds its chain after it, and

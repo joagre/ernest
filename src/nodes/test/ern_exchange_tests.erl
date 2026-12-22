@@ -462,11 +462,11 @@ received_linked_test() ->
 %% A regression test, written with the fix: the reach's foreign
 %% declarations alone were declared, the binding refused, then the lacked
 %% declaration recorded nowhere, and then the reach by its name answered
-%% none. It does not cover a lacked function's module that is
-%% here and lacks the function, which ern_peer:foreign_lacked/1 answers as
-%% not_loaded_from_reach_test's third case shows, nor the nodes, a third
-%% node's check of what it is sent among them, which
-%% test/ern_nodes_tests.erl's relay_test_ covers in part
+%% none. It does not cover a lacked function's module that is here and
+%% lacks the function, which ern_peer:foreign_lacked/1 answers as
+%% not_loaded_from_reach_quoted_as_the_host_writes_test's third case
+%% shows, nor the nodes, a third node's check of what it is sent among
+%% them, which test/ern_nodes_tests.erl's relay_test_ covers in part
 received_beyond_reach_test() ->
     {_, Beam, Defined} = compiled(['Exbeyond'], ?BEYOND),
     {ok, #recorded{foreign = Compiled}} = ern_canonical:read(Beam),
@@ -721,7 +721,7 @@ pool_test() ->
 %% one line, its controls shown, a control as the host escapes it and a
 %% bidirectional control as Ernest's escape; those cases written with the
 %% code
-not_loaded_from_reach_test() ->
+not_loaded_from_reach_quoted_as_the_host_writes_test() ->
     Quoted = ern_helpers:loaded('Ern.ExchangeQuoted', ["'valid?'(Text) -> Text."]),
     try not_loaded_from_reach() after ern_helpers:unloaded(Quoted) end.
 

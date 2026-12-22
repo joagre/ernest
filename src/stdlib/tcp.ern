@@ -494,14 +494,16 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// refuses a file it rereads, each handshake fails as it begins, and the far
 /// end reads the connection's close. The handshake fails with what `listenTls`
 /// answers for that file, such as `Left(Other("key.pem: permission denied"))`.
+/// Where both files are wrong, the answer names one of them.
 ///
 /// A socket that `accept` or `acceptForever` answers on the listener shakes
 /// hands when it is first read or written, within the milliseconds of that read
 /// or write. A `readForever` or a `readLineForever` waits for the handshake
 /// without a limit. A read or write that times out leaves the handshake under
 /// way. A handshake that fails closes the connection. The read or write waiting
-/// answers `Left(Other(text))`, in the host's words, or where none waits the
-/// first read or write given after the failure, and each later one
+/// answers `Left(Other(text))`, in the host's words, or for a file reread as
+/// above what `listenTls` answers for it. Where no read or write waits, the
+/// first one given after the failure answers so. Each later one answers
 /// `Left(Closed)`. A handshake the far end closes before it is done answers
 /// `Left(Closed)`.
 ///
@@ -512,11 +514,13 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// directory`, `cert.pem: permission denied` or `cert.pem: the wrong kind of
 /// file`. For a file it refuses, `text` is `cert.pem: no certificate`,
 /// `key.pem: not one key`, `key.pem: not a key` or `key.pem: not the
-/// certificate's key`. Otherwise it answers as `listen` does. A key is checked
-/// with a signature made with it: where the certificate's key does not verify
-/// the signature, the key is not the certificate's. A key the host cannot sign
-/// with is not checked, and where it is not the certificate's it fails each
-/// handshake.
+/// certificate's key`. Where it cannot read or refuses both files, the answer
+/// names one of them. Otherwise it answers as `listen` does.
+///
+/// A key is checked with a signature made with it: where the certificate's key
+/// does not verify the signature, the key is not the certificate's. A key the
+/// host cannot sign with is not checked, and where it is not the certificate's
+/// it fails each handshake.
 ///
 /// `host` is read as `ipAddress` reads an address, and any other text is looked
 /// up as a name. A text that `ipAddress` does not read but that the host's own

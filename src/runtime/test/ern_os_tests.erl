@@ -802,10 +802,21 @@ child_number(Number) ->
 %% helper reads into a buffer of twice its size, so each grows by less
 %% than a MiB, sixteen pieces, for a write of 10 MiB. A regression test:
 %% the host's port copied a write given it whole twice, as its command and
-%% in its queue, and the helper read it whole
+%% in its queue, and the helper read it whole.
+%%
+%% Under `make sanitize` the helper's figure is left out and the node's
+%% kept: the address sanitizer's allocator keeps each piece the helper
+%% frees, in its quarantine, so that the helper grows by the whole write
+%% (plain_helper/1). That case written with the fix, without which the
+%% test failed there, the helper grown by 14.9 MB
 write_held_once_test() ->
     Grown = held_for_a_write(10 bsl 20),
-    ?assertEqual([], [{Where, Bytes} || {Where, Bytes} <- Grown, Bytes >= 1 bsl 20]).
+    Counted = case os:getenv("ASAN_OPTIONS") of
+                  false -> Grown;
+                  _ -> [Held || {node, _} = Held <- Grown]
+              end,
+    ?assertMatch([{node, _} | _], Counted),
+    ?assertEqual([], [{Where, Bytes} || {Where, Bytes} <- Counted, Bytes >= 1 bsl 20]).
 
 %% The most bytes the node's allocators that hold a command's bytes and the
 %% helper grew by, the write's caller's own bytes not counted, for one

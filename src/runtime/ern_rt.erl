@@ -968,14 +968,18 @@ callee_of(Address) ->
     Callee.
 
 %% Report Appendix E.17, E.21: a call private to Fs, which `readAt` and
-%% `statOpen` make of an open file, with a time of its own, Ms, above 0,
-%% whose wait Process.status reads as limited: its answer, an Either;
-%% `Left(Timeout)` once the milliseconds pass; or `Left(Closed)` where its
-%% callee had ended, its monitor's Down then `noproc`, or ends before it
-%% answers, however it ends. The request is left with the callee, which
-%% makes it in its turn. Report §3.11: an open file is of the caller's
-%% node; one that ended with the program ends its caller with it, as
-%% callForever's callee does.
+%% `statOpen` make of an open file, with a time of its own, Ms, whose wait
+%% Process.status reads as limited: its answer, an Either; `Left(Timeout)`
+%% once the milliseconds pass; or `Left(Closed)` where its callee had
+%% ended, its monitor's Down then `noproc`, or ends before it answers,
+%% however it ends. The request is left with the callee, which makes it in
+%% its turn. Report §3.11: an open file is of the caller's node; one that
+%% ended with the program ends its caller with it, as callForever's callee
+%% does.
+%%
+%% Report §6.6, Appendix E.0 shape rule 8: a call of the caller's own
+%% faults before one given 0 or less answers `Left(Timeout)`, which it does
+%% at once, its request not made.
 %%
 %% Report §6.6: its `'None'` takes a callee's `restarted` too, which an
 %% open file never sends and an adapted `Address(Fs.FileMsg)` whose target
@@ -983,8 +987,13 @@ callee_of(Address) ->
 -spec call_timed(address(), fun((reply()) -> term()), integer()) -> term().
 call_timed(Address, Request, Ms) ->
     Since = monotonic(),
-    Deadline = deadline(Since, Ms),
     Callee = callee_of(Address),
+    case Ms > 0 of
+        true -> timed_call(Address, Request, Callee, Since, deadline(Since, Ms));
+        false -> {'Left', 'Timeout'}
+    end.
+
+timed_call(Address, Request, Callee, Since, Deadline) ->
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = true},
     Answer = try

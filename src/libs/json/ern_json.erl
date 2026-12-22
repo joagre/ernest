@@ -4,10 +4,10 @@
 %% their terms written as `Json.Value`'s and a raise as what it names and
 %% where. The library's Ernest reads the rest of a text, an error's
 %% character and position, and where an object that names a member twice
-%% begins.
+%% begins, by the object's number (repeated_object/1).
 -module(ern_json).
 
--export([decode/1, format/1, encode/1]).
+-export([decode/1, repeated_object/1, format/1, encode/1]).
 
 -type value() :: 'Null' | {'Boolean', boolean()} | {'Integer', integer()} | {'Real', float()}
                | {'Text', binary()} | {'Array', [value()]} | {'Object', #{binary() => value()}}.
@@ -76,6 +76,36 @@ integer(Digits) ->
     try {'Integer', binary_to_integer(Digits)}
     catch error:system_limit -> throw({too_long, Digits})
     end.
+
+%% Appendix G.6: the number of the first object to name a member twice in
+%% a text decode/1 answered `NamedTwice` for, the objects numbered from 1
+%% as the host begins them, in the order of their `{` outside strings. The
+%% host's decoder is run once more, its decoders building no value: an
+%% object's accumulator holds the names pushed, its number and the count of
+%% objects begun, which its end hands back to the accumulator around it,
+%% so that nothing before the object's end raises, as decode/1 found.
+-spec repeated_object(binary()) -> pos_integer().
+repeated_object(Text) ->
+    try json:decode(Text, {[], 0, 0}, numbering()) of
+        _ -> erlang:error(no_repeat)
+    catch
+        throw:{repeated, Number} -> Number
+    end.
+
+numbering() ->
+    #{object_start => fun({_, _, Count}) -> {[], Count + 1, Count + 1} end,
+      object_push => fun(Name, _, {Names, Number, Count}) -> {[Name | Names], Number, Count} end,
+      object_finish => fun numbered/2,
+      array_start => fun({_, _, Count}) -> {[], 0, Count} end,
+      array_push => fun(_, Acc) -> Acc end,
+      array_finish => fun({_, _, Count}, {Names, Number, _}) -> {array, {Names, Number, Count}} end,
+      integer => fun(_) -> number end,
+      float => fun(_) -> number end,
+      null => null}.
+
+numbered({Names, Number, Count}, {OuterNames, Outer, _}) ->
+    map_size(maps:from_keys(Names, seen)) =:= length(Names) orelse throw({repeated, Number}),
+    {object, {OuterNames, Outer, Count}}.
 
 %% The offset of the byte or the sequence the host's decoder could not
 %% read, which its raise carries as the error's position.

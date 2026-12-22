@@ -267,7 +267,7 @@ export fn readAt(file : Address(FileMsg),
                  offset : Int,
                  count : Int,
                  ms : Int) : Either(Io.Error, Bytes) =
-    timed(ms, fn() = callTimed(file, fn(reply) = ReadAt(=offset, =count, =reply), ms))
+    callTimed(file, fn(reply) = ReadAt(=offset, =count, =reply), ms)
 
 /// The entry of the open file as it is now, as `stat` describes a file, with
 /// the path that `open` was given. The file may hold more or fewer bytes than
@@ -301,7 +301,7 @@ export fn readAt(file : Address(FileMsg),
 ///
 /// since 0.13.0
 export fn statOpen(file : Address(FileMsg), ms : Int) : Either(Io.Error, Entry) =
-    timed(ms, fn() = callTimed(file, StatOpen, ms))
+    callTimed(file, StatOpen, ms)
 
 /// Ends the open file, and returns once it has ended, without waiting behind
 /// any read. Where the open file had ended already, it returns at once and
@@ -662,11 +662,13 @@ foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Option
     "ern_rt:call_limited/2"
 
 // Report Appendix E.17, E.21: a call of an open file with a time of its own,
-// above 0, whose wait `Process.status` reads as limited: its answer,
-// `Left(Timeout)` once the milliseconds pass, or `Left(Closed)` where the
-// open file had ended or ends before it answers. The caller holds the time,
-// as `asked` does, and the open file can end, so `Left(Closed)` is told
-// from `Left(Timeout)`, which `Address.call`'s one `None` cannot do.
+// whose wait `Process.status` reads as limited: its answer, `Left(Timeout)`
+// once the milliseconds pass, or `Left(Closed)` where the open file had
+// ended or ends before it answers. The caller holds the time, as `asked`
+// does, and the open file can end, so `Left(Closed)` is told from
+// `Left(Timeout)`, which `Address.call`'s one `None` cannot do. Report
+// §6.6: a call of the caller's own faults before one given 0 or less
+// answers `Left(Timeout)`, which it does at once, the request not made.
 foreign fn callTimed(file : Address(FileMsg),
                      request : (IoReply(a)) -> FileMsg,
                      ms : Int) : Either(Io.Error, a) =

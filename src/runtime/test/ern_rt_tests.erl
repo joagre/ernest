@@ -6625,6 +6625,37 @@ resource_call_to_the_caller_faults() ->
     Faulted = [Cause || {{fault, Cause, _}, <<>>} <- [Run(Call) || Call <- Calls]],
     ?assertEqual(lists:duplicate(length(Calls), <<"callee is the caller">>), Faulted).
 
+%% report §6.6, Appendix E.0 shape rule 8, E.17, E.18, E.23: a call of the
+%% caller's own faults before a wait given 0 answers `Left(Timeout)`, a
+%% call of the library's of a resource among them, so that the mistake is
+%% seen whatever the time: `Address.call`, a listener's accept, a read of a
+%% socket and of a running program, and an open file's `readAt` and
+%% `statOpen`, each given an address adapted onto the caller's own process
+%% and 0. Written with the fix, without which `readAt` and `statOpen`
+%% answered `Left(Timeout)`
+call_to_the_caller_given_no_time_faults_test_() ->
+    {timeout, 30, fun call_to_the_caller_given_no_time_faults/0}.
+
+call_to_the_caller_given_no_time_faults() ->
+    Run = fun(Call) ->
+              ern_program:run(
+                "type Msg = Ask(reply : Reply(Int)) | Socket(Tcp.SocketMsg)"
+                " | File(Fs.FileMsg) | Listener(Tcp.ListenerMsg) | Program(Os.ProgramMsg)\n"
+                "fn ask(r : Reply(Int)) : Msg = Ask(reply = r)\n"
+                "export fn main() : Unit receiving Msg = {\n"
+                "    let socket = adapted(self(), Socket);\n"
+                "    let file = adapted(self(), File);\n"
+                "    let listener = adapted(self(), Listener);\n"
+                "    let program = adapted(self(), Program);\n"
+                "    let _ = Io.debug(" ++ Call ++ ");\n"
+                "    Unit\n"
+                "}\n")
+          end,
+    Calls = ["Address.call(self(), ask, 0)", "Tcp.accept(listener, 0)", "Tcp.read(socket, 0)",
+             "Os.read(program, 0)", "Fs.readAt(file, 0, 1, 0)", "Fs.statOpen(file, 0)"],
+    ?assertEqual([{Call, <<"callee is the caller">>} || Call <- Calls],
+                 [{Call, Cause} || Call <- Calls, {{fault, Cause, _}, _} <- [Run(Call)]]).
+
 %% report §6.6, §6.9: a call in a monitor's wrap to the address of the
 %% process the wrap delivers to, the one `Process.current()` answers
 %% there, faults that process as a fault in the wrap does, met at its

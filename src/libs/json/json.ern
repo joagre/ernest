@@ -34,8 +34,7 @@
 //! diagnostic counts them (report §11.5).
 //!
 //! **A byte-order mark.** `parse` passes over a byte-order mark, U+FEFF, at
-//! the text's start, which an editor may write and not show, and counts
-//! positions from the character after it.
+//! the text's start, and counts positions from the character after it.
 //!
 //! **Reading back.** `parse` reads what `format` and `encode` write as the
 //! value it was written from.
@@ -91,15 +90,15 @@ export type Value =
   | Array(List(Value))
   | Object(Map(String, Value))
 
-/// Where an error begins: its line and its column, counted from 1 as a
-/// diagnostic counts them. A line ends at a line feed, and a column is a code
-/// point.
+/// Where an error begins, or, for a member named twice, where its object
+/// begins: its line and its column, counted from 1 as a diagnostic counts
+/// them. A line ends at a line feed, and a column is a code point.
 ///
 /// ### Examples
 ///
 /// ```ernest
 /// Json.parse("{\n  \"é\": x\n}")
-/// // => Left(Json.UnexpectedCharacter(character = 'x', at = Json.Position(line = 2, column = 8)))
+/// // => Left(Json.UnexpectedCharacter(char = 'x', at = Json.Position(line = 2, column = 8)))
 /// ```
 ///
 /// since 0.9.0
@@ -123,13 +122,14 @@ export type Position = Position(line : Int, column : Int)
 /// `RepeatedMember` is an object that names a member twice, the name, and
 /// the position of the object's `{`. A member's name is the text its escapes
 /// write. The error comes from the first object to end that names a member
-/// twice, and the name is the first that object names a second time.
+/// twice, and the name is the first that object names a second time. An
+/// error the text holds before that object's end is answered in its place.
 ///
 /// ### Examples
 ///
 /// ```ernest
 /// Json.parse("[1, 2,]")
-/// // => Left(Json.UnexpectedCharacter(character = ']', at = Json.Position(line = 1, column = 7)))
+/// // => Left(Json.UnexpectedCharacter(char = ']', at = Json.Position(line = 1, column = 7)))
 /// ```
 ///
 /// A real larger than a `Float` can hold, as the text writes it:
@@ -147,7 +147,7 @@ export type Position = Position(line : Int, column : Int)
 /// ```
 export type Error =
     UnexpectedEnd
-  | UnexpectedCharacter(character : Char, at : Position)
+  | UnexpectedCharacter(char : Char, at : Position)
   | UnexpectedSequence(text : String, at : Position)
   | RepeatedMember(name : String, at : Position)
 
@@ -159,10 +159,8 @@ export type Error =
 /// The host's decoder raises on a text it refuses, and `parse` pays for the
 /// raise. Where `parse` runs beneath a recursion whose call is not in tail
 /// position, the raise costs time in proportion to the depth of the recursion
-/// (report §10). Where an object names a member twice, the host gives no
-/// position. `parse` then reads the text's first bytes again to find the
-/// object, a number of times that grows as the logarithm of the text's
-/// length.
+/// (report §10). Where an object names a member twice, `parse` reads the text
+/// up to that object twice more, to find where the object begins.
 ///
 /// ### Examples
 ///
@@ -173,17 +171,17 @@ export type Error =
 ///
 /// ```ernest
 /// Json.parse("4001 4002")
-/// // => Left(Json.UnexpectedCharacter(character = '4', at = Json.Position(line = 1, column = 6)))
+/// // => Left(Json.UnexpectedCharacter(char = '4', at = Json.Position(line = 1, column = 6)))
 /// ```
 ///
 /// A byte-order mark before the value:
 ///
 /// ```ernest
 /// Json.parse("\u{FEFF}[1, x]")
-/// // => Left(Json.UnexpectedCharacter(character = 'x', at = Json.Position(line = 1, column = 5)))
+/// // => Left(Json.UnexpectedCharacter(char = 'x', at = Json.Position(line = 1, column = 5)))
 /// ```
 export fn parse(text : String) : Either(Error, Value) = {
-    let bytes = afterMark(String.toUtf8(text));
+    let bytes = afterByteOrderMark(String.toUtf8(text));
     match decoded(bytes) {
         Decoded(=value, =rest) ->
             match afterWhiteSpace(rest) {
@@ -217,7 +215,8 @@ export fn parse(text : String) : Either(Error, Value) = {
                     }
             })
       | NamedTwice(=name) ->
-            Left(RepeatedMember(=name, at = position(bytes, objectBegun(bytes, repeatEnd(bytes)))))
+            Left(RepeatedMember(=name,
+                                at = position(bytes, objectStart(bytes, repeatedObject(bytes)))))
       | InvalidSequence(text = sequence, =index) ->
             Left(if Bytes.get(bytes, index) == Some(0x5C) then
                      escapeError(bytes, sequence, index)
@@ -248,9 +247,15 @@ type Decoded =
 foreign fn decoded(text : Bytes) : Decoded =
     "ern_json:decode/1"
 
+// Report Appendix G.6: the number of the first object to end that names a
+// member twice, in a text the host found one in, the objects numbered from
+// 1 in the order of their `{` outside strings.
+foreign fn repeatedObject(text : Bytes) : Int =
+    "ern_json:repeated_object/1"
+
 // Report Appendix G.6: the text past a byte-order mark at its start, from
 // which positions are counted.
-fn afterMark(bytes : Bytes) : Bytes =
+fn afterByteOrderMark(bytes : Bytes) : Bytes =
     match bytes {
         <<'\u{FEFF}':utf8, rest:bytes>> -> rest
       | _ -> bytes
@@ -275,8 +280,8 @@ fn afterWhiteSpace(bytes : Bytes) : Bytes =
 // ASCII, and inside one the host raises only at a control.
 fn unexpected(text : Bytes, index : Int) : Error =
     match Bytes.drop(text, index) {
-        <<character:utf8, _:bytes>> -> UnexpectedCharacter(=character, at = position(text, index))
-      | _ -> fault("no character begins at the byte the host raised at")
+        <<char:utf8, _:bytes>> -> UnexpectedCharacter(=char, at = position(text, index))
+      | _ -> fault("no character begins at the byte an error names")
     }
 
 // Report Appendix G.6: the line and the column the byte at `index`
@@ -302,52 +307,31 @@ fn codePoints(bytes : Bytes, count : Int) : Int =
     }
 
 // Report Appendix G.6: the index of the integer `digits` writes, which the
-// host could not hold: the first number outside a string that begins with
-// the digits and goes on with no digit, point or exponent, since an earlier
-// integer of the digits would have been raised on first, and a real that
-// holds them is no integer. A number is compared only where it begins, and
+// host could not hold: the first number outside a string that is the digits
+// whole, since an earlier integer of the digits would have been raised on
+// first, and a real that holds them is no integer. A number, which a digit
+// or a minus begins outside a string, is compared where it begins and
 // passed whole where it is not the one, so the text is read once.
 fn numberIndex(text : Bytes, here : Bytes, digits : Bytes) : Int =
     match here {
         <<'"':utf8, rest:bytes>> ->
             numberIndex(text, afterString(rest), digits)
-      | <<byte, _:bytes>> when isNumberByte(byte) ->
-            if isWritten(here, digits) then
-                indexOfRest(text, here)
+      | <<byte, _:bytes>> when isDigit(byte) || byte == 0x2D -> {
+            let index = indexOfRest(text, here);
+            let end = numberEnd(text, index);
+            if Bytes.slice(text, index, end) == digits then
+                index
             else
-                numberIndex(text, afterNumber(here), digits)
+                numberIndex(text, Bytes.drop(text, end), digits)
+        }
       | <<_, rest:bytes>> ->
             numberIndex(text, rest, digits)
       | _ ->
             fault("the integer the host could not hold is not in the text")
     }
 
-// Whether a byte may stand in a number, which a number outside a string is
-// a run of.
-fn isNumberByte(byte : Int) : Bool =
-    isDigit(byte) || byte == 0x2E || byte == 0x65 || byte == 0x45 || byte == 0x2B || byte == 0x2D
-
 fn isDigit(byte : Int) : Bool =
     byte >= 0x30 && byte <= 0x39
-
-// Whether the number `here` begins with is the integer `digits` writes.
-fn isWritten(here : Bytes, digits : Bytes) : Bool = {
-    let size = Bytes.size(digits);
-    match here {
-        <<written:size(size)-bytes, byte, _:bytes>> when written == digits ->
-            !isDigit(byte) && byte != 0x2E && byte != 0x65 && byte != 0x45
-      | <<written:size(size)-bytes>> ->
-            written == digits
-      | _ ->
-            false
-    }
-}
-
-fn afterNumber(bytes : Bytes) : Bytes =
-    match bytes {
-        <<byte, rest:bytes>> when isNumberByte(byte) -> afterNumber(rest)
-      | _ -> bytes
-    }
 
 // Report Appendix G.6: the index past the number that begins at `index`, as
 // RFC 8259 section 6 writes one: a minus, an integer, a fraction of a point
@@ -390,63 +374,43 @@ fn afterString(bytes : Bytes) : Bytes =
 // Report Appendix G.6: an escape the host raised at as a sequence, the six
 // or the twelve bytes from its backslash, or the escape among them that the
 // text breaks off before its four digits end, as the text writes it up to
-// the character that breaks it.
+// the character that breaks it. Twelve bytes are a high surrogate's escape
+// and an escape after it that is no low one's, and where that one is whole
+// the high one stands alone, as `lone` answers it.
 fn escapeError(text : Bytes, sequence : Bytes, index : Int) : Error =
     match firstBroken(text, text) {
         Some(broken) when broken.kind == Escape
             && broken.index >= index
-            && broken.index < index + Bytes.size(sequence) -> broken.error
-      | _ -> UnexpectedSequence(text = String.fromUtf8Lossy(sequence), at = position(text, index))
+            && broken.index < index + Bytes.size(sequence) ->
+            broken.error
+      | _ ->
+            match sequence {
+                <<high:size(6)-bytes,
+                  '\\':utf8,
+                  'u':utf8,
+                  hex:size(4)-bytes>> when hexDigits(hex, 0) == 4 ->
+                    lone(text, high, index + 6)
+              | _ ->
+                    UnexpectedSequence(text = String.fromUtf8Lossy(sequence),
+                                       at = position(text, index))
+            }
     }
 
-// Report Appendix G.6: the index of the `}` that ends the first object to
-// name a member twice. The host gives its decoders no offset, but the text's
-// first bytes up to that `}` answer the repeat as the whole text does, and
-// fewer bytes answer otherwise: no object the host has read before it names a
-// member twice, and the host answers bytes that end inside a value, a
-// character among them, as a text that ends. So the count of bytes is
-// searched for by halves, a decode a step, and nothing is searched where the
-// text names no member twice.
-fn repeatEnd(text : Bytes) : Int =
-    repeatEndWithin(text, 0, Bytes.size(text))
+// Report Appendix G.6: the index of the `{` that begins the object
+// `number`, the objects numbered from 1 in the order of their `{` outside
+// strings. The host has read the text up to that object's end, so outside
+// its strings each `{` before the object's begins an object.
+fn objectStart(text : Bytes, number : Int) : Int =
+    objectStartFrom(text, text, number)
 
-// The `}` is at an index from `below` up to `upTo`, not including it: the
-// first `below` bytes answer no repeat, and the first `upTo` answer it.
-fn repeatEndWithin(text : Bytes, below : Int, upTo : Int) : Int =
-    if upTo - below == 1 then
-        below
-    else {
-        let middle = (below + upTo) / 2;
-        match decoded(Bytes.slice(text, 0, middle)) {
-            NamedTwice() -> repeatEndWithin(text, below, middle)
-          | _ -> repeatEndWithin(text, middle, upTo)
-        }
-    }
-
-// Report Appendix G.6: the index of the `{` that the `}` at `end` ends. The
-// host has read the text up to that `}`, so outside its strings the braces
-// before it pair as they nest, a `}` ending the latest `{` not yet ended.
-fn objectBegun(text : Bytes, end : Int) : Int =
-    objectBegunFrom(text, text, end, [])
-
-fn objectBegunFrom(text : Bytes, here : Bytes, end : Int, begun : List(Int)) : Int =
+fn objectStartFrom(text : Bytes, here : Bytes, number : Int) : Int =
     match here {
         <<'"':utf8, rest:bytes>> ->
-            objectBegunFrom(text, afterString(rest), end, begun)
+            objectStartFrom(text, afterString(rest), number)
       | <<'{':utf8, rest:bytes>> ->
-            objectBegunFrom(text, rest, end, indexOfRest(text, here) :: begun)
-      | <<'}':utf8, rest:bytes>> ->
-            match begun {
-                latest :: outer ->
-                    if indexOfRest(text, here) == end then
-                        latest
-                    else
-                        objectBegunFrom(text, rest, end, outer)
-              | [] ->
-                    fault("a `}` ends no object the host read")
-            }
+            if number == 1 then indexOfRest(text, here) else objectStartFrom(text, rest, number - 1)
       | <<_, rest:bytes>> ->
-            objectBegunFrom(text, rest, end, begun)
+            objectStartFrom(text, rest, number)
       | _ ->
             fault("the object that names a member twice is not in the text")
     }
@@ -626,12 +590,14 @@ fn isHexDigit(byte : Int) : Bool =
 /// line 1, column 1`. A member named twice is followed by the position of its
 /// object: `the member "port" named twice in the object at line 1, column 1`.
 /// The name is written as `Io.show` writes a `String`, in its double quotes.
+/// A sequence or a name longer than 40 characters is cut to its first 40 and
+/// `…` before it is written.
 ///
 /// ### Examples
 ///
 /// ```ernest
 /// let at = Json.Position(line = 1, column = 1);
-/// Json.errorText(Json.UnexpectedCharacter(character = '<', =at))
+/// Json.errorText(Json.UnexpectedCharacter(char = '<', =at))
 /// // => "unexpected '<' at line 1, column 1"
 /// ```
 ///
@@ -640,9 +606,17 @@ fn isHexDigit(byte : Int) : Bool =
 ///
 /// ```ernest
 /// let at = Json.Position(line = 1, column = 2);
-/// #(Json.errorText(Json.UnexpectedCharacter(character = '“', =at)),
-///   Json.errorText(Json.UnexpectedCharacter(character = '\u{1}', =at)))
+/// #(Json.errorText(Json.UnexpectedCharacter(char = '“', =at)),
+///   Json.errorText(Json.UnexpectedCharacter(char = '\u{1}', =at)))
 /// // => #("unexpected '“' at line 1, column 2", "unexpected '\\u{1}' at line 1, column 2")
+/// ```
+///
+/// A sequence of 50 digits, cut:
+///
+/// ```ernest
+/// let digits = String.repeat("1234567890", 5);
+/// Json.errorText(Json.UnexpectedSequence(text = digits, at = Json.Position(line = 1, column = 2)))
+/// // => "unexpected `1234567890123456789012345678901234567890…` at line 1, column 2"
 /// ```
 ///
 /// A name that `Io.show` escapes, a line feed in it:
@@ -657,21 +631,23 @@ export fn errorText(error : Error) : String =
     // Report Appendix G.6: a clause for each constructor and no other, so
     // that a constructor added has words before the module compiles. A
     // character and a member's name are the sender's, so they are written as
-    // `Io.show` writes them, their controls escaped.
+    // `Io.show` writes them, their controls escaped, and a sequence and a
+    // name, of any length, are cut.
     match error {
         UnexpectedEnd ->
             "unexpected end of the text"
-      | UnexpectedCharacter(=character, =at) -> {
-            let shown = Io.show(character);
+      | UnexpectedCharacter(=char, =at) -> {
+            let shown = Io.show(char);
             let where = positionWritten(at);
             "unexpected \{shown} at \{where}"
         }
       | UnexpectedSequence(=text, =at) -> {
+            let kept = cut(text);
             let where = positionWritten(at);
-            "unexpected `\{text}` at \{where}"
+            "unexpected `\{kept}` at \{where}"
         }
       | RepeatedMember(=name, =at) -> {
-            let shown = Io.show(name);
+            let shown = Io.show(cut(name));
             let where = positionWritten(at);
             "the member \{shown} named twice in the object at \{where}"
         }
@@ -679,6 +655,31 @@ export fn errorText(error : Error) : String =
 
 fn positionWritten(at : Position) : String =
     "line \{at.line}, column \{at.column}"
+
+// Report Appendix G.6: a sequence or a name as the words write it, its
+// first 40 characters and `…` where it holds more, a character a code
+// point.
+fn cut(text : String) : String = {
+    let bytes = String.toUtf8(text);
+    match charactersEnd(bytes, 0, 40) {
+        Some(end) -> {
+            let kept = String.fromUtf8Lossy(Bytes.slice(bytes, 0, end));
+            "\{kept}…"
+        }
+      | None ->
+            text
+    }
+}
+
+// The index of the byte that begins the character after the first `count`
+// from `index` on, or `None` where no character follows them: a byte from
+// 0x80 to 0xBF continues the character before it.
+fn charactersEnd(bytes : Bytes, index : Int, count : Int) : Option(Int) =
+    match Bytes.get(bytes, index) {
+        None -> None
+      | Some(byte) when byte >= 0x80 && byte < 0xC0 -> charactersEnd(bytes, index + 1, count)
+      | Some(_) -> if count == 0 then Some(index) else charactersEnd(bytes, index + 1, count - 1)
+    }
 
 /// `value` as JSON text, laid out over lines as the host's `json:format`
 /// lays it out, two spaces to a level, and ending in a line feed. The
@@ -754,18 +755,26 @@ let repeatedMember =
 
 // report Appendix G.6: the `{` of the object that names a member twice,
 // found past an earlier object that names none, past a `{` and a `}` in a
-// string, and past characters of several bytes, which the search over the
-// text's first bytes may end inside.
+// string, past objects nested in an earlier one and in an array, and past
+// characters of several bytes. The case of nested objects was written with
+// the fix that numbers the objects, and passes without it too
 let repeatedMemberPosition =
     Test.Case(name = "a member named twice is at its object's opening brace", run = fn() = {
-        let at = fn(line, column) = Left(RepeatedMember(name = "p", at = Position(=line, =column)));
+        let repeatedAt =
+            fn(line, column) = Left(RepeatedMember(name = "p", at = Position(=line, =column)));
         let smileys = String.repeat("\u{1F600}", 1000);
         Test.equal([parse("[{\"p\": 1}, {\"p\": 1, \"p\": 2}]"),
                     parse("[\"{\", \"\\\"}\", {\"{\": {\"p\": 1, \"p\": 2}}]"),
                     parse("{\n  \"x\": [1, {}],\n  \"y\": {\n    \"p\": 1,\n    \"p\": 2\n  }\n}"),
+                    parse("[{\"a\": {\"b\": {}}, \"c\": [{}, {\"d\": 1}]}, {\"p\": 1, \"p\": 2}]"),
                     parse("{\"é\": 1, \"ß\": {\"p\": 1, \"p\": 2}}"),
                     parse("[\"\{smileys}\", {\"p\": 1, \"p\": 2}, \"\{smileys}\"]")],
-                   [at(1, 12), at(1, 20), at(3, 8), at(1, 15), at(1, 1006)])
+                   [repeatedAt(1, 12),
+                    repeatedAt(1, 20),
+                    repeatedAt(3, 8),
+                    repeatedAt(1, 41),
+                    repeatedAt(1, 15),
+                    repeatedAt(1, 1006)])
     })
 
 // report Appendix G.6
@@ -778,15 +787,17 @@ let numbers =
                                           Real(0.0),
                                           Real(0.0)]))))
 
+// What `parse` answers for a sequence the text writes on its first line, at
+// the column.
+fn sequenceAt(text : String, column : Int) : Either(Error, Value) =
+    Left(UnexpectedSequence(=text, at = Position(line = 1, =column)))
+
 // report Appendix G.6: a real larger than a `Float` can hold is quoted as
 // the text writes it, with a fraction or without, its sign and its
 // exponent's, at the end of the text or before more.
 let tooLarge =
     Test.Case(name = "a real larger than a Float can hold is quoted as the text writes it",
-              run = fn() = {
-                  let sequence =
-                      fn(text, column) =
-                          Left(UnexpectedSequence(=text, at = Position(line = 1, =column)));
+              run = fn() =
                   Test.equal([parse("1e400"),
                               parse("[1e999]"),
                               parse("[1E+400]"),
@@ -795,15 +806,14 @@ let tooLarge =
                               parse("[-1e999]"),
                               parse("[0, -0.5e0999, 1]"),
                               parse("{\"a\": 2E400}")],
-                             [sequence("1e400", 1),
-                              sequence("1e999", 2),
-                              sequence("1E+400", 2),
-                              sequence("1.5E400", 2),
-                              sequence("1.0e400", 2),
-                              sequence("-1e999", 2),
-                              sequence("-0.5e0999", 5),
-                              sequence("2E400", 7)])
-              })
+                             [sequenceAt("1e400", 1),
+                              sequenceAt("1e999", 2),
+                              sequenceAt("1E+400", 2),
+                              sequenceAt("1.5E400", 2),
+                              sequenceAt("1.0e400", 2),
+                              sequenceAt("-1e999", 2),
+                              sequenceAt("-0.5e0999", 5),
+                              sequenceAt("2E400", 7)]))
 
 // report Appendix G.6
 let escapes =
@@ -814,27 +824,32 @@ let escapes =
                                Left(UnexpectedSequence(text = "\\udc00",
                                                        at = Position(line = 1, column = 2))))))
 
-// report Appendix G.6
+// report Appendix G.6: a high surrogate's escape with no escape after it,
+// and one before an escape that is no low one's, of a character or of a
+// high surrogate that a low one's follows, quoted alone. The last two cases
+// were written with the fix, without which the two escapes were quoted
+// together
 let loneSurrogate =
     Test.Case(name = "a high surrogate's escape without a low one's after it writes no character",
               run = fn() = {
-                  let lone =
-                      fn(column) =
-                          Left(UnexpectedSequence(text = "\\ud800",
-                                                  at = Position(line = 1, =column)));
+                  let lone = fn(column) = sequenceAt("\\ud800", column);
                   Test.equal([parse("\"\\ud800\""),
                               parse("[\"\\ud800 and more\", 1]"),
                               parse("[x, \"\\ud800 and more\"]"),
                               parse("\"\\ud800\\n\""),
                               parse("\"\\ud800"),
-                              parse("\"\\\\ud800\"")],
+                              parse("\"\\\\ud800\""),
+                              parse("\"\\ud800\\u0041\""),
+                              parse("[\"\\ud800\\ud800\\udc00\"]")],
                              [lone(2),
                               lone(3),
-                              Left(UnexpectedCharacter(character = 'x',
+                              Left(UnexpectedCharacter(char = 'x',
                                                        at = Position(line = 1, column = 2))),
                               lone(2),
                               Left(UnexpectedEnd),
-                              Right(Text("\\ud800"))])
+                              Right(Text("\\ud800")),
+                              lone(2),
+                              lone(3)])
               })
 
 // The digits of an integer longer than the host holds, which the tests of
@@ -903,8 +918,7 @@ let brokenLiteral =
               run = fn() = {
                   let character =
                       fn(char, line, column) =
-                          Left(UnexpectedCharacter(character = char,
-                                                   at = Position(=line, =column)));
+                          Left(UnexpectedCharacter(=char, at = Position(=line, =column)));
                   Test.equal([parse("[t]"),
                               parse("[tru, 1]"),
                               parse("[nul]"),
@@ -934,34 +948,30 @@ let brokenLiteral =
 // six bytes from the backslash, past the string's end, where more did.
 let brokenEscape =
     Test.Case(name = "an escape broken off is written up to the character that breaks it",
-              run = fn() = {
-                  let sequence =
-                      fn(text, column) =
-                          Left(UnexpectedSequence(=text, at = Position(line = 1, =column)));
+              run = fn() =
                   Test.equal([parse("\"\\u12\""),
                               parse("[\"\\u12\", 1]"),
                               parse("\"\\uZZZZ\""),
                               parse("{\"\\u1x\": 1}"),
                               parse("\"\\ud800\\u12\""),
                               parse("\"\\u12")],
-                             [sequence("\\u12", 2),
-                              sequence("\\u12", 3),
-                              sequence("\\u", 2),
-                              sequence("\\u1", 3),
-                              sequence("\\u12", 8),
-                              Left(UnexpectedEnd)])
-              })
+                             [sequenceAt("\\u12", 2),
+                              sequenceAt("\\u12", 3),
+                              sequenceAt("\\u", 2),
+                              sequenceAt("\\u1", 3),
+                              sequenceAt("\\u12", 8),
+                              Left(UnexpectedEnd)]))
 
 // report Appendix G.6
 let positions =
     Test.Case(name = "a position is the line and the column in code points, past white space",
               run = fn() =
                   Test.equal([parse("{}\n}"), parse("[\"é\", x]"), parse("[1,\n 2,\n ß]")],
-                             [Left(UnexpectedCharacter(character = '}',
+                             [Left(UnexpectedCharacter(char = '}',
                                                        at = Position(line = 2, column = 1))),
-                              Left(UnexpectedCharacter(character = 'x',
+                              Left(UnexpectedCharacter(char = 'x',
                                                        at = Position(line = 1, column = 7))),
-                              Left(UnexpectedCharacter(character = 'ß',
+                              Left(UnexpectedCharacter(char = 'ß',
                                                        at = Position(line = 3, column = 2)))]))
 
 // report Appendix G.6: the whole character the text holds where it cannot
@@ -972,8 +982,7 @@ let unexpectedCharacters =
               run = fn() = {
                   let character =
                       fn(char, column) =
-                          Left(UnexpectedCharacter(character = char,
-                                                   at = Position(line = 1, =column)));
+                          Left(UnexpectedCharacter(=char, at = Position(line = 1, =column)));
                   Test.equal([parse("<html>"),
                               parse("[\"x\", é]"),
                               parse("[“a”]"),
@@ -1004,7 +1013,7 @@ let byteOrderMark =
     Test.Case(name = "a byte-order mark at the text's start is passed over", run = fn() = {
         let mark =
             fn(column) =
-                Left(UnexpectedCharacter(character = '\u{FEFF}', at = Position(line = 1, =column)));
+                Left(UnexpectedCharacter(char = '\u{FEFF}', at = Position(line = 1, =column)));
         Test.equal([parse("\u{FEFF}[1]"),
                     parse("\u{FEFF}"),
                     parse("\u{FEFF}[1, x]"),
@@ -1015,7 +1024,7 @@ let byteOrderMark =
                     parse("[\u{FEFF}]")],
                    [Right(Array([Integer(1)])),
                     Left(UnexpectedEnd),
-                    Left(UnexpectedCharacter(character = 'x', at = Position(line = 1, column = 5))),
+                    Left(UnexpectedCharacter(char = 'x', at = Position(line = 1, column = 5))),
                     Left(UnexpectedSequence(text = "1e999", at = Position(line = 1, column = 2))),
                     Left(RepeatedMember(name = "p", at = Position(line = 1, column = 1))),
                     mark(1),
@@ -1081,14 +1090,14 @@ let errorWords =
     Test.Case(name = "an error in words, a character as Io.show writes it", run = fn() = {
         let at = Position(line = 2, column = 7);
         Test.equal(List.map([UnexpectedEnd,
-                             UnexpectedCharacter(character = '<', =at),
-                             UnexpectedCharacter(character = 'é', =at),
-                             UnexpectedCharacter(character = '“', =at),
-                             UnexpectedCharacter(character = '\u{1}', =at),
-                             UnexpectedCharacter(character = '\n', =at),
-                             UnexpectedCharacter(character = ' ', =at),
-                             UnexpectedCharacter(character = '`', =at),
-                             UnexpectedCharacter(character = '\'', =at),
+                             UnexpectedCharacter(char = '<', =at),
+                             UnexpectedCharacter(char = 'é', =at),
+                             UnexpectedCharacter(char = '“', =at),
+                             UnexpectedCharacter(char = '\u{1}', =at),
+                             UnexpectedCharacter(char = '\n', =at),
+                             UnexpectedCharacter(char = ' ', =at),
+                             UnexpectedCharacter(char = '`', =at),
+                             UnexpectedCharacter(char = '\'', =at),
                              UnexpectedSequence(text = "1e400", =at),
                              UnexpectedSequence(text = "\\ud800", =at),
                              RepeatedMember(name = "port", =at)],
@@ -1120,6 +1129,34 @@ let errorWordsName =
                                        RepeatedMember(name = "\u{1B}[2J\n\"", =at)],
                                       errorText),
                              [named("\"a`b\""), named("\"\\u{1B}[2J\\n\\\"\"")])
+              })
+
+// report Appendix G.6: a sequence or a name longer than 40 characters is
+// cut to its first 40 and `…`, a character a code point: of 40 characters
+// of two bytes each, written whole, of 41, cut, and the too-long integer's
+// digits, cut. Written with the fix, without which every one was written
+// whole
+let errorWordsCut =
+    Test.Case(name = "an error in words, a sequence or a name past 40 characters cut",
+              run = fn() = {
+                  let at = Position(line = 1, column = 1);
+                  let forty = String.repeat("é", 40);
+                  let longer = String.repeat("é", 41);
+                  let nines = String.repeat("9", 40);
+                  let named =
+                      fn(shown : String) =
+                          "the member \"\{shown}\" named twice in the object at line 1, column 1";
+                  Test.equal(List.map([UnexpectedSequence(text = forty, =at),
+                                       UnexpectedSequence(text = longer, =at),
+                                       UnexpectedSequence(text = longDigits(), =at),
+                                       RepeatedMember(name = forty, =at),
+                                       RepeatedMember(name = longer, =at)],
+                                      errorText),
+                             ["unexpected `\{forty}` at line 1, column 1",
+                              "unexpected `\{forty}…` at line 1, column 1",
+                              "unexpected `\{nines}…` at line 1, column 1",
+                              named(forty),
+                              named("\{forty}…")])
               })
 
 // report Appendix G.6

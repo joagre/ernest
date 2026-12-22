@@ -316,34 +316,38 @@ tells(Node, Departed) ->
 %% attached shell's own node tells none, so that the asker holds nothing.
 answered(Node, Departed) ->
     case tells(Node, Departed) of
-        true ->
-            #configuration{utilization_interval = Interval} = ern_carrier:configuration(),
-            {utilization(), Interval};
-        false ->
-            utilization()
+        true -> told_pair();
+        false -> utilization()
     end.
 
-%% Report Appendix E.27: each of Nodes told how busy the node is, the number
-%% an ask answers (utilization/0), with the interval of its tellings, by
-%% which the peer ages it, over its connection and without opening one;
-%% nothing read where there is no one to tell. A telling that would wait as
-%% a send waits is not sent, so that the gateway waits on no peer. Report
-%% §8.7, §11.2: none is told where the program does not live, once its
-%% processes have died and between two runs of `ern test`
+%% Report Appendix E.27: each of Nodes told how busy the node is, with the
+%% interval of its tellings, by which the peer ages it, as an ask of a peer
+%% the node tells is answered (told_pair/0), over its connection and without
+%% opening one; nothing read where there is no one to tell. A telling that
+%% would wait as a send waits is not sent, so that the gateway waits on no
+%% peer. Report §8.7, §11.2: none is told where the program does not live,
+%% once its processes have died and between two runs of `ern test`
 %% (ern_rt:is_program_live/0).
 told([]) ->
     ok;
 told(Nodes) ->
     case ern_rt:is_program_live() of
         true ->
-            #configuration{utilization_interval = Interval} = ern_carrier:configuration(),
-            Telling = {ern_frame, self(), {telling, utilization(), Interval}},
+            {Utilization, Interval} = told_pair(),
+            Telling = {ern_frame, self(), {telling, Utilization, Interval}},
             lists:foreach(fun(Node) ->
                               _ = erlang:send({?NAME, Node}, Telling, [noconnect, nosuspend])
                           end, Nodes);
         false ->
             ok
     end.
+
+%% Report Appendix E.27: how busy the node is with the interval of its
+%% tellings, `{Utilization, Interval}`, as a telling carries the two and an
+%% ask of a peer the node tells is answered.
+told_pair() ->
+    #configuration{utilization_interval = Interval} = ern_carrier:configuration(),
+    {utilization(), Interval}.
 
 %% Report Appendix E.27: how busy the node is, as it tells and answers its
 %% peers: the utilization its program set with `Peer.setUtilization`, and

@@ -75,7 +75,8 @@
 ///   refused to load the module. `text` is what the peer says it lacked,
 ///   `"the binding M.limit has no value here"`.
 /// - `Other(text)`: another reason, in the host's words, `"address already in
-///   use"`.
+///   use"`. For a file the host refuses, the file's name and what is wrong on
+///   one line, `"key.pem: not a key"` (`Tcp.listenTls`).
 ///
 /// ### Examples
 ///
@@ -353,9 +354,14 @@ export fn debug(value : a) : a needs a.show = {
 ///
 /// ```ernest
 /// match Fs.read(Path("no-such-file"), 1000) {
-///     Left(Io.Denied) -> "the file is not ours to read"
-///   | Left(error) -> "cannot read the file: " <> Io.errorText(error)
-///   | Right(_) -> "read"
+///     Left(Io.Denied) ->
+///         "the file is not ours to read"
+///   | Left(error) -> {
+///         let errorText = Io.errorText(error);
+///         "cannot read the file: \{errorText}"
+///     }
+///   | Right(_) ->
+///         "read"
 /// }
 /// // => "cannot read the file: no such file or directory"
 /// ```

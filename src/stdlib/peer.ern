@@ -18,13 +18,15 @@
 //! message. The caller waits for the value of a function run there as it
 //! waits for the answer to a call. A spawn names its peer, and so does
 //! `compute`; `computeAnywhere` runs on a peer the node picks by the
-//! utilizations it holds. Each node that lists peers tells them how busy it
-//! is every `utilization-interval` of its `ernest.conf`, and holds what each
-//! peer told it. An attached shell's own node tells no peer how busy it is
-//! (report §11.2). `computeAnywhere` draws two peers and takes the less busy.
-//! `utilizations` answers the table the node holds, for a program with a rule
-//! of its own. A program that knows better than its node how busy it is says
-//! so with `setUtilization`.
+//! utilizations it holds.
+//!
+//! Each node that lists peers tells them how busy it is every
+//! `utilization-interval` of its `ernest.conf`, and holds what each peer told
+//! it or answered it. An attached shell's own node tells no peer how busy it
+//! is (report §11.2). `computeAnywhere` draws two peers and takes the less
+//! busy. `utilizations` answers the table the node holds, for a program with
+//! a rule of its own. A program that knows better than its node how busy it
+//! is says so with `setUtilization`.
 //!
 //! A find, a spawn, a compute and a utilization wait for the peer at most the
 //! milliseconds they are given, including the time to open a connection. They
@@ -286,8 +288,9 @@ export foreign fn computeAnywhere(f : () -> a receiving m, ms : Int) : Either(Io
 /// with `setUtilization`, the peer answers that utilization instead. A
 /// utilization asks the peer now, and this node holds the answer as it
 /// holds the peer's telling, which `utilizations` answers. An attached
-/// shell's own node tells no peer, and its answer is not held (report
-/// §11.2). A utilization meets `NotListed`, `Unreachable` and `Timeout`.
+/// shell's own node tells no peer, so this node holds no answer of that
+/// node's, and `computeAnywhere` never picks it (report §11.2). A
+/// utilization meets `NotListed`, `Unreachable` and `Timeout`.
 ///
 /// ### Examples
 ///
