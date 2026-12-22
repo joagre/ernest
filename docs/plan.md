@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 347 close, the release review's effort is decided with the user, and
+Once items 330 to 348 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -107,12 +107,13 @@ on it.
   tour's end lead there, and each section of *Why Ernest* with a whole program ends with a
   link to it.
 
-  Its proposal, [`proposals/site_examples/`](proposals/site_examples/README.md), gives the
-  page's address and template, `upgrade/`'s pages, what the Lines column counts and how
-  `snake`'s picture is made, and recommends that each example's opening comment become its
-  module's `//!` doc block. It was read against each owner it touches, with `philosophers`,
-  `mandelbrot` and the comments through the site's Markdown run as its probes. The item is
-  built once the user calls the proposal ready.
+  Its proposal, [`proposals/site_examples/`](proposals/site_examples/README.md), is ready,
+  each recommendation taken (the log's *The Examples on the Site, Ready*): the addresses
+  and the template, `upgrade/`'s two pages, what the Lines column counts, `snake`'s
+  picture, and each example's opening comment as its module's `//!` doc block. Its
+  *What each owner gains* is the build's list, and its probes `philosophers` and
+  `mandelbrot` move to `examples/`. Built after item 348, so that `ern_nodes_tests` holds
+  `mandelbrot`'s `peers computed 24 of 24 rows`. `make test-full` closes it.
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).
@@ -133,6 +134,21 @@ on it.
 
 - **347. A file's error in a text reads as words**, built (the log's *A File's Error in a
   Text Reads as Words*).
+
+- **348. A fresh utilization is held** (the log's *The Examples on the Site, Ready*).
+  `Peer.utilization`'s answer is held as a telling is, before the call answers, so that
+  guide §8.1's ask of each peer leaves the node holding each answer, and the first
+  `Peer.computeAnywhere` after it can pick a peer. Appendix E.27's paragraph on what a node
+  holds gains the sentence first, and guide §8.1's paragraph on asking each peer says that
+  the node holds what it is answered.
+
+  The build is the runtime's and the nodes'. The peer's gateway answers its interval with
+  the utilization, as a telling carries it. An attached shell's own node, which tells none,
+  answers no interval, and its answer is not held, so that `computeAnywhere` still never
+  picks it. The asker holds the answer by `ern_peer:hold_utilization/3`, so the table of
+  utilizations is no longer the gateway's alone. Its tests in `ern_nodes_tests`: right
+  after an ask, `Peer.utilizations()` holds the peer; an ask of an attached shell's own
+  node leaves it out. `make test-full` closes it, before item 340's build.
 
 ---
 

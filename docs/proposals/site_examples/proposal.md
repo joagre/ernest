@@ -1,6 +1,6 @@
 # The examples on the site
 
-Status: a proposal for item 340, written 2026-12-22, not yet called ready. The log's *The Examples on the Site* and *The Claims and the Examples, Read Again* decided what the item builds. This page settles what the plan left open: the addresses and the template, `upgrade/`'s pages, what the Lines column counts and how `snake`'s picture is made. It also recommends one change to the decision, the opening comment written as the module's doc block. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
+Status: a proposal for item 340, written 2026-12-22 and called ready by the user the same day, each recommendation taken (the log's *The Examples on the Site, Ready*). Point 10's race is item 348, built first. The log's *The Examples on the Site* and *The Claims and the Examples, Read Again* decided what the item builds. This page settles what the plan left open: the addresses and the template, `upgrade/`'s pages, what the Lines column counts and how `snake`'s picture is made. It also recommends one change to the decision, the opening comment written as the module's doc block. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
 
 ## What is decided
 
