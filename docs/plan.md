@@ -112,10 +112,10 @@ on it.
   each recommendation taken (the log's *The Examples on the Site, Ready*): the addresses
   and the template, `upgrade/`'s two pages, what the Lines column counts, `snake`'s
   picture, and each example's opening comment as its module's `//!` doc block. Its point
-  12, `sharded_store`, joined after, its recommendations taken (the log's *`Peer.spawn`'s
-  Own Example*), and a probe settles its run before the build. Its
-  *What each owner gains* is the build's list, and its probes `philosophers` and
-  `mandelbrot` move to `examples/`. With item 348 built, `ern_nodes_tests` holds
+  12, `sharded_store`, joined after, its recommendations taken and its run settled by its
+  probe (the log's *`Peer.spawn`'s Own Example*). Its *What each owner gains* is the
+  build's list, and its probes `philosophers`, `mandelbrot` and `sharded_store` move to
+  `examples/`. With item 348 built, `ern_nodes_tests` holds
   `mandelbrot`'s `peers computed 24 of 24 rows`. `make test-full` closes it.
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`

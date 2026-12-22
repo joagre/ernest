@@ -1,0 +1,208 @@
+//! A store spread over peers
+//!
+//! A store of keys and their values, kept in shards, one on each peer the
+//! node lists. Each shard is a process started on its peer, which never saw
+//! this module, and keeps its keys there through every request after its one
+//! spawn. The program reads a command a line from standard input, and ends at
+//! the end of its input:
+//!
+//!     put KEY VALUE    keeps VALUE under KEY, and says the peer that took it
+//!     get KEY          says KEY's value and the peer that holds it
+//!
+//! A key's shard is the program's own rule: the sum of the key's UTF-8 bytes,
+//! modulo the count of shards. A shard lost with its peer is said as the loss
+//! comes, and its keys go with it: they are not placed again elsewhere.
+//!
+//! What to look at:
+//!
+//! - `Peer.spawnMonitored` starts `serveShard` on a peer and answers its
+//!   address. The peer need never have seen this module: the function brings
+//!   what it names, `storing` among it, and the peer holds each definition by
+//!   its hash (report §8.7, Appendix E.27).
+//! - Each command is an `Address.call` to the key's shard, which crosses to
+//!   the peer as any call does (report §6.6).
+//! - `main`'s mailbox takes both the lines, which a process of their own reads,
+//!   and each shard's `Down`, so a loss is said while `main` waits for a line
+//!   (report §6.9). A peer killed, by `C-c` among other ways, is lost, and the
+//!   `Down`'s reason is `Unreachable`; one that `ern stop` ends in order gives
+//!   `ProgramEnd` (report §8.7).
+//! - A process spawned on a peer belongs to no one, and would outlive the
+//!   store: each shard monitors the store, and ends with it (report §6.9).
+//!
+//! Run it from `examples/`. Without `--config-dir` the node lists no peer, and
+//! the program ends with status 1:
+//!
+//!     $ ern build sharded_store.ern
+//!     $ ern run sharded_store.erc
+//!     the store holds its shards on peers, and this node lists none
+//!
+//! As three nodes, make `a`, `b` and `c` with `ern config`, `b` and `c`
+//! listening, list `b` and `c` in `a` and `a` in each of them (guide §8.1);
+//! each `ern config` that makes a directory prints its public key. Start `b`
+//! and `c` each in a terminal of its own, with no program: they hold none of
+//! this module's code. Then run the program on `a`:
+//!
+//!     ern config --config-dir a
+//!     ern config --config-dir b --listen 127.0.0.1:8655
+//!     ern config --config-dir c --listen 127.0.0.1:8656
+//!     ern config --config-dir a --peer-dir b
+//!     ern config --config-dir a --peer-dir c
+//!     ern config --config-dir b --peer-dir a
+//!     ern config --config-dir c --peer-dir a
+//!     ern run --config-dir b
+//!     ern run --config-dir c
+//!     ern run --config-dir a sharded_store.erc
+//!
+//! `a` says `the peer b connected` and `the peer c connected`. Then each
+//! command typed, and what `a` prints below it, `apple` and `pear` falling to
+//! `b` and `lime` and `grape` to `c`:
+//!
+//!     put apple red
+//!     apple went to b
+//!     put lime green
+//!     lime went to c
+//!     get apple
+//!     apple is red, on b
+//!     get lime
+//!     lime is green, on c
+//!     get pear
+//!     pear is not in the store
+//!
+//! `C-c` in `c`'s terminal ends `c`. `a` says `the peer c was lost: it closed`
+//! on standard error, and on standard output the shard's loss, after which
+//! `c`'s keys are gone and `b`'s are still there:
+//!
+//!     the shard on c is lost: Unreachable
+//!     get lime
+//!     lime went with c
+//!     put grape purple
+//!     grape went with c
+//!     get apple
+//!     apple is red, on b
+//!
+//! `C-d` ends the input and the program, `b` says `the peer a ended`, and
+//! `ern stop --config-dir b` ends `b`.
+
+// What a shard is asked, and the store's end.
+type ShardMsg =
+    Put(key : String, value : String, reply : Reply(Answer))
+  | Get(key : String, reply : Reply(Answer))
+  | StoreEnded(Down)
+
+// A shard's answer: that it kept the value, the key's value, or that it has none.
+type Answer = Kept | Found(String) | Missing
+
+// What `main` takes: a line of input, the end of input, and a shard's loss.
+type StoreMsg = Line(String) | InputEnded | ShardLost(peer : String, down : Down)
+
+// A shard, by the peer it lives on, and its address, None once the shard is lost.
+type Shard = Shard(peer : String, address : Option(Address(ShardMsg)))
+
+export fn main() : Unit receiving StoreMsg =
+    match List.filterMap(Peer.peers(), startShard) {
+        [] -> {
+            let lack = if List.isEmpty(Peer.peers()) then "lists none" else "reached none";
+            Io.printlnError("the store holds its shards on peers, and this node \{lack}");
+            Os.exit(1)
+        }
+      | shards -> {
+            let store = self();
+            let _ = spawn(fn() = readLines(store));
+            routing(shards)
+        }
+    }
+
+// The shard started on `peer`, or None where the peer cannot be reached.
+fn startShard(peer : String) : Option(Shard) receiving StoreMsg = {
+    let store = Process.current();
+    match Peer.spawnMonitored(peer,
+                              fn() = serveShard(store),
+                              fn(down) = ShardLost(=peer, =down),
+                              5000) {
+        Right(address) ->
+            Some(Shard(=peer, address = Some(address)))
+      | Left(error) -> {
+            let errorText = Io.errorText(error);
+            Io.println("no shard on \{peer}: \{errorText}");
+            None
+        }
+    }
+}
+
+// A shard, which ends with the store it serves, since nothing else can reach it.
+fn serveShard(store : Process) : Unit receiving ShardMsg = {
+    monitor(store, StoreEnded);
+    storing(Map.empty)
+}
+
+fn storing(entries : Map(String, String)) : Unit receiving ShardMsg =
+    receive {
+        Put(=key, =value, =reply) -> {
+            answer(reply, Kept);
+            storing(Map.put(entries, key, value))
+        }
+      | Get(=key, =reply) -> {
+            answer(reply,
+                   Map.get(entries, key) |> Option.map(Found) |> Option.withDefault(Missing));
+            storing(entries)
+        }
+      | StoreEnded(_) ->
+            Unit
+    }
+
+// Each line of standard input, sent to the store, and then the end of input.
+fn readLines(store : Address(StoreMsg)) : Unit =
+    match Io.readLine() {
+        Some(line) -> {
+            send(store, Line(line));
+            readLines(store)
+        }
+      | None ->
+            send(store, InputEnded)
+    }
+
+fn routing(shards : List(Shard)) : Unit receiving StoreMsg =
+    receive {
+        Line(line) -> {
+            obey(shards, line);
+            routing(shards)
+        }
+      | InputEnded ->
+            Unit
+      | ShardLost(=peer, =down) -> {
+            let reason = Io.show(down.reason);
+            Io.println("the shard on \{peer} is lost: \{reason}");
+            let gone = Shard(=peer, address = None);
+            routing(List.map(shards, fn(shard) = if shard.peer == peer then gone else shard))
+        }
+    }
+
+fn obey(shards : List(Shard), line : String) : Unit =
+    match String.words(line) {
+        ["put", key, value] -> ask(shardOf(shards, key), key, fn(reply) = Put(=key, =value, =reply))
+      | ["get", key] -> ask(shardOf(shards, key), key, fn(reply) = Get(=key, =reply))
+      | _ -> Io.println("commands: put KEY VALUE, get KEY")
+    }
+
+// The shard's answer to a request for `key`, or why there is none.
+fn ask(shard : Shard, key : String, request : (Reply(Answer)) -> ShardMsg) : Unit =
+    match shard.address {
+        Some(address) ->
+            match Address.call(address, request, 5000) {
+                Some(Kept) -> Io.println("\{key} went to \{shard.peer}")
+              | Some(Found(value)) -> Io.println("\{key} is \{value}, on \{shard.peer}")
+              | Some(Missing) -> Io.println("\{key} is not in the store")
+              | None -> Io.println("\{shard.peer} did not answer")
+            }
+      | None ->
+            Io.println("\{key} went with \{shard.peer}")
+    }
+
+// The shard that holds `key`: the sum of its UTF-8 bytes, modulo the count of shards.
+fn shardOf(shards : List(Shard), key : String) : Shard = {
+    let sum = List.foldLeft(Bytes.toList(String.toUtf8(key)), 0, fn(acc, byte) = acc + byte);
+    match List.get(shards, sum % List.size(shards)) {
+        Some(shard) -> shard
+      | None -> fault("a sum modulo the count of shards is an index of a shard")
+    }
+}

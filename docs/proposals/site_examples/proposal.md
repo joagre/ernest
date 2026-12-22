@@ -87,8 +87,8 @@ type Counts = Counts(lines : Int, words : Int, bytes : Int)    the code, Copy
    | `hello.ern` | 2 | `remote_counter.ern` | 42 |
    | `shout.ern` | 58 | `mandelbrot.ern` | 53 |
    | `word_frequency.ern` | 68 | `philosophers.ern` | 76 |
-   | `wc.ern` | 70 | `sharded_store.ern`, unwritten | about 80 |
-   | `file_sync.ern` | 188 | `upgrade/`, 18 and 77 | 95 |
+   | `wc.ern` | 70 | `upgrade/`, 18 and 77 | 95 |
+   | `file_sync.ern` | 188 | `sharded_store.ern` | 123 |
    | `snake.ern` | 321 | `services.ern`, before its restart monitor | 148 |
    | `interpreter.ern` | 344 | | |
 
@@ -117,15 +117,15 @@ type Counts = Counts(lines : Int, words : Int, bytes : Int)    the code, Copy
 
 11. **`lease_broker` goes.** Its client that notices a restart moves to `services`, whose `main` watches the store by `monitorRestarts` and says when it restarts. The guide's three links to it move. Guide §5.4's deadlock listing links to `philosophers`. Guide §6.5's watcher that asks the new run links to `services`. Guide §8.2's restart monitor across nodes keeps its rule and loses its program, since none of the dozen runs a monitor across nodes, and `test/fixtures/peers/desk.ern` holds the rule. `ern_guide_tests` runs `philosophers` for guide §5.4's listing, and `ern_nodes_tests`' `lease_broker_test_` goes, the desk's tests holding a restart monitor across nodes.
 
-12. **`sharded_store`**, a store spread over bare peers by `Peer.spawn`, unwritten, about 80 lines. It is the whole program behind *Why Ernest*'s first fragment, `Peer.spawn("foo", fn() = count(0), 5000)`. It shows what a compute cannot: a process that lives on a peer that never saw its code, keeps state there, and takes many messages after one spawn.
+12. **`sharded_store`**, a store spread over bare peers by `Peer.spawn`, is [`probes/sharded_store.ern`](probes/sharded_store.ern), 123 lines. It is the whole program behind *Why Ernest*'s first fragment, `Peer.spawn("foo", fn() = count(0), 5000)`. It shows what a compute cannot: a process that lives on a peer that never saw its code, keeps state there, and takes many messages after one spawn.
 
-    `main` starts one shard on each peer that `Peer.peers()` names, by `Peer.spawnMonitored`. A shard is a `receive` loop over a `Map(String, String)`. A key's shard is a fold over the key's UTF-8 bytes, modulo the count of shards: the program's own rule, one line, since the library hashes no value and a key's placement is the program's to choose. The commands are `put KEY VALUE` and `get KEY`, on standard input as `services` takes its own. Each is an `Address.call` to the key's shard, which crosses to the peer as any call does, and `put` says which peer the key went to.
+    `main` starts one shard on each peer that `Peer.peers()` names, by `Peer.spawnMonitored`. A shard is a `receive` loop over a `Map(String, String)`. It monitors the store and ends with it, since a process spawned on a peer belongs to no one: without the monitor, each run left a shard on each bare node (guide §8.2). A key's shard is the sum of the key's UTF-8 bytes, modulo the count of shards: the program's own rule, one line, since the library hashes no value and a key's placement is the program's to choose. The commands are `put KEY VALUE` and `get KEY`, on standard input as `services` takes its own. Each is an `Address.call` to the key's shard, which crosses to the peer as any call does, and `put` says which peer the key went to.
 
-    A peer that cannot be reached at the start is said with its `Io.Error`, and the store runs on the shards it has. `main`'s mailbox takes both the commands, from a process that reads standard input, and the shards' `Down`s, so the program says a loss as it comes, with the `Down`'s reason. A later `put` or `get` of a key on that shard says the key went with its peer.
+    A peer that cannot be reached at the start is said, `no shard on c: unreachable`, and the store runs on the shards it has. A node that lists no peer, or reaches none, says so on standard error and ends with status 1, as `wc` ends for a file it cannot read. `main`'s mailbox takes both the commands, from a process that reads standard input, and the shards' `Down`s, so the program says a loss as it comes, with the `Down`'s reason. A later `put` or `get` of a key on that shard says the key went with its peer.
 
-    The run is three nodes. `a` runs the program and lists `b` and `c`, which run no program and have never seen the module. As for `mandelbrot`'s two nodes, the steps are a block of commands without `$`, since `ern config` prints a key that differs on every machine. `ern_nodes_tests` holds what `a` prints: where each key went, a `get` from each peer, and, once the test stops `c`, the loss and a `get` of a key that was on `c`. The rule fixes each key's shard, so every run prints the same.
+    The run is three nodes. `a` runs the program and lists `b` and `c`, which run no program and have never seen the module. As for `mandelbrot`'s two nodes, the steps are a block of commands without `$`, since `ern config` prints a key that differs on every machine. `ern_nodes_tests` holds what `a` prints: where each key went, a `get` from each peer, and, once the test stops `c`, the loss and a `get` of a key that was on `c`. The rule fixes each key's shard: `apple` and `pear` fall to `b`, `lime` and `grape` to `c`.
 
-    A probe, written before the build, settles the run's text, the `Down`'s reason for a peer stopped as the doc block stops it, and the count of lines, as points 9 and 10 were settled.
+    The doc block stops `c` by `C-c` in its terminal, the host's interrupt, which ends a program at once (§8.6). So `a` finds a loss: the program prints `the shard on c is lost: Unreachable`, and the node writes `the peer c was lost: it closed`. `ern stop` ends a node in order and would give `ProgramEnd`; the doc block names both. Ten runs of each printed the same standard output. The loss's two lines, one on each stream, came in either order, so the block shows standard output and names the node's line in its text.
 
 ## What was weighed and not taken
 
