@@ -7,7 +7,7 @@ The token files the generator, [`tools/site.ern`](../../tools/site.ern), fills. 
 | File | What it is | Its tokens |
 |---|---|---|
 | `base.html` | every page's head, header and footer, the page's own part in `main` | `title`, `description`, `stylesheet`, `script`, `icons`, `navigation_html`, `main_html`, `source_html`, `version`, `tag`, `origin` |
-| `page.html` | a chapter of the tour or the guide, a file of the report, a module's page, the library's or a package's, Why, the questions, the deployment guide, Install, Releases, Packages, the 404 page and the page at `/projects/` | `layout`, `contents_html`, `book_html`, `heading_html`, `body_html`, `page_nav_html` |
+| `page.html` | a chapter of the tour or the guide, a file of the report, a module's page, the library's or a package's, Why, the questions, the deployment guide, Install, Releases, Packages, the examples' list and each program's page, the 404 page and the page at `/projects/` | `layout`, `contents_html`, `book_html`, `heading_html`, `body_html`, `page_nav_html` |
 | `toc.html` | a contents page: the tour's, the guide's, the report's, the library's and a package's | `heading_html`, `opening_html`, `entries_html` |
 | `home.html` | the homepage, its text the site's own | `claims_html`, `counter_html`, `session_html`, `icons` |
 | `shell.html` | the shell's page, its numbers the running server's, which the script writes | `tag` |
@@ -22,7 +22,7 @@ A list's item takes its look from a fragment under `fragments/`, one file an ite
 | `source.html` | the footer's part that names the page's source; a contents page, the 404 page and the page at `/projects/` take none | `tag`, `path`, `date` |
 | `package-source.html` | the footer's part that names the source of a package's module's page, in the package's repository at its release's tag, with no date | `repository`, `project`, `tag`, `path` |
 | `claim.html` | a homepage's claim, from Why | `anchor`, `name`, `sentence_html` |
-| `book.html` | the book's title above a chapter's heading, linking to its contents | `href`, `book` |
+| `book.html` | the book's title above a chapter's heading, linking to its contents, and Examples above a program's page, linking to the examples' list | `href`, `book` |
 | `contents.html` | a page's sidebar, its headings two levels deep | `entries_html` |
 | `declarations.html` | a module's page's sidebar, its declarations by their short names | `entries_html` |
 | `contents-entry.html` | a sidebar's heading | `anchor`, `label_html` |

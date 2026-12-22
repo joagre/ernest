@@ -1,0 +1,12 @@
+//! An upgrade, the first build
+//!
+//! The first build of the fixture's directory, read before
+//! [the second build](../v2/counter.ern).
+
+type CounterMsg = Inc(Int)
+
+// The counter's loop.
+export fn count(total : Int) : Unit receiving CounterMsg =
+    receive {
+        Inc(amount) -> count(total + amount)
+    }

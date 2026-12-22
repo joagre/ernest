@@ -6,8 +6,9 @@
 // the icons gathered into one file, and the three logos the site shows; each
 // kind of page through the module that knows it, the guide and the tour
 // (Site.Book), the report (Site.Report), the library (Site.Library), the
-// packages whose releases site/package.conf names (Site.Packages) and the
-// documents of a page each (Site.Document); the site's own pages, the
+// packages whose releases site/package.conf names (Site.Packages), the
+// documents of a page each (Site.Document), the examples' list among them,
+// and the examples' programs (Site.Examples); the site's own pages, the
 // homepage, the shell's, the 404 page and the page at /projects/; and the
 // robots' file.
 //
@@ -110,6 +111,7 @@ fn generated(root : Path, out : Path, version : String, tag : String) : Either(S
     let _ <- Book.tourWritten(run);
     let _ <- Report.written(run, taught, report);
     let _ <- Document.written(run);
+    let _ <- Examples.written(run);
     let _ <- Document.packagesWritten(run, releases);
     let _ <- homeWritten(run);
     let _ <- shellWritten(run);

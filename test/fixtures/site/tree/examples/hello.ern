@@ -1,0 +1,21 @@
+//! Hello: the fixture's program
+//!
+//! The fixture's program, whose page the site's test holds. Its doc block's
+//! names link, `List.size`, its citations too, report §5.4, and its links
+//! lead to the pages of the programs they name,
+//! [the second build](upgrade/v2/counter.ern).
+//!
+//! What to look at:
+//!
+//! - The code follows the blank line after the doc block, its comment
+//!   first.
+//!
+//! Run it from `examples/`:
+//!
+//!     $ ern build hello.ern
+//!     $ ern run hello.erc
+//!     2
+
+// The program prints the size of a list of two.
+export fn main() : Unit =
+    Io.println(Int.toString(List.size([1, 2])))

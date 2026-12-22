@@ -2,8 +2,10 @@
 // The documents of one page each, as docs/design/site.md's *The root* and
 // *The other pages* say: Why, guide/why.md, at /why/; the questions,
 // guide/faq.md, at /faq/; Install, the README's *Installing*, at /install/;
-// Releases, CHANGES.md, at /releases/; and the deployment guide,
-// guide/deployment.md, at /deployment/. A document that numbers none of its
+// Releases, CHANGES.md, at /releases/; the deployment guide,
+// guide/deployment.md, at /deployment/; and the examples' list,
+// examples/README.md, at /examples/, each program of which has a page that
+// Site.Examples writes. A document that numbers none of its
 // headings anchors each by its GitHub anchor, a second heading of the same
 // anchor numbered as GitHub numbers it, and the deployment guide, which
 // numbers them, by its number (site.md *Anchors*). A page has a sidebar
@@ -30,9 +32,10 @@ type Document =
              section : Option(String),
              placing : (List(Markdown.Block)) -> List(CodeBlock.Placed))
 
-/// The pages of Why, the questions, Install, Releases and the deployment
-/// guide. Install and Releases are headed by their rooms' names, as the
-/// header and the footer name them.
+/// The pages of Why, the questions, Install, Releases, the deployment
+/// guide and the examples' list. Install and Releases are headed by their
+/// rooms' names, as the header and the footer name them. The examples' list
+/// stands in no room of the header, and its blocks have Copy alone.
 export fn written(run : Run.Run) : Either(String, Unit) = {
     let documents =
         [Document(source = "guide/why.md",
@@ -56,6 +59,11 @@ export fn written(run : Run.Run) : Either(String, Unit) = {
                   section = None,
                   placing = CodeBlock.copied),
          Document(source = "guide/deployment.md",
+                  room = None,
+                  heading = None,
+                  section = None,
+                  placing = CodeBlock.copied),
+         Document(source = "examples/README.md",
                   room = None,
                   heading = None,
                   section = None,

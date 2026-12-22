@@ -65,9 +65,11 @@ fn shown(path : String) : Option(Shown) =
       | "README.md" -> Some(Slugged("/install/"))
       | "CHANGES.md" -> Some(Slugged("/releases/"))
       | "site/packages.md" -> Some(Slugged("/packages/"))
+      | "examples/README.md" -> Some(Slugged("/examples/"))
       | "build/man/README.md" -> Some(Whole("/man/"))
       | "build/stdlib/_index.md" -> Some(Whole("/man/stdlib/"))
       | "build/man/libs/README.md" -> Some(Whole("/man/libs/"))
+      | _ when String.startsWith(path, "examples/") -> Option.map(examplePage(path), Whole)
       | _ -> pageShown(path)
     }
 
@@ -120,6 +122,15 @@ fn packagePage(path : String) : Option(String) = {
       | _ ->
             None
     }
+}
+
+// A program of the examples, a `.ern` file under examples/, at its path
+// with `.html` for `.ern`, `/examples/upgrade/v1/counter.html` for
+// examples/upgrade/v1/counter.ern (site.md *The root*).
+fn examplePage(path : String) : Option(String) = {
+    let rest <- String.stripPrefix(path, "examples/");
+    let page <- String.stripSuffix(rest, ".ern");
+    if page == "" then None else Some("/examples/\{page}.html")
 }
 
 // Whether a source is a page `ern doc` wrote of a package.
@@ -618,7 +629,7 @@ fn inlineUrls(inlines : List(Markdown.Inline)) : List(String) =
 // target on, by a heading's GitHub anchor to the heading's own, a link to a
 // directory as one to the README.md GitHub shows it by; a link to a file the
 // site does not show to the file on GitHub at the tag, and one to such a
-// directory, which it names by its own form, `examples/`, to the directory
+// directory, which it names by its own form, `tools/`, to the directory
 // there; and a link that leaves the site as it is, while one with another
 // scheme is refused. On a package's page a link with no scheme is refused,
 // but one to an anchor of the page, since the package's own link is

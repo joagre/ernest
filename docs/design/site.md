@@ -23,6 +23,8 @@ The site's files as served.
     /guide/                         contents
     /guide/<n>.html                 chapter n
     /deployment/                    guide/deployment.md
+    /examples/                      examples/README.md
+    /examples/<path>.html           a program, examples/<path>.ern
     /report/                        contents of the report's files
     /report/language.html           §0 to §9, Appendices A, B and F
     /report/runtime.html            §10, §12, Appendices C and H
@@ -70,7 +72,7 @@ The site's files as served.
 - No path holds a version: the site shows one version.
 - The header and the footer reach every page.
 
-The log's *ehttpd and the Website*, *The Pages Read Against the Principles*, *The Site's Proposal Read*, *The Packages' Pages on the Site*, *The Projects' Pages Under Projects* and *Projects Becomes Packages* argue the root.
+The log's *ehttpd and the Website*, *The Pages Read Against the Principles*, *The Site's Proposal Read*, *The Packages' Pages on the Site*, *The Projects' Pages Under Projects*, *Projects Becomes Packages* and *The Examples on the Site, Ready* argue the root.
 
 ## Anchors
 
@@ -100,23 +102,23 @@ The log's *The Generator's First Stage*, *The Generator's Second Stage* and *The
 - The first screen is held at three sizes of the page, each the page's own after the browser's and the system's bars. At 1366 × 650 it holds the heading, the opening, Try it and the list. At 1536 × 730 it holds the message of the session's refusal as well, and neither block whole: the counter's last two braces and the call's answer, `Some(5)`, are below it. At 1920 × 950 it holds both blocks and the tour's sentence. Where a first screen does not hold its parts, the page is cut, not the rule.
 - Under the opening's text, at its left edge, stands the example's button, "Try it", alone, the page's one action and its one strong color. It is the counter's Paste made prominent, and its label never changes. The counter's block shows Copy alone. The button puts the example's code into the shell, opening the panel and starting a session where needed, and the code waits there for Enter.
 - On a phone the button stands above the list. It opens `/shell/` with the code waiting, and without the script it is a link to `/shell/`.
-- After it stand four doors, in this order, each with its request and of one weight: Tour, "Show me the language."; Guide, "Help me write programs."; Report, "Tell me the rules."; Install, "Put it on my machine." The first three are ways to read of Ernest, and Install is the step after them. It shows no command to copy, since Ernest needs OTP 29 first, which the Install page says. On a phone a door's sentence stands under its name, its arrow at the right.
+- After it stand four doors, in this order, each with its request and of one weight: Tour, "Show me the language."; Guide, "Help me write programs."; Examples, "Show me programs."; Install, "Put it on my machine." The first three are ways to read of Ernest, and Install is the step after them. It shows no command to copy, since Ernest needs OTP 29 first, which the Install page says. On a phone a door's sentence stands under its name, its arrow at the right.
 - Why is the link in the sentence that ends the opening's first paragraph, "Why Ernest".
 - Deployment is reached from Install, the guide, the tour, Why, the questions and the footer, never from the homepage's body.
 
-The log's *The Site's Look, by Hand*, *The README Recut*, *The Site's Proposal Read*, *The Homepage and the Shell's Editing Planned*, *The Homepage Built*, *A Line Above the Homepage's Heading*, *The Homepage's Proposal Read*, *An Install Row on the Homepage* and *The Homepage Shows a Refused Send* argue the homepage.
+The log's *The Site's Look, by Hand*, *The README Recut*, *The Site's Proposal Read*, *The Homepage and the Shell's Editing Planned*, *The Homepage Built*, *A Line Above the Homepage's Heading*, *The Homepage's Proposal Read*, *An Install Row on the Homepage*, *The Homepage Shows a Refused Send* and *The Claims and the Examples, Read Again* argue the homepage.
 
 ## Every page
 
 - The header holds Why, Tour, Guide, Report, Library, Packages, Shell, Install, and Source, the GitHub link. Library is what comes with Ernest, and Packages what a program takes besides. The terminal is labeled Shell, as `ern shell` names it. Under 56.25em, 900 px, the gaps between them close up, so that the links and the panel's button stand on one line down to the width where the menu folds.
-- There is one footer, the homepage's too, in two lines. The first holds the rooms the header leaves out: the questions, Deployment and Releases.
+- There is one footer, the homepage's too, in two lines. The first holds the rooms the header leaves out: Examples, the questions, Deployment and Releases.
 - The second holds the page: "This page:" and its source file's path in the repository, with its last commit date at the tag, which the checkout's `git log` gives, since an export has no history. Then the version the site is built from, "0BSD license", "Report a defect" for the issues, and "Built and served by Ernest programs", the first word a link to the generator and the second to ernest-httpd.
 - A package's module's page names its source in the package's repository, at the release's tag: the path its page's last line gives, linked to the file on GitHub, then "of" and the project and the tag: "src/epx/gc.ern of ernest-epx v0.5.0". It gives no date, since the export holds no history of the package. "Report a defect" stays Ernest's.
 - Previous and next stand above the footer on a tour, guide or report page, and not at its top. At the top, the book's title above the chapter's heading links to its contents page.
 - On a narrow screen the header is the stoat with "Ernest" and a `<details>` menu holding its links, folded as the contents list is, by the browser and no script.
 - Each page has a title, a one-line description and `ernest-social-light.png` as the image a shared link shows. The description is the page's first sentence, a label that opens its paragraph, `**Note.**`, passed over, but for a tour chapter, which takes its line from the book's opening, a library's contents page and a package's, which take their heading, and the homepage and the shell's page, whose sentence the generator states.
 
-The log's *The Pages Read Against the Principles*, *The Site's Proposal Read* and *Projects Becomes Packages* argue it.
+The log's *The Pages Read Against the Principles*, *The Site's Proposal Read*, *Projects Becomes Packages* and *The Claims and the Examples, Read Again* argue it.
 
 ## The other pages
 
@@ -129,12 +131,14 @@ The log's *The Pages Read Against the Principles*, *The Site's Proposal Read* an
 - That line ends in a button that copies the package's entry of `package.conf`, its name, its version, its url and its digest, as the guide's §9.6 lays one out. The line's HTML holds the entry, and the script makes the button (*The templates*).
 - A package whose release `site/package.conf` does not name has no line under its purpose. A test holds that every package listed has a release there, and the generator refuses an entry whose repository `site/packages.md` does not link.
 - The list is edited by hand, and `ern` never reads it: the page is no registry. A package's listing is asked for by an issue, and the page links to the issue's form, `.github/ISSUE_TEMPLATE/package.yml`.
+- The examples' list is `examples/README.md`, a document of one page in no room of the header. Its tables, *Bread and butter* and *What Ernest adds*, link each program to its page.
+- A program's page is its module's doc block and then its code, in one column, since a doc block holds no heading for a sidebar. The toolchain's lexer reads the doc block, through `ern_lexemes`, as report §2.2 reads one. Its first line is the page's heading, with Examples above it, linked to the list, and the rest is the page's text, each indented block of it a run, shown as a console. The code runs from the first line after the doc block that is not blank to the file's end, one `ernest` block. There is no previous and next: the list is the way between programs. `upgrade/`'s two builds are two pages, which link each other.
 - The shell page is the heading, one line, and the panel in the page's frame, with no hide and no header buttons. The terminal takes most of the space, with the panel's controls above it and the warning banner when it comes (*The live shell*). There is no Examples control: the pages' blocks are the examples.
 - Beneath the frame stand two short columns, the session's limits as a list and the privacy line: no accounts, one cookie, the layout kept in the browser, what the server logs, nothing kept. Without the script the frame says to install Ernest and run `ern shell`.
 - The limits' numbers are the running server's, which the script writes from the server's client: a time in its largest whole unit, `5 minutes`, and a count in digits. Without the script each sentence of the list reads whole, a word in its number's place. The list's other sentences and the privacy line are true of ernest-lang.org's server as *The deployment* runs it, which the page is written for.
 - On the shell page a dropped connection and an expired session are told apart, nothing is erased silently on a reconnect, and nothing runs but by the visitor's act. Nothing starts until the visitor presses Start or a Paste brings an input.
 
-The log's *Projects, a Page of Their Own*, *Projects Becomes Packages*, *A Form for a Package's Listing*, *The Packages Page Says the Steps*, *A Module's Name Is Not Cut Inside a Word*, *The Contents List Is Folded on a Phone*, *The Release's Note, Written Once* and *The Site's Proposal Read* argue them.
+The log's *Projects, a Page of Their Own*, *Projects Becomes Packages*, *A Form for a Package's Listing*, *The Packages Page Says the Steps*, *A Module's Name Is Not Cut Inside a Word*, *The Contents List Is Folded on a Phone*, *The Release's Note, Written Once*, *The Site's Proposal Read*, *The Examples on the Site* and *The Examples on the Site, Ready* argue them.
 
 ## The look
 
@@ -155,7 +159,7 @@ The log's *The Site's Look, by Hand* and *The Site's Proposal Read* argue the lo
 ## Links
 
 - A source's own link is written for GitHub and is relative: one that begins with `/` is refused.
-- The generator maps a source's own link one of four ways. To the page of a document the site shows, `library.md` to `/report/library.html`. To a numbered heading's number anchor, found by the digits the link's fragment begins with, the whole slug deciding only where two headings' numbers give the same digits, a second heading of one text numbered `-1` as GitHub numbers it. A directory as its `README.md`, by which GitHub shows it, `report/` to `/report/`. And where the site does not show its target, to it on GitHub at the tag the site is built from: a file, `LICENSE`, or a directory, which the link names by its own form, `examples/`. A directory named without its `/` gets GitHub's address of a file, which GitHub redirects to the directory.
+- The generator maps a source's own link one of four ways. To the page of a document the site shows, `library.md` to `/report/library.html`. To a numbered heading's number anchor, found by the digits the link's fragment begins with, the whole slug deciding only where two headings' numbers give the same digits, a second heading of one text numbered `-1` as GitHub numbers it. A directory as its `README.md`, by which GitHub shows it, `report/` to `/report/`. And where the site does not show its target, to it on GitHub at the tag the site is built from: a file, `LICENSE`, or a directory, which the link names by its own form, `tools/`. A directory named without its `/` gets GitHub's address of a file, which GitHub redirects to the directory.
 - A static page or a template links by hand, to a page's directory form.
 - A citation is a form the documents test reads: `§x.y`, alone or after "report", "guide" or "deployment guide"; an appendix, `Appendix E`, or one of its sections, `Appendix E.17`; and `E.n`; besides the log's *Title* and a qualified name. A list of sections after a document's name, each joined to the one before by `, ` or ` and `, is that document's to its end, "report §4.6, §8.5" two of the report's. Any other bare `§` is the guide's own in `guide/language.md`, and the report's in every other document. A reference finer than a section is written with its section, "E.0 shape rule 10", whose `E.0` links.
 - A link into the guide holds while the guide's numbers hold. A link from outside, made before a renumbering, may land on the section that took its number, and nothing redirects it, since a fragment never reaches the server.
@@ -196,11 +200,11 @@ The log's *The Site's Look, by Hand*, *The Client's Questions* and *The Site's P
 - `package.conf` is a package manifest (report §11.9) that names each package's release archive by its digest. An entry's url is the release's asset on GitHub, `https://github.com/<owner>/<project>/releases/download/<tag>/<name>-<version>.tar.gz`, and the generator refuses one of any other form. The tag is the one its pages' sources are linked at. `make site` reads the manifest of the checkout's `HEAD`, which is `main`, and not the tag's, so that a package's release reaches the site without a release of Ernest.
 - The site is this repository's whole, its shell page among its pages. The generator reads this repository's documents at a tag. A test holds it to the pages written from a fixture, `test/fixtures/site/`: a tree with each document at the path of the one it plays, and the expected pages.
 - Every page is generated from what the repository owns: two templates and two pages of their own, all four standing on `base.html` with its header and footer.
-- `page.html` is a Markdown document with a sidebar of its headings and a footer naming its source. It serves every chapter of the tour and the guide, each file of the report, every `/man/` page, every package's module's page, Why, the questions, the deployment guide, Install, Releases, Packages, and the 404 page and `/projects/`, each with its fixed body. What differs between them, a previous and a next, and what the footer names, is data the generator passes, and a slot without it is empty.
+- `page.html` is a Markdown document with a sidebar of its headings and a footer naming its source. It serves every chapter of the tour and the guide, each file of the report, every `/man/` page, every package's module's page, Why, the questions, the deployment guide, Install, Releases, Packages, the examples' list and each program's page, which `Site.Examples` writes, and the 404 page and `/projects/`, each with its fixed body. What differs between them, a previous and a next, and what the footer names, is data the generator passes, and a slot without it is empty.
 - `toc.html` is a contents page, a book's or a directory's opening and its list of links: `/tour/`, `/guide/`, `/report/`, `/man/`, `/man/stdlib/`, `/man/libs/`, `/man/libs/<name>/` and `/packages/<project>/`. `home.html` is the homepage and `shell.html` the full-page shell; each is one page, not a template.
 - A template is named for what it is, and what it is written as is the root's. A directory's page is its `index.html`, the homepage's, a contents page's, Why's and the shell's alike, and a chapter is its number, `/guide/3.html`.
 - A book's opening, its title and its paragraphs before its first chapter, heads its contents page.
-- A page's footer names the file it renders: `site/templates/home.html` for the homepage and `site/templates/shell.html` for the shell's page, the README for Install, `CHANGES.md` for Releases, a document's Markdown, a module's `.ern` for a `/man/` page, since the page is itself the build's, and a package's `.ern` in its repository for a package's module's page. The prelude's page, whose source is no file, a contents page, `/projects/` and the 404 page name none.
+- A page's footer names the file it renders: `site/templates/home.html` for the homepage and `site/templates/shell.html` for the shell's page, the README for Install, `CHANGES.md` for Releases, a document's Markdown, a module's `.ern` for a `/man/` page, since the page is itself the build's, a package's `.ern` in its repository for a package's module's page, and a program's `.ern` for its page. The prelude's page, whose source is no file, a contents page, `/projects/` and the 404 page name none.
 - A page's sidebar lists its anchored headings, two levels deep. A module's page lists its declarations instead, by their short names, and a document of one page has a sidebar only where it has two headings for it. The sidebar stays in view, scrolling on its own where it is longer than the window, and the script marks the section being read and keeps it in the sidebar's view. Its label shows on a phone alone, where it opens the fold.
 - The sources stay Markdown: the report, the guide, the build's pages, and the tour's document, `tour/README.md`. A source's opening logo and its contents block are dropped, since the site has its own.
 - A chapter of the guide or the tour is a second-level heading. Previous and next follow their order, and the report's pages run in the order `report/README.md`'s table names the files.
@@ -259,7 +263,7 @@ With the panel closed a link loads its page whole, and on a phone always. So doe
 - Copy is on every block but a declaration's signature on a module's page, which has no tool.
 - Only an `ernest` block that runs alone in a bare shell has Paste or Load: one the guide tests take as a module of its own. One joined with the other blocks that name its file is a piece of a program and has Copy alone. The generator decides it by the guide tests' own grouping, for the guide, Why and the questions alike, and no mark is written by hand.
 - A block of the guide, Why or the questions with `export fn main` is Loaded: pasted as one declaring input and entered (report §11.2), and then `main()` typed and not entered, so that it is one Enter away. Any other is Pasted. No file is written, and nothing reaches the session but the terminal's bytes.
-- Every block of the tour has Copy alone, as have the README's, the release notes', the deployment guide's and the report's.
+- Every block of the tour has Copy alone, as have the README's, the release notes', the deployment guide's, the report's and the examples'.
 - Three more kinds of `ernest` block have Copy alone. One is a block the shell cannot take as one input, a top-level `let` beside another declaration, or declarations followed by an expression. The generator reads it from the block's tokens, as `ern test` reads an example (report §11.2): a part ends where a token outside every bracket begins a declaration or cannot continue the expression before it, or at its `;`. Having no parser, it reads a `(` or a `-` after a type or a foreign declaration as continuing it, where the parser begins the body. One is an example on the page of a library outside the standard library, or of a package, which the panel's shell reaches only by `:load` or not at all. One is a block the bare-shell test finds it cannot run, a program that needs its own terminal or arguments.
 - `site/unrunnable.md` lists each block of that last kind by its page and its first line. The generator reads it, and the test holds it equal to what it finds, so no source is marked.
 - `ernest-fragment`, `ernest-rejected`, `ernest-prelude`, a console that is not a transcript, and another language's block have Copy alone.
@@ -330,6 +334,7 @@ The site shows one document for each question a reader brings.
 | Should I care? | `guide/why.md` | `/why/` |
 | Show me, in order | the tour, `tour/README.md` | `/tour/` |
 | How do I write it? | the guide, `guide/language.md` | `/guide/` |
+| Show me programs | `examples/README.md` | `/examples/` |
 | What exactly is the rule? | the report | `/report/` |
 | What does this function do? | the library's pages, which `make doc` writes under `build/` | `/man/` |
 | How do I run it? | `guide/deployment.md` | `/deployment/` |

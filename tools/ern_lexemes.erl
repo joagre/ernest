@@ -1,7 +1,8 @@
 %% The tools' one helper, the lexemes of source text as the tools written in
 %% Ernest read them: Ernest's by the toolchain's own lexer (report §2), for
 %% tools/site/code_block.ern, which colors code as `ern` reads it, and for
-%% tools/clones.ern; and Erlang's by the host's erl_scan, for
+%% tools/clones.ern; a module's doc block as the lexer reads it, for
+%% tools/site/examples.ern; and Erlang's by the host's erl_scan, for
 %% tools/clones.ern. A token is a host term no Ernest type describes, a
 %% tuple of two or of three by the token, so each is given as an Ernest
 %% value (report §12.2), `Some` of the tokens, or `None` where the lexer
@@ -9,7 +10,7 @@
 %% a token's name.
 -module(ern_lexemes).
 
--export([lexed/1, ernest_tokens/1, erlang_tokens/1]).
+-export([lexed/1, module_doc/1, ernest_tokens/1, erlang_tokens/1]).
 
 %% A lexeme as tools/site/code_block.ern declares it: Lexeme(kind, at, end),
 %% at and end each Position(line, column), the end the column after the
@@ -61,6 +62,20 @@ kind({Symbol, _}) ->
     case atom_to_list(Symbol) of
         [First | _] when First >= $a, First =< $z -> 'Reserved';
         _ -> 'Symbol'
+    end.
+
+%% A module's doc block as tools/site/examples.ern declares it:
+%% ModuleDoc(text, following), its text as report §2.2 reads it, its lines
+%% joined by line feeds, and the line after its last. `None` where the
+%% code's first token is no module's doc block, or the lexer refuses the
+%% code.
+-spec module_doc(unicode:unicode_binary()) ->
+          {'Some', {'ModuleDoc', unicode:unicode_binary(), pos_integer()}} | 'None'.
+module_doc(Code) ->
+    case ern_lexer:tokenize(Code, [no_new_names]) of
+        {ok, [{module_doc, {_, _, {Following, _}, _}, DocLines} | _]} ->
+            {'Some', {'ModuleDoc', ern_lexer:doc_text(DocLines), Following}};
+        _ -> 'None'
     end.
 
 %% Ernest's tokens, a doc block's among them and no comment's.

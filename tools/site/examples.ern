@@ -1,0 +1,170 @@
+//
+// The examples' programs, each `.ern` file under examples/ a page at its
+// path with `.html` for `.ern`, `/examples/wc.html` for examples/wc.ern and
+// `/examples/upgrade/v1/counter.html` for a build of upgrade/, as
+// docs/design/site.md's *The root* says. The list, examples/README.md at
+// /examples/, is a document of one page, which Site.Document writes.
+//
+// A program's page is its module's doc block and then its code. The doc
+// block's first line is the page's heading, and the rest is its text, each
+// indented block of it a run, shown as a console. The code runs from the
+// first line after the doc block that is not blank to the file's end, one
+// `ernest` block. Every block has Copy alone, since a program takes
+// arguments, input, a terminal or a node, which the panel's shell does not
+// give. The book line above the heading leads to the list, and there is no
+// previous and next, the list being the way between programs.
+//
+// The doc block is read by the toolchain's own lexer, through the tools'
+// helper, so that the site reads it by report §2.2's rule and has no
+// reading of its own.
+//
+
+// A module's doc block as the lexer reads it (report §2.2): its text, its
+// lines joined by line feeds, and the file's line after its last.
+type ModuleDoc = ModuleDoc(text : String, following : Int)
+
+// The list's address, which each program's book line leads to, and its
+// name there.
+let listAddress : String = "/examples/"
+
+let listName : String = "Examples"
+
+/// Each program's page, the programs found under examples/.
+export fn written(run : Run.Run) : Either(String, Unit) = {
+    let paths <- programs(run.root, "examples");
+    List.tryForEach(paths, fn(path) = programWritten(run, path))
+}
+
+// The programs under a directory of the repository, each `.ern` file of it
+// and of the directories under it, by its path from the repository's root,
+// in the order of the paths.
+fn programs(root : Path, directory : String) : Either(String, List(String)) = {
+    let entries <- Run.listed(root <> Path(directory));
+    let found <- List.tryMap(entries, fn(entry) = {
+        let name = match Path.name(entry.path) {
+            Some(found) -> found
+          | None -> fault("Fs.list joins each entry's name to its directory's path")
+        };
+        let path = "\{directory}/\{name}";
+        match entry.kind {
+            Fs.Directory -> programs(root, path)
+          | Fs.File when Path.extension(entry.path) == Some("ern") -> Right([path])
+          | _ -> Right([])
+        }
+    });
+    Right(List.sort(List.flatMap(found, fn(each) = each)))
+}
+
+// A program's page: the book line to the list, its doc block's heading,
+// its text and its code, in one column, since the doc block holds no
+// heading for a sidebar. Its description is its text's first sentence, and
+// its footer names its file.
+fn programWritten(run : Run.Run, path : String) : Either(String, Unit) = {
+    let address <- Either.fromOption(Links.address(path), "\{path} has no page of the site");
+    let source <- Run.textOf(run.root <> Path(path));
+    let #(heading, blocks, code) <- programOf(path, source);
+    let placed = CodeBlock.copied(blocks <> [Markdown.Code(info = "ernest", lines = code)]);
+    let page <- Run.linkPage(run, path, address, placed);
+    let linked <- Run.linkedAll(run, placed, page);
+    let book <-
+        Run.filled(run,
+                   "fragments/book.html",
+                   [#("href", Template.Plain(listAddress)), #("book", Template.Plain(listName))]);
+    let main <-
+        Run.filled(run,
+                   "page.html",
+                   [#("layout", Run.layout([])),
+                    #("contents_html", Template.Markup([])),
+                    #("book_html", Template.Markup(book)),
+                    #("heading_html", Run.headingHtml(heading, None)),
+                    #("body_html", Template.Markup(Html.body(linked, 0))),
+                    #("page_nav_html", Template.Markup([]))]);
+    let description <- Run.described(path, blocks);
+    let plainHeading = Markdown.text(heading);
+    Run.pageWritten(run,
+                    Run.Output(=address,
+                               title = "\{plainHeading} · \{listName}",
+                               =description,
+                               room = None,
+                               =main,
+                               source = Some(Run.Own(path))))
+}
+
+// A program's heading, the blocks of its doc block's text and the lines of
+// its code, from its source; or why there are none: a source that opens
+// with no doc block, a doc block whose first line does not stand alone, and
+// no code after the doc block.
+fn programOf(path : String,
+             source : String)
+    : Either(String, #(List(Markdown.Inline), List(Markdown.Block), List(String))) = {
+    let doc <-
+        Either.fromOption(moduleDoc(source),
+                          "\{path} opens with no doc block that the lexer reads, the `//!` lines "
+                              <> "its page is written from");
+    let #(first, rest) = Option.withDefault(String.splitOnce(doc.text, "\n"), #(doc.text, ""));
+    let heading <- match Markdown.parse(first) {
+        [Markdown.Paragraph(inlines)] when rest == "" || String.startsWith(rest, "\n") ->
+            Right(inlines)
+      | _ ->
+            Left("\{path}: its doc block's first line is its page's heading, a line of text with a "
+                     <> "blank line after it")
+    };
+    let #(_, code) =
+        List.splitWhile(List.drop(String.lines(source), doc.following - 1), fn(line) = line == "");
+    if code == [] then
+        Left("\{path} holds no code after its doc block")
+    else
+        Right(#(heading, List.map(Markdown.parse(rest), shownAsRun), code))
+}
+
+// A doc block's block, an indented one shown as a run, a console of plain
+// monospace (docs/design/site.md *Links*); any other as it is.
+fn shownAsRun(block : Markdown.Block) : Markdown.Block =
+    match block {
+        Markdown.Code(info = "", =lines) -> Markdown.Code(info = "console", =lines)
+      | _ -> block
+    }
+
+// A module's doc block, read by the toolchain's lexer through the tools'
+// helper (tools/ern_lexemes.erl), or none where the lexer reads none at the
+// code's head, or refuses the code.
+foreign fn moduleDoc(code : String) : Option(ModuleDoc) =
+    "ern_lexemes:module_doc/1"
+
+//
+// Tests
+//
+
+/// A program's heading is its doc block's first line and its text the
+/// rest, read by report §2.2's rule: the space after each `//!` dropped, a
+/// comment among the lines left out, and an indented block a run. Its code
+/// runs from the first line after the doc block that is not blank, a
+/// comment's among them, to the file's end; a doc block whose first line
+/// does not stand alone is refused.
+let readsPrograms =
+    Test.Case(name = "reads a program's heading, its text and its code", run = fn() = {
+        let source =
+            String.join(["//! A counter: `count`",
+                         "//!",
+                         "// a comment among the doc block's lines",
+                         "//! Run it:",
+                         "//!",
+                         "//!     $ ern run counter.erc",
+                         "//!     3",
+                         "",
+                         "",
+                         "// The loop.",
+                         "fn count(total : Int) : Int =",
+                         "    total",
+                         ""],
+                        "\n");
+        let wrapped = "//! A title\n//! that goes on\n\nfn f() : Int =\n    1\n";
+        Test.equal(#(programOf("counter.ern", source),
+                     Either.isLeft(programOf("wrapped.ern", wrapped))),
+                   #(Right(#([Markdown.Text("A counter: "), Markdown.CodeSpan("count")],
+                             [Markdown.Paragraph([Markdown.Text("Run it:")]),
+                              Markdown.Code(info = "console",
+                                            lines = ["$ ern run counter.erc", "3"])],
+                             ["// The loop.", "fn count(total : Int) : Int =", "    total"])),
+                     true))
+    })

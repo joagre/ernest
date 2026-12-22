@@ -30,7 +30,7 @@ A bare §1.2 is the guide's own, and so is §2, and §1.1 on its own page is its
 
 ### 1.2 Links
 
-The report's first file is [its language](../report/language.md), [the tour](../tour/README.md) a book of its own, and [the README](../README.md) the installing page. A heading's anchor for GitHub, [the citations](#11-citations), is its number, on another chapter's page too, [the last chapter](#2-the-last-chapter). A file the site does not show is GitHub's, [the examples](../examples/README.md), and a link with a scheme stays as it is, [Erlang](https://www.erlang.org/).
+The report's first file is [its language](../report/language.md), [the tour](../tour/README.md) a book of its own, and [the README](../README.md) the installing page. A heading's anchor for GitHub, [the citations](#11-citations), is its number, on another chapter's page too, [the last chapter](#2-the-last-chapter). A program of the examples has a page of its own, [hello](../examples/hello.ern), and [the examples](../examples/) and [their list](../examples/README.md) are one page. A file the site does not show is GitHub's, [the license](../LICENSE), and a link with a scheme stays as it is, [Erlang](https://www.erlang.org/).
 
 ### 1.3 Lists, a quote and a table
 

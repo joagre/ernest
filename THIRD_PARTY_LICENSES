@@ -180,7 +180,8 @@ Lucide icons
   Upstream: https://github.com/lucide-icons/lucide
   Copied:   2026-10-10, with the website proposal's first design; copy,
             panel-right, panel-bottom and x on 2026-11-03, from
-            lucide-static 0.460.0
+            lucide-static 0.460.0; code on 2026-12-22, from the
+            repository's icons/
   License:  ISC License; the icons derived from Feather also under the MIT
             License
 

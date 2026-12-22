@@ -93,9 +93,10 @@ generated_test_() ->
 %% the deployment guide, a heading anchored by its GitHub anchor or its
 %% number, a GitHub anchor of a heading holding `§` or sharing its digits
 %% with another's led to its number; the homepage, its claims, its example
-%% and its doors; the shell's page, each of its numbers a span holding the
-%% words it reads without the script; and the 404 page and the page at
-%% /projects/, each its fixed body.
+%% and its doors, Examples among them; the shell's page, each of its
+%% numbers a span holding the words it reads without the script; and the
+%% 404 page and the page at /projects/, each its fixed body. Every page's
+%% footer leads to the examples first among the rooms the header leaves out.
 %%
 %% Packages, its headings anchored and in its sidebar, its blocks with Copy
 %% alone, a package a line with its icon, its project linked and its
@@ -110,6 +111,18 @@ generated_test_() ->
 %% repository at the release's tag with no date, and a bare `§` of its text
 %% left as text.
 %%
+%% The examples' list, a document of one page in no room, its headings
+%% anchored by their GitHub anchors and in its sidebar, its blocks with Copy
+%% alone; and a page for each program, a file at its top and the two builds
+%% of a directory, each at its path with `.html` for `.ern`: the book line
+%% to the list, its doc block's first line its heading as the lexer reads the
+%% block, the rest its text with each indented block a console, its code
+%% from the first line after the blank ones to the file's end, every block
+%% with Copy alone, its footer naming its file, and no previous and next. A
+%% link written for GitHub leads to a program's page, from the guide, from
+%% the list and from one build to the other, and to the list from the
+%% guide, by the directory and by its README.
+%%
 %% Each with its citations made links, its links written for GitHub
 %% led to the site's pages, its code colored by the toolchain's lexer, each
 %% block's buttons as its document's tests give them, its sidebar, its
@@ -119,7 +132,9 @@ generated_test_() ->
 %% browser's reading of a page, which test/ern_browser_tests.erl drives.
 pages() ->
     Expected = files(?EXPECTED),
-    ?assertEqual(["404.html", "deployment/index.html", "faq/index.html", "guide/0.html",
+    ?assertEqual(["404.html", "deployment/index.html", "examples/hello.html",
+                  "examples/index.html", "examples/upgrade/v1/counter.html",
+                  "examples/upgrade/v2/counter.html", "faq/index.html", "guide/0.html",
                   "guide/1.html", "guide/2.html", "guide/index.html", "index.html",
                   "install/index.html", "man/index.html", "man/libs/index.html",
                   "man/libs/markdown/index.html", "man/libs/markdown/markdown.html",
@@ -616,7 +631,7 @@ additions() ->
     Block = "\n```ernest\nfn pair(value : Int) : #(Int, Int) = {\n    let doubled = value * 2;\n\n"
         "    #(value, doubled)\n}\n```\n",
     Links = unicode:characters_to_binary(
-              "\nThe [examples](../examples/) stay on GitHub, [one](deployment.md#111-again) and"
+              "\nThe [tools](../tools/) stay on GitHub, [one](deployment.md#111-again) and"
               " [the other](deployment.md#111-again-1) each have a heading, and so does"
               " [the unit](#ångströms-½--cafe\x{301}).\n\n"
               "### Ångström\x{2019}s ½ \x{2014} cafe\x{301}\n\n"
@@ -633,7 +648,7 @@ additions() ->
     [?assertMatch({_, _}, binary:match(Faq, Shown))
      || Shown <- [<<"<meta name=\"description\" content=\"The sentence after the label.\">">>,
                   list_to_binary("<a href=\"https://github.com/ernest-language/ernest/tree/" ++ ?TAG
-                                 ++ "/examples\">examples</a>"),
+                                 ++ "/tools\">tools</a>"),
                   <<"<a href=\"/deployment/#11.1\">one</a>">>,
                   <<"<a href=\"/deployment/#111\">the other</a>">>,
                   <<"<a href=\"#ångströms-½--cafe\x{301}\">the unit</a>"/utf8>>,

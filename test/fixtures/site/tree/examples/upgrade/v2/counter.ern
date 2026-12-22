@@ -1,0 +1,15 @@
+//! An upgrade, the second build
+//!
+//! The second build of the fixture's directory, read after
+//! [the first build](../v1/counter.ern).
+
+type CounterMsg = Inc(Int)
+
+// The counter's loop, which says each total.
+export fn count(total : Int) : Unit receiving CounterMsg =
+    receive {
+        Inc(amount) -> {
+            Io.println(Int.toString(total + amount));
+            count(total + amount)
+        }
+    }

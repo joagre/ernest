@@ -27,7 +27,7 @@ Complete Ernest programs, each read in one sitting. *Bread and butter* is work y
 
 ## Run one
 
-The commands assume `ern` on your `PATH`, the repository's `bin/` or an installation's, and are run from this directory. Two commands run most programs here: `ern build` compiles a program to a file beside it, and `ern run` runs that file, with the program's arguments after it.
+The commands assume `ern` on your `PATH`, the repository's `bin/` or an installation's, and are run from `examples/`. Two commands run most programs here: `ern build` compiles a program to a file beside it, and `ern run` runs that file, with the program's arguments after it.
 
 ```console
 $ ern build hello.ern
@@ -37,6 +37,6 @@ hello, world
 
 A program that reads standard input reads what you type, or a file or a pipe. `ern run snake.erc` plays at your terminal, `ern run shout.erc` serves until you stop it, and `ern test file_sync.erc` runs a program's own tests. `remote_counter.ern`, `mandelbrot.ern`, `sharded_store.ern` and [`upgrade/`](upgrade/) run as nodes too, with the configuration directories their doc blocks make. `upgrade/` is one module, `Counter`, in two directories, and each is built as a directory, `ern build upgrade/v1`. The tests of the repository run each program as its doc block does and compare what it prints.
 
-An installation holds this directory as `share/doc/ernest/examples/` under its prefix. `ern build` writes the compiled module beside its source, so copy the directory to one of your own first.
+An installation holds `examples/` as `share/doc/ernest/examples/` under its prefix. `ern build` writes the compiled module beside its source, so copy the directory to one of your own first.
 
 One program uses a library of the toolchain's, which is on the load path already: `snake.ern` draws with `libs/ansi`. The others need the standard library alone. A web server and a fetch over HTTPS are the examples of `http`, one of the [packages](../site/packages.md), in its own repository.

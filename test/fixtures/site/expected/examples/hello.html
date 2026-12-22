@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hello: the fixture's program · Examples</title>
+    <meta name="description" content="The fixture's program, whose page the site's test holds.">
+    <meta property="og:title" content="Hello: the fixture's program · Examples">
+    <meta property="og:description" content="The fixture's program, whose page the site's test holds.">
+    <meta property="og:image" content="https://ernest-lang.org/assets/ernest-social-light.png">
+    <link rel="icon" href="/assets/ernest-avatar-64.png">
+    <link rel="stylesheet" href="/assets/css/site.0448de61.css">
+    <script src="/assets/js/site.2c75176d.js" data-icons="/assets/img/icons.50e5d510.svg" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+        <div class="wrap header-inner">
+            <a class="brand" href="/"><img src="/assets/ernest-mark.svg" alt="" width="24" height="30">Ernest</a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a href="/why/">Why</a>
+                <a href="/tour/">Tour</a>
+                <a href="/guide/">Guide</a>
+                <a href="/report/">Report</a>
+                <a href="/man/">Library</a>
+                <a href="/packages/">Packages</a>
+                <a href="/shell/">Shell</a>
+                <a href="/install/">Install</a>
+                <a href="https://github.com/ernest-language/ernest">Source <svg class="icon" aria-hidden="true"><use href="/assets/img/icons.50e5d510.svg#external-link"></use></svg></a>
+            </nav>
+            <details class="site-menu">
+                <summary>Menu <svg class="icon" aria-hidden="true"><use href="/assets/img/icons.50e5d510.svg#chevron-down"></use></svg></summary>
+                <nav aria-label="Main navigation">
+                    <a href="/why/">Why</a>
+                    <a href="/tour/">Tour</a>
+                    <a href="/guide/">Guide</a>
+                    <a href="/report/">Report</a>
+                    <a href="/man/">Library</a>
+                    <a href="/packages/">Packages</a>
+                    <a href="/shell/">Shell</a>
+                    <a href="/install/">Install</a>
+                    <a href="https://github.com/ernest-language/ernest">Source</a>
+                </nav>
+            </details>
+        </div>
+    </header>
+
+    <main id="main" class="wrap">
+        <div class="doc-single">
+            <article class="article">
+                <p class="eyebrow"><a href="/examples/">Examples</a></p>
+                <h1>Hello: the fixture's program</h1>
+                <p>The fixture's program, whose page the site's test holds. Its doc block's names link, <a href="/man/stdlib/list.html#List.size"><code>List.size</code></a>, its citations too, <a href="/report/language.html#5.4">report §5.4</a>, and its links lead to the pages of the programs they name, <a href="/examples/upgrade/v2/counter.html">the second build</a>.</p>
+                <p>What to look at:</p>
+                <ul>
+                    <li>The code follows the blank line after the doc block, its comment first.</li>
+                </ul>
+                <p>Run it from <code>examples/</code>:</p>
+                <pre class="console"><code>$ ern build hello.ern
+$ ern run hello.erc
+2</code></pre>
+                <pre class="code"><code><span class="tok-comment">// The program prints the size of a list of two.</span>
+<span class="tok-keyword">export</span> <span class="tok-keyword">fn</span> main() : <span class="tok-type">Unit</span> =
+    <span class="tok-type">Io</span>.println(<span class="tok-type">Int</span>.toString(<a href="/man/stdlib/list.html#List.size"><span class="tok-type">List</span>.size</a>([1, 2])))</code></pre>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <p class="footer-rooms"><a href="/examples/">Examples</a> · <a href="/faq/">Questions</a> · <a href="/deployment/">Deployment</a> · <a href="/releases/">Releases</a></p>
+            <p class="footer-page">This page: <a href="https://github.com/ernest-language/ernest/blob/6be1a8c763388476a795c60f49cbc3b91fc81b43/examples/hello.ern">examples/hello.ern</a>, 2026-10-16 · Ernest 9.9.9 · <a href="https://github.com/ernest-language/ernest/blob/6be1a8c763388476a795c60f49cbc3b91fc81b43/LICENSE">0BSD license</a> · <a href="https://github.com/ernest-language/ernest/issues">Report a defect</a> · <a href="https://github.com/ernest-language/ernest/blob/6be1a8c763388476a795c60f49cbc3b91fc81b43/tools/site.ern">Built</a> and <a href="https://github.com/joagre/ernest-httpd">served</a> by Ernest programs</p>
+        </div>
+    </footer>
+</body>
+</html>

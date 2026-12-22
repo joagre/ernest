@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>An upgrade, the second build · Examples</title>
+    <meta name="description" content="The second build of the fixture's directory, read after the first build.">
+    <meta property="og:title" content="An upgrade, the second build · Examples">
+    <meta property="og:description" content="The second build of the fixture's directory, read after the first build.">
+    <meta property="og:image" content="https://ernest-lang.org/assets/ernest-social-light.png">
+    <link rel="icon" href="/assets/ernest-avatar-64.png">
+    <link rel="stylesheet" href="/assets/css/site.0448de61.css">
+    <script src="/assets/js/site.2c75176d.js" data-icons="/assets/img/icons.50e5d510.svg" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+        <div class="wrap header-inner">
+            <a class="brand" href="/"><img src="/assets/ernest-mark.svg" alt="" width="24" height="30">Ernest</a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a href="/why/">Why</a>
+                <a href="/tour/">Tour</a>
+                <a href="/guide/">Guide</a>
+                <a href="/report/">Report</a>
+                <a href="/man/">Library</a>
+                <a href="/packages/">Packages</a>
+                <a href="/shell/">Shell</a>
+                <a href="/install/">Install</a>
+                <a href="https://github.com/ernest-language/ernest">Source <svg class="icon" aria-hidden="true"><use href="/assets/img/icons.50e5d510.svg#external-link"></use></svg></a>
+            </nav>
+            <details class="site-menu">
+                <summary>Menu <svg class="icon" aria-hidden="true"><use href="/assets/img/icons.50e5d510.svg#chevron-down"></use></svg></summary>
+                <nav aria-label="Main navigation">
+                    <a href="/why/">Why</a>
+                    <a href="/tour/">Tour</a>
+                    <a href="/guide/">Guide</a>
+                    <a href="/report/">Report</a>
+                    <a href="/man/">Library</a>
+                    <a href="/packages/">Packages</a>
+                    <a href="/shell/">Shell</a>
+                    <a href="/install/">Install</a>
+                    <a href="https://github.com/ernest-language/ernest">Source</a>
+                </nav>
+            </details>
+        </div>
+    </header>
+
+    <main id="main" class="wrap">
+        <div class="doc-single">
+            <article class="article">
+                <p class="eyebrow"><a href="/examples/">Examples</a></p>
+                <h1>An upgrade, the second build</h1>
+                <p>The second build of the fixture's directory, read after <a href="/examples/upgrade/v1/counter.html">the first build</a>.</p>
+                <pre class="code"><code><span class="tok-keyword">type</span> <span class="tok-type">CounterMsg</span> = <span class="tok-type">Inc</span>(<span class="tok-type">Int</span>)
+
+<span class="tok-comment">// The counter's loop, which says each total.</span>
+<span class="tok-keyword">export</span> <span class="tok-keyword">fn</span> count(total : <span class="tok-type">Int</span>) : <span class="tok-type">Unit</span> <span class="tok-keyword">receiving</span> <span class="tok-type">CounterMsg</span> =
+    <span class="tok-keyword">receive</span> {
+        <span class="tok-type">Inc</span>(amount) -&gt; {
+            <span class="tok-type">Io</span>.println(<span class="tok-type">Int</span>.toString(total + amount));
+            count(total + amount)
+        }
+    }</code></pre>
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <p class="footer-rooms"><a href="/examples/">Examples</a> · <a href="/faq/">Questions</a> · <a href="/deployment/">Deployment</a> · <a href="/releases/">Releases</a></p>
+            <p class="footer-page">This page: <a href="https://github.com/ernest-language/ernest/blob/6be1a8c763388476a795c60f49cbc3b91fc81b43/examples/upgrade/v2/counter.ern">examples/upgrade/v2/counter.ern</a>, 2026-12-07 · Ernest 9.9.9 · <a href="https://github.com/ernest-language/ernest/blob/6be1a8c763388476a795c60f49cbc3b91fc81b43/LICENSE">0BSD license</a> · <a href="https://github.com/ernest-language/ernest/issues">Report a defect</a> · <a href="https://github.com/ernest-language/ernest/blob/6be1a8c763388476a795c60f49cbc3b91fc81b43/tools/site.ern">Built</a> and <a href="https://github.com/joagre/ernest-httpd">served</a> by Ernest programs</p>
+        </div>
+    </footer>
+</body>
+</html>
