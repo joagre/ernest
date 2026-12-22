@@ -7,8 +7,8 @@ Ernest's parts come from elsewhere: Unison's small core and code known by the ha
 What Ernest adds is where the parts meet:
 
 - **Code travels.** Each function is known by a hash of its definition, so the function crosses to a node that lacks it. The hash covers the names of the function and of its module.
-- **The mailbox in the function's type.** The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches.
-- **Distribution needs no trusted network.** Ernest runs Erlang's own distribution over TLS, and a node accepts a connection only from a public key its file lists. Two nodes on two networks need each other's key and address, and no cookie, port mapper or mesh.
+- **The mailbox in the function's type.** The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches. What foreign code sends or answers is checked as it arrives.
+- **Distribution needs no trusted network.** Ernest runs Erlang's own distribution over TLS, and a node accepts a connection only from a public key its file lists. Two nodes on two networks need each other's key and address, and no shared secret, port mapper or mesh.
 - **A deadlock of the whole program is found.** A program started without a configuration directory faults with a trace when every process waits for a message none can send, where the Erlang runtime would wait forever. It is found under `ern run` and `ern test`.
 - **A restart keeps the address.** A process started under `restarting` runs its function again when it faults, in the same process, so an address kept anywhere, on another node too, still reaches it, with no registry. OTP's supervisor starts a new process, with a new pid.
 - **Little else.** The language has seventeen reserved words, and no macro, no mutable variable and no behavior with callbacks: a server is a `receive` loop, and a supervision tree is the library's `Supervisor`. Generic code names what it needs of a type, and the compiler supplies it.
@@ -353,15 +353,15 @@ Some(0)
 
 `share(counter, 0)` faults the counter. The call that waits on the counter ends at once with `None`, and the next call reaches the same address. What the loop held is gone, and so is what waited in its mailbox, so the count begins at zero again. What the faulted run asked the runtime for, its alarms and its monitors among them, is canceled, and what it spawned lives on (report §6.9). `RestartLimit` in place of `Unlimited` ends the process after too many faults. The children of a `Supervisor` are restarted in place too (the guide's §6.5, §6.6).
 
-The claim has a cost. A new pid tells whoever kept the old one that the state is gone, and a kept address tells nothing. `monitor` hears of the process's end and of no restart, and a `None` may be a timeout. A process that must know asks with `monitorRestarts`, which is told of each restart.
+The claim has a cost. A new pid tells whoever kept the old one that the state is gone, and a kept address tells nothing. `monitor` hears of the process's end and of no restart, and a `None` may be a timeout. A process that must know asks with `monitorRestarts`, which is told of each restart. And a restart waits for each peer whose process monitors or calls the process, so a silent peer holds the restart until the peer is lost (the deployment guide's §2.3).
 
 A whole program: [`examples/services.ern`](../examples/services.ern).
 
 ### Little else
 
-The report's first sentence says it: Ernest has two concepts, functions and processes, and everything else is a rule for how the two show up in each other. The seventeen reserved words are those of the report's §2.4. A reader who hears that no program declares a type class, an interface or a trait asks how generic code is written, and three forms answer.
+The report's first sentence says it: Ernest has two concepts, functions and processes, and everything else is a rule for how the two show up in each other. The reserved words are those of the report's §2.4. A reader who hears that no program declares a type class, an interface or a trait asks how generic code is written, and two forms answer.
 
-A *requirement* names what a generic function needs of its type, and the compiler supplies it at each call. It is a type class's constraint, and each generic caller declares it again. It differs in two things: its set is closed, and a member is declared in the module of its type. The closed set is a limit chosen on purpose, and it is less than a class or a trait gives. Two more forms follow it here: an *operations record*, a record of functions as Gleam writes one, and an *abstract type*, Gleam's opaque type with one difference.
+A *requirement* names what a generic function needs of its type, and the compiler supplies it at each call. It is a type class's constraint, and each generic caller declares it again. It differs in two things: its set is closed, and a member is declared in the module of its type. The closed set is a limit chosen on purpose, and it is less than a class or a trait gives. The second form follows it here, an *operations record*, a record of functions as Gleam writes one. Last comes an *abstract type*, Gleam's opaque type with one difference, which keeps a type's representation to its module.
 
 A requirement may name a type's `compare`, `negate`, one of the six operators `+`, `-`, `*`, `/`, `%` and `<>`, or `show`. One `needs` names several, separated by commas. `sorted` needs a `compare` of `a`, the type of the list's elements, since `List.sort` needs one. Written over `List(Int)` it would sort integers alone. When `sorted` is written with `needs`, the caller writes nothing more, and the compiler finds the `compare` declared under the name of the element type.
 

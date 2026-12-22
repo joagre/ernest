@@ -253,7 +253,7 @@ the process of $Session1.input 14:1 faulted, restarted: a negative amount
 "0" : String
 ```
 
-After a fault, a process started under `restarting` runs its function again from the start, its mailbox emptied and its address kept (the guide's §6.5). So `counter` is still good, and the count is gone: `"0"`. The limit allows one restart in an hour, so the next fault within that hour is the end:
+After a fault, a process started under `restarting` runs its function again from the start, its mailbox emptied and its address kept (the guide's §6.5). So `counter` is still good, and the count is gone: `"0"`. That is *Why Ernest*'s claim *A restart keeps the address*. The limit allows one restart in an hour, so the next fault within that hour is the end:
 
 ```console
 > Counter.apply(counter, "inc -1")
@@ -332,7 +332,7 @@ let reports : Test.Case(TestMsg) = Test.Case(name = "reports", run = fn() = {
 })
 ```
 
-`Tally` is an *abstract type*: only its own module can use its constructor, so `counter.ern` holds a tally through `empty`, `inc`, `get` and `report` and never sees the map inside (the guide's §7.2). `report` sorts by the key and says what it needs of the key's type, `needs k.compare`. At the call in `count` you wrote no `compare`, and the compiler supplied the `compare` of `String`. That is *Why Ernest*'s claim *Abstract types and requirements*. A generic function names the operations it needs of its type, and at each call the compiler supplies the operations of the type used there (the guide's §7.3).
+`Tally` is an *abstract type*: only its own module can use its constructor, so `counter.ern` holds a tally through `empty`, `inc`, `get` and `report` and never sees the map inside (the guide's §7.2). `report` sorts by the key and says what it needs of the key's type, `needs k.compare`. At the call in `count` you wrote no `compare`, and the compiler supplied the `compare` of `String`. That is the requirement of *Why Ernest*'s claim *Little else*. A generic function names the operations it needs of its type, and at each call the compiler supplies the operations of the type used there (the guide's §7.3).
 
 The rest of the notation is in the guide's §2: `#(k, Int)` is a tuple, and a constructor's fields may be named and are matched by name. `Tally(counts) : Tally(k)` takes a parameter apart in the head, and `let _ =` discards a value on purpose. The second test's type, `Test.Case(TestMsg)`, is the mailbox in the type once more: its `run` receives, so the type says what it receives. The first test's type, `Test.Case(m)`, leaves the mailbox type open, since that test's `run` receives nothing.
 
@@ -522,7 +522,7 @@ the peer bar connected
 Right(8) : Either(Io.Error, Int)
 ```
 
-`schedulers` asks the host through a `foreign fn`, which declares the Ernest type of a host function (the guide's §8.5). `erlang:system_info/1` takes an atom, so the question is passed as one. Each node answers the number of schedulers on its machine, 8 on the machine the page was run on. The declaration promised an `Int`, and the runtime checked the answer against it as it arrived. Where the declaration says `: String`, the same call faults its caller at the crossing with `the return of foreign function erlang:system_info/1 does not match String: is 8`. The message names the function, the type and what the host returned. That is *Why Ernest*'s claim *Foreign code is checked, not trusted*.
+`schedulers` asks the host through a `foreign fn`, which declares the Ernest type of a host function (the guide's §8.5). `erlang:system_info/1` takes an atom, so the question is passed as one. Each node answers the number of schedulers on its machine, 8 on the machine the page was run on. The declaration promised an `Int`, and the runtime checked the answer against it as it arrived. Where the declaration says `: String`, the same call faults its caller at the crossing with `the return of foreign function erlang:system_info/1 does not match String: is 8`. The message names the function, the type and what the host returned. That is *Why Ernest*'s claim *The mailbox in the function's type*, whose check holds for what the host answers too.
 
 The shell connected to `bar` when the first compute on it needed to, and `bar`'s terminal says `the peer a connected`. Both peers are now connected. Each told the shell how busy it is as it connected, so the computes below, which name no node, have utilizations to choose by. Before any peer has told it, such a compute answers `Left(Io.Unreachable)`.
 
@@ -545,7 +545,7 @@ The number is written into each lambda. A `let` typed at the prompt, even of a c
 
 ## 8. The fix
 
-A client's bad amount ends the counter and its tally, and a restart would start it from nothing. The new loop, written beside the old one, passes a bad amount over. `start` spawns it, and `move` moves every counter on its node:
+A client's bad amount ends the counter and its tally, and a restart would start it from nothing. The new loop, written beside the old one, passes a bad amount over. It has a name of its own, so that `Code.running` tells the counters still on the old loop from those moved to the new one. `start` spawns it, and `move` moves every counter on its node:
 
 ```ernest
 export fn start() : Address(ClientMsg) =

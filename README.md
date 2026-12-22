@@ -48,7 +48,7 @@ far : Address(Counter.CounterMsg)
 Some(5) : Option(Int)
 ```
 
-`Peer.spawn` waits up to `5000` milliseconds for `foo` and returns the address in a `Right`, and `let far <-` binds the address. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a` for the shell and `foo` for the bare node. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
+`Peer.spawn` waits up to `5000` milliseconds for `foo` and returns the address in a `Right`, or the reason it could not in a `Left`, and `let far <-` binds the address. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer, a `Some`, or `None` where none comes. Each input runs in a process of its own, so nothing promises that the `Inc` reaches the counter before the `Get`. The two nodes are two configuration directories, `a` for the shell and `foo` for the bare node. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
 
 You can run this in your browser. The front page of [ernest-lang.org](https://ernest-lang.org) has the same counter with a Try it button, and each visitor gets a shell and a bare `foo` of their own. The site and its shell are served by [a web server written in Ernest](https://github.com/joagre/ernest-httpd).
 
@@ -78,6 +78,8 @@ What Ernest adds, which [Why Ernest](guide/why.md) argues:
 Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a supervision tree is the library's `Supervisor`, and a process's end arrives as a message from a monitor. [The questions](guide/faq.md) say what stands in place of the behaviors, and how Ernest differs from Gleam and Unison. A program calls Erlang through a `foreign fn`. A plain Erlang node cannot be a peer.
 
 ## Where to begin
+
+Read the tour first, then the guide.
 
 - **[The tour](tour/README.md)**: one program grown through eight chapters, in an evening.
 - **[The guide](guide/language.md)**, *Programming in Ernest*: the language, each rule taught where a program first needs it.

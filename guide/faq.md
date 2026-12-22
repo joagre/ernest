@@ -10,11 +10,13 @@ A language can promise two things that a library cannot. A function that receive
 
 Nodes are part of the language too. A node lists its peers by their public keys, and a spawn on a peer sends the peer the definitions it lacks, each known by a hash of its content (the guide's §8). A function generic in a type names what it needs of that type, `needs a.compare`.
 
-The types are the same: Hindley-Milner as in ML, the types that Gleam made ordinary on the Erlang runtime. The look is the same too, and Ernest owes it to Gleam: `fn`, the pipe `|>`, the `..` update, foreign declarations as the one door to Erlang, and the line comment. Every other form in Gleam was weighed against the design principles of report §0, and left out where it only gave a shorter way to write what the language already says.
+The types are the same: Hindley-Milner as in ML, the types that Gleam made ordinary on the Erlang runtime. The look is the same too, and Ernest owes it to Gleam: `fn`, the pipe `|>`, the `..` update and the line comment. Every other form in Gleam was weighed against the design principles of report §0, and left out where it only gave a shorter way to write what the language already says.
 
 Gleam's `Result(value, error)` is `Either(e, a)`, its parameters the other way round: `Ok` is `Right` and `Error` is `Left`. Gleam's `Nil` is `Unit`, and `Pid` is `Process` (report §9.1, §9.3).
 
-Ernest compiles to the Erlang runtime, OTP 29, and to nothing else. Ernest lacks some things that Gleam has, among them a JavaScript target, a package manager, `gleam add` with hex behind it (the question on packages, below), and labeled arguments. It lacks Gleam's `use` expression too, which passes the rest of its block as a callback. Ernest also lacks the `actor` of `gleam/otp`, which handles OTP's system messages for the host's debugging and tracing tools. Nor does Ernest have a `Name` that a process registers under and a later process takes over, a pattern on a string's prefix such as `"inc " <> rest`, or a language server. Gleam's opaque type is Ernest's abstract type, which another module compares only where the type's declaration ends in `derives equality` or `derives compare`. Gleam's record of functions is Ernest's operations record. Gleam's author is named in the [acknowledgments](../ACKNOWLEDGMENTS.md).
+Ernest compiles to the Erlang runtime, OTP 29, and to nothing else. Ernest lacks some things that Gleam has, among them a JavaScript target, a package manager, `gleam add` with hex behind it (the question on packages, below), and labeled arguments. It lacks Gleam's `use` expression too, which passes the rest of its block as a callback. Ernest also lacks the `actor` of `gleam/otp`, which handles OTP's system messages for the host's debugging and tracing tools. Nor does Ernest have a `Name` that a process registers under and a later process takes over, a pattern on a string's prefix such as `"inc " <> rest`, or a language server.
+
+Ernest's `use` is Gleam's `import`: `use Shop.Order` lets `Order.parse` name `Shop.Order.parse`, and brings no name in unqualified. Gleam's opaque type is Ernest's abstract type, which another module compares only where the type's declaration ends in `derives equality` or `derives compare`. Gleam's record of functions is Ernest's operations record. Gleam's author is named in the [acknowledgments](../ACKNOWLEDGMENTS.md).
 
 ### Is this Unison on the Erlang runtime?
 
@@ -44,7 +46,7 @@ A table is the library `Ets`, the host's table with Ernest types on it, owned by
 
 There is no cluster-wide name in place of `global`: a service has one holder on each node that offers it. `Peer.find` answers the address of the holder on the first peer that offers the service, in the order `services` lists the peers under the service's name (the guide's §8.2). In place of `pg`, a program keeps its own group of processes across nodes, in a process that holds the members' addresses.
 
-A mailbox is unbounded, as Erlang's is. Back pressure is left to the program: a credit the receiver grants, or a call. If a full mailbox held back a sender, a caller whose mailbox is full would hold back the process that sends the reply the caller waits on, and both would wait for good. A release of a program is its `.erc` files beside `ern`. `ern build` writes those files, and the deployment guide runs them in its §1 and §6.
+A mailbox is unbounded, as Erlang's is. Back pressure is left to the program: a credit the receiver grants, or a call. A process may wait in a `receive` for one message, a credit say, while others fill its mailbox. If a full mailbox held back a sender, it would hold back the sender of that message too, and both would wait for good. A release of a program is its `.erc` files beside `ern`. `ern build` writes those files, and the deployment guide runs them in its §1 and §6.
 
 ### How does Ernest talk to Erlang, and to the other languages on the runtime?
 
@@ -116,7 +118,13 @@ Three answers exist to the question. Emerald and Obliq keep the free names of a 
 
 A package is a directory with a manifest. `ern install` puts a package into the installation of Ernest, and the installation's own manifest names the package. A program outside a project uses the package from the installation. A project's manifest names the packages the project uses, each an archive that `ern unpack` unpacks under the project's `lib` (the guide's §9.6). No job resolves a version, and there is no lockfile and no registry.
 
-Three things then hold of every program, and its files show each. A program is held to one manifest, its project's or the installation's. The manifest names every package the program loads, including the packages reached through another package, each at the version the program is built with. So a package that brings a thousand others costs its user a thousand entries.
+Three things then hold of every program, and its files show each:
+
+- A program is held to one manifest, its project's or the installation's.
+- The manifest names every package the program loads, including the packages reached through another package.
+- It names each at the version the program is built with.
+
+So a package that brings a thousand others costs its user a thousand entries.
 
 Nothing chooses a version. `ern build` and `ern install` hold the manifests to each other, and refuse a package that needs another package at a later version than the program's manifest names.
 

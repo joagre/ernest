@@ -120,7 +120,7 @@ A process *faults* when it meets an error it did not expect, such as a division 
 - 141 when its output, a pipe or a file, can no longer be written;
 - the hangup signal itself when its output is a terminal that has gone, which a shell shows as 129.
 
-Standard output is the program's own; the node never changes it. Standard error is the node's. It holds every fault, as `the process of Counter.main:71 faulted: division by zero`, and every line of section 7 that a node writes. It also holds, in the host's words, the host's warning of a module whose `on_load` function failed, written again only where it says something new. The host's reports of a module file it refuses are there too (report §11).
+Standard output is the program's own; the node never changes it. Standard error is the node's. It holds every fault, as `the process of Counter.main:71 faulted: division by zero`, and every line of section 7 that a node writes. It also holds, in the host's words, the host's warning of a module whose `on_load` function failed, which is not written again where it repeats that module's last one. The host's reports of a module file it refuses are there too (report §11).
 
 Where standard error is a file or a pipe, not a terminal or a service manager's journal (section 1.5), each line begins with its UTC time. The lines then make a log: `2026-10-13T14:22:11.836Z the peer a connected`. A host's report has the time on its first line alone (report §11.2). Lines a server writes with `Io.log` begin with their time where the node's own lines do. Nothing else the program writes is changed (report Appendix E.1). The two streams together are the node's record; keep both.
 
@@ -317,7 +317,7 @@ A session ends with its node. Where `b` ends, by `ern stop` or by its program's 
 
 **An attach that fails.** It is refused with status 1 and a line that names why:
 
-- `ern shell: the peer b is unreachable, or refused this node's key or its floor` where no connection opens;
+- `ern shell: the peer b is unreachable, or refused this node's key or its floor` where no connection opens or it is lost before the session starts;
 - `ern shell: the peer b did not answer in time` where a connection opens and no session starts within twice the 7 seconds a dial waits;
 - `ern shell: the peer b is not listed` where `ops` lists no `b`;
 - `ern shell: the node b could not start the shell:` followed by the reason, where the session's root on `b` ends before the session starts.
