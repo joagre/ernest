@@ -100,9 +100,10 @@ on it.
   and the Examples, Read Again*). A page renders `examples/README.md`, whose programs stand
   in two tables, Bread and butter and What Ernest adds, shortest first, each with its lines
   after the opening comment, which a test holds. What Ernest adds gains `philosophers`, which
-  ends in the deadlock's report, and `mandelbrot`, rows computed on peers; `lease_broker`
-  goes, its client's restart moving to `services`. Each program's page renders its opening
-  comment as Markdown, then its code, and each comment's console shows what its run prints,
+  ends in the deadlock's report, `mandelbrot`, rows computed on peers, and `sharded_store`,
+  a store whose shards `Peer.spawn` starts on bare peers; `lease_broker` goes, its client's
+  restart moving to `services`. Each program's page renders its opening comment as
+  Markdown, then its code, and each comment's console shows what its run prints,
   under the integration tests. The homepage's Report door becomes Examples, the footer and the
   tour's end lead there, and each section of *Why Ernest* with a whole program ends with a
   link to it.
@@ -110,9 +111,11 @@ on it.
   Its proposal, [`proposals/site_examples/`](proposals/site_examples/README.md), is ready,
   each recommendation taken (the log's *The Examples on the Site, Ready*): the addresses
   and the template, `upgrade/`'s two pages, what the Lines column counts, `snake`'s
-  picture, and each example's opening comment as its module's `//!` doc block. Its
+  picture, and each example's opening comment as its module's `//!` doc block. Its point
+  12, `sharded_store`, joined after, its recommendations taken (the log's *`Peer.spawn`'s
+  Own Example*), and a probe settles its run before the build. Its
   *What each owner gains* is the build's list, and its probes `philosophers` and
-  `mandelbrot` move to `examples/`. Built after item 348, so that `ern_nodes_tests` holds
+  `mandelbrot` move to `examples/`. With item 348 built, `ern_nodes_tests` holds
   `mandelbrot`'s `peers computed 24 of 24 rows`. `make test-full` closes it.
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
@@ -135,20 +138,7 @@ on it.
 - **347. A file's error in a text reads as words**, built (the log's *A File's Error in a
   Text Reads as Words*).
 
-- **348. A fresh utilization is held** (the log's *The Examples on the Site, Ready*).
-  `Peer.utilization`'s answer is held as a telling is, before the call answers, so that
-  guide §8.1's ask of each peer leaves the node holding each answer, and the first
-  `Peer.computeAnywhere` after it can pick a peer. Appendix E.27's paragraph on what a node
-  holds gains the sentence first, and guide §8.1's paragraph on asking each peer says that
-  the node holds what it is answered.
-
-  The build is the runtime's and the nodes'. The peer's gateway answers its interval with
-  the utilization, as a telling carries it. An attached shell's own node, which tells none,
-  answers no interval, and its answer is not held, so that `computeAnywhere` still never
-  picks it. The asker holds the answer by `ern_peer:hold_utilization/3`, so the table of
-  utilizations is no longer the gateway's alone. Its tests in `ern_nodes_tests`: right
-  after an ask, `Peer.utilizations()` holds the peer; an ask of an attached shell's own
-  node leaves it out. `make test-full` closes it, before item 340's build.
+- **348. A fresh utilization is held**, built (the log's *A Fresh Utilization Is Held*).
 
 ---
 

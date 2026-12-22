@@ -22,8 +22,11 @@
 %% peer the same number every `utilization-interval` while the node lists
 %% peers, but on an attached shell's own node, which tells none
 %% (ern_carrier:tells/0), holding a peer's telling as it comes
-%% (ern_peer:hold_utilization/3). It answers a number and tells only while
-%% the program lives (ern_rt:is_program_live/0): once the program's
+%% (ern_peer:hold_utilization/3). To a peer it tells, the answer carries
+%% the interval of its tellings, as a telling does, and the asker holds it
+%% as a telling (ern_peer:utilization/2); to any other, the number alone,
+%% which the asker does not hold. It answers how busy it is and tells only
+%% while the program lives (ern_rt:is_program_live/0): once the program's
 %% processes have died, and between two runs of `ern test`, it answers
 %% `Unreachable` and tells none (§8.7, §11.2). It says each change of a
 %% connection (ern_carrier:said/1).
@@ -133,14 +136,15 @@ gateway(Workers, Ends, Deadline, Departed) ->
             noted(fun() -> ern_rt:note_compute(From, Alias) end),
             gateway(hand(node(From), Frame, Workers), Ends, Deadline, Departed);
         %% report §12.6, §8.7, §11.2: how busy the node is, answered through
-        %% the asker's alias as a find is answered, `Unreachable` once the
-        %% program's processes have died, and between two launches of `ern
-        %% test` over a directory, in one host
+        %% the asker's alias as a find is answered, with the interval of its
+        %% tellings where it tells the asker (answered/2), `Unreachable` once
+        %% the program's processes have died, and between two launches of
+        %% `ern test` over a directory, in one host
         {ern_frame, From, {utilization, Alias}}
           when is_pid(From), node(From) =/= node(), is_reference(Alias),
                node(Alias) =:= node(From) ->
             Answer = case ern_rt:is_program_live() of
-                         true -> utilization();
+                         true -> answered(node(From), Departed);
                          false -> 'Unreachable'
                      end,
             %% report Appendix E.27: an answer that would wait as a send
@@ -242,7 +246,7 @@ gateway(Workers, Ends, Deadline, Departed) ->
             case connected(Node, Workers) of
                 {ok, Workers1} ->
                     said(Event),
-                    told([Node || is_peer(Node), not Departed, ern_carrier:tells()]),
+                    told([Node || tells(Node, Departed)]),
                     gateway(Workers1, Ends, Deadline, Departed);
                 limited ->
                     ern_carrier:table_full(ern_carrier:named(Node)),
@@ -298,6 +302,26 @@ connected_peers() ->
 
 is_peer(Node) ->
     ern_peer:name(Node) =/= 'None'.
+
+%% Report Appendix E.27, §11.2: whether the node tells Node how busy it is,
+%% as it does as Node connects: a peer listed, while the node has not ended
+%% and is no attached shell's own.
+tells(Node, Departed) ->
+    is_peer(Node) andalso not Departed andalso ern_carrier:tells().
+
+%% Report §12.6, Appendix E.27: how busy the node is, as an ask of Node's
+%% is answered: with the interval of the node's tellings where it tells
+%% Node, as a telling carries it, so that the asker holds the answer as it
+%% holds a telling, and the number alone where it tells Node none, as an
+%% attached shell's own node tells none, so that the asker holds nothing.
+answered(Node, Departed) ->
+    case tells(Node, Departed) of
+        true ->
+            #configuration{utilization_interval = Interval} = ern_carrier:configuration(),
+            {utilization(), Interval};
+        false ->
+            utilization()
+    end.
 
 %% Report Appendix E.27: each of Nodes told how busy the node is, the number
 %% an ask answers (utilization/0), with the interval of its tellings, by

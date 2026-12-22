@@ -1,10 +1,10 @@
 # The examples on the site
 
-Status: a proposal for item 340, written 2026-12-22 and called ready by the user the same day, each recommendation taken (the log's *The Examples on the Site, Ready*). Point 10's race is item 348, built first. The log's *The Examples on the Site* and *The Claims and the Examples, Read Again* decided what the item builds. This page settles what the plan left open: the addresses and the template, `upgrade/`'s pages, what the Lines column counts and how `snake`'s picture is made. It also recommends one change to the decision, the opening comment written as the module's doc block. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
+Status: a proposal for item 340, written 2026-12-22 and called ready by the user the same day, each recommendation taken (the log's *The Examples on the Site, Ready*). Point 10's race is item 348, built first. Point 12, `sharded_store`, joined on the user's word the same day, and its recommendations were taken (the log's *`Peer.spawn`'s Own Example*). The log's *The Examples on the Site* and *The Claims and the Examples, Read Again* decided what the item builds. This page settles what the plan left open: the addresses and the template, `upgrade/`'s pages, what the Lines column counts and how `snake`'s picture is made. It also recommends one change to the decision, the opening comment written as the module's doc block. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
 
 ## What is decided
 
-The log owns it, and this is the short of it. One page lists the examples, from `examples/README.md`, in two tables, *Bread and butter* and *What Ernest adds*, each shortest first with a Lines column. Each program has a page: its opening comment as text, then its code. Each comment shows what its run prints, and a test holds it. `philosophers` and `mandelbrot` join *What Ernest adds*, and `lease_broker` goes. The homepage's Report door becomes Examples, "Show me programs." The footer, the tour's end, the guide's links and each section of *Why Ernest* with a whole program lead there too, and the header gets no link.
+The log owns it, and this is the short of it. One page lists the examples, from `examples/README.md`, in two tables, *Bread and butter* and *What Ernest adds*, each shortest first with a Lines column. Each program has a page: its opening comment as text, then its code. Each comment shows what its run prints, and a test holds it. `philosophers`, `mandelbrot` and `sharded_store` join *What Ernest adds*, and `lease_broker` goes. The homepage's Report door becomes Examples, "Show me programs." The footer, the tour's end, the guide's links and each section of *Why Ernest* with a whole program lead there too, and the header gets no link.
 
 ## What a reader sees
 
@@ -75,7 +75,7 @@ type Counts = Counts(lines : Int, words : Int, bytes : Int)    the code, Copy
    |---|---|
    | `ern_integration_tests`, each from its doc block's commands | `hello`, `wc`, `word_frequency`, `interpreter`, `services`, `philosophers`, `mandelbrot` alone |
    | `ern_integration_tests`, the tests that already connect and write | `shout`, `file_sync` |
-   | `ern_nodes_tests` | `remote_counter`, `upgrade/`, `mandelbrot` on two nodes |
+   | `ern_nodes_tests` | `remote_counter`, `upgrade/`, `mandelbrot` on two nodes, `sharded_store` on three |
    | `ern_terminal_tests` | `snake`, point 8 |
 
 6. **`upgrade/` has two pages,** a build each: `/examples/upgrade/v1/counter.html` and `/examples/upgrade/v2/counter.html`. Each build is a program the reader builds on its own, `ern build upgrade/v1`, and each doc block links to the other. The list's row links to the first build, whose doc block says to read it first and the second after it. One page for the directory would need a heading that neither file has, and a case in the generator for a program that is a directory.
@@ -87,9 +87,9 @@ type Counts = Counts(lines : Int, words : Int, bytes : Int)    the code, Copy
    | `hello.ern` | 2 | `remote_counter.ern` | 42 |
    | `shout.ern` | 58 | `mandelbrot.ern` | 53 |
    | `word_frequency.ern` | 68 | `philosophers.ern` | 76 |
-   | `wc.ern` | 70 | `upgrade/`, 18 and 77 | 95 |
-   | `file_sync.ern` | 188 | `services.ern`, before its restart monitor | 148 |
-   | `snake.ern` | 321 | | |
+   | `wc.ern` | 70 | `sharded_store.ern`, unwritten | about 80 |
+   | `file_sync.ern` | 188 | `upgrade/`, 18 and 77 | 95 |
+   | `snake.ern` | 321 | `services.ern`, before its restart monitor | 148 |
    | `interpreter.ern` | 344 | | |
 
 8. **`snake`'s picture** is a frame the game draws, under `$ ern run snake.erc` in its doc block: a terminal of 12 rows and 40 columns, after 20 ticks, with no key pressed. The seed is fixed, `Random.seed(42)`, and the board is the window, so the frame is the same on every run. `ern_terminal_tests` holds the doc block's frame to the one the game draws under a pseudo-terminal of that size. The site shows it as it shows any run, in a console block, its frame of a terminal.
@@ -109,13 +109,23 @@ type Counts = Counts(lines : Int, words : Int, bytes : Int)    the code, Copy
 
    The table's last wait is a named loop, `eating`, and no lambda in `List.forEach`. So the trace names no line of the standard library, which would change the doc block at each change of `List`. The spawn sites are verbs, `layFork` and `seatPhilosopher`, as the style guide names a function that acts.
 
-10. **`mandelbrot`**, rows computed on peers, is [`probes/mandelbrot.ern`](probes/mandelbrot.ern), 53 lines. It prints the set as 24 rows of 72 characters. `Process.runEach` runs each row in a process of its own, all at once, and each row is a `Peer.computeAnywhere` of `row(index)`, computed here where the compute answers a `Left`. The last line says how many rows peers computed. Without `--config-dir` it prints the picture and `peers computed 0 of 24 rows`, twice alike. As two nodes, `a` lists `b`, which runs no program and has never seen the module. Then `a` prints `the peer b connected`, the same picture, and `peers computed 24 of 24 rows`, in 24 runs of 24.
+10. **`mandelbrot`**, rows computed on peers, is [`probes/mandelbrot.ern`](probes/mandelbrot.ern), 53 lines. It prints the set as 24 rows of 72 characters. `Process.runEach` runs each row in a process of its own, all at once, and each row is a `Peer.computeAnywhere` of `row(index)`, computed here where the compute answers a `Left`. The last line says how many rows peers computed. The doc block says that each compute starts a process on the peer as `Peer.spawn` does, the row's code crossing as a spawn's does (§12.6), and links `sharded_store` for the spawn itself. Without `--config-dir` it prints the picture and `peers computed 0 of 24 rows`, twice alike. As two nodes, `a` lists `b`, which runs no program and has never seen the module. Then `a` prints `the peer b connected`, the same picture, and `peers computed 24 of 24 rows`, in 24 runs of 24.
 
     `main` first asks each peer how busy it is, since a telling opens no connection (the log's *Leg 4's Answers*). Guide §8.1 gives these two lines to a program that picks a peer as soon as it starts. Without them, a fresh `a` computed every row itself. The run alone is a `$` block that `ern_integration_tests` holds. The two nodes' steps stay a block of commands without `$`, since `ern config` prints a key that differs on every machine, and `ern_nodes_tests` holds what `a` prints.
 
     **The two lines leave a race, which no run has met.** On `b` the gateway sends its telling as `a` connects, and then answers the ask through the asker's alias. On `a` the telling goes to the gateway, which holds it when it next runs, while the answer wakes the caller. No rule orders that hold before the caller's first compute, so a compute made at once may find no utilization and run here. Forty-five runs never met it, twenty of them with every core busy, since the hold is one write and the caller first spawns 24 processes. The recommendation is that `Peer.utilization`'s answer, a fresh reading, is held as a telling is, the answer carrying the peer's interval. Then the guide's two lines hold by rule, and `ern_nodes_tests` may hold `24 of 24`. That changes Appendix E.27 and the runtime, so it is an item of its own, built before this one, once the user decides it.
 
 11. **`lease_broker` goes.** Its client that notices a restart moves to `services`, whose `main` watches the store by `monitorRestarts` and says when it restarts. The guide's three links to it move. Guide §5.4's deadlock listing links to `philosophers`. Guide §6.5's watcher that asks the new run links to `services`. Guide §8.2's restart monitor across nodes keeps its rule and loses its program, since none of the dozen runs a monitor across nodes, and `test/fixtures/peers/desk.ern` holds the rule. `ern_guide_tests` runs `philosophers` for guide §5.4's listing, and `ern_nodes_tests`' `lease_broker_test_` goes, the desk's tests holding a restart monitor across nodes.
+
+12. **`sharded_store`**, a store spread over bare peers by `Peer.spawn`, unwritten, about 80 lines. It is the whole program behind *Why Ernest*'s first fragment, `Peer.spawn("foo", fn() = count(0), 5000)`. It shows what a compute cannot: a process that lives on a peer that never saw its code, keeps state there, and takes many messages after one spawn.
+
+    `main` starts one shard on each peer that `Peer.peers()` names, by `Peer.spawnMonitored`. A shard is a `receive` loop over a `Map(String, String)`. A key's shard is a fold over the key's UTF-8 bytes, modulo the count of shards: the program's own rule, one line, since the library hashes no value and a key's placement is the program's to choose. The commands are `put KEY VALUE` and `get KEY`, on standard input as `services` takes its own. Each is an `Address.call` to the key's shard, which crosses to the peer as any call does, and `put` says which peer the key went to.
+
+    A peer that cannot be reached at the start is said with its `Io.Error`, and the store runs on the shards it has. `main`'s mailbox takes both the commands, from a process that reads standard input, and the shards' `Down`s, so the program says a loss as it comes, with the `Down`'s reason. A later `put` or `get` of a key on that shard says the key went with its peer.
+
+    The run is three nodes. `a` runs the program and lists `b` and `c`, which run no program and have never seen the module. As for `mandelbrot`'s two nodes, the steps are a block of commands without `$`, since `ern config` prints a key that differs on every machine. `ern_nodes_tests` holds what `a` prints: where each key went, a `get` from each peer, and, once the test stops `c`, the loss and a `get` of a key that was on `c`. The rule fixes each key's shard, so every run prints the same.
+
+    A probe, written before the build, settles the run's text, the `Down`'s reason for a peer stopped as the doc block stops it, and the count of lines, as points 9 and 10 were settled.
 
 ## What was weighed and not taken
 
@@ -130,7 +140,7 @@ type Counts = Counts(lines : Int, words : Int, bytes : Int)    the code, Copy
 
 - On GitHub the list and the files read as before: the README's links lead to the files, and each file opens with its doc block.
 - On the site a program's page is reached from the homepage's door, the footer, the guide, *Why Ernest* and the tour's end. Its names link to the library, its citations to the report, and its runs show what it prints.
-- An installation's `share/doc/ernest/examples/` holds `philosophers.ern` and `mandelbrot.ern`, and no `lease_broker.ern`.
+- An installation's `share/doc/ernest/examples/` holds `philosophers.ern`, `mandelbrot.ern` and `sharded_store.ern`, and no `lease_broker.ern`.
 
 ## What each owner gains
 
@@ -140,10 +150,10 @@ type Counts = Counts(lines : Int, words : Int, bytes : Int)    the code, Copy
 | `site/templates/` | `home.html`'s door, `base.html`'s footer, and the README's rows for `page.html` and `book.html` |
 | `tools/site/` | a module for the examples' pages, and two rows of the links' table of shown files |
 | `test/fixtures/site/` | a tree's `examples/` with its README, a program and a directory of two builds, and their expected pages |
-| `examples/` | the README's two tables; each file's head as `//!`, swept, with its runs; `services`' restart monitor; `philosophers` and `mandelbrot`; no `lease_broker` |
-| `guide/language.md`, `guide/why.md`, `tour/README.md` | §5.4's, §6.5's and §8.2's links; *Why Ernest*'s "A whole program:" links, as *The Claims and the Examples, Read Again* names them; the tour's last sentence |
+| `examples/` | the README's two tables; each file's head as `//!`, swept, with its runs; `services`' restart monitor; `philosophers`, `mandelbrot` and `sharded_store`; no `lease_broker` |
+| `guide/language.md`, `guide/why.md`, `tour/README.md` | §5.4's, §6.5's and §8.2's links; *Why Ernest*'s "A whole program:" links, as *The Claims and the Examples, Read Again* names them, and `sharded_store` for code that travels; the tour's last sentence |
 | the tests | `shown/2` and `ern_style_tests:quoted/2` read `//!` lines; the runs of point 5; the Lines of point 7; the guide's deadlock text from `philosophers`; `lease_broker`'s tests gone |
 | `docs/architecture.md` | *The site's generator*'s line for the examples' module |
-| `CHANGES.md` | the site's examples, the two programs, and `lease_broker` gone |
+| `CHANGES.md` | the site's examples, the three programs, and `lease_broker` gone |
 
 The report is untouched by this item, since it names no example. Point 10's recommendation, if taken, changes Appendix E.27 in an item of its own.

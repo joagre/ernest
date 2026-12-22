@@ -15,7 +15,9 @@
 %% runtime's (ern_rt:compute/4), on the peer named or on one the node picks
 %% by the utilizations its peers told it (pick/0), which the gateway holds
 %% (hold_utilization/3). A utilization asks the peer's gateway, which
-%% answers it (ern_gateway).
+%% answers it (ern_gateway), and the process that asked holds the answer
+%% as the gateway holds a telling where the peer tells this node
+%% (hold_answer/3).
 %%
 %% A node's peers and services are the carrier's to give (configure/2); a
 %% node started without `--config-dir` has none. A wait has no upper bound:
@@ -30,7 +32,8 @@
 -export([configure/2, tables/0, name/1, peer_of/1, host_of/1, digest/1, service/1, service/2,
          offer/2, find/2, spawn/3, spawn/4, spawn_monitored/4, spawn_monitored/5, compute/3,
          compute/4, compute_anywhere/2, compute_anywhere/3, pick/0, utilization/2, peers/0,
-         utilizations/0, set_utilization/1, hold_utilization/3, drop_utilization/1, frame/2,
+         utilizations/0, set_utilization/1, hold_utilization/3, hold_answer/3,
+         drop_utilization/1, frame/2,
          restart_told/1, watchers_told/1, lacking/1, failed/4, unstarted/2, ms/1, reach_lacked/2,
          foreign_lacked/1, lost/2]).
 
@@ -57,13 +60,14 @@
 %% the spawn went to.
 -define(SPAWNS, ern_spawns).
 
-%% Report Appendix E.27: the utilization each peer last told this node,
-%% {Node, Utilization, At, Interval}, At the host's monotonic milliseconds
-%% when its telling came and Interval the milliseconds between the peer's
-%% tellings, which the telling carries, by the peer's name on the carrier,
-%% which its key gives, so that a peer renamed by a reload keeps its
-%% utilization; written by the gateway alone, which hears the tellings and
-%% the losses.
+%% Report Appendix E.27: the utilization each peer last told this node, or
+%% answered it, {Node, Utilization, At, Interval}, At the host's monotonic
+%% milliseconds when its telling or its answer came and Interval the
+%% milliseconds between the peer's tellings, which both carry, by the
+%% peer's name on the carrier, which its key gives, so that a peer renamed
+%% by a reload keeps its utilization; written by the gateway, which hears
+%% the tellings and the losses, and by a process that asked a peer how busy
+%% it is (hold_answer/3).
 -define(UTILIZATIONS, ern_utilizations).
 
 %% Report §12.6: the function a spawn frame or a compute frame names, as the
@@ -100,11 +104,12 @@ configure(Peers, Services) ->
 
 %% The table of spawns waiting and the table of the peers' utilizations,
 %% owned by the process that calls this, the gateway, which outlives every
-%% run of a node's program.
+%% run of a node's program, and written too by the processes that wait on a
+%% spawn and by those that ask a peer how busy it is.
 -spec tables() -> ok.
 tables() ->
     ?SPAWNS = ets:new(?SPAWNS, [named_table, public, ordered_set]),
-    ?UTILIZATIONS = ets:new(?UTILIZATIONS, [named_table, protected, set,
+    ?UTILIZATIONS = ets:new(?UTILIZATIONS, [named_table, public, set,
                                             {read_concurrency, true}]),
     ok.
 
@@ -435,7 +440,16 @@ drawn(Usable) ->
 
 %% Report §12.6, Appendix E.27: how busy the peer named is, the Float its
 %% gateway answers through an alias, as a find's is answered, within the
-%% time; `Unreachable` where its gateway cannot be reached.
+%% time; `Unreachable` where its gateway cannot be reached. A peer that
+%% tells this node answers the interval of its tellings beside it, and the
+%% answer is held as a telling is before it is answered (hold_answer/3); an
+%% attached shell's own node tells none and answers the Float alone, which
+%% is not held.
+%%
+%% The hold always finds the table: the node asks a peer only once it is on
+%% the carrier, whose start starts the gateway, which makes the table,
+%% first (ern_carrier:start/1); before then, in an initializer among them,
+%% it answers `Unreachable` here.
 -spec utilization(binary(), integer()) -> {'Right', float()} | {'Left', atom()}.
 utilization(Name, Ms) ->
     case node_of(Name) of
@@ -448,9 +462,15 @@ utilization(Name, Ms) ->
             Deadline = ern_rt:deadline(Since, Ms),
             {Alias, MonitorRef} = ask(Node, fun(To) -> {utilization, To} end),
             case on_peer(Since, fun() -> gateway_answer(Alias, MonitorRef, Deadline) end) of
-                Utilization when is_float(Utilization) -> {'Right', Utilization};
-                timeout -> {'Left', 'Timeout'};
-                Error -> {'Left', Error}
+                {Utilization, Interval} when is_float(Utilization) ->
+                    ok = hold_answer(Node, Utilization, Interval),
+                    {'Right', Utilization};
+                Utilization when is_float(Utilization) ->
+                    {'Right', Utilization};
+                timeout ->
+                    {'Left', 'Timeout'};
+                Error ->
+                    {'Left', Error}
             end
     end.
 
@@ -492,6 +512,7 @@ set_utilization(_Utilization) ->
     ern_rt:fault(<<"a utilization is 0.0 or above">>).
 
 %% Report Appendix E.27: a peer's telling, held by the gateway as it comes,
+%% or its answer to an ask, held by the process that asked (hold_answer/3):
 %% its utilization, the moment it came and the peer's interval, in place of
 %% the one before.
 -spec hold_utilization(node(), float(), pos_integer()) -> ok.
@@ -499,6 +520,25 @@ hold_utilization(Node, Utilization, Interval) ->
     Row = {Node, Utilization, ern_rt:monotonic(), Interval},
     true = ets:insert(?UTILIZATIONS, Row),
     ok.
+
+%% Report Appendix E.27, §8.7: a peer's answer to an ask, held as a telling
+%% is by the process that asked, and dropped again where the peer's
+%% connection is gone, since the gateway drops the peer's row at its loss
+%% and that drop may come between the answer and the hold. The host takes
+%% the connection out of nodes(connected) before it sends the `nodedown`
+%% the gateway drops the row at, and holds a new connection's `nodeup` until
+%% that `nodedown` is sent (erts_do_net_exits and suspended_nodeup in OTP's
+%% dist.c): a row held after the drop is seen here as no longer connected
+%% and dropped, and one held before it the drop removes. A connection
+%% opened again between the answer and the hold keeps the answer as that
+%% connection's, until the peer's next telling replaces it.
+-spec hold_answer(node(), float(), pos_integer()) -> ok.
+hold_answer(Node, Utilization, Interval) ->
+    ok = hold_utilization(Node, Utilization, Interval),
+    case lists:member(Node, nodes(connected)) of
+        true -> ok;
+        false -> drop_utilization(Node)
+    end.
 
 %% Report §8.7: a peer's utilization dropped at its loss, with its
 %% connection.

@@ -2681,7 +2681,7 @@ The node picks by what its peers tell it. A node that lists peers tells each con
 
 Where no peer has told a utilization the node may use, the compute answers `Left(Io.Unreachable)`. Where the node lists no peer, as a node started without `--config-dir` lists none, it answers `Left(Io.NotListed)`. At either answer, `placed.ern` runs the work, `heavy(n)`, on this node, since `compute` takes a peer's name and a node has no name for itself.
 
-`Peer.utilization(name, ms)` asks one peer how busy it is now, whereas the node's table holds what each peer said last. A telling opens no connection, so a node holds a peer's utilization only once an operation has connected the two. A program that picks a peer as soon as it starts first asks each of the peers its configuration lists, whose names `Peer.peers()` gives (report Appendix E.27).
+`Peer.utilization(name, ms)` asks one peer how busy it is now. A telling opens no connection, so a node holds a peer's utilization only once an operation has connected the two. A program that picks a peer as soon as it starts first asks each of the peers its configuration lists, whose names `Peer.peers()` gives. The node holds each answer as it holds a telling, so a `Peer.computeAnywhere` right after the asks can pick a peer (report Appendix E.27).
 
 A rule of the program's own is a function over `Peer.utilizations()`, the utilizations the node holds. Each entry gives a peer's name, its utilization and the milliseconds since that utilization came. The entries come in the configuration's order, and the list leaves out a peer not heard from. The least busy of them all:
 

@@ -50,6 +50,7 @@ What changed:
 - `listenTls` given a key's file whose key does not decode answering `key.pem: not a key`, where it answered the host's word, `key.pem: wrong_password`: Appendix E.18.
 - `listenTls` writing a file's name that holds a letter beyond ASCII as it was given in the answer for a file the host refuses, `clé.key: not one key`, where it wrote each byte of the name as a letter, `clÃ©.key`: Appendix E.18.
 - `listenTls`'s answer for a file it cannot read, and `Os.start`'s for a working directory it cannot enter, writing `Io.errorText`'s words, `cert.pem: no such file or directory` and `build: the wrong kind of file`, where each wrote the constructor, `cert.pem: NotFound`: Appendix E.18, Appendix E.23.
+- `Peer.utilization`'s answer held by the node that asked, as a telling is, before the call answers, so that a `Peer.computeAnywhere` right after asking each peer can pick one, where only a telling was held and a pick made at once could find none and answer `Left(Unreachable)`: Appendix E.27, §12.6.
 
 ### The guides
 

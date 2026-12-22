@@ -5773,6 +5773,11 @@ attached_shell_ends(Base) ->
 %% it never; a compute that names it runs there, answering the shell's own
 %% node's peers. Written before the fix, which the row for `ops` and the
 %% compute that ran on it failed.
+%%
+%% Report Appendix E.27, §12.6: an ask of the shell's own node answers how
+%% busy it is, and its answer is not held either. That part was written
+%% before the code that holds an answer, and passed on the code before it,
+%% which held none.
 attached_utilization_test_() ->
     ern_harness:nodes_test({waits, 6}, fun attached_utilization/1).
 
@@ -5787,12 +5792,14 @@ attached_utilization(Base) ->
     Ms = ern_harness:wait_ms_text(),
     true = port_command(Shell, ["Peer.compute(\"ops\", fn() = Peer.peers(), ", Ms, ")\n"]),
     ern_harness:prints(Ops, "Right([\"node\"]) : Either(Io.Error, List(String))\n"),
-    true = port_command(Shell, ["Peer.utilizations()\n",
+    true = port_command(Shell, ["Peer.utilization(\"ops\", ", Ms, ")\n",
+                                "Peer.utilizations()\n",
                                 "Peer.computeAnywhere(fn() = Peer.peers(), ", Ms, ")\n",
                                 ":quit\n"]),
     ?assertEqual(0, WaitShell()),
     {Out, _} = ern_harness:said(Ops),
-    ern_harness:has(Out, "> [] : List(#(String, Float, Int))\n"),
+    ?assertMatch({match, _}, re:run(Out, "> Right\\([0-9.e+-]+\\) : Either\\(Io.Error, Float\\)\n"
+                                         "> \\[\\] : List\\(#\\(String, Float, Int\\)\\)\n")),
     ern_harness:has(Out, "> Left(Io.Unreachable) : Either(Io.Error, List(String))\n"),
     ern_harness:stop(Node, WaitNode).
 
@@ -9468,19 +9475,21 @@ placed(Base) ->
                  "readings here: #(false, false, false)"]],
     ern_harness:has(StoreOut, "readings there: #(true, true, true)").
 
-%% The program of three nodes of one build, each started with its name, and
-%% of a node that lists no peer, built in Base: the `.erc`.
+%% The program of three nodes of one build, each started with its name, of
+%% a node that asks p1 how busy it is, and of a node that lists no peer,
+%% built in Base: the `.erc`.
 pick_build(Base) ->
     Dir = filename:join(Base, "pick"),
     ok = filelib:ensure_path(Dir),
     Source = "// Report §8.7, Appendix E.27: the spawner, which lists p1 and p2,\n"
              "// computes on the one it picks by the utilizations they told it; p1 and\n"
-             "// p2, which list it, wait;\n"
+             "// p2, which list it, wait; the asker holds what p1 answers;\n"
              "// and a node that lists no peer picks none.\n"
              "\n"
              "export fn main() : Unit receiving Unit =\n"
              "    match Os.arguments {\n"
              "        [\"s\"] -> picks()\n"
+             "      | [\"asks\"] -> asks()\n"
              "      | [\"alone\"] -> alone()\n"
              "      | _ -> {\n"
              "            Io.println(\"waiting\");\n"
@@ -9525,6 +9534,19 @@ pick_build(Base) ->
              " peer == name && held == utilization))\n"
              "\n"
              "foreign fn told(check : () -> Bool) : Unit = \"ern_waits:told/1\"\n"
+             "\n"
+             "// Report Appendix E.27: p1's answer to an ask held as a telling is, p1's\n"
+             "// utilization set by a compute, which connects the two, and p1's telling\n"
+             "// of its measure as it connected held before the ask.\n"
+             "fn asks() : Unit receiving Unit = {\n"
+             "    let set = Peer.compute(\"p1\", fn() = Peer.setUtilization(7.5), waitMs());\n"
+             "    Io.println(\"p1 set: \" <> Io.show(set));\n"
+             "    told(fn() = List.any(Peer.utilizations(), fn(#(peer, _, _)) = peer == \"p1\"));\n"
+             "    Io.println(\"asked: \" <> Io.show(Peer.utilization(\"p1\", waitMs())));\n"
+             "    let held = List.map(Peer.utilizations(), fn(#(name, utilization, _)) ="
+             " #(name, utilization));\n"
+             "    Io.println(\"held: \" <> Io.show(held))\n"
+             "}\n"
              "\n"
              "fn alone() : Unit receiving Unit = {\n"
              "    Io.println(\"no peer: \" <> Io.show(Peer.computeAnywhere(ran, waitMs())));\n"
@@ -9602,6 +9624,36 @@ pick(Base) ->
     {AloneOut, _} = ern_harness:said(Alone),
     [ern_harness:has(AloneOut, Line) || Line <- ["no peer: Left(Io.NotListed)",
                                                  "no utilization: []"]].
+
+%% report Appendix E.27, §12.6: the node that asked holds a utilization's
+%% answer as it holds a telling, before `Peer.utilization` answers, so that
+%% `Peer.utilizations()` holds it right after the ask. The asker's compute
+%% on p1 connects the two and sets p1's utilization to 7.5; p1 tells the
+%% asker its measure as they connect, which the asker waits to hold by the
+%% host's trace of its gateway (ern_waits:told/1), so that no telling is
+%% held after the answer; and p1 tells once an hour, so that none carries
+%% 7.5. The ask answers 7.5, and the asker holds 7.5 of p1. Written before
+%% the code, which failed it holding the measure p1 told as they connected
+held_answer_test_() ->
+    ern_harness:nodes_test({waits, 5}, fun held_answer/1).
+
+held_answer(Base) ->
+    Program = pick_build(Base),
+    Port1 = ern_harness:free_port(),
+    S = ern_harness:made(Base, "s", none),
+    P1 = ern_harness:made(Base, "p1", Port1),
+    ern_harness:lists(S, [{"p1", P1, Port1}]),
+    ern_harness:lists(P1, [{"s", S, none}]),
+    %% how often p1 tells, once as the asker connects and no more within
+    %% the test: the scenario's, and no bound
+    ern_harness:edit(P1, fun(Conf) -> Conf#{<<"utilization-interval">> => 3600000} end),
+    Wait1 = ern_harness:start(P1, Program, ["p1"]),
+    ern_harness:prints(P1, "waiting"),
+    ?assertEqual(0, (ern_harness:start(S, Program, ["asks"]))()),
+    ern_harness:stop(P1, Wait1),
+    {Out, _} = ern_harness:said(S),
+    [ern_harness:has(Out, Line)
+     || Line <- ["p1 set: Right(Unit)", "asked: Right(7.5)", "held: [#(\"p1\", 7.5)]"]].
 
 %% report §8.7, §11.2, Appendix E.23, Appendix G.6, G.7: a program's own
 %% test of two nodes, one of them `ern test --config-dir a`. The harness

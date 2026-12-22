@@ -284,9 +284,10 @@ export foreign fn computeAnywhere(f : () -> a receiving m, ms : Int) : Either(Io
 /// queue's measure, the processes running or ready to run over its
 /// schedulers (report §12.8). Where the peer's program set a utilization
 /// with `setUtilization`, the peer answers that utilization instead. A
-/// utilization asks the peer now, whereas `utilizations` answers what the
-/// peers last told. A utilization meets `NotListed`, `Unreachable` and
-/// `Timeout`.
+/// utilization asks the peer now, and this node holds the answer as it
+/// holds the peer's telling, which `utilizations` answers. An attached
+/// shell's own node tells no peer, and its answer is not held (report
+/// §11.2). A utilization meets `NotListed`, `Unreachable` and `Timeout`.
 ///
 /// ### Examples
 ///
@@ -312,12 +313,13 @@ export foreign fn peers() : List(String) =
 
 /// The utilizations this node holds of its peers, in the configuration's
 /// order. An entry gives the peer's name, its utilization as its last telling
-/// said it, and the milliseconds since that telling came. Each peer tells
-/// this node its utilization every `utilization-interval` of the peer's own
-/// `ernest.conf`. A peer not heard from since its connection opened is left
-/// out, and so is a peer whose connection was lost. A utilization older than
-/// two intervals of its peer is answered as it is, with its age, though
-/// `computeAnywhere` does not use it.
+/// or its last answer to `utilization` said it, and the milliseconds since
+/// then. Each peer tells this node its utilization every
+/// `utilization-interval` of the peer's own `ernest.conf`. A peer not heard
+/// from since its connection opened is left out, and so is a peer whose
+/// connection was lost. A utilization older than two intervals of its peer
+/// is answered as it is, with its age, though `computeAnywhere` does not use
+/// it.
 ///
 /// ### Examples
 ///

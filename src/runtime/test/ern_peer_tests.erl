@@ -153,6 +153,24 @@ utilizations_test() ->
                 ?assertEqual('Unreachable', ern_peer:pick())
             end).
 
+%% report Appendix E.27, §8.7: the process that asked holds a utilization's
+%% answer as the gateway holds a telling, in the gateway's table, and drops
+%% it again where the peer's connection is gone by then, so that an answer
+%% held after the gateway dropped the peer's row at its loss leaves no row:
+%% here the peer is no node this host is connected to. Written before the
+%% code; a table that takes no other process's row fails it too
+answer_held_test() ->
+    listing([{<<"b">>, 'b@node.ernest'}],
+            fun() ->
+                Hold = fun() -> ok = ern_peer:hold_answer('b@node.ernest', 0.75, 5000) end,
+                {Asker, MonitorRef} = spawn_monitor(Hold),
+                ?assertEqual(normal, receive {'DOWN', MonitorRef, process, Asker, ExitReason} ->
+                                             ExitReason
+                                     end),
+                ?assertEqual([], ern_peer:utilizations()),
+                ?assertEqual('Unreachable', ern_peer:pick())
+            end).
+
 %% report Appendix E.27: the pick's rules over the utilizations a node
 %% holds, the configuration's order a, b, c, d, e. A single usable peer is
 %% taken as it is, however busy. A utilization older than two of its

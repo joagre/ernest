@@ -200,7 +200,7 @@ Each chunk is read through `ern_chunk`. A name a shell session declares is writt
 | `ern_captures` | `ern_rt`, read and written by `ern_streams` | `{{Head, Order}, Collector, Caller}` | each `Test.capture` that runs, by the head of the chain whose writes it takes and the order it began in, with its collector and its caller (Appendix E.24) |
 | `ern_collectors` | `ern_rt`, read and written by `ern_streams` | `{Collector}` | each capture's collector that has not ended, which the run's end waits for (Appendix E.24, §8.6) |
 | `ern_spawns` | `ern_peer`, held by the gateway | `{{Node, Ref}, Waiting, Order}`, ordered | the spawns on a peer that wait for an answer (E.27) |
-| `ern_utilizations` | `ern_peer`, held by the gateway | `{Node, Utilization, At, Interval}` | each peer's last telling (E.27) |
+| `ern_utilizations` | `ern_peer`, held by the gateway, written by it and by a process that asks a peer | `{Node, Utilization, At, Interval}` | each peer's last telling, or its answer to an ask (E.27) |
 | `ern_code` | `ern_code`, held by the code table's holder | a bag, its keys under *The code table* | the code table (§8.7) |
 | `ern_code_sums` | `ern_code`, beside it | a row for each count | the sums of the host's counts (§11.2) |
 | `ern_shell` | `ern_shell`, held by a holder of its own for the host's life | `{{Root, Key}, Value}`, and the node's `{Key, Value}` | each session's state under the root of its processes, each of its units a row of its own, and the node's: the next session's number, the modules the sessions loaded and their version, each session's address by its root, which a reload is said at, each input unit's name, what a detached session left (§11.2) |
@@ -296,7 +296,7 @@ A node's modules (§8.7), whose design is [`design/nodes.md`](design/nodes.md)'s
 - `ern_tls_dist` is the host's distribution over TLS with an acceptor of the node's own (§12.5).
 - `ern_epmd` answers the host in the port mapper's place, from the configuration.
 - `ern_gateway` takes every frame of the runtime's from every peer and hands each to a worker for that peer, which `ern_peer:frame/2` reads. Its header comment lists the frames.
-- The gateway records a call's notes in `ern_notes` itself (§8.7, §12.6). It answers a utilization, tells each connected peer its own every `utilization-interval`, and holds each peer's telling in `ern_utilizations`.
+- The gateway records a call's notes in `ern_notes` itself (§8.7, §12.6). It answers a utilization, with the interval of its tellings where it tells the asker, which holds the answer in `ern_utilizations` (`ern_peer:hold_answer/3`); it tells each connected peer its own every `utilization-interval`, and holds each peer's telling there.
 - A gateway's worker keeps a process for each adapted address a peer sends to (`ern_rt:kept/1`), and hands a spawn or a compute of a function the node lacks to the exchange.
 - `ern_peer` is `Peer`'s shims (E.27): `offer/2`, `find/2`, `spawn/3`, `compute/3`, `utilization/2` and `pick/0`, with the work its frames give the gateway. It holds the one reading of a node's key's digest from the node's name (`host_of/1`, `digest/1`), which `ern_carrier`'s lines and `ern_show` (E.1) call, since the runtime calls nothing of `nodes`.
 
