@@ -35,7 +35,7 @@ $ ern run hello.erc
 hello, world
 ```
 
-A program that reads standard input reads what you type, or a file or a pipe. `ern run snake.erc` plays at your terminal, `ern run shout.erc` serves until you stop it, and `ern test file_sync.erc` runs a program's own tests. `remote_counter.ern`, `mandelbrot.ern`, `sharded_store.ern` and [`upgrade/`](upgrade/) run as nodes too, with the configuration directories their doc blocks make. `upgrade/` is one module, `Counter`, in two directories, and each is built as a directory, `ern build upgrade/v1`. The tests of the repository run each program as its doc block does and compare what it prints.
+A program that reads standard input reads what you type, or a file or a pipe. `ern run snake.erc` plays at your terminal, `ern run shout.erc` serves until you stop it, and `ern test file_sync.erc` runs a program's own tests. `remote_counter.ern`, `mandelbrot.ern`, `sharded_store.ern` and [`upgrade/`](upgrade/v1/counter.ern) run as nodes too, with the configuration directories their doc blocks make. `upgrade/` is one module, `Counter`, in two directories, and each is built as a directory, `ern build upgrade/v1`. The tests of the repository run each program as its doc block does and compare what it prints.
 
 An installation holds `examples/` as `share/doc/ernest/examples/` under its prefix. `ern build` writes the compiled module beside its source, so copy the directory to one of your own first.
 
