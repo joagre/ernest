@@ -511,11 +511,13 @@ A name written longer than its shortest resolving form, `Ernest.Shell.Command.pa
 
 **`use`.** A `use` names a namespace, its *target*, and the target's last segment then names that namespace throughout the module: under `use Libsodium.SecretBox`, `SecretBox.seal` names `Libsodium.SecretBox.seal`. The last segment stands wherever a qualified name's first segment does, before a function, a value, a type, an alias, a constructor or a module under the target. A module's `use`s stand before its first declaration, and a `use` takes no `export`.
 
-A target resolves as a qualified name does, except that its first segment is not looked up among the `use`s. It is written in its shortest resolving form. A target names a namespace that the lookup finds, whether a module's file stands at its path or only under its directory. A target that names no module's or directory's namespace is an error, one that names a type, an alias or a constructor among them.
+A target resolves as a qualified name does, except that its first segment is not looked up among the `use`s. It is written in its shortest resolving form. A target names the namespace of a module or of a directory, one that the lookup finds, whether a module's file stands at its path or only under its directory. A target that names anything else, a type, an alias or a constructor among them, or nothing, is an error.
 
 A `use` whose target has a shortest resolving form of one segment shortens nothing and is an error, however the target is written. `use Io` is one, and so are `use Top.Shell` and `use Top.Shell.Command` in `Top.Shell`, where `Shell` and `Command` name them. Two `use`s of one last segment are an error, two of one target among them.
 
-A `use` hides a namespace that the lookup from the writer's namespace outward would find by the `use`'s last segment. A module so hidden is reached only by a name with another first segment, `Top.Box` from `Top.App` under `use Libsodium.Box`, and a hidden module at the root is out of reach. A qualified name unknown under a `use`'s target, where that lookup would find a namespace by the `use`'s last segment, has a help line naming the two: ``help: Box here is Libsodium.Box, which this module's `use` names; drop the `use` to reach the root's Box``. Where the hidden namespace stands nearer than the root, the help writes after its `;` the name that reaches it, ``write `Top.Box.open` to reach Top.Box``. Where the target exports a name near the one written, the help is §11.5's for a near name instead, ``help: the nearest name Libsodium.Box exports is `Box.seal` ``.
+A `use` hides a namespace that the lookup from the writer's namespace outward would find by the `use`'s last segment. A module so hidden is reached only by a name with another first segment, `Top.Box` from `Top.App` under `use Libsodium.Box`, and a hidden module at the root is out of reach.
+
+A qualified name unknown under a `use`'s target, where that lookup would find a namespace by the `use`'s last segment, has a help line naming the two: ``help: Box here is Libsodium.Box, which this module's `use` names; drop the `use` to reach the root's Box``. Where the hidden namespace stands nearer than the root, the help writes after its `;` the name that reaches it, ``write `Top.Box.open` to reach Top.Box``. Where the target exports a name near the member written, the help begins with §11.5's for a near name in place of its first clause, ``help: the nearest name Libsodium.Box exports is `Box.opened`; write `Top.Box.open` to reach Top.Box``.
 
 Under `use Libsodium.SecretBox`, `Libsodium.SecretBox.seal` is written longer than its shortest resolving form (**Qualified lookup**), and its help names `SecretBox.seal`. A `use` under which no name is written is accepted. A `use` stands beside a type or an alias of its last segment's name, as a type and a module of one name stand together (**Type members**). With `type SecretBox` beside `use Libsodium.SecretBox`, `SecretBox.seal` names `Libsodium.SecretBox.seal`, and `fn SecretBox.+` declares a member of the type.
 
@@ -983,7 +985,7 @@ A request carries a `Reply(a)`, a one-shot address for its answer. `Address.call
 
 `Address.call(address, request, ms)` allocates a fresh `r : Reply(a)`, sends `request(r)` to `address`, and returns `Some(v)` when the recipient answers or `None` after `ms` milliseconds, `ms` corrected as §7.4 says. `Process.fromReply(r)`, Appendix E.21, is the caller's `Process` (§6.9), with which the callee may monitor its caller; it gives no address, so nothing is sent through it. The clock starts at the call. `request(r)` is evaluated in the caller and sent from there as `send` sends it (§6.5). `ms` bounds the wait for the answer and nothing before it: the request is evaluated and sent though the `ms` milliseconds have passed, and a wait that begins after they have passed ends at once. A reply that arrives together with the timeout may be delivered or discarded. `Address.callForever(address, request)` waits without limit and returns `a`. A callee that lives on without answering holds a `callForever` caller for as long as it lives.
 
-Where `address` names the caller's own process, the one `Process.current()` answers (Appendix E.21), either call faults with `Fault("callee is the caller")` before `request(r)` is evaluated. A function of the library given a listener, a socket, a running program or an open file faults with the same cause where that address names the caller's own process, every such function but `give`, which sends (Appendix E.17, E.18, E.23). It faults before it sends anything, and before a wait given 0 answers `Left(Timeout)` (E.0 shape rule 8). The fault is the caller's, but in an adapted address's function, whose fault is its target's (§6.5).
+Where the process behind `address`, through every adapted address (Appendix E.21), is the caller's own, the one `Process.current()` answers, either call faults with `Fault("callee is the caller")` before `request(r)` is evaluated. A function of the library given a listener, a socket, a running program or an open file faults with the same cause where the process behind what it is given is the caller's own (Appendix E.17, E.18, E.23). `Tcp.give` and `Os.give` do not: they send. Such a function faults before it sends or ends anything, and before a wait given 0 answers `Left(Timeout)` (E.0 shape rule 8). The fault is the caller's, but in an adapted address's function, whose fault is its target's (§6.5).
 
 Where more waits to be sent to the callee's node than §8.7 states, either call waits as a `send` waits there, before its wait for the answer begins and after that wait has ended, and returns or faults only once it waits so no longer.
 
@@ -993,7 +995,7 @@ When the process `address` names has ended, or ends or restarts before it answer
 
 - with the callee's cause where the callee faulted, restarted after its fault or not, the cause unchanged along a chain of calls;
 - with `Fault("callee was killed")` where it was killed;
-- with `Fault("callee returned without answering")` where its function returned with no fault standing (§6.3), or `Fs.close` ended it through an adapted address (Appendix E.17);
+- with `Fault("callee returned without answering")` where its function returned with no fault standing (§6.3), or `Fs.close`, given an adapted address whose target it is, ended it (Appendix E.17);
 - with `Fault("callee was restarted")` where it restarted because a restart was asked of it (§6.9);
 - with `Fault("callee had ended")` where it had ended before the call;
 - with `Fault("callee ended with its program")` where it is a process of another node that ended with that node's program (§8.7);
@@ -1192,7 +1194,9 @@ A type variable in a call's answer type matches any value in a reply foreign cod
 
 **What the checks do.** The checks confine nothing: what foreign code does within the runtime, beyond what crosses, is not checked.
 
-How each value crosses, the host's term for it and the term a process ends with, is §12.2's, fixed and documented (§10). A `foreign fn`'s string names its implementation, `module:function/arity`, read from the string's value (§2.5), with no white space outside quotes and the arity in decimal digits, a leading zero changing nothing. A module or a function is written as Erlang writes an atom, bare or between single quotes with Erlang's escapes: `'Elixir.String':'valid?'/1`. A module's name is not empty. A reserved word of Erlang's may stand bare too, `erlang:band/2`, and so may an operator that `erlang` exports, as the function of any module: `erlang:+/2`. An implementation written otherwise, or whose arity is not the declaration's parameter count, is a compile-time error. A module or function the host lacks when the call is made faults the call with the cause §12.3 gives.
+How each value crosses, the host's term for it and the term a process ends with, is §12.2's, fixed and documented (§10).
+
+A `foreign fn`'s string names its implementation, `module:function/arity`, read from the string's value (§2.5). A module or a function is written as Erlang writes an atom, bare or between single quotes with Erlang's escapes, `'Elixir.String':'valid?'/1`, and white space stands only between an atom's quotes. A module's name is not empty. A reserved word of Erlang's may stand bare too, as a module or a function, `erlang:band/2`. So may the name of an operator that `erlang` exports, as the function, whatever the module: `erlang:+/2`. The arity is written in decimal digits, a leading zero changing nothing. An implementation written otherwise, or whose arity is not the declaration's parameter count, is a compile-time error. A module or function the host lacks when the call is made faults the call with the cause §12.3 gives.
 
 ### 8.5 Initialization
 
@@ -1535,7 +1539,7 @@ FieldPats   = [ FieldPat { "," FieldPat } ] .
 FieldPat    = ident "=" Pattern | "=" ident .
 ```
 
-`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this list or the paragraphs after the list name:
+`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by a later token that this list or the paragraphs after it name:
 
 - `let` begins a binding;
 - `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda);
