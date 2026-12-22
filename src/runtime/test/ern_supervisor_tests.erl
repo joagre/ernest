@@ -4,7 +4,7 @@
 
 -include_lib("eunit/include/eunit.hrl").
 
--export([until_asked/0, reductions_at_rest/1]).
+-export([until_asked/0, until_let_go/0, let_go/1, reductions_at_rest/1]).
 
 -define(LIMIT, "RestartLimit(restarts = 3, within = 5000)").
 %% An Ernest function that calls c with request until it answers: a call a
@@ -484,31 +484,56 @@ group_no_process_runs_test() ->
         "}\n"),
     ?assertEqual(<<"[Some(#(true, Process.Receiving))]\n">>, Output).
 
-%% A group whose children count, fault on Boom, and on Crunch compute for a
-%% while without waiting, so that a restart asked of one then waits; on
-%% Crash they compute a fifth as long and then fault. `running` waits until
-%% a child computes, `calling` until it waits for a call's answer,
-%% `reportOf` for a child's fault's report, and `askUntil` asks again where
-%% a restart ended the call, while the child has a status, as `peekUntil`
-%% reads a count. `delivered`
-%% waits as supervised/4's does. `restartSeen` reads, without waiting, the
-%% Restarted of a child main watches with a restart monitor, which is
-%% placed before the child's new run begins (report §6.9).
+%% A group whose children count and fault on Boom. On Crunch, Crash and
+%% Hold a child answers as it begins, so main knows that it computes. On
+%% Crunch and Crash it computes until a restart is asked of it, held in
+%% foreign code where no wait of Ernest's takes it (until_asked/0), and on
+%% Hold until main lets it go (until_let_go/0). Then on Crunch and Hold it
+%% computes a while longer without waiting, so that the restart waits, and
+%% on Crash it faults. A wait for a child's state would miss a computation
+%% that ended before the wait began, and wait for ever (the log's *The
+%% Supervisor Test's Wait, Diagnosed*).
+%%
+%% `calling` waits until a child waits for a call's answer, `reportOf` for
+%% a child's fault's report, and `askUntil` asks again where a restart
+%% ended the call, while the child has a status, as `peekUntil` reads a
+%% count; `letGo` lets a child on Hold go. `delivered` waits as
+%% supervised/4's does. `restartSeen` reads, without waiting, the Restarted
+%% of a child main watches with a restart monitor, which is placed before
+%% the child's new run begins (report §6.9).
 %%
 %% `suspend` and `resume` hold a process and let it go, by the host's
 %% suspension, which runs it no more until it is resumed and keeps what is
 %% sent to it in its mailbox; `queued` waits until a process's mailbox
-%% holds a count of messages, a suspended one's among them.
+%% holds a count of messages.
 crunching(Main) ->
     ern_program:run(
-        ["type Msg = Ask(reply : Reply(Int)) | Peek(reply : Reply(Int)) | Boom | Crunch | Crash\n",
+        ["type Msg = Ask(reply : Reply(Int)) | Peek(reply : Reply(Int)) | Boom\n"
+         "  | Crunch(Reply(Unit)) | Crash(Reply(Unit)) | Hold(Reply(Unit))\n",
          Main,
          "fn count(n : Int) : Unit receiving Msg = receive {\n"
          "    Ask(reply = r) -> { answer(r, n); count(n + 1) }\n"
          "  | Peek(reply = r) -> { answer(r, n); count(n) }\n"
          "  | Boom -> { let z = List.size([]); let _ = 1 / z; Unit }\n"
-         "  | Crunch -> { let _ = spin(50000000); count(n) }\n"
-         "  | Crash -> { let z = spin(10000000); let _ = 1 / z; Unit }\n"
+         "  | Crunch(reply) -> {\n"
+         "        answer(reply, Unit);\n"
+         "        let _ = untilAsked();\n"
+         "        let _ = spin(50000000);\n"
+         "        count(n)\n"
+         "    }\n"
+         "  | Crash(reply) -> {\n"
+         "        answer(reply, Unit);\n"
+         "        let _ = untilAsked();\n"
+         "        let z = List.size([]);\n"
+         "        let _ = 1 / z;\n"
+         "        Unit\n"
+         "    }\n"
+         "  | Hold(reply) -> {\n"
+         "        answer(reply, Unit);\n"
+         "        let _ = untilLetGo();\n"
+         "        let _ = spin(50000000);\n"
+         "        count(n)\n"
+         "    }\n"
          "}\n"
          "fn spin(k : Int) : Int = if k == 0 then 0 else spin(k - 1)\n"
          "fn ask(c : Address(Msg)) : Int = Address.callForever(c, fn(r) = Ask(reply = r))\n"
@@ -522,7 +547,9 @@ crunching(Main) ->
          "}\n"
          "fn restartSeen() : String receiving Down =\n"
          "    receive { Down(=reason) -> Io.show(reason) | after 0 -> \"not restarted\" }\n"
-         "foreign fn running(process : Process) : Foreign.Term = \"ern_waits:running/1\"\n"
+         "foreign fn untilAsked() : Foreign.Term = \"ern_supervisor_tests:until_asked/0\"\n"
+         "foreign fn untilLetGo() : Foreign.Term = \"ern_supervisor_tests:until_let_go/0\"\n"
+         "foreign fn letGo(process : Process) : Foreign.Term = \"ern_supervisor_tests:let_go/1\"\n"
          "foreign fn calling(process : Process) : Foreign.Term = \"ern_waits:calling/1\"\n"
          "foreign fn queued(process : Process, count : Int) : Foreign.Term ="
          " \"ern_waits:queued/2\"\n"
@@ -547,8 +574,7 @@ sibling_faulting_first_counts_as_restarted_test() ->
         "export fn main() : Unit receiving Process.FaultReport = {\n"
         "    let _ = ask(a); let _ = ask(b);\n"
         "    Process.subscribeFaults(fn(f) = f);\n"
-        "    send(b, Crash);\n"
-        "    let _ = running(Process.fromAddress(b));\n"
+        "    Address.callForever(b, Crash);\n"
         "    send(a, Boom);\n"
         "    reportOf(a);\n"
         "    Io.println(Int.toString(peekUntil(a)))\n"
@@ -574,8 +600,7 @@ child_waits_through_its_supervisors_restart_test() ->
         "export fn main() : Unit receiving Process.FaultReport = {\n"
         "    let _ = ask(a); let _ = ask(b); let _ = ask(x);\n"
         "    Process.subscribeFaults(fn(f) = f);\n"
-        "    send(b, Crunch);\n"
-        "    let _ = running(Process.fromAddress(b));\n"
+        "    Address.callForever(b, Crunch);\n"
         "    send(a, Boom);\n"
         "    reportOf(a);\n"
         "    send(x, Boom);\n"
@@ -611,8 +636,7 @@ held_child_waits_for_its_siblings_test() ->
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b);\n"
         "    monitorRestarts(Process.fromAddress(b), fn(d) = d);\n"
-        "    send(b, Crunch);\n"
-        "    let _ = running(Process.fromAddress(b));\n"
+        "    Address.callForever(b, Crunch);\n"
         "    send(a, Boom);\n"
         "    Io.println(Int.toString(peekUntil(a)) <> \" \" <> restartSeen())\n"
         "}\n"),
@@ -635,10 +659,8 @@ child_waits_through_a_siblings_fault_test() ->
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b); let _ = ask(c);\n"
         "    monitorRestarts(Process.fromAddress(c), fn(d) = d);\n"
-        "    send(c, Crunch);\n"
-        "    let _ = running(Process.fromAddress(c));\n"
-        "    send(b, Crash);\n"
-        "    let _ = running(Process.fromAddress(b));\n"
+        "    Address.callForever(c, Crunch);\n"
+        "    Address.callForever(b, Crash);\n"
         "    send(a, Boom);\n"
         "    Io.println(Int.toString(peekUntil(a)) <> \" \" <> restartSeen())\n"
         "}\n"),
@@ -646,12 +668,22 @@ child_waits_through_a_siblings_fault_test() ->
 
 %% Appendix E.22: a child asked to restart before its supervisor has
 %% counted its own fault takes the restart, and waits as it would have.
-%% Main holds the supervisor by the host's suspension while b and then a
-%% fault, each waiting for its word, and lets it go once both questions
-%% are in its mailbox. The watcher passes on b's before a faults, so the
-%% supervisor takes b's fault first and asks a, whose fault it has not yet
-%% counted. a runs again only once c, which computes, has restarted, which
-%% main reads as the tests before do.
+%% Main holds the group's watcher, which passes each child's question on
+%% to the supervisor, by the host's suspension while b and then a fault.
+%% Each sends its question before it waits for its word, which the held
+%% watcher cannot give, so b's stands first in the watcher's mailbox once
+%% main sees b wait, and main lets the watcher go once both wait. The
+%% watcher passes b's on first, so the supervisor takes b's fault first
+%% and asks a, whose fault it has not yet counted. a runs again only once
+%% c, which computes, has restarted, which main reads as the tests before
+%% do.
+%%
+%% Main held the supervisor before, and waited for each question to stand
+%% in its mailbox. The host traces a message to a held process only as it
+%% runs or another process reads it, so a question passed on after the
+%% wait's first read was seen only where the reaper's look for a deadlock
+%% read the supervisor, which it does not while anything can still deliver
+%% (the log's *The Supervisor Test's Wait, Diagnosed*).
 %%
 %% A regression test, written after the code. Not covered: the second
 %% Restarted a's restart monitor would get, a call to a that the asked
@@ -666,28 +698,37 @@ child_asked_before_its_fault_is_counted_waits_test() ->
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b); let _ = ask(c);\n"
         "    monitorRestarts(Process.fromAddress(c), fn(d) = d);\n"
-        "    send(c, Crunch);\n"
-        "    let _ = running(Process.fromAddress(c));\n"
-        "    let supervisor = Process.fromAddress(sup);\n"
-        "    let _ = suspend(supervisor);\n"
+        "    Address.callForever(c, Crunch);\n"
+        "    let watcher = groupWatcher();\n"
+        "    let _ = suspend(watcher);\n"
         "    send(b, Boom);\n"
         "    let _ = calling(Process.fromAddress(b));\n"
-        "    let _ = queued(supervisor, 1);\n"
         "    send(a, Boom);\n"
         "    let _ = calling(Process.fromAddress(a));\n"
-        "    let _ = queued(supervisor, 2);\n"
-        "    let _ = resume(supervisor);\n"
+        "    let _ = resume(watcher);\n"
         "    Io.println(Int.toString(peekUntil(a)) <> \" \" <> restartSeen())\n"
-        "}\n"),
+        "}\n"
+        "fn groupWatcher() : Process =\n"
+        "    match List.filter(Process.live(), isWatcher) {\n"
+        "        [watcher] -> watcher\n"
+        "      | _ -> fault(\"one group's watcher\")\n"
+        "    }\n"
+        "fn isWatcher(process : Process) : Bool =\n"
+        "    match Process.status(process) {\n"
+        "        Some(status) -> String.startsWith(status.site, \"Supervisor.group:\")\n"
+        "      | None -> false\n"
+        "    }\n"),
     ?assertEqual(<<"0 Restarted\n">>, Output).
 
 %% Appendix E.22: a child that waits for a computing sibling waits on
 %% through its supervisor's restart in place at its parent's ask, and runs
 %% again only once the sibling has restarted, which main reads as the tests
 %% before do. The parent asks as another of its children faults, once the
-%% child waits for its supervisor's word. Written before the code: the
-%% supervisor's new run asked the waiting child, which took the restart at
-%% its wait and ran again at once
+%% supervisor has taken the child's question, which it asks the held
+%% sibling at; main lets the sibling go once the supervisor's new run has
+%% asked it too, the two asks then all its mailbox holds. Written before
+%% the code: the supervisor's new run asked the waiting child, which took
+%% the restart at its wait and ran again at once
 child_waits_through_its_supervisors_restart_at_its_parents_ask_test() ->
     {ok, Output} = crunching(
         "let top : Address(Supervisor.GroupMsg) = spawn(Supervisor.group(Supervisor.OneForAll,"
@@ -700,11 +741,12 @@ child_waits_through_its_supervisors_restart_at_its_parents_ask_test() ->
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b); let _ = ask(x);\n"
         "    monitorRestarts(Process.fromAddress(b), fn(d) = d);\n"
-        "    send(b, Crunch);\n"
-        "    let _ = running(Process.fromAddress(b));\n"
+        "    Address.callForever(b, Hold);\n"
         "    send(a, Boom);\n"
-        "    let _ = calling(Process.fromAddress(a));\n"
+        "    let _ = queued(Process.fromAddress(b), 1);\n"
         "    send(x, Boom);\n"
+        "    let _ = queued(Process.fromAddress(b), 2);\n"
+        "    let _ = letGo(Process.fromAddress(b));\n"
         "    Io.println(Int.toString(peekUntil(a)) <> \" \" <> restartSeen())\n"
         "}\n"),
     ?assertEqual(<<"0 Restarted\n">>, Output).
@@ -910,6 +952,19 @@ asked_of(Caller) ->
         true -> ok;
         false -> receive {trace, Caller, 'receive', _} -> asked_of(Caller) end
     end.
+
+%% Report §6.9, Appendix E.22: the calling process held in foreign code,
+%% where no wait of Ernest's takes a restart asked of it, until let_go/1
+%% lets it go; what else comes stays in its mailbox.
+-spec until_let_go() -> ok.
+until_let_go() ->
+    receive {?MODULE, let_go} -> ok end.
+
+%% Lets go the process until_let_go/0 holds.
+-spec let_go(pid()) -> ok.
+let_go(Pid) ->
+    Pid ! {?MODULE, let_go},
+    ok.
 
 %% Appendix E.22, report §6.9: a child's fault is counted by its supervisor
 %% before the child runs again, so a limit of two restarts lets the child
