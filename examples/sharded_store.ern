@@ -1,17 +1,18 @@
 //! A store spread over peers
 //!
 //! A store of keys and their values, kept in shards, one on each peer the
-//! node lists. Each shard is a process started on its peer, which never saw
-//! this module, and keeps its keys there through every request after its one
-//! spawn. The program reads a command a line from standard input, and ends at
-//! the end of its input:
+//! node lists. Each shard is a process started on its peer, and the peer
+//! never saw this module. The shard is spawned once, and keeps its keys on
+//! the peer through every request after that. The program reads a command a
+//! line from standard input, and ends at the end of its input:
 //!
 //!     put KEY VALUE    keeps VALUE under KEY, and says the peer that took it
 //!     get KEY          says KEY's value and the peer that holds it
 //!
-//! A key's shard is the program's own rule: the sum of the key's UTF-8 bytes,
-//! modulo the count of shards. A shard lost with its peer is said as the loss
-//! comes, and its keys go with it: they are not placed again elsewhere.
+//! The program picks a key's shard by a rule of its own: the sum of the
+//! key's UTF-8 bytes, modulo the count of shards. Where a shard is lost with
+//! its peer, the program says so when the loss comes. The shard's keys go
+//! with the shard: they are not placed again elsewhere.
 //!
 //! What to look at:
 //!
@@ -21,27 +22,28 @@
 //!   its hash (report §8.7, Appendix E.27).
 //! - Each command is an `Address.call` to the key's shard, which crosses to
 //!   the peer as any call does (report §6.6).
-//! - `main`'s mailbox takes both the lines, which a process of their own reads,
-//!   and each shard's `Down`, so a loss is said while `main` waits for a line
-//!   (report §6.9). The reader waits for each line to be taken, so a loss
-//!   waits behind one line at most. A peer killed, by `C-c` among other ways,
-//!   is lost, and the `Down`'s reason is `Unreachable`; one that `ern stop`
-//!   ends in order gives `ProgramEnd` (report §8.7).
+//! - A process of its own reads the lines. The mailbox of `main` takes both
+//!   the lines and the `Down` of each shard, so `main` says a loss while it
+//!   waits for a line (report §6.9). The reader waits for each line to be
+//!   taken, so a loss waits behind one line at most. A peer killed, by `C-c`
+//!   among other ways, is lost, and the `Down`'s reason is `Unreachable`; one
+//!   that `ern stop` ends in order gives `ProgramEnd` (report §8.7).
 //! - A process spawned on a peer belongs to no one, and would outlive the
 //!   store: each shard monitors the store, and ends with it (report §6.9).
 //!
-//! Run it from `examples/`. Without `--config-dir` the node lists no peer, and
-//! the program ends with status 1:
+//! Run it from `examples/`, built into `build/` (the [README](README.md) says
+//! why). Without `--config-dir` the node lists no peer, and the program ends
+//! with status 1:
 //!
-//!     $ ern build sharded_store.ern
-//!     $ ern run sharded_store.erc
+//!     $ ern build --build-root build sharded_store.ern
+//!     $ ern run build/sharded_store.erc
 //!     the store holds its shards on peers, and this node lists none
 //!
-//! As three nodes, make `a`, `b` and `c` with `ern config`, `b` and `c`
-//! listening, list `b` and `c` in `a` and `a` in each of them (guide §8.1).
-//! Each `ern config` that makes a directory prints its public key. Start `b`
-//! and `c` each in a terminal of its own, with no program: they hold none of
-//! this module's code. Then run the program on `a`:
+//! To run it as three nodes, make `a`, `b` and `c` with `ern config`, with
+//! `b` and `c` listening. List `b` and `c` in `a`, and `a` in each of them
+//! (guide §8.1). Each `ern config` that makes a directory prints its public
+//! key. Start `b` and `c` each in a terminal of its own, with no program:
+//! they hold none of this module's code. Then run the program on `a`:
 //!
 //!     ern config --config-dir a
 //!     ern config --config-dir b --listen 127.0.0.1:8655
@@ -52,7 +54,7 @@
 //!     ern config --config-dir c --peer-dir a
 //!     ern run --config-dir b
 //!     ern run --config-dir c
-//!     ern run --config-dir a sharded_store.erc
+//!     ern run --config-dir a build/sharded_store.erc
 //!
 //! `a` says `the peer b connected` and `the peer c connected`. Then each
 //! command typed, and what `a` prints below it, `apple` and `pear` falling to
@@ -69,9 +71,10 @@
 //!     get pear
 //!     pear is not in the store
 //!
-//! `C-c` in `c`'s terminal ends `c`. `a` says `the peer c was lost: it closed`
-//! on standard error, and on standard output the shard's loss, after which
-//! `c`'s keys are gone and `b`'s are still there:
+//! `C-c` in the terminal of `c` ends `c`. `a` says `the peer c was lost: it
+//! closed` on standard error, and says on standard output that the shard is
+//! lost. After that, the keys of `c` are gone and the keys of `b` are still
+//! there:
 //!
 //!     the shard on c is lost: Unreachable
 //!     get lime
@@ -103,10 +106,11 @@ type StoreMsg =
 // A shard, by the peer it lives on, and its address, None once the shard is lost.
 type Shard = Shard(peer : String, address : Option(Address(ShardMsg)))
 
-export fn main() : Unit receiving StoreMsg =
-    match List.filterMap(Peer.peers(), startShard) {
+export fn main() : Unit receiving StoreMsg = {
+    let peers = Peer.peers();
+    match List.filterMap(peers, startShard) {
         [] -> {
-            let lack = if List.isEmpty(Peer.peers()) then "lists none" else "reached none";
+            let lack = if List.isEmpty(peers) then "lists none" else "reached none";
             Io.printlnError("the store holds its shards on peers, and this node \{lack}");
             Os.exit(1)
         }
@@ -116,6 +120,7 @@ export fn main() : Unit receiving StoreMsg =
             routing(shards)
         }
     }
+}
 
 // The shard started on `peer`, or None where the peer cannot be reached.
 fn startShard(peer : String) : Option(Shard) receiving StoreMsg = {
@@ -128,7 +133,7 @@ fn startShard(peer : String) : Option(Shard) receiving StoreMsg = {
             Some(Shard(=peer, address = Some(address)))
       | Left(error) -> {
             let errorText = Io.errorText(error);
-            Io.println("no shard on \{peer}: \{errorText}");
+            Io.printlnError("no shard on \{peer}: \{errorText}");
             None
         }
     }

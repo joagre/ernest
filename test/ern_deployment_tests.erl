@@ -272,7 +272,7 @@ statuses(Base) ->
     ?assertEqual({0, ""}, Run("")),
     ?assertEqual({3, ""}, Run(" exit")),
     {1, Faulted} = Run(" fault"),
-    %% the line as the guide's `the process of Counter.main:71 faulted:
+    %% the line as the guide's `the process of Counter.main:75 faulted:
     %% division by zero`, the entry process's by its site alone (report
     %% §11.2), its time first as `2026-10-13T14:22:11.836Z the peer a
     %% connected`

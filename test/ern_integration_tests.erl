@@ -153,10 +153,20 @@ snake_own_tests_test_() ->
 %% standard output's. Then an audit of two changes, and a line that is no
 %% command, answered with the commands. A regression test, written with the
 %% example; a command that asks the audit before the restart is done is not
-%% covered. Its steps: the block's three commands, the build here and the
-%% run.
+%% covered.
+%%
+%% Then four takes that fault within the group's limit's ten seconds, the
+%% input left open so that only the store's end ends the program: a
+%% restart is said with the store holding nothing, the group ends past its
+%% limit, and `main` says the store has ended with the `Down`'s reason, as
+%% the doc block quotes it, and ends with status 1. How many restarts are
+%% said is not compared: a `Restarted` not yet placed when the group kills
+%% the store ends with it (report §6.9). A regression test of each: the
+%% restart's line ended at "holds", and `main` answered nothing after the
+%% store's end and never ended. Its steps: the block's three commands, the
+%% build here and the two runs.
 services_test_() ->
-    ern_harness:counted_test({waits, 5}, fun services/0).
+    ern_harness:counted_test({waits, 6}, fun services/0).
 
 services() ->
     ?assertEqual([0, 0, 0], as_shown("services.ern", fun lists:sort/1)),
@@ -164,7 +174,18 @@ services() ->
     ?assertEqual({0, <<"pears: 5\napples: 1\naudit: #1 add pears 5, #2 add apples 1\n"
                        "commands: add KEY COUNT, take KEY COUNT, count KEY, audit\n">>},
                  sh("printf 'add pears 5\\nadd apples 1\\naudit\\nsell pears 1\\n'"
-                    " | ../bin/ern run build/services.erc")).
+                    " | ../bin/ern run build/services.erc")),
+    Ended = <<"the store has ended, past its group's limit: Killed">>,
+    ?assert(quotes("services.ern", Ended)),
+    Open = open_port({spawn, "../bin/ern run build/services.erc 2>/dev/null"},
+                     [exit_status, binary]),
+    true = port_command(Open, lists:duplicate(4, "take apples 1\n")),
+    {1, Output} = ern_harness:collected(Open, 1),
+    Lines = [Line || Line <- binary:split(Output, <<"\n">>, [global]), Line =/= <<>>],
+    ?assertEqual({4, true, Ended},
+                 {length([Line || <<"take apples 1: no answer">> = Line <- Lines]),
+                  lists:member(<<"the store restarted, and holds nothing">>, Lines),
+                  lists:last(Lines)}).
 
 %% report §5.4, §6.3, §6.6, §8.6, §11.2, §12.4: the dining philosophers as
 %% the doc block runs them, each run ending in the deadlock's report, the

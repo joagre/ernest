@@ -1,29 +1,31 @@
 //! A remote counter
 //!
-//! A counter whose mailbox has one type, on a node of its own, `b`, reached
-//! from another node, `a`, as a service. Node `b` runs `serve`, which offers
-//! the counter as the service; node `a` runs `main`, which finds it and
-//! calls it.
+//! A counter whose mailbox has one type runs on a node of its own, `b`.
+//! Another node, `a`, reaches the counter as a service. Node `b` runs
+//! `serve`, which offers the counter as the service; node `a` runs `main`,
+//! which finds it and calls it.
 //!
-//! Run it from `examples/`. Without `--config-dir` the node lists no peer,
-//! and its find answers `Left(NotListed)`:
+//! Run it from `examples/`, built into `build/` (the [README](README.md) says
+//! why). Without `--config-dir` the node lists no peer, and its find answers
+//! `Left(NotListed)`:
 //!
-//!     $ ern build remote_counter.ern
-//!     $ ern run remote_counter.erc
+//!     $ ern build --build-root build remote_counter.ern
+//!     $ ern run build/remote_counter.erc
 //!     no counter found: not listed
 //!
-//! As two nodes, make `a` and `b` with `ern config`, `b` listening, and list
-//! each in the other (guide §8.1). Then write `"services": {"counter": ["b"]}`
-//! into `a/ernest.conf` in place of its `"services": {}`, so that `a` finds
-//! the service `"counter"` on `b` (guide §8.2). Start `b` in a terminal of its
-//! own, and then run the program on `a`:
+//! To run it as two nodes, make `a` and `b` with `ern config`, with `b`
+//! listening, and list each in the other (guide §8.1). Then write
+//! `"services": {"counter": ["b"]}` into `a/ernest.conf` in place of its
+//! `"services": {}`, so that `a` finds the service `"counter"` on `b` (guide
+//! §8.2). Start `b` in a terminal of its own, and then run the program on
+//! `a`:
 //!
 //!     ern config --config-dir a
 //!     ern config --config-dir b --listen 127.0.0.1:8655
 //!     ern config --config-dir a --peer-dir b
 //!     ern config --config-dir b --peer-dir a
-//!     ern run --config-dir b --main serve remote_counter.erc
-//!     ern run --config-dir a remote_counter.erc
+//!     ern run --config-dir b --main serve build/remote_counter.erc
+//!     ern run --config-dir a build/remote_counter.erc
 //!
 //! `b` prints `offered`, and `a` prints `total on b: Some(5)`. `ern stop
 //! --config-dir b` ends `b`.
@@ -48,9 +50,9 @@ export fn main() : Unit =
             Io.println("no counter found: " <> Io.errorText(error))
     }
 
-// Node b's entry point, run with --main: its own process, offered as the service, is the
-// counter, and counts only once it holds the service, since a process that holds none is
-// one nothing can reach.
+/// Node b's entry point, run with `--main serve`: its own process, offered as the service,
+/// is the counter. It counts only once it holds the service, since a process that holds
+/// none is one nothing can reach.
 export fn serve() : Unit receiving CounterMsg =
     match Peer.offer(service, self()) {
         Right(Unit) -> {

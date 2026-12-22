@@ -1,28 +1,32 @@
 //! An upgrade, the second build: the counter and its tool
 //!
-//! A counter moved to new code while it runs, its total kept, by the
-//! program's own message (report §6.10). Read it after [the first
-//! build](../v1/counter.ern). This file is the counter's second build, the
-//! same module, `Counter`: `count` stands as the first build wrote it, and
-//! `countAloud`, which says each `Inc`, and the tool, `main`, are new.
-//! `Code.running` lists the processes that run the old loop, and each is
-//! sent the `Upgrade` by which it switches to the new one with a tail call.
-//! Nothing of the runtime orders the upgrade: the list is the program's,
-//! and so is the order it sends in.
+//! The program's own message moves a counter to new code while the counter
+//! runs, and the counter keeps its total (report §6.10). Read it after [the
+//! first build](../v1/counter.ern). This file is the counter's second build,
+//! the same module, `Counter`. `count` stands as the first build wrote it.
+//! Two things are new: `countAloud`, which says each `Inc`, and the tool,
+//! `main`. `Code.running` lists the processes that run the old loop, and
+//! each is sent the `Upgrade` by which it switches to the new one with a
+//! tail call. Nothing in the runtime directs the upgrade: the program makes
+//! the list, and the program chooses the order in which it sends.
 //!
 //! What to look at:
 //!
 //! - `count` and its message type are written as the first build writes
-//!   them, so each has one hash in both builds. `Code.running(count)` finds
-//!   the processes the first build started by `count`'s name and message
-//!   type, as it would after a fix in `count` that left the message type as
-//!   it is (report §8.7, Appendix E.28).
-//! - `moving` spawns on a peer a process that moves the peer's counters and
-//!   tells the tool how many it moved. The spawn carries to a peer of the
-//!   first build what its function names that the peer lacks, `countAloud`,
-//!   `moved` and `ToolMsg` among it (report §8.7).
-//! - A peer the tool could not start on is said with its failure, a value,
-//!   and passed over.
+//!   them, so each has one hash in both builds. By the name and the message
+//!   type of `count`, `Code.running(count)` finds the processes that the
+//!   first build started. It would find them the same way after a fix in
+//!   `count` that left the message type as it is (report §8.7, Appendix
+//!   E.28).
+//! - `moving` spawns a process on a peer, and the process moves the peer's
+//!   counters and tells the tool how many it moved. To a peer of the first
+//!   build, the spawn carries each thing that its function names and the
+//!   peer lacks, `countAloud`, `moved` and `ToolMsg` among them (report
+//!   §8.7).
+//! - Where the tool cannot spawn on a peer, it says the peer and the
+//!   failure, which is a value, and passes the peer over. It waits five
+//!   seconds at most for the word of each process it spawned, and says each
+//!   peer whose word did not come.
 //! - `moved` is exported, so that it runs at the prompt of a shell attached
 //!   to a node of the first build. At that prompt, `:reload` first compiles
 //!   this build on the node from its source (report §11.2; the deployment
@@ -54,9 +58,9 @@
 //! runs `countAloud` though `b` never held it. `ern stop --config-dir b` ends
 //! `b`.
 //!
-//! Or move `b`'s counter at `b`'s own prompt, from a node `ops` that `b`
-//! lists without an address (the deployment guide's §5), with `:reload` and
-//! then `Counter.moved()` typed there:
+//! Or move the counter of `b` at the prompt of `b` itself. Attach from a node
+//! `ops` that `b` lists without an address (the deployment guide's §5), and
+//! type `:reload` and then `Counter.moved()` there:
 //!
 //!     ern shell --config-dir ops --attach b --source-root upgrade/v2
 
@@ -76,7 +80,7 @@ export fn main() : Unit receiving ToolMsg = {
     send(counter, Inc(3));
     Io.println("total: " <> Io.show(Address.call(counter, Get, 1000)));
     let me = self();
-    told(List.size(List.filter(Peer.peers(), fn(node) = moving(node, me))))
+    told(List.filter(Peer.peers(), fn(node) = moving(node, me)))
 }
 
 // The counter's loop, as the first build wrote it.
@@ -107,7 +111,7 @@ fn countAloud(total : Int) : Unit receiving CounterMsg =
             next(total)
     }
 
-// Every process of this node that runs count sent its Upgrade, and how many there were.
+/// Every process of this node that runs `count` sent its `Upgrade`, and how many there were.
 export fn moved() : Int = {
     let old = Code.running(count);
     List.forEach(old, fn(process) = send(process, Upgrade(next = countAloud)));
@@ -127,13 +131,16 @@ fn moving(node : String, tool : Address(ToolMsg)) : Bool =
         }
     }
 
-// Each peer's report, as it comes, until every peer asked has told.
-fn told(left : Int) : Unit receiving ToolMsg =
-    if left == 0 then
+// Each peer's report, as it comes, until every peer in `left` has told, or
+// none has for five seconds: a peer lost after the spawn never tells.
+fn told(left : List(String)) : Unit receiving ToolMsg =
+    if List.isEmpty(left) then
         Unit
     else receive {
         Moved(=node, =count) -> {
             Io.println("\{node}: \{count} moved");
-            told(left - 1)
+            told(List.filter(left, fn(peer) = peer != node))
         }
+      | after 5000 ->
+            List.forEach(left, fn(node) = Io.println("\{node}: no word of the move"))
     }

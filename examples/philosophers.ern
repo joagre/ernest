@@ -4,11 +4,11 @@
 //! each needs the forks on both sides to eat. Each fork is a process, which
 //! one philosopher holds at a time. A philosopher takes the fork on their
 //! left, then the one on their right. The table, the program's entry
-//! process, lets them reach for the right fork only once all five have told
-//! it they hold their left, so every run meets the order the problem warns
-//! of. Each right fork is held as a neighbor's left, every philosopher
-//! waits, and nothing can go on. The runtime finds this and ends the program
-//! with status 1.
+//! process, lets a philosopher reach for the right fork only once all five
+//! have told the table that they hold their left fork. Every run therefore
+//! meets the order that the problem warns of. A neighbor holds each right
+//! fork as a left fork, every philosopher waits, and nothing can go on. The
+//! runtime finds this and ends the program with status 1.
 //!
 //! What to look at:
 //!
@@ -18,22 +18,23 @@
 //! - A philosopher takes a fork with `Address.callForever`, which waits for
 //!   the fork's answer without a limit (report §6.6).
 //! - When every process waits and nothing can wake one, the entry process
-//!   faults with `deadlock` (report §8.6). Beneath its trace the report
-//!   lists the processes left waiting, a line for each spawn site, the frame
-//!   its processes wait in and the site of the process they call (report
-//!   §12.4). Here five philosophers wait in `dine` on a fork, and five forks
-//!   wait in `held`. A node started with `--config-dir` finds no deadlock.
+//!   faults with `deadlock` (report §8.6). Beneath its trace, the fault's
+//!   report lists the processes left waiting. Each line names a spawn site,
+//!   the frame its processes wait in and the site of the process they call
+//!   (report §12.4). Here five philosophers wait in `dine` on a fork, and
+//!   five forks wait in `held`. A node started with `--config-dir` finds no
+//!   deadlock.
 //!
-//! Run it from `examples/`. The lines from the fault on are `ern run`'s
-//! report, on standard error (report §11.2):
+//! Run it from `examples/`. The line of the fault and the lines after it are
+//! the report of `ern run`, on standard error (report §11.2):
 //!
 //!     $ ern build philosophers.ern
 //!     $ ern run philosophers.erc
 //!     each philosopher holds the fork on their left
 //!     Philosophers.main faulted: deadlock
-//!         Philosophers.eating:68
-//!         5 processes of Philosophers.layFork:76 wait in Philosophers.held:89
-//!         5 processes of Philosophers.seatPhilosopher:97 wait in Philosophers.dine:109 on Philosophers.layFork:76
+//!         Philosophers.eating:69
+//!         5 processes of Philosophers.layFork:77 wait in Philosophers.held:90
+//!         5 processes of Philosophers.seatPhilosopher:98 wait in Philosophers.dine:110 on Philosophers.layFork:77
 
 // A fork on the table, taken by one philosopher at a time.
 type ForkMsg = PickUp(Reply(Unit)) | PutDown
@@ -41,8 +42,8 @@ type ForkMsg = PickUp(Reply(Unit)) | PutDown
 // The table's word that a philosopher may reach for the right fork.
 type PhilosopherMsg = ReachRight
 
-// What the table hears: a philosopher holds the left fork, or has eaten.
-type TableMsg = HoldsLeft | Ate(String)
+// What the table hears: a philosopher has taken the left fork, or has eaten.
+type TableMsg = TookLeft | Ate(String)
 
 export fn main() : Unit receiving TableMsg = {
     let names = ["Aristotle", "Kant", "Spinoza", "Marx", "Russell"];
@@ -54,7 +55,7 @@ export fn main() : Unit receiving TableMsg = {
         List.map(List.zip(names, List.zip(forks, rights)),
                  fn(#(name, #(left, right))) = seatPhilosopher(name, left, right, table));
     List.forEach(philosophers, fn(_) = receive {
-        HoldsLeft -> Unit
+        TookLeft -> Unit
     });
     Io.println("each philosopher holds the fork on their left");
     List.forEach(philosophers, fn(philosopher) = send(philosopher, ReachRight));
@@ -102,7 +103,7 @@ fn dine(name : String,
         right : Address(ForkMsg),
         table : Address(TableMsg)) : Unit receiving PhilosopherMsg = {
     Address.callForever(left, PickUp);
-    send(table, HoldsLeft);
+    send(table, TookLeft);
     receive {
         ReachRight -> Unit
     };

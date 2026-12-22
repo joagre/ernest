@@ -1,7 +1,8 @@
 //! Word frequency, written once over two kinds of map
 //!
-//! Counts the words of the file named on the command line twice: once in the
-//! hash map `Map`, and once in `OrderedMap`, which keeps its keys in order.
+//! Takes the file named on the command line and counts its words twice: once
+//! in the hash map `Map`, and once in `OrderedMap`, which keeps its keys in
+//! order.
 //! The counting is one function, `counted`, which takes the operations it
 //! needs as a record, so the caller chooses the map. Each map's counts are
 //! printed in the order the map gives them: the hash map's in an order of
@@ -16,8 +17,8 @@
 //!   the names of its fields (report §5.6).
 //! - `OrderedMap.put` needs the keys' order, `needs k.compare`; the fill
 //!   supplies `String.compare` without a word written for it (report §4.9).
-//! - The most frequent words sort by a key, the count negated and then the
-//!   word, so that the most frequent come first and words seen as often
+//! - The program sorts the words by a key, the count negated and then the
+//!   word. The most frequent then come first, and words seen equally often
 //!   stand in order. The key is a tuple, which orders by its components in
 //!   turn (report §3.10, Appendix E.2).
 //!
@@ -30,8 +31,8 @@
 //!     in order: and 1, cat 1, dog 1, log 1, mat 1, on 2, sat 2, the 4
 //!     most frequent: the, on
 //!
-//! The hash map's line may come in another order, since the order a hash map
-//! gives its keys in is its own (report Appendix E.3).
+//! The hash map's line may come in another order, since a hash map gives its
+//! keys in an order of its own (report Appendix E.3).
 
 // The operations counting needs, over a map from words to counts.
 type Counts(m) =

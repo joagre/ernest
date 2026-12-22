@@ -9,10 +9,11 @@
 //! - The lexer, the parser and the evaluator are pure functions, and each
 //!   answers its errors as a value, an `Either`, which the loop turns into a
 //!   line of output (report §7.1).
-//! - Each expression is evaluated in a process of its own by `Process.run`,
-//!   which a helper waits on and answers to a call. An expression that does
-//!   not end within two seconds is killed with its helper, and the loop goes
-//!   on (report §6.6, §6.9, Appendix E.21).
+//! - `Process.run` evaluates each expression in a process of its own. A
+//!   helper process calls `Process.run`, and answers the loop's call with
+//!   what the evaluation ended with. An expression that does not end within
+//!   two seconds is killed with its helper, and the loop goes on (report
+//!   §6.6, §6.9, Appendix E.21).
 //!
 //! Run it from `examples/`, its expressions in a file:
 //!

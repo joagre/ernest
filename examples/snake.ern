@@ -1,8 +1,8 @@
 //! Snake
 //!
 //! A snake game in the terminal. The world, which holds its players by
-//! number, is updated ten times a second; the player steers with the arrow
-//! keys between ticks; apples appear at random on free cells, and the score
+//! number, is updated ten times a second. The player steers with the arrow
+//! keys between ticks. Apples appear at random on free cells, and the score
 //! is counted. Escape or `C-c` ends it.
 //!
 //! What to look at:
@@ -20,7 +20,7 @@
 //! - The program's own tests, `ern test`, check two of its rules.
 //!
 //! It draws with the library `libs/ansi`, which is on the load path already,
-//! as every library of the toolchain's is. Run it at a terminal, from
+//! as every library of the toolchain is. Run it at a terminal, from
 //! `examples/`. The board is the terminal's window, here 12 rows and 60
 //! columns, and this is its frame after 20 ticks with no key pressed:
 //!

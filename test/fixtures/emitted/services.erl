@@ -31,9 +31,9 @@
                 Held_5 = '$23'(Stock_1, Key_2),
                 case Held_5 + By_3 < 0 of
                     true ->
-                        Asked_6 = -By_3,
+                        Wanted_6 = -By_3,
                         try ern_rt:fault(<<Key_2/binary, ": cannot take ",
-                                           (erlang:integer_to_binary(Asked_6))/binary,
+                                           (erlang:integer_to_binary(Wanted_6))/binary,
                                            " of ",
                                            (erlang:integer_to_binary(Held_5))/binary>>)
                         after
@@ -96,10 +96,11 @@
                                                                  Trace_20)
                                 end
                             end,
-                            fun (Argument_21) -> {'Watched', Argument_21} end),
+                            fun (Argument_21) -> {'StoreDown', Argument_21}
+                            end),
     Me_22 = ern_rt:self(),
     _ = ern_rt:spawn(fun () -> '$15'(Me_22) end,
-                     <<"Services.main:138">>),
+                     <<"Services.main:143">>),
     '$14'(ern@map:'$1'()).
 
 %% Services.serving
@@ -108,13 +109,13 @@
         ern_rt:at_receive(),
         receive
             '$ern_restart' -> ern_rt:restart_now();
-            {'$ern_fault', Fault_30} -> erlang:throw(Fault_30);
+            {'$ern_fault', Fault_35} -> erlang:throw(Fault_35);
             {'Line', Line_24, Reply_25} ->
                 Known_26 = '$16'(Line_24, Known_23),
                 ern_rt:answer(Reply_25, 'Unit'),
                 '$14'(Known_26);
             'InputEnded' -> 'Unit';
-            {'Watched', {'Down', _, 'Restarted', _}} ->
+            {'StoreDown', {'Down', _, 'Restarted', _}} ->
                 Known_29 = ern@map:'$7'(Known_23,
                                         fun (Key_27, Held_28) ->
                                                 ern@option:'$4'('$18'(Key_27),
@@ -122,187 +123,215 @@
                                         end),
                 ern@io:'$8'(<<"the store restarted, and holds ",
                               ('$25'(Known_29))/binary>>),
-                '$14'(Known_29)
+                '$14'(Known_29);
+            {'StoreDown', Down_30} ->
+                Reason_31 = ern_io:show(erlang:element(3, Down_30),
+                                        {con,
+                                         none,
+                                         [{'Returned', []},
+                                          {'Killed', []},
+                                          {'ProgramEnd', []},
+                                          {'Fault', [string]},
+                                          {'Unknown', []},
+                                          {'Unreachable', []},
+                                          {'Restarted', []}]}),
+                ern@io:'$8'(<<"the store has ended, past its group's "
+                              "limit: ",
+                              Reason_31/binary>>),
+                try ern_rt:exit_program(1) catch
+                    Class_32:Error_33:Trace_34 ->
+                        ern_boundary:shim_raised(ern_rt,
+                                                 exit_program,
+                                                 1,
+                                                 Class_32,
+                                                 Error_33,
+                                                 Trace_34)
+                end
         end
     end.
 
 %% Services.readLines
-'$15'(Main_31) ->
+'$15'(Main_36) ->
     case ern@io:'$12'() of
-        {'Some', Line_32} ->
-            ern_rt:call_forever(Main_31,
-                                fun (Reply_33) -> {'Line', Line_32, Reply_33}
+        {'Some', Line_37} ->
+            ern_rt:call_forever(Main_36,
+                                fun (Reply_38) -> {'Line', Line_37, Reply_38}
                                 end,
                                 {unit, <<"reply does not match Unit">>}),
-            '$15'(Main_31);
-        'None' -> ern_rt:send(Main_31, 'InputEnded')
+            '$15'(Main_36);
+        'None' -> ern_rt:send(Main_36, 'InputEnded')
     end.
 
-%% Services.obeyed
-'$16'(Line_34, Known_35) ->
-    Command_36 = ern@string:'$16'(Line_34),
-    case '$21'(Line_34) of
-        {'Some', {'Add', Key_37, Count_38}} ->
-            '$17'(Known_35,
-                  Key_37,
-                  '$19'(Key_37, Count_38, Command_36),
-                  Command_36);
-        {'Some', {'Take', Key_39, Count_40}} ->
-            '$17'(Known_35,
-                  Key_39,
-                  '$19'(Key_39, -Count_40, Command_36),
-                  Command_36);
-        {'Some', {'Count', Key_41}} ->
-            '$17'(Known_35, Key_41, '$18'(Key_41), Command_36);
+%% Services.obey
+'$16'(Line_39, Known_40) ->
+    Command_41 = ern@string:'$16'(Line_39),
+    case '$21'(Line_39) of
+        {'Some', {'Add', Key_42, Count_43}} ->
+            '$17'(Known_40,
+                  Key_42,
+                  '$19'(Key_42, Count_43, Command_41),
+                  Command_41);
+        {'Some', {'Take', Key_44, Count_45}} ->
+            '$17'(Known_40,
+                  Key_44,
+                  '$19'(Key_44, -Count_45, Command_41),
+                  Command_41);
+        {'Some', {'Count', Key_46}} ->
+            '$17'(Known_40, Key_46, '$18'(Key_46), Command_41);
         {'Some', 'Audit'} ->
             case '$20'('$11'(),
-                       fun (Argument_42) -> {'Entries', Argument_42} end)
+                       fun (Argument_47) -> {'Entries', Argument_47} end)
                 of
-                {'Some', Entries_43} ->
-                    ern@io:'$8'(<<"audit: ", ('$24'(Entries_43))/binary>>);
+                {'Some', Entries_48} ->
+                    ern@io:'$8'(<<"audit: ", ('$24'(Entries_48))/binary>>);
                 'None' ->
-                    ern@io:'$8'(<<Command_36/binary, ": no answer">>)
+                    ern@io:'$8'(<<Command_41/binary, ": no answer">>)
             end,
-            Known_35;
+            Known_40;
         'None' ->
             ern@io:'$8'(<<"commands: add KEY COUNT, take KEY COUNT, "
                           "count KEY, audit">>),
-            Known_35
+            Known_40
     end.
 
-%% Services.told
-'$17'(Known_44, Key_45, Held_46, Command_47) ->
-    case Held_46 of
-        {'Some', Count_48} ->
-            ern@io:'$8'(<<Key_45/binary, ": ",
-                          (erlang:integer_to_binary(Count_48))/binary>>),
-            ern@map:'$4'(Known_44, Key_45, Count_48);
+%% Services.tellHeld
+'$17'(Known_49, Key_50, Answered_51, Command_52) ->
+    case Answered_51 of
+        {'Some', Count_53} ->
+            ern@io:'$8'(<<Key_50/binary, ": ",
+                          (erlang:integer_to_binary(Count_53))/binary>>),
+            ern@map:'$4'(Known_49, Key_50, Count_53);
         'None' ->
-            ern@io:'$8'(<<Command_47/binary, ": no answer">>),
-            Known_44
+            ern@io:'$8'(<<Command_52/binary, ": no answer">>),
+            Known_49
     end.
 
 %% Services.stockOf
-'$18'(Key_49) ->
+'$18'(Key_54) ->
     ern_rt:call('$7'(),
-                fun (Reply_50) -> {'Get', Key_49, Reply_50} end,
+                fun (Reply_55) -> {'Get', Key_54, Reply_55} end,
                 5000,
                 {int, <<"reply does not match Int">>}).
 
 %% Services.change
-'$19'(Key_51, By_52, Command_53) ->
-    Held_55 = ern_rt:call('$7'(),
-                          fun (Reply_54) -> {'Change', Key_51, By_52, Reply_54}
-                          end,
-                          5000,
-                          {int, <<"reply does not match Int">>}),
-    ern@option:'$7'(Held_55,
+'$19'(Key_56, By_57, Command_58) ->
+    Answered_60 = ern_rt:call('$7'(),
+                              fun (Reply_59) ->
+                                      {'Change', Key_56, By_57, Reply_59}
+                              end,
+                              5000,
+                              {int, <<"reply does not match Int">>}),
+    ern@option:'$7'(Answered_60,
                     fun (_) ->
                             case '$20'('$9'(),
-                                       fun (Argument_56) ->
-                                               {'NextId', Argument_56}
+                                       fun (Argument_61) ->
+                                               {'NextId', Argument_61}
                                        end)
                                 of
-                                {'Some', Id_57} ->
+                                {'Some', Id_62} ->
                                     ern_rt:send('$11'(),
                                                 {'Record',
                                                  <<"#",
-                                                   (erlang:integer_to_binary(Id_57))/binary,
-                                                   " ", Command_53/binary>>});
+                                                   (erlang:integer_to_binary(Id_62))/binary,
+                                                   " ", Command_58/binary>>});
                                 'None' ->
-                                    ern@io:'$8'(<<Command_53/binary,
+                                    ern@io:'$8'(<<Command_58/binary,
                                                   ": no answer">>)
                             end
                     end),
-    Held_55.
+    Answered_60.
 
 %% Services.asked
-'$20'(Service_58, Request_59) ->
-    case ern_rt:call(Service_58, Request_59, 1000, none) of
-        {'Some', Value_60} -> {'Some', Value_60};
+'$20'(Service_63, Request_64) ->
+    case ern_rt:call(Service_63, Request_64, 1000, none) of
+        {'Some', Value_65} -> {'Some', Value_65};
         'None' ->
-            ern_rt:call(Service_58, Request_59, 1000, none)
+            ern_rt:call(Service_63, Request_64, 1000, none)
     end.
 
 %% Services.parsed
-'$21'(Line_61) ->
-    case try ern_string:words(Line_61) catch
-             Class_62:Error_63:Trace_64 ->
+'$21'(Line_66) ->
+    case try ern_string:words(Line_66) catch
+             Class_67:Error_68:Trace_69 ->
                  ern_boundary:shim_raised(ern_string,
                                           words,
                                           1,
-                                          Class_62,
-                                          Error_63,
-                                          Trace_64)
+                                          Class_67,
+                                          Error_68,
+                                          Trace_69)
          end
         of
-        [<<"add">>, Key_65, Count_66] ->
-            ern@option:'$5'('$22'(Count_66),
-                            fun (N_67) -> {'Add', Key_65, N_67} end);
-        [<<"take">>, Key_68, Count_69] ->
-            ern@option:'$5'('$22'(Count_69),
-                            fun (N_70) -> {'Take', Key_68, N_70} end);
-        [<<"count">>, Key_71] -> {'Some', {'Count', Key_71}};
+        [<<"add">>, Key_70, Count_71] ->
+            ern@option:'$5'('$22'(Count_71),
+                            fun (N_72) -> {'Add', Key_70, N_72} end);
+        [<<"take">>, Key_73, Count_74] ->
+            ern@option:'$5'('$22'(Count_74),
+                            fun (N_75) -> {'Take', Key_73, N_75} end);
+        [<<"count">>, Key_76] -> {'Some', {'Count', Key_76}};
         [<<"audit">>] -> {'Some', 'Audit'};
         _ -> 'None'
     end.
 
 %% Services.counted
-'$22'(Text_72) ->
-    case ern@list:'$15'(try ern_string:to_list(Text_72)
+'$22'(Text_77) ->
+    case ern@list:'$15'(try ern_string:to_list(Text_77)
                         catch
-                            Class_73:Error_74:Trace_75 ->
+                            Class_78:Error_79:Trace_80 ->
                                 ern_boundary:shim_raised(ern_string,
                                                          to_list,
                                                          1,
-                                                         Class_73,
-                                                         Error_74,
-                                                         Trace_75)
+                                                         Class_78,
+                                                         Error_79,
+                                                         Trace_80)
                         end,
                         fun ern@char:'$1'/1)
         of
-        true -> ern@string:'$29'(Text_72);
+        true -> ern@string:'$29'(Text_77);
         false -> 'None'
     end.
 
 %% Services.inStock
-'$23'(Stock_76, Key_77) ->
-    ern@option:'$4'(try ern_map:get(Stock_76, Key_77) catch
-                        Class_78:Error_79:Trace_80 ->
+'$23'(Stock_81, Key_82) ->
+    ern@option:'$4'(try ern_map:get(Stock_81, Key_82) catch
+                        Class_83:Error_84:Trace_85 ->
                             ern_boundary:shim_raised(ern_map,
                                                      get,
                                                      2,
-                                                     Class_78,
-                                                     Error_79,
-                                                     Trace_80)
+                                                     Class_83,
+                                                     Error_84,
+                                                     Trace_85)
                     end,
                     0).
 
 %% Services.audited
-'$24'(Entries_81) ->
-    case ern@list:'$3'(Entries_81) of
+'$24'(Entries_86) ->
+    case ern@list:'$3'(Entries_86) of
         true -> <<"none">>;
-        false -> ern@string:'$28'(Entries_81, <<", ">>)
+        false -> ern@string:'$28'(Entries_86, <<", ">>)
     end.
 
-%% Services.stocked
-'$25'(Known_82) ->
-    ern@string:'$28'(ern@list:'$7'(try
-                                       maps:to_list(Known_82)
-                                   catch
-                                       Class_83:Error_84:Trace_85 ->
-                                           ern_boundary:shim_raised(maps,
-                                                                    to_list,
-                                                                    1,
-                                                                    Class_83,
-                                                                    Error_84,
-                                                                    Trace_85)
-                                   end,
-                                   fun ({Key_86, Held_87}) ->
-                                           <<Key_86/binary, " ",
-                                             (erlang:integer_to_binary(Held_87))/binary>>
-                                   end),
-                     <<", ">>).
+%% Services.stockText
+'$25'(Known_87) ->
+    case ern@map:'$2'(Known_87) of
+        true -> <<"nothing">>;
+        false ->
+            ern@string:'$28'(ern@list:'$7'(try
+                                               maps:to_list(Known_87)
+                                           catch
+                                               Class_88:Error_89:Trace_90 ->
+                                                   ern_boundary:shim_raised(maps,
+                                                                            to_list,
+                                                                            1,
+                                                                            Class_88,
+                                                                            Error_89,
+                                                                            Trace_90)
+                                           end,
+                                           fun ({Key_91, Held_92}) ->
+                                                   <<Key_91/binary, " ",
+                                                     (erlang:integer_to_binary(Held_92))/binary>>
+                                           end),
+                             <<", ">>)
+    end.
 
 '$init'() ->
     ern@services:'$6.init'(),
@@ -313,40 +342,40 @@
 
 %% the initializer of Services.services
 '$6.init'() ->
-    ern_rt:initializing(<<"Services.services:84">>),
+    ern_rt:initializing(<<"Services.services:89">>),
     persistent_term:put({ern@services, '$6'},
                         ern_rt:spawn(ern@supervisor:'$10'('RestForOne',
                                                           {'RestartLimit',
                                                            3,
                                                            10000}),
-                                     <<"Services.services:85">>)).
+                                     <<"Services.services:90">>)).
 
 %% the initializer of Services.store
 '$7.init'() ->
-    ern_rt:initializing(<<"Services.store:87">>),
+    ern_rt:initializing(<<"Services.store:92">>),
     persistent_term:put({ern@services, '$7'},
                         ern_rt:spawn(ern@supervisor:'$28'('$6'(),
                                                           fun () ->
                                                                   '$8'(ern@map:'$1'())
                                                           end),
-                                     <<"Services.store:87">>)).
+                                     <<"Services.store:92">>)).
 
 %% the initializer of Services.ids
 '$9.init'() ->
-    ern_rt:initializing(<<"Services.ids:109">>),
+    ern_rt:initializing(<<"Services.ids:114">>),
     persistent_term:put({ern@services, '$9'},
                         ern_rt:spawn(ern@supervisor:'$28'('$6'(),
                                                           fun () -> '$10'(1)
                                                           end),
-                                     <<"Services.ids:109">>)).
+                                     <<"Services.ids:114">>)).
 
 %% the initializer of Services.audit
 '$11.init'() ->
-    ern_rt:initializing(<<"Services.audit:119">>),
+    ern_rt:initializing(<<"Services.audit:124">>),
     persistent_term:put({ern@services, '$11'},
                         ern_rt:spawn(ern@supervisor:'$28'('$6'(),
                                                           fun () -> '$12'([])
                                                           end),
-                                     <<"Services.audit:119">>)).
+                                     <<"Services.audit:124">>)).
 
 '$spawned'('$13', []) -> '$13'().

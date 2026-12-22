@@ -2620,7 +2620,7 @@ peer_fault(Base) ->
     ?assertEqual(nomatch, string:find(ErrB, "Squares.spawning:46 faulted: division by zero,")),
     %% the line as the deployment guide quotes it
     ern_deployment_tests:cataloged(ErrB, "7", "spawned by the peer",
-                                   [{"Counter.moving:120", "Squares.main:20"}, {"a", "a"}]).
+                                   [{"Counter.moving:124", "Squares.main:20"}, {"a", "a"}]).
 
 %% report §8.7, §6.3, Appendix E.27, §11.2: a compute's function that
 %% returns with a fault standing has its value answered to the caller, and
@@ -9434,7 +9434,7 @@ mandelbrot(Base) ->
     ern_harness:stop(B, WaitB),
     {OutA, ErrA} = ern_harness:said(A),
     {_, ErrB} = ern_harness:said(B),
-    Alone = ern_integration_tests:shown("mandelbrot.ern", "ern run mandelbrot.erc"),
+    Alone = ern_integration_tests:shown("mandelbrot.ern", "ern run build/mandelbrot.erc"),
     Computed = <<"peers computed 24 of 24 rows">>,
     ?assert(ern_integration_tests:quotes("mandelbrot.ern", Computed)),
     ?assertEqual(lists:droplast(Alone) ++ [Computed], lines(OutA)),
@@ -9445,17 +9445,66 @@ mandelbrot(Base) ->
                  quoted_lines("mandelbrot.ern",
                               string:replace(ErrB, ":" ++ integer_to_list(PortB), ":8655"))).
 
+%% report §8.7, §12.7, Appendix E.27: examples/mandelbrot.ern as two nodes,
+%% as mandelbrot_test_ runs them, its `limit` made a binding that is not a
+%% constant, which has no value on b: each compute b is picked for answers
+%% `NotLoaded`, which a says on standard error, a line for each row, as
+%% its doc block says, and computes the row itself, so the picture is the
+%% one the program prints alone. A regression test: a compute's every
+%% failure was passed over unsaid. Its steps: the build, b's line, a's end,
+%% b's end and what a said.
+mandelbrot_not_loaded_test_() ->
+    ern_harness:nodes_test({waits, 5}, fun mandelbrot_not_loaded/1).
+
+mandelbrot_not_loaded(Base) ->
+    {ok, Source} = file:read_file("../examples/mandelbrot.ern"),
+    Changed = string:replace(Source, <<"\nlet limit = 30\n">>,
+                             <<"\nlet limit = Int.max(30, 1)\n">>),
+    ?assertNotEqual(Source, iolist_to_binary(Changed)),
+    Sources = filename:join(Base, "source"),
+    BuildRoot = filename:join(Base, "build"),
+    ok = filelib:ensure_dir(filename:join(Sources, "mandelbrot.ern")),
+    ok = file:write_file(filename:join(Sources, "mandelbrot.ern"), Changed),
+    0 = ern_harness:built(["--source-root", Sources, "--build-root", BuildRoot,
+                           filename:join(Sources, "mandelbrot.ern")]),
+    Program = filename:join(BuildRoot, "mandelbrot.erc"),
+    PortB = ern_harness:free_port(),
+    A = ern_harness:made(Base, "a", none),
+    B = ern_harness:made(Base, "b", PortB),
+    ern_harness:lists(A, [{"b", B, PortB}]),
+    ern_harness:lists(B, [{"a", A, none}]),
+    WaitB = ern_harness:bare_started(B, []),
+    ern_harness:says(B, "listening on "),
+    ?assertEqual(0, (ern_harness:start(A, Program, []))()),
+    ern_harness:stop(B, WaitB),
+    {OutA, ErrA} = ern_harness:said(A),
+    ?assertEqual(ern_integration_tests:shown("mandelbrot.ern", "ern run build/mandelbrot.erc"),
+                 lines(OutA)),
+    Said = <<" was not computed on a peer: the binding Mandelbrot.limit has no value here">>,
+    ?assertEqual([<<"row ", (integer_to_binary(Index))/binary, Said/binary>>
+                  || Index <- lists:seq(0, 23)],
+                 lists:sort(fun(Left, Right) -> row_index(Left) =< row_index(Right) end,
+                            [Line || Line <- lines(ErrA), binary:match(Line, Said) =/= nomatch])).
+
+%% The index of the row a line of mandelbrot's standard error names.
+row_index(<<"row ", Rest/binary>>) ->
+    {Index, _} = string:to_integer(Rest),
+    Index.
+
 %% report §6.6, §6.9, §8.7, Appendix E.27: examples/sharded_store.ern on
 %% three nodes, as its doc block runs them: b and c run no program, and a
 %% runs it, typed the block's commands, each answered by the line below it
-%% there. Then c is killed, as `C-c` ends it, and a says the loss on each
+%% there. Then c is sent the interrupt, as `C-c` sends it, which ends c
+%% with status 130 (report §8.6, §11.8), and a says the loss on each
 %% stream, each compared with its own lines, since the two have no order
 %% between them. After the loss a key that was on c goes with it, and one
 %% on b stays. The test ends a by termination where the block types `C-d`,
 %% since a port cannot close its writes alone. A regression test, written
-%% with the example. Its steps: the build, b's and c's lines, the answers
-%% before the loss, c's end, the loss's two lines, the answers after it,
-%% a's end, b's end, and what a said.
+%% with the example; c was killed where the block says `C-c`.
+%%
+%% Its steps: the build, b's and c's lines, the answers before the loss,
+%% c's end, the loss's two lines, the answers after it, a's end, b's end,
+%% and what a said.
 sharded_store_test_() ->
     ern_harness:nodes_test({waits, 11}, fun sharded_store/1).
 
@@ -9476,8 +9525,8 @@ sharded_store(Base) ->
     true = port_command(Input, [[Line, "\n"] || Line <- Session, is_typed(Line)]),
     ern_harness:prints(A, binary_to_list(lists:last(Session))),
     {ok, Pid} = file:read_file(filename:join(C, "ernest.pid")),
-    _ = os:cmd("kill -KILL " ++ string:trim(binary_to_list(Pid))),
-    ?assertEqual(137, WaitC()),
+    _ = os:cmd("kill -INT " ++ string:trim(binary_to_list(Pid))),
+    ?assertEqual(130, WaitC()),
     ern_harness:prints(A, binary_to_list(Lost)),
     ern_harness:says(A, "the peer c was lost: it closed"),
     true = port_command(Input, [[Line, "\n"] || Line <- After, is_typed(Line)]),

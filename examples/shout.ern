@@ -1,6 +1,6 @@
 //! Shout: a TCP server
 //!
-//! A server that answers each line it is sent in capitals, until it is
+//! A server that is sent lines and answers each in capitals, until it is
 //! stopped. Each connection it accepts is served by a process of its own, so
 //! a slow client holds up no other.
 //!
@@ -14,15 +14,16 @@
 //! - `serve` reads a line at a time with `Tcp.readLine`, which answers the
 //!   bytes through the next line feed, the line feed among them, however the
 //!   line arrived. A line longer than `longestLine`, 4096 bytes, comes in
-//!   parts of that many, each shouted as it comes, so a client cannot make
-//!   the server hold more.
-//! - The process that accepts a connection owns its socket, and `Tcp.give`
-//!   hands it to the process that serves it, so that the socket is closed
-//!   when that process ends, however it ends.
+//!   parts of 4096 bytes, each shouted as it comes, so a client cannot make
+//!   the server hold more than 4096 bytes.
+//! - The process that accepts a connection owns the connection's socket.
+//!   `Tcp.give` hands the socket to the process that serves the connection,
+//!   so that the socket is closed when the serving process ends, however
+//!   that process ends.
 //! - The accept waits without a limit, `Tcp.acceptForever`, since the server
 //!   accepts for as long as it runs. Every other wait has a limit in
-//!   milliseconds, and an error is a value: a connection silent for a
-//!   minute, or one the client has closed, is closed here too.
+//!   milliseconds, and an error is a value. The server closes a connection
+//!   that was silent for a minute, and one that the client has closed.
 //! - The server ends where it cannot accept, with status 1, so that a
 //!   service manager restarts it.
 //!

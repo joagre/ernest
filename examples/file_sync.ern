@@ -1,16 +1,17 @@
 //! File sync
 //!
 //! Copies each new or changed file of two directories, `a` and `b`, to the
-//! other. Each is watched by a process of its own, which sends what changed
-//! to its peer; a file the peer sends where this side's copy is newer is
-//! saved beside it as a conflict. It runs until it is stopped.
+//! other. Each directory is watched by a process of its own, which sends
+//! what changed to its peer. Where the peer sends a file and the process's
+//! own directory holds a newer copy, the process saves the file beside that
+//! copy, as a conflict. It runs until it is stopped.
 //!
 //! What it does not do:
 //!
 //! - A removal is not carried: a file removed on one side stays on the other.
-//! - A change is seen by a later modification time, which is read to the
-//!   second (report Appendix E.17). A change in the same second as the one
-//!   before is not seen.
+//! - The program sees a change by a later modification time, which it reads
+//!   to the second (report Appendix E.17). It does not see a change made in
+//!   the same second as the change before.
 //!
 //! What to look at:
 //!
@@ -41,11 +42,11 @@
 //!     $ ern run ../file_sync.erc
 //!     conflict: notes.txt
 //!
-//! `C-c` stops it. Each directory then holds the other's file, `b`'s
-//! `notes.txt` has replaced `a`'s, and `b` keeps `a`'s beside its own as
-//! `notes.txt.conflict`. Five seconds later, `b`'s next listing sends
-//! `notes.txt.conflict` to `a` as it sends any new file, and the copy then
-//! stands in both directories.
+//! `C-c` stops it. Each directory then holds the other's file. The
+//! `notes.txt` of `b` has replaced the `notes.txt` of `a`, and `b` keeps the
+//! older one beside its own, as `notes.txt.conflict`. Five seconds later,
+//! `b`'s next listing sends `notes.txt.conflict` to `a` as it sends any new
+//! file, and the copy then stands in both directories.
 
 //
 // Types
@@ -121,7 +122,7 @@ fn listing(directory : Path,
             syncer(directory, peer, snapshot(entries))
         }
       | Listed(Left(error)) -> {
-            let errorText = errorText(error);
+            let errorText = Io.errorText(error);
             Io.println("cannot list \{directory}: \{errorText}");
             let _ = tick();
             syncer(directory, peer, seen)
@@ -185,7 +186,7 @@ fn pusher(peer : Address(SyncMsg), Change(=path, =modified) : Change) : Unit =
               | None -> fault("a listed entry's path ends in the entry's name")
             }
       | Left(error) -> {
-            let errorText = errorText(error);
+            let errorText = Io.errorText(error);
             Io.println("cannot read \{path}: \{errorText}")
         }
     }
@@ -219,14 +220,6 @@ fn snapshot(entries : List(Fs.Entry)) : Map(Path, Int) =
 
 fn conflictPath(path : Path) : Path =
     Path("\{path}.conflict")
-
-// The error the program says in its own words, and the rest in the
-// library's.
-fn errorText(error : Io.Error) : String =
-    match error {
-        Io.NotAFile -> "not a regular file"
-      | _ -> Io.errorText(error)
-    }
 
 //
 // Tests, run by `ern test`

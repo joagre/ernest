@@ -1,10 +1,10 @@
 //! An upgrade, the first build: a counter
 //!
 //! A counter's first build, run as a node's own process. Read it first, and
-//! then [the second build](../v2/counter.ern), which is the same module,
-//! `Counter`, with a new loop and a tool that moves this build's counters to
-//! it while they run, their totals kept. Diff the two directories to see
-//! what the second build adds.
+//! then [the second build](../v2/counter.ern). The second build is the same
+//! module, `Counter`, with a new loop and a tool. The tool moves the
+//! counters of this build to the new loop while they run, and keeps their
+//! totals. Diff the two directories to see what the second build adds.
 //!
 //! What to look at:
 //!
@@ -12,9 +12,10 @@
 //!   `count` is handed its new loop, and switches to it with a tail call
 //!   (report §6.10).
 //! - The second build writes `count` and its message type as this build
-//!   does, so a definition of either has one hash in both builds. The second
-//!   build's tool finds the processes this build started by `count`'s name
-//!   and message type (report §8.7, Appendix E.28).
+//!   does, so `count` has one hash in both builds, and so has its message
+//!   type. By the name and the message type of `count`, the tool of the
+//!   second build finds the processes that this build started (report §8.7,
+//!   Appendix E.28).
 //!
 //! Run it from `examples/`, built as a directory, on a node `b` made with
 //! `ern config` (guide §8.1):
@@ -27,7 +28,7 @@
 
 type CounterMsg = Inc(Int) | Get(Reply(Int)) | Upgrade(next : (Int) -> Unit receiving CounterMsg)
 
-// The node's entry point, run with --main: its own process is a counter.
+/// The node's entry point, run with `--main serve`: its own process is a counter.
 export fn serve() : Unit receiving CounterMsg =
     count(0)
 

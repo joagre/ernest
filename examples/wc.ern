@@ -10,9 +10,10 @@
 //!
 //! - `Os.arguments` is the command line after the program's own name, and
 //!   `Os.exit` ends the program with a status (report Appendix E.23).
-//! - `measured` is pure: it counts the text it is given. Reading the file is
-//!   the one thing that acts, and its failure is a value, an `Either`, which
-//!   `counted` turns into a line on standard error (report §7.1).
+//! - `measured` is pure: it counts the text it is given. The program acts
+//!   only where it reads the file. A read that fails answers a value, an
+//!   `Either`, which `counted` turns into a line on standard error (report
+//!   §7.1).
 //! - `<-` takes the `Right` of an `Either` and gives up at the first `Left`
 //!   (report §5.5).
 //! - `Counts` is a record, read by field, `counts.words`, and summed with an
@@ -66,20 +67,12 @@ fn counted(name : String) : Either(String, Counts) =
     }
 
 fn read(name : String) : Either(String, Counts) = {
-    let bytes <- Either.mapLeft(Fs.read(Path(name), 5000), errorText);
+    let bytes <- Either.mapLeft(Fs.read(Path(name), 5000), Io.errorText);
     match String.fromUtf8(bytes) {
         Some(text) -> Right(measured(text, Bytes.size(bytes)))
       | None -> Left("not UTF-8 text")
     }
 }
-
-// The error the program says in its own words, and the rest in the
-// library's.
-fn errorText(error : Io.Error) : String =
-    match error {
-        Io.NotAFile -> "not a regular file"
-      | _ -> Io.errorText(error)
-    }
 
 // The lines counted as `wc` counts them, by their line feeds, so that a
 // last line with none counts for none. A line feed is found among the
