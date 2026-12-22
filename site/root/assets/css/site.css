@@ -72,6 +72,12 @@ a:hover {
     text-decoration-thickness: 2px;
 }
 
+/* A link around code sets its underline below the code's underscore, so
+   that `file_sync.ern` does not read as `file sync.ern`. */
+a:has(> code) {
+    text-underline-offset: .32em;
+}
+
 :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 4px;

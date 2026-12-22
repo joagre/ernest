@@ -96,32 +96,8 @@ on it.
   `docs/release.md` gives that address, once ernest-lang.org is deployed on 0.16.0, since
   the old addresses then lead nowhere.
 
-- **340. The examples on the site** (the log's *The Examples on the Site* and *The Claims
-  and the Examples, Read Again*). A page renders `examples/README.md`, whose programs stand
-  in two tables, Bread and butter and What Ernest adds, shortest first, each with its lines
-  after the opening comment, which a test holds. What Ernest adds gains `philosophers`, which
-  ends in the deadlock's report, `mandelbrot`, rows computed on peers, and `sharded_store`,
-  a store whose shards `Peer.spawn` starts on bare peers; `lease_broker` goes, its client's
-  restart moving to `services`. Each program's page renders its opening comment as
-  Markdown, then its code, and each comment's console shows what its run prints,
-  under the integration tests. The homepage's Report door becomes Examples, the footer and the
-  tour's end lead there, and each section of *Why Ernest* with a whole program ends with a
-  link to it.
-
-  Its proposal, [`proposals/site_examples/`](proposals/site_examples/README.md), is ready,
-  each recommendation taken (the log's *The Examples on the Site, Ready*): the addresses
-  and the template, `upgrade/`'s two pages, what the Lines column counts, `snake`'s
-  picture, and each example's opening comment as its module's `//!` doc block. Its point
-  12, `sharded_store`, joined after, its recommendations taken and its run settled by its
-  probe (the log's *`Peer.spawn`'s Own Example*). Its *What each owner gains* is the
-  build's list, and its probes `philosophers`, `mandelbrot` and `sharded_store` move to
-  `examples/`. With item 348 built, `ern_nodes_tests` holds
-  `mandelbrot`'s `peers computed 24 of 24 rows`. `make test-full` closes it.
-
-  The examples and their pages are built (the log's *The Examples, Built* and *The Examples
-  on the Site, Built*).
-  `snake`'s frame moves to 12 rows and 60 columns, and the game cuts its status line to its
-  board's width (the log's *`snake`'s Frame at 60 Columns*).
+- **340. The examples on the site**, built (the log's *The Examples, Built*, *The Examples
+  on the Site, Built* and *`snake`'s Frame at 60 Columns*).
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).

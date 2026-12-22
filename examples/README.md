@@ -11,7 +11,7 @@ Complete Ernest programs, each read in one sitting. *Bread and butter* is work y
 | [`word_frequency.ern`](word_frequency.ern) | the words of the file named, counted by one function over two kinds of map | an operations record filled from a module, a requirement the fill supplies, a sort by a key | 69 |
 | [`wc.ern`](wc.ern) | lines, words and bytes of the files named, as `wc` counts them | the command line, files, errors as values, `<-`, a record with an operator of its own, an exit status | 70 |
 | [`file_sync.ern`](file_sync.ern) | each new or changed file of two directories copied to the other; it runs until stopped | two processes that learn each other's address from a message, the file system, a program's own tests | 192 |
-| [`snake.ern`](snake.ern) | a snake game at a terminal | a world that is one value, ticks kept to a deadline, keys as messages, randomness passed as a seed | 325 |
+| [`snake.ern`](snake.ern) | a snake game at a terminal | a world that is one value, ticks kept to a deadline, keys as messages, randomness passed as a seed | 327 |
 | [`interpreter.ern`](interpreter.ern) | an interpreter of a small language, an expression a line | a lexer, a parser and an evaluator as pure functions; a process that bounds an evaluation, killed when it runs too long | 348 |
 
 ## What Ernest adds
