@@ -29,7 +29,6 @@ A line leaves by its kind (the log's *What Becomes of a Known Issue*). Where the
 ## Foreign code and the boundary
 
 - A function of the program's that crossed into foreign code and came back, given to foreign code again and called there with an argument that does not fit, is named in the cause by the host's name for what foreign code gave back, the boundary's own fun around it, `ern@names:'-$type_3/0-fun-0-'/1`, as §8.4 and §12.3 have it, and not by its declaration: the runtime does not recognize its own function on its return. 2026-12-11 (the log's *The Helps the Known Issues Name, Built*). Decided as §8.4 states it, 2026-12-13 (the log's *The Review's Lines Before 0.14.0, Decided*).
-- The host's crash report of an `on_load` function that raised is written, against §11, where the function raises beneath eight or more different calls as the unit loads. The host keeps the innermost eight frames of a stack until the run's launch asks for 64, and the frame that tells an `on_load` function's process from another is the outermost. The report stands once in the run, beside the warning. Setting the 64 before the unit's load would leave only a raise deeper than that. Built on purpose 2026-12-21 (the log's *A Failed `on_load` Is Reported Once, Built*).
 
 ## Nodes and peers
 

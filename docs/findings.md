@@ -37,7 +37,9 @@ On nike, OTP 29.1.3, in a fresh clone at `4c0a1070`. `make` passed in 11 seconds
 
 Step 6: OTP 29.2.1 came on 2026-12-21. Of its notes, a compiler crash on a constructor of 255 fields or more was probed and not met on 29.1.3, and nothing else reaches Ernest. Reports 4 and 21 were closed by a fix merged into OTP's master on 2026-12-21, in no release yet (Z3 below). Report 5's issue was updated and stays open; every other issue is as on 2026-12-20.
 
-Step 2's six checks run once W is in, on an idle machine.
+Step 2's six checks ran in the clone after W, one after another, on a machine whose other sessions were at rest. `make load` passed, its seven loads flat, in 59 seconds; `make service` passed its 2 tests; `make sections` named no section without a test; `make test-browser` passed its 26 tests. `make sanitize` failed on one test of the runtime's, the sanitizer's own memory counted as the helper's (Z4 below), and runs again once that test is mended. The panel against a real shell runs by an agent from the clone's `make site TAG=HEAD`.
+
+`make bench` ran three times, 498 to 501 seconds each. Of 159 rows read against 0.15.0's release run, five medians stand more than a fifth above it. Two have a run within a fifth of it: deliveries in flight and the counter's program. The other three are a `foreign fn`'s result checked as `Ordering`, `String` and `Option(Int)`. Their own times are equal or lower, 15.9 ns against 20.7, 27.7 against 32.9 and 34 against 36. They stand higher as ratios because the release run measured the host's call at 10.0 ns, with a range up to 10.6, where these runs measured 6.0 to 6.3. No row is slower.
 
 ## The lines
 
@@ -52,14 +54,15 @@ Each line is sorted as one to decide with the user, one to fix, known, felt, or 
 - **D6. The help of a name under a `use` that hides a module** (C2-2). Where a namespace of the `use`'s last segment stands nearer or at the root, every unknown name under the target has §4.2's help for the hidden module, `write Top.Box.sael to reach Top.Box`, and loses the nearest name the target exports, `Box.seal`. The log's *The Report's Sentences for `use`* gave the hiding help wherever the lookup outward finds a namespace, since the hidden module's interface is not the checker's to read; the target's interface is. Decided with the user on 2026-12-22, as recommended: where the target exports a name near the one written, the nearest-name help stands, and the hiding help otherwise; §11.5 says so.
 - **D7. *Why Ernest* prices a spawn and a monitor alone** (L8). The Erlang reader's first question is what a send, a call and a foreign call's check cost against `!` and `gen_server:call`; `make bench` has those rows. Decided with the user on 2026-12-22, as recommended: one sentence beside the spawn's figures gives a send and its receive, `Address.call` and a `foreign fn`, each against the host's, from the same run, and `reviews/release.md`'s step 5 writes them again with the spawn's.
 - **D8. `ern format` drifts a first lambda right** (N26). `spawnMonitored(fn() = { … }, fn(down) = Ended(down))` is laid one item a line, so the lambda's body stands a step in from the column after the parenthesis: column 35 in N's program, whose 631 lines became 767, and column 31 in `test/fixtures/peers/desk.ern:300`. Only a last item that opens a brace keeps its bracket's line. Decided with the user on 2026-12-22, as recommended, the one felt line serious enough to fix in this release: a first item that opens a brace keeps the bracket's line where the items after it fit on the line of its closing brace, so the body stands a step in from the statement and `}, fn(down) = Ended(down));` closes it. **`ern format`**'s rule gains the clause, and `ern format` lays the repository's Ernest again.
+- **D9. `ern test` of a directory runs one module twice, unseen** (N2). After `ern build --build-root build .` and `ern build .`, `ern test .` ran each module twice under one heading, `Board`, `Board`, 46 cases for 23, where a node refuses the tree. §11.2 lets the directory hold several roots, a copy of a build among them (*The Release Review Before 0.11.0, Decided*). Decided with the user on 2026-12-22, as recommended, the narrower promise: the roots stay, and where another `.erc` under the directory holds a module of that name, the heading names the file after it, `Board (build/board.erc)`.
 
 ### To fix in the report
 
 - **K1**: §8.4, a module's name is not empty; `"'':''/1"` refused as `malformed-implementation`, where it ends `ern build` with status 70.
 - **K2, K6**: §6.6 names `close` beside the calls, and E.17, E.18 and E.23 each name their functions that fault `callee is the caller`.
-- **K5**: §6.6 states the order the code keeps: a library function given 0 answers `Left(Timeout)` before it faults on the caller's own process, and `Address.call` faults first.
+- **K5**: §6.6 states one order, the fault before a wait given 0 answers, as `Address.call`, `Tcp` and `Os` keep it; `Fs.readAt` and `Fs.statOpen`, which answered `Left(Timeout)` first, fault first too (principle 3: the program's mistake stays visible whatever its time), a line of the code's.
 - **K7**: §6.6's bullet for `callee returned without answering` covers a callee that `Fs.close` ended through an adapted address, which exits as `Returned` (§12.2).
-- **K9**: E.27 and §12.6 say that the answer of a node that tells none by its configuration, an attached shell's, is not held, and that a node whose program has ended still answers with its interval, as the gateway does.
+- **K9**: E.27 says that the node that asked holds no answer that carries no interval, which an attached shell's own node's is, and a node that does not list the asker; a node whose program's processes have died answers `Unreachable`, as E.1 says.
 - **K11**: §11.2.2, "a `use` of a later input" replaces the earlier one.
 - **K12**: §8.4, an operator stands bare as the function of any module, as the code takes `lists:+/2`.
 - **K13, P9, P10**: Appendix F's *namespace* is what a dotted prefix names, a module's path or a directory's; *target* gains the process an adapted address delivers to (§6.5); §4.2 refuses a target that names no module's or directory's namespace.
@@ -79,7 +82,7 @@ Each line is sorted as one to decide with the user, one to fix, known, felt, or 
 - **C4-1, C7.1**: §11.2.8, a `use` of a module that stands under the root and is not loaded is refused as `no module Far.Away is in scope`, the words `:browse` gives, with the `:load` help.
 - **C4-4**: §11.2.3, `:browse` alone leaves out a module a session's `use` hides, as completion does.
 - **C4-11, C5 C14**: §11.9, an address's scheme in either case, `HTTPS://`, as a manifest's `url` takes it.
-- **N2**: §11.2, `ern test` of a directory refuses a `.erc` that holds another module than its path names, with the node's words, where it ran each module twice.
+- **N2**: see D9.
 
 ### To fix in the guides, the tour and the examples
 
@@ -119,6 +122,8 @@ Each by an agent, from a brief that names the lines in its files and the shape o
 - **E1 E5 to E15, E7, E8**: the redundant `numberIndex` helpers go; `UnexpectedCharacter`'s field is `char`, as the style guide names a `Char` (G.6 with it); the `Tcp`, `Peer`, `Json` and `Io` pages as each line says; the names, the reasons in doc blocks and the repeated test lambda.
 - **C3-4 to C3-12**: the names, the stale comments, the 6-tuple in a test, the pair built in three places.
 
+- **K5**: `Fs.readAt` and `Fs.statOpen` look for the caller's own process before a wait given 0 answers, as `Tcp`'s and `Os`'s calls do.
+
 **The front end, the checker and the build**
 
 - **C6.1**: a `use` whose target names nothing, and a qualified name of the same shape, make no dependency of the module before the last segment unless it declares that segment as a type, an alias or a constructor; a typo then reads as the unknown module it is, where it read as a module cycle.
@@ -132,8 +137,14 @@ Each by an agent, from a brief that names the lines in its files and the shape o
 - **C1 C4, C1 C12**: the Emacs mode's line after `x + /* a */ // b`, and `use` painted across a line break.
 - **C1 C9 to C1 C13, C2-8 to C2-22, C6.4 to C6.15, C2 kept**: the dead guards and lookahead, the names, the comments that restate the report, `check/5` and `out_of_reach/5`.
 
+- **K1**: the checker refuses `"'':f/1"` as `malformed-implementation`, a module's name empty, where `ern build` ended with status 70.
+
+- **K14**: a `use` in an example of a private declaration is refused as ``a `use` stands in no example of a private declaration``, where the parser said ``the name use cannot follow an expression``.
+
 **The shell, the command line and the tools**
 
+- **N2, D9**: `ern test` of a directory writes a heading's path where two `.erc` hold one module.
+- **K kept**: `Enter` on an input whose last token is a `.` takes another line, as on `1 +`, where it ran the input and refused it.
 - **L14**: a child whose fault reaches its supervisor's limit is reported `faulted`, as §11.2 has `faulted, restarted` only where the process restarts.
 - **M2**: `let p <- e` at the prompt closes an open mailbox type as `Never`, as `let p = e` does.
 - **L2**: a destructuring `let` at the prompt reports a later syntax error where it stands.
@@ -148,6 +159,18 @@ Each by an agent, from a brief that names the lines in its files and the shape o
 - **E2.5 to E2.13**: the tools' banners as `//!` blocks, the names, `Packages.address`, the record for a need, the heading, and the clause on `build/projects/`.
 - **C7.3, C7.5 to C7.10**: `quotes/2` strips a list item's indent; `manifest_test` checks each entry once; `printed/1` and the three compiled examples go; one unstamping helper; the packages page's steps; the fragment's names.
 
+**The decided lines and the report's lines that change the code**
+
+- **D1**: the three node examples build into `build/` and run from there; the README says why (with the examples' lines above).
+- **D2**: every message that says a module uses another says it names it, `no module Util, which Main names, on the load path`, `Main is not compiled, since it names Util, which failed`, the library's hiding refusal and the reload's among them, with their tests.
+- **D3**: the shell writes the names of `:browse`, `:doc` and the brief in their shortest form under the session's `use`s.
+- **D4**: `Json.errorText` cuts a quoted sequence or name at 40 characters and `…`.
+- **D6**: under a `use`, the near name's help stands before the hiding help.
+- **D8**: `ern format` keeps a first item that opens a brace on its bracket's line, and lays the repository's Ernest again.
+- **K8, C1 C7, C1 C8**: the formatter lays out an example through `parse_example`, and keeps a comment between a doc block and its declaration with no blank line.
+- **K15**: the parser refuses a doc block between `export` and `fn` as `detached-doc-block`.
+- **C4-1, C4-4**: at the prompt, a `use` of a module not loaded is refused as `no module X is in scope`; `:browse` alone leaves out a module a `use` hides.
+
 **The costs**
 
 - **W1**: `Json.parse` finds a repeated member's position by a search over prefixes, so a text with a repeat costs log₂N + 1 decodes: 282 ms at 1 MB where a valid parse takes 29, and 35 s at 100 MB. A server that parses untrusted bodies pays it per request. *`Json`'s Errors Name What the Text Holds, Built* measured the search at 1 MB, and §10's fraction holds only where G.6 states a cost. The fix W measured: the decoder's `object_start` numbers each object and the repeat is raised with its number, then one scan counts the `{` outside strings to it, 1.7 s at 100 MB against 35.3, the same line and column. Before the release.
@@ -161,6 +184,7 @@ Each by an agent, from a brief that names the lines in its files and the shape o
 
 - **KI6, KI7, KI kept**: each line names its kind; the stale words of lines 16, 39, 65, 80, 92, 106, 112 and 117 are written again; lines 25 and 26 go, answered by E.24 and E.21.
 - **Z1**: the supervisor test that ran out its time on an idle machine, which line 126 puts down to load, is diagnosed by an agent once the checks have run.
+- **Z4**: `make sanitize` fails `ern_os_tests:write_held_once_test`, the helper grown by 14.9 MB for a write of 10 MiB, since AddressSanitizer quarantines each frame the helper reads and frees (`read_frame` in `ern_exec.c`). The test came on 2026-12-14, after the last run of `make sanitize`. Under the sanitizers the test leaves the helper's figure out, the node's held, and `make sanitize` runs again whole: its run stopped at the runtime's tests, before the programs and the sanitizers' logs.
 - **Z3**: `otp_bugs.md`'s reports 4 and 21 say that OTP's master holds the fix, in no release yet.
 
 ### Known

@@ -475,7 +475,7 @@ At the prompt the `:load` that would put the name in scope is the answer where �
 
 A program's module whose namespace is that of a library's module on which a module the job takes depends, a library's or a named package's, is refused where a job compiles it, where a run, a session or a node takes it compiled (§11.1, §11.2), and where `Code.load` loads it (Appendix E.28), and a run that finds it for a library's module compiled against the library's is refused (§11.2).
 
-The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run. A session takes every library and every named package on its load path, and a node started with `--config-dir` its whole load path, every module of which it loads at its start (§8.7). A program's `ansi.ern` that `ern build` and `ern run` take is refused by `ern run --config-dir`, since `Markdown` uses `Ansi`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
+The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run. A session takes every library and every named package on its load path, and a node started with `--config-dir` its whole load path, every module of which it loads at its start (§8.7). A program's `ansi.ern` that `ern build` and `ern run` take is refused by `ern run --config-dir`, since `Markdown` depends on `Ansi`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
 
 ```ernest-fragment
 // net/http.ern
@@ -511,11 +511,11 @@ A name written longer than its shortest resolving form, `Ernest.Shell.Command.pa
 
 **`use`.** A `use` names a namespace, its *target*, and the target's last segment then names that namespace throughout the module: under `use Libsodium.SecretBox`, `SecretBox.seal` names `Libsodium.SecretBox.seal`. The last segment stands wherever a qualified name's first segment does, before a function, a value, a type, an alias, a constructor or a module under the target. A module's `use`s stand before its first declaration, and a `use` takes no `export`.
 
-A target resolves as a qualified name does, except that its first segment is not looked up among the `use`s. It is written in its shortest resolving form. A target names a namespace that the lookup finds, whether a module's file stands at its path or only under its directory. A target that names no namespace is an error, one that names a type, an alias or a constructor among them.
+A target resolves as a qualified name does, except that its first segment is not looked up among the `use`s. It is written in its shortest resolving form. A target names a namespace that the lookup finds, whether a module's file stands at its path or only under its directory. A target that names no module's or directory's namespace is an error, one that names a type, an alias or a constructor among them.
 
 A `use` whose target has a shortest resolving form of one segment shortens nothing and is an error, however the target is written. `use Io` is one, and so are `use Top.Shell` and `use Top.Shell.Command` in `Top.Shell`, where `Shell` and `Command` name them. Two `use`s of one last segment are an error, two of one target among them.
 
-A `use` hides a namespace that the lookup from the writer's namespace outward would find by the `use`'s last segment. A module so hidden is reached only by a name with another first segment, `Top.Box` from `Top.App` under `use Libsodium.Box`, and a hidden module at the root is out of reach. A qualified name unknown under a `use`'s target, where that lookup would find a namespace by the `use`'s last segment, has a help line naming the two: ``help: Box here is Libsodium.Box, which this module's `use` names; drop the `use` to reach the root's Box``. Where the hidden namespace stands nearer than the root, the help writes after its `;` the name that reaches it, ``write `Top.Box.open` to reach Top.Box``.
+A `use` hides a namespace that the lookup from the writer's namespace outward would find by the `use`'s last segment. A module so hidden is reached only by a name with another first segment, `Top.Box` from `Top.App` under `use Libsodium.Box`, and a hidden module at the root is out of reach. A qualified name unknown under a `use`'s target, where that lookup would find a namespace by the `use`'s last segment, has a help line naming the two: ``help: Box here is Libsodium.Box, which this module's `use` names; drop the `use` to reach the root's Box``. Where the hidden namespace stands nearer than the root, the help writes after its `;` the name that reaches it, ``write `Top.Box.open` to reach Top.Box``. Where the target exports a name near the one written, the help is §11.5's for a near name instead, ``help: the nearest name Libsodium.Box exports is `Box.seal` ``.
 
 Under `use Libsodium.SecretBox`, `Libsodium.SecretBox.seal` is written longer than its shortest resolving form (**Qualified lookup**), and its help names `SecretBox.seal`. A `use` under which no name is written is accepted. A `use` stands beside a type or an alias of its last segment's name, as a type and a module of one name stand together (**Type members**). With `type SecretBox` beside `use Libsodium.SecretBox`, `SecretBox.seal` names `Libsodium.SecretBox.seal`, and `fn SecretBox.+` declares a member of the type.
 
@@ -983,7 +983,7 @@ A request carries a `Reply(a)`, a one-shot address for its answer. `Address.call
 
 `Address.call(address, request, ms)` allocates a fresh `r : Reply(a)`, sends `request(r)` to `address`, and returns `Some(v)` when the recipient answers or `None` after `ms` milliseconds, `ms` corrected as §7.4 says. `Process.fromReply(r)`, Appendix E.21, is the caller's `Process` (§6.9), with which the callee may monitor its caller; it gives no address, so nothing is sent through it. The clock starts at the call. `request(r)` is evaluated in the caller and sent from there as `send` sends it (§6.5). `ms` bounds the wait for the answer and nothing before it: the request is evaluated and sent though the `ms` milliseconds have passed, and a wait that begins after they have passed ends at once. A reply that arrives together with the timeout may be delivered or discarded. `Address.callForever(address, request)` waits without limit and returns `a`. A callee that lives on without answering holds a `callForever` caller for as long as it lives.
 
-Where `address` names the caller's own process, the one `Process.current()` answers (Appendix E.21), either call faults with `Fault("callee is the caller")` before `request(r)` is evaluated. A function of the library that calls a listener, a socket, a running program or an open file faults with the same cause where the address it is given names the caller's own process (Appendix E.17, E.18, E.23). It faults before it sends anything. The fault is the caller's, but in an adapted address's function, whose fault is its target's (§6.5).
+Where `address` names the caller's own process, the one `Process.current()` answers (Appendix E.21), either call faults with `Fault("callee is the caller")` before `request(r)` is evaluated. A function of the library given a listener, a socket, a running program or an open file faults with the same cause where that address names the caller's own process, every such function but `give`, which sends (Appendix E.17, E.18, E.23). It faults before it sends anything, and before a wait given 0 answers `Left(Timeout)` (E.0 shape rule 8). The fault is the caller's, but in an adapted address's function, whose fault is its target's (§6.5).
 
 Where more waits to be sent to the callee's node than §8.7 states, either call waits as a `send` waits there, before its wait for the answer begins and after that wait has ended, and returns or faults only once it waits so no longer.
 
@@ -993,7 +993,7 @@ When the process `address` names has ended, or ends or restarts before it answer
 
 - with the callee's cause where the callee faulted, restarted after its fault or not, the cause unchanged along a chain of calls;
 - with `Fault("callee was killed")` where it was killed;
-- with `Fault("callee returned without answering")` where its function returned with no fault standing (§6.3);
+- with `Fault("callee returned without answering")` where its function returned with no fault standing (§6.3), or `Fs.close` ended it through an adapted address (Appendix E.17);
 - with `Fault("callee was restarted")` where it restarted because a restart was asked of it (§6.9);
 - with `Fault("callee had ended")` where it had ended before the call;
 - with `Fault("callee ended with its program")` where it is a process of another node that ended with that node's program (§8.7);
@@ -1192,7 +1192,7 @@ A type variable in a call's answer type matches any value in a reply foreign cod
 
 **What the checks do.** The checks confine nothing: what foreign code does within the runtime, beyond what crosses, is not checked.
 
-How each value crosses, the host's term for it and the term a process ends with, is §12.2's, fixed and documented (§10). A `foreign fn`'s string names its implementation, `module:function/arity`, with no white space outside quotes and the arity in decimal digits. A module or a function is written as Erlang writes an atom, bare or between single quotes with Erlang's escapes: `'Elixir.String':'valid?'/1`. A reserved word of Erlang's may stand bare too, `erlang:band/2`, and so may an operator that `erlang` exports, as the function: `erlang:+/2`. An implementation written otherwise, or whose arity is not the declaration's parameter count, is a compile-time error. A module or function the host lacks when the call is made faults the call with the cause §12.3 gives.
+How each value crosses, the host's term for it and the term a process ends with, is §12.2's, fixed and documented (§10). A `foreign fn`'s string names its implementation, `module:function/arity`, read from the string's value (§2.5), with no white space outside quotes and the arity in decimal digits, a leading zero changing nothing. A module or a function is written as Erlang writes an atom, bare or between single quotes with Erlang's escapes: `'Elixir.String':'valid?'/1`. A module's name is not empty. A reserved word of Erlang's may stand bare too, `erlang:band/2`, and so may an operator that `erlang` exports, as the function of any module: `erlang:+/2`. An implementation written otherwise, or whose arity is not the declaration's parameter count, is a compile-time error. A module or function the host lacks when the call is made faults the call with the cause §12.3 gives.
 
 ### 8.5 Initialization
 
@@ -1260,7 +1260,7 @@ A *bare node* is `ern run --config-dir dir` with no `.erc` (§11.2):
 
 One whose `ernest.conf` has no `listen` is refused at its start, but for the shell's (§11.2).
 
-A node started with `--config-dir` reads every module of its load path at its start, those its program does not use among them, and is refused where one of them uses a module the load path lacks, with §11.2's text. It passes over a `.erc` there that another build wrote (§11.1). Where its program does not use the module the load path lacks, the text ends with the node's rule: `no module Util, which Old uses, on the load path; a node started with --config-dir reads every module of its load path`. It listens and dials only once its initializers have their values (§8.5): a find, a spawn, a compute or a utilization in an initializer answers `Unreachable`.
+A node started with `--config-dir` reads every module of its load path at its start, those its program does not use among them, and is refused where one of them depends on a module the load path lacks, with §11.2's text. It passes over a `.erc` there that another build wrote (§11.1). Where its program does not use the module the load path lacks, the text ends with the node's rule: `no module Util, which Old names, on the load path; a node started with --config-dir reads every module of its load path`. It listens and dials only once its initializers have their values (§8.5): a find, a spawn, a compute or a utilization in an initializer answers `Unreachable`.
 
 A node that ends is no loss to the peers connected when it begins to stop. Its processes die with `ProgramEnd` and its output is flushed (§8.6); through the flush the node keeps its connections and takes new ones. Through the flush the process kept for an adapted address the node made still applies its function to a peer's message (§6.5), and an open of a socket, a listener, a program or a file in the function waits until the node ends. Once the flush is over, and until its connections have closed, the node *stops*, in order (§12.6): it tells each of those peers that it ends, after what is placed for that peer (**Messages**), a `Down` among it, and waits for the peer's answer, so a peer that has fallen silent holds the node's end until it is lost (**A loss**).
 
@@ -1541,6 +1541,9 @@ FieldPat    = ident "=" Pattern | "=" ident .
 - `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda);
 - `type` a `TypeDecl` or an `AliasDecl` (`alias` after it makes an alias);
 - `use` a `Use`, before a module's first declaration;
+- `export` a `Declaration` that the module exports;
+- `abstract` an `AbstractDecl`;
+- `foreign` a `ForeignDecl` (`type` or `fn` after it makes a type or a function);
 - `{` a block;
 - `[` a list;
 - `#(` a tuple;
@@ -1554,6 +1557,8 @@ A constructor's fields are positional or named by whether `=` or `:` follows the
 A parenthesized list of types is an `FnType` when `->` follows its `)`, and otherwise a `ParenType` (§3). In a `ListedType`, a type variable followed by `=` is marked (§3). A `receiving` after a function type belongs to that type (§3), and a function type that ends in a `receiving` takes no second: a function's mailbox type after a result that is a function type is written after that type in parentheses, `(A) -> ((B) -> C receiving M) receiving N`, in a `Return` as in a type, `: ((A) -> B receiving M) receiving N`.
 
 In a `receive`, a `|` followed by `after` begins its `AfterClause`.
+
+A `Use` of one `typename` parses, and §4.2 refuses it.
 
 ## Appendix B. Examples
 
@@ -1670,7 +1675,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **code replacement** — a running process going on in a new function it received in a message. §6.10.
 - **code table** — a node's table from each definition's hash to the unit and function that hold it. §10.
 - **compare** — the member that defines a type's order, `fn T.compare`, and the prelude function that reaches the operand type's as `<` does, the one way an order is used as an `Ordering`. §3.10, §9.6.
-- **compiled interface** — what a compiled module records of what it exports, their types and schemes, the hash of each of its definitions and the names it keeps private, against which a module that uses it is checked. §3.9, §11.1.
+- **compiled interface** — what a compiled module records of what it exports, their types and schemes, the hash of each of its definitions and the names it keeps private, against which a module that depends on it is checked. §3.9, §11.1.
 - **compute** — `Peer.compute` or `Peer.computeAnywhere`: a function run in a process on a peer for its value. §6.7, §8.7, Appendix E.27.
 - **concat operator** — `<>`, resolved per type. §4.8.
 - **configuration directory** — the directory `--config-dir` names, which holds a node's `ernest.conf`, its key, its `ernest.pid` and its `startup` file. §8.3, §12.5, §11.2, §11.3.
@@ -1747,7 +1752,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **monitor** — `monitor(p, wrap)`; sends `wrap(d)` to the caller when the process `p` dies. §6.9, §9.5.
 - **named field** — a field on a constructor identified by name, not position. §3.5.
 - **named package** — a package the root package's manifest names, which stands under the root package's `lib`. §11.9.
-- **namespace** — the dotted prefix of a name; equal to the module's path. §4.2.
+- **namespace** — what the dotted prefix of a name names: a module's path or a directory's. §4.2.
 - **`Never`** — the prelude's type with no constructor; as a mailbox type, a process that cannot receive. §3.5, §6.8, §9.3.
 - **node** — one running runtime, identified by its key where it is started with a configuration directory. §8.3, §8.7.
 - **offer** — a service made findable by `Peer.offer`, for as long as its process lives. Appendix E.27.
@@ -1826,7 +1831,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **system reference** — a system process's address, a private top-level binding of its system module that the runtime binds. §8.2.
 - **tail position** — a function's body, and the branches, clause bodies, last block expressions, right operands of `&&` and `||`, and pipes' calls within it. §10.
 - **taken namespace** — a namespace of the prelude, of the standard library or of the toolchain's own `Ernest`, which no segment of another module's namespace may be, at any depth. §4.2.
-- **target** — the namespace a `use` names, a module's or a directory's. §4.2.
+- **target** — the namespace a `use` names, a module's or a directory's (§4.2); also the process an adapted address delivers to (§6.5).
 - **telling** — the frame a node sends each peer every `utilization-interval` with how busy it is, which the peer holds to draw a peer for `Peer.computeAnywhere`. §8.7, Appendix E.27.
 - **termination** — the host's signal `SIGTERM`, which ends the Ernest program as a return of `main` does, its subscribers told; sent to a running program by `Os.signal`. §8.6, Appendix E.23.
 - **tick** — a sign of life the host sends a peer where nothing else was sent for 15 seconds. §12.6.

@@ -286,7 +286,7 @@ A tuple has no member: its `compare` is the language's, its components' compares
 
 The call is typed against the member's declared type as any call is, so a member whose declaration writes `Vec(Int)` is refused on operands of `Vec(String)` (§4.8).
 
-The member is the one declared with the prefix `T.` in the module that declares `T`, or for a prelude type in the standard library module of its name (§4.2, §4.8), and no other function is taken for it: an unprefixed `compare` of the module of `T`'s name is not `T`'s, whether or not `T` has one. A member's qualified name is no value's (Appendix H), so a form names the member and that function apart.
+The member is the one declared with the prefix `T.` in the module that declares `T`, or for a prelude type in the standard library module of its name (§4.2, §4.8), and no other function is taken for it: an unprefixed `compare` of the module of `T`'s name, or of a module that a `use` names by `T`'s name, is not `T`'s, whether or not `T` has one. A member's qualified name is no value's (Appendix H), so a form names the member and that function apart.
 
 ### 6.7 A requirement and what supplies it
 
