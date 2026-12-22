@@ -585,7 +585,7 @@ A data format, a protocol and a pattern language each belong to a library outsid
 
 The *prelude* holds the names every module may use without a module's name before them, such as `Some`, `Left`, `spawn` and `send` (report §9). In the shell, `:browse Prelude` lists its types whole with their constructors, its functions with their types, and each type's members; `:doc Option` shows a type's declaration with its documentation. Two functions of the prelude stand under its type `Address`, `Address.call` and `Address.callForever` (§4.5), and `:browse Address` lists them too. A third, `Io.show`, stands under `Io`. The library's rules let a reader guess a name before looking it up (report Appendix E.0):
 
-- **One verb per operation on each kind of type.** `Map.get(m, k)` and `List.get(xs, 0)`. `remove` takes the key, `Map.remove(m, k)`, and `List.removeAt(xs, 0)` removes from a list by index. `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList` and `toList` stand on each container they apply to. An `Option` and an `Either` are no containers: each has `map`, `andThen`, `withDefault` and `forEach`, and a `match` does the rest. Where the container has an order, as a list has, `foldLeft` stands in place of `fold`. A kind has its own verb where its operation differs: the next step of an `Option` or an `Either` is `andThen`, and the next step of a list is `flatMap`.
+- **One verb per operation on each kind of type.** `Map.get(m, k)` and `List.get(xs, 0)`. `remove` takes the key, `Map.remove(m, k)`, and `List.removeAt(xs, 0)` removes from a list by index. `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList` and `toList` stand on each container they apply to. An `Option` and an `Either` are no containers: each has `map`, `andThen`, `withDefault` and `forEach`, and a `match` does the rest. Where the container has an order, as a list has, `foldLeft` stands in place of `fold`. A kind has its own verb where its operation differs: the next step of an `Option` or an `Either` is `andThen`, and the next step of a list is `flatMap`. With the identity, `List.flatMap(lists, fn(list) = list)`, it joins a list of lists, after a `tryMap` as after a `map`; no type has a `flatten`.
 - **Subject first, callbacks last**, so the pipe works: `xs |> List.foldLeft(0, fn(acc, x) = acc + x)`.
 - **A conversion is named by the other type.** Where one type is built from the other, or the other encodes it, the module of the first type holds both directions: `String.fromList` and `String.toList`, `Bytes.toHex` and `Bytes.fromHex`. Any other conversion is a `toX` in the module of its argument: `String.toInt`, `Int.toString`.
 - **A partial operation returns `Option`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Option`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program turns an `Io.Error` into text with `Io.errorText`, which gives `"no such file or directory"` for `Io.NotFound`. A program may instead write its own text for the cases it cares about, by a `match` over the constructors of `Io.Error`, and leave the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression.
@@ -1365,7 +1365,7 @@ type Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown | Unreach
 
 `wrap` is the *wrap* of the monitor: the function that makes the watcher's message from the `Down` the runtime sends. In ping-pong, `PongDone` is a constructor of `MainMsg` that carries a `Down`. A `Down` says the process ended, not that it succeeded. Its `process` says which, its `reason` says how, and its `site` says where it was spawned, the top-level declaration and the line of the spawn, `Counter.main:19`.
 
-A process that monitors a worker while waiting for its result gets two messages, the result and the death. A `Down` comes from the runtime and not from the process that ended, so it has no order with that process's own messages (report §6.9). Whichever comes second is still in the mailbox when the next worker is monitored.
+A process that monitors a worker while waiting for its result gets two messages, the result and the death. A `Down` comes from the runtime and not from the process that ended, so it has no order with that process's own messages (report §6.9). Whichever comes second is still in the mailbox when the next worker is monitored. So a look with `after 0` can miss an end that has happened. Whether a process still stands is asked by a call to it, and whether a supervisor's group stands by a call to the child that faulted (§6.6).
 
 A worker whose whole job is to compute a value is run by `Process.run(f)` instead. It runs `f` in a process of its own, waits for the process's end, and answers once: `Right(v)` with the value `f` returned, or `Left(reason)` with the reason the process ended with:
 
@@ -1416,6 +1416,40 @@ kill : (Process) -> Unit
 ```
 
 `kill(process)` ends the process, and its monitors receive `Down(reason = Killed, ...)`. It takes a `Process`, as `monitor` does: `kill(Process.fromAddress(worker))` ends the process at an address, and a `Process` kept or found by `Process.live()` goes to `kill` as it stands. The process may run a little before it stops (report §6.9). The interpreter of [`examples/interpreter.ern`](../examples/interpreter.ern) kills an evaluation that runs too long.
+
+A call answers `None` whether its callee was too slow or had ended (§4.5). A caller that must know which watches the callee from its spawn, and on `None` kills it and reads its one `Down`. A kill does nothing to a process that has ended, so `Killed` says the callee was alive when the kill came, and any other reason says how it ended first:
+
+```ernest
+type BotMsg = Move(Reply(Int))
+
+type Msg = BotEnded(Down)
+
+/// The move, or why none came: a bot spawned by
+/// `spawnMonitored(bot, BotEnded)` is killed when no answer comes in time,
+/// which does nothing to one that has ended, and its one `Down` says which.
+fn moveOf(bot : Address(BotMsg), deadline : Int) : String receiving Msg =
+    match Address.call(bot, Move, deadline) {
+        Some(cell) ->
+            "moved \{cell}"
+      | None -> {
+            let process = Process.fromAddress(bot);
+            kill(process);
+            endOf(process)
+        }
+    }
+
+fn endOf(process : Process) : String receiving Msg =
+    receive {
+        BotEnded(Down(process = ended, reason = Killed)) when ended == process ->
+            "too slow"
+      | BotEnded(Down(process = ended, reason = Fault(cause))) when ended == process ->
+            "crashed: \{cause}"
+      | BotEnded(Down(process = ended, =reason)) when ended == process ->
+            "ended: " <> Io.show(reason)
+    }
+```
+
+The form ends the callee, which is right where no answer forfeits it, as a referee forfeits a player too slow to move. A callee that restarts is watched by `monitorRestarts` instead, since a restart sends a plain monitor no `Down` (§6.5).
 
 ### 5.4 Deadlock
 

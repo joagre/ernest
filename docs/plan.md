@@ -143,11 +143,15 @@ on it.
   own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
   against keeping no code only for speed.
 
-- **350. The review's asks, discussed** (the log's *The Review's Asks Wait for 0.17.0*).
-  0.16.0's release review dropped six asks on the log's entries that decided them, and
-  `docs/findings.md`'s *Dropped* names each with its entry: `List.concat` (E2.16), a
-  regular expression made a constant when the program is built (E2.18), a call's `None`
-  for a slow callee and an ended one (N18), a group's `Down` looked for with `after 0`
-  (N20), a process named (N21), and the shell's own words for `Invalid` (E2.1). Each is
-  discussed with the user, one at a time, against its entry, and so is language feedback
-  371 to 375. A verdict that changes something becomes an item of its own.
+- **351. A fault line names its process** (the log's *The Review's Asks, Answered*). §11.2's
+  fault line names the process as `Io.show` writes it, `the process <process.84> of
+  League.play:18 faulted, restarted: …`, so the processes of one spawn site are told apart
+  and two faults of one restarting process show one number (N21). Its words are decided with
+  the user, and about 49 lines quoted in the tests, the guides and the report change with it.
+
+- **352. A name too long reads in the host's words** (the log's *The Review's Asks,
+  Answered*). `enametoolong` leaves `Invalid` and answers `Other` with the host's words
+  (`ern_io.erl`), so `Io.errorText(Invalid)`, `invalid argument`, is true of every case it
+  holds; E.1 and E.17 lose the long name. The shell drops its own words for `Invalid` and
+  `Timeout` and writes `Io.errorText`, as every job writes one cause one way (E2.1, language
+  feedback 371). The report's and the error's words are the user's, in the item.

@@ -90,7 +90,10 @@ export fn main() : Unit = {
     // `computeAnywhere` picks among the peers that have told this node how
     // busy they are, and a peer tells once a connection is open: each is
     // asked first, which opens it (report Appendix E.27).
-    let _ = List.map(Peer.peers(), fn(name) = Peer.utilization(name, 5000));
+    List.forEach(Peer.peers(), fn(name) = {
+        let _ = Peer.utilization(name, 5000);
+        Unit
+    });
     // A row whose process faulted is left out, and `ern run` reports its
     // fault (report §11.2).
     let rows =
