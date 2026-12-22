@@ -1,0 +1,115 @@
+//
+// The dining philosophers
+//
+// Five philosophers sit at a round table with a fork between each two, and
+// each needs the forks on both sides to eat. Each fork is a process, which
+// one philosopher holds at a time. A philosopher takes the fork on their
+// left, then the one on their right. The table, the program's entry
+// process, lets them reach for the right fork only once all five have told
+// it they hold their left, so every run meets the order the problem warns
+// of: each right fork is held as a neighbor's left, every philosopher
+// waits, and nothing can go on. The runtime finds this and ends the program
+// with status 1.
+//
+// What to look at:
+//
+// - A fork that is held takes no `PickUp` until it is put down: a `receive`
+//   takes the first message its clauses match and leaves the rest in the
+//   mailbox (report §6.3).
+// - A philosopher takes a fork with `Address.callForever`, which waits for
+//   the fork's answer without a limit (report §6.6).
+// - When every process waits and nothing can wake one, the entry process
+//   faults with `deadlock` (report §8.6). Beneath its trace the report lists
+//   the processes left waiting, a line for each spawn site, the frame its
+//   processes wait in and the site of the process they call: five
+//   philosophers wait in `dine` on a fork, and five forks wait in `held`
+//   (report §12.4). A node started with `--config-dir` finds no deadlock.
+//
+// Run it from `examples/`. The lines from the fault on are `ern run`'s
+// report, on standard error (report §11.2):
+//
+//     $ ern build philosophers.ern
+//     $ ern run philosophers.erc
+//     each philosopher holds the fork on their left
+//     Philosophers.main faulted: deadlock
+//         Philosophers.eating:70
+//         5 processes of Philosophers.layFork:78 wait in Philosophers.held:91
+//         5 processes of Philosophers.seatPhilosopher:99 wait in Philosophers.dine:111 on Philosophers.layFork:78
+//
+
+// A fork on the table, taken by one philosopher at a time.
+type ForkMsg = PickUp(Reply(Unit)) | PutDown
+
+// The table's word that a philosopher may reach for the right fork.
+type PhilosopherMsg = ReachRight
+
+// What the table hears: a philosopher holds the left fork, or has eaten.
+type TableMsg = HoldsLeft | Ate(String)
+
+export fn main() : Unit receiving TableMsg = {
+    let names = ["Aristotle", "Kant", "Spinoza", "Marx", "Russell"];
+    let forks = List.map(names, fn(_) = layFork());
+    // A philosopher's right fork is the next one's left, round the table.
+    let rights = List.drop(forks, 1) <> List.take(forks, 1);
+    let table = self();
+    let philosophers =
+        List.map(List.zip(names, List.zip(forks, rights)),
+                 fn(#(name, #(left, right))) = seatPhilosopher(name, left, right, table));
+    List.forEach(philosophers, fn(_) = receive {
+        HoldsLeft -> Unit
+    });
+    Io.println("each philosopher holds the fork on their left");
+    List.forEach(philosophers, fn(philosopher) = send(philosopher, ReachRight));
+    eating(List.size(philosophers))
+}
+
+// The table, while `count` philosophers have yet to eat.
+fn eating(count : Int) : Unit receiving TableMsg =
+    if count == 0 then
+        Unit
+    else receive {
+        Ate(name) -> {
+            Io.println("\{name} has eaten");
+            eating(count - 1)
+        }
+    }
+
+fn layFork() : Address(ForkMsg) =
+    spawn(lying)
+
+// A fork that is held takes no `PickUp` until it is put down: a `receive`
+// leaves in the mailbox what its clauses do not match.
+fn lying() : Unit receiving ForkMsg =
+    receive {
+        PickUp(reply) -> {
+            answer(reply, Unit);
+            held()
+        }
+    }
+
+fn held() : Unit receiving ForkMsg =
+    receive {
+        PutDown -> lying()
+    }
+
+fn seatPhilosopher(name : String,
+                   left : Address(ForkMsg),
+                   right : Address(ForkMsg),
+                   table : Address(TableMsg)) : Address(PhilosopherMsg) =
+    spawn(fn() = dine(name, left, right, table))
+
+// The left fork, then the right, as the table allows.
+fn dine(name : String,
+        left : Address(ForkMsg),
+        right : Address(ForkMsg),
+        table : Address(TableMsg)) : Unit receiving PhilosopherMsg = {
+    Address.callForever(left, PickUp);
+    send(table, HoldsLeft);
+    receive {
+        ReachRight -> Unit
+    };
+    Address.callForever(right, PickUp);
+    send(table, Ate(name));
+    send(left, PutDown);
+    send(right, PutDown)
+}

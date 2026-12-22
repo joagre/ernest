@@ -107,11 +107,12 @@ on it.
   tour's end lead there, and each section of *Why Ernest* with a whole program ends with a
   link to it.
 
-  Its proposal under `docs/proposals/` comes first, with the page's address and template,
-  `upgrade/`'s page, what the Lines column counts and how `snake`'s picture is made. It is
-  read against each owner it touches, with `philosophers`, `mandelbrot` and a comment through
-  the site's Markdown run first. The item is built after item 345, once the user calls the
-  proposal ready.
+  Its proposal, [`proposals/site_examples/`](proposals/site_examples/README.md), gives the
+  page's address and template, `upgrade/`'s pages, what the Lines column counts and how
+  `snake`'s picture is made, and recommends that each example's opening comment become its
+  module's `//!` doc block. It was read against each owner it touches, with `philosophers`,
+  `mandelbrot` and the comments through the site's Markdown run as its probes. The item is
+  built once the user calls the proposal ready.
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).
