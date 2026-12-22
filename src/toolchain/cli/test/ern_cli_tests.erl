@@ -6435,9 +6435,12 @@ doc_example_writes_use_test() ->
 %% the module's `use`s, so a private declaration's example names the
 %% module's `use`d short name and passes; and a `use` it writes before its
 %% expression, with a blank line after it or none, is refused as a `use`
-%% after a declaration is, its case's line giving the help ``an example of
-%% a private declaration has its module's `use`s``. A regression test,
-%% written after the code: the case's line gave no help
+%% after a declaration is, its case's line giving the message ``a `use`
+%% stands in no example of a private declaration`` and the help ``an
+%% example of a private declaration has its module's `use`s``. A
+%% regression test, written after the code: the case's line gave no help;
+%% and written with the message, which was the parser's, ``the name `use`
+%% cannot follow an expression``, false of a `use` that begins the example
 private_doc_example_has_module_uses_test() ->
     Dir = tmp(),
     write(Dir, "src/lib/deep/box.ern", "export fn wrap(n : Int) : Int = n + 1\n"),
@@ -6469,12 +6472,12 @@ private_doc_example_has_module_uses_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/main.erc"])),
     ?assertEqual(<<"Main.wrapped example 1: passed\n"
-                   "Main.wrapped example 2: failed: 11:1: [unexpected-token] the name `use`"
-                   " cannot follow an expression; an example of a private declaration has its"
-                   " module's `use`s\n"
-                   "Main.wrapped example 3: failed: 18:1: [unexpected-token] the name `use`"
-                   " cannot follow an expression; an example of a private declaration has its"
-                   " module's `use`s\n"
+                   "Main.wrapped example 2: failed: 11:1: [unexpected-token] a `use` stands in"
+                   " no example of a private declaration; an example of a private declaration"
+                   " has its module's `use`s\n"
+                   "Main.wrapped example 3: failed: 18:1: [unexpected-token] a `use` stands in"
+                   " no example of a private declaration; an example of a private declaration"
+                   " has its module's `use`s\n"
                    "3 cases, 2 failed\n">>,
                  captured()).
 
@@ -6714,11 +6717,14 @@ doc_example_unfinished_body_test() ->
 %% writes after its first declaration, or in its body, is refused with the
 %% help ``a `use` stands before its module's first declaration``, which
 %% its case's line writes after the message, in the module's own example
-%% as in an exported declaration's; one inside its module has the help
-%% ``an example of a private declaration has its module's `use`s`` in its
-%% place. And an example that begins with a `use` and has no blank line
+%% as in an exported declaration's; one inside its module is refused as
+%% ``a `use` stands in no example of a private declaration``, with the
+%% help ``an example of a private declaration has its module's `use`s``.
+%% And an example that begins with a `use` and has no blank line
 %% before its body passes. A regression test, written after the code: the
-%% case's line of an example in a module of its own gave no help
+%% case's line of an example in a module of its own gave no help; and,
+%% written with the message of a `use` inside its module, which was the
+%% parser's, ``the type name `Lib` cannot follow an expression``
 doc_example_use_has_its_help_test() ->
     Dir = tmp(),
     write(Dir, "src/lib/deep/box.ern", "export fn wrap(n : Int) : Int = n + 1\n"),
@@ -6767,11 +6773,26 @@ doc_example_use_has_its_help_test() ->
                    " cannot follow an expression; a `use` stands before its module's first"
                    " declaration\n"
                    "Main.wrapped example 2: passed\n"
-                   "Main.twice example 1: failed: 31:5: [unexpected-token] the type name `Lib`"
-                   " cannot follow an expression; an example of a private declaration has its"
-                   " module's `use`s\n"
+                   "Main.twice example 1: failed: 31:5: [unexpected-token] a `use` stands in no"
+                   " example of a private declaration; an example of a private declaration has"
+                   " its module's `use`s\n"
                    "4 cases, 3 failed\n">>,
                  captured()).
+
+%% report §11.2, §2.2: an `ernest` fence that opens on its doc block's
+%% last line holds an empty example, which fails as one that ends with no
+%% expression, its line written without a place, since no line of the
+%% source holds it. Written with the fix: the case's place was looked for
+%% past the block's last line, and `ern test` ended with status 70
+doc_example_fence_on_last_line_test() ->
+    Dir = tmp(),
+    write(Dir, "src/open.ern", "/// One.\n///\n/// ```ernest\nexport fn one() : Int = 1\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual({1, <<"Open.one example 1: failed: [missing-block-value] an example ends with an"
+                       " expression, not a declaration; write the body after the declarations,"
+                       " and end a `fn` or a `let` before it with `;`\n"
+                       "1 case, 1 failed\n">>},
+                 said(["test", Dir ++ "/build/open.erc"])).
 
 %% report §11.2, Appendix E.21: a diagnostic on the line where an
 %% example's body begins after a declaration names that line and the
@@ -7833,23 +7854,28 @@ test_directory_test() ->
     ?assertEqual({0, <<"no tests\n">>}, said(["test", Empty])).
 
 %% report §11.2: `ern test` over a directory runs each module as a program
-%% of its own, and reads each module's `.erc` a fixed number of times,
-%% however many modules after it use it: over a chain of three modules and
-%% one of six, each using the one before and each with a test and a doc
-%% example, every file is read as often. A trace session of the test's
-%% own counts the reads. A regression test: each module's run read again,
-%% and loaded again, every module it reaches, so a chain's first module was
-%% read once more for each module after it
+%% of its own, and reads each `.erc` once for the job, however many
+%% modules after it use it: over a chain of three modules and one of six,
+%% each using the one before and each with a test and a doc example, every
+%% file is read once. A trace session of the test's own counts the reads.
+%% A regression test: each module's run read again, and loaded again,
+%% every module it reaches, so a chain's first module was read once more
+%% for each module after it; and, written with the read that names each
+%% module before the runs, each file was read twice, to find its module
+%% and to load it
 directory_reads_each_module_alike_test() ->
+    ?assertEqual([1], chain_reads(3)),
     ?assertEqual(chain_reads(3), chain_reads(6)).
 
 %% report §11.2: a directory may hold several roots, each module run from
 %% its own: two builds of one source, in roots at different depths, hold
 %% the same code with different source paths, and the second root's run
-%% takes each module with the chunk of the file it loaded it from. A
-%% regression test, written with the load that reads the chunk it kept:
-%% the unit kept both chunks, and the second root's run ended as a defect
-%% of `ern`
+%% takes each module with the chunk of the file it loaded it from. Each
+%% module's heading names its file after it, since another file holds a
+%% module of its name. A regression test, written with the load that reads
+%% the chunk it kept: the unit kept both chunks, and the second root's run
+%% ended as a defect of `ern`; and, written with the heading's file, the
+%% two runs were headed alike, `Top` and `Top`
 two_builds_of_one_source_test() ->
     Dir = tmp(),
     write(Dir, "src/top.ern",
@@ -7861,8 +7887,14 @@ two_builds_of_one_source_test() ->
     in_directory(Dir, fun() ->
         ?assertEqual(0, ern(["build", "--build-root", "d/b1", "src"])),
         ?assertEqual(0, ern(["build", "--build-root", "d/x/b2", "src"])),
-        ?assertEqual({0, <<"Top\none: passed\nUser\ntwo: passed\n"
-                           "Top\none: passed\nUser\ntwo: passed\n4 cases, 0 failed\n">>},
+        ?assertEqual({0, <<"Top (d/b1/top.erc)\none: passed\nUser (d/b1/user.erc)\n"
+                           "two: passed\nTop (d/x/b2/top.erc)\none: passed\n"
+                           "User (d/x/b2/user.erc)\ntwo: passed\n4 cases, 0 failed\n">>},
+                     said(["test", "d"])),
+        %% a module no other file holds is headed by its name alone
+        ok = file:delete("d/x/b2/user.erc"),
+        ?assertEqual({0, <<"Top (d/b1/top.erc)\none: passed\nUser\ntwo: passed\n"
+                           "Top (d/x/b2/top.erc)\none: passed\n3 cases, 0 failed\n">>},
                      said(["test", "d"]))
     end).
 
@@ -7923,6 +7955,49 @@ read_counter(Owner, Counts) ->
             end;
         {counts, Owner} ->
             Owner ! {counts, self(), Counts}
+    end.
+
+%% report §11.2, §11.9: `ern run` given many directories on its load path
+%% asks of each whether it gives up its application in time that does not
+%% grow with their count: the applications its `ebin` roots hold are
+%% gathered once. A trace session of the test's own counts the names of
+%% directories taken, which grew as the square of the directories' count.
+%% Written with the fix: 1,600 directories took 2.3 s, where 100 took 0.25
+run_load_path_asked_once_test() ->
+    Dir = tmp(),
+    write(Dir, "src/main.ern", "export fn main() : Unit = Io.println(\"ran\")\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    Once = basenames_taken(Dir, 100),
+    Twice = basenames_taken(Dir, 200),
+    ?assert(Twice < 3 * Once).
+
+%% How often `ern run` of Dir's program, given Count empty directories on its
+%% load path, took a path's last name, filename:basename/1.
+basenames_taken(Dir, Count) ->
+    Paths = lists:append([["--load-path", filename:join([Dir, "dirs", integer_to_list(N)])]
+                          || N <- lists:seq(1, Count)]),
+    [ok = filelib:ensure_path(Path) || Path <- Paths, Path =/= "--load-path"],
+    Self = self(),
+    Counter = spawn(fun() -> call_counter(Self, 0) end),
+    Session = trace:session_create(?MODULE, Counter, []),
+    try
+        1 = trace:function(Session, {filename, basename, 1}, true, [global]),
+        _ = trace:process(Session, all, true, [call]),
+        ?assertMatch({0, _}, said(["run" | Paths ++ [Dir ++ "/build/main.erc"]])),
+        Delivered = trace:delivered(Session, all),
+        receive {trace_delivered, all, Delivered} -> ok end,
+        Counter ! {count, Self},
+        receive {count, Counter, Counted} -> Counted end
+    after
+        trace:session_destroy(Session),
+        exit(Counter, kill)
+    end.
+
+%% Counts the calls traced to it until Owner asks for their count.
+call_counter(Owner, Count) ->
+    receive
+        {trace, _, call, _} -> call_counter(Owner, Count + 1);
+        {count, Owner} -> Owner ! {count, self(), Count}
     end.
 
 %% report §11.2, §8.6: `ern test` runs its tests one at a time in the order
@@ -12152,7 +12227,8 @@ config_peer_refusals_test() ->
      || Line <- ["--listen and --peer-dir are not given together: --peer-dir creates no directory;"
                  " ern config --help describes the job",
                  ern_job:shown(A) ++ " has this node's own key, and a node is no peer of itself",
-                 Conf(A) ++ ": a peer is named \"foo\" already",
+                 Conf(A) ++ ": a peer is named \"foo\" already; edit its entry there, or remove"
+                 " it and list foo again",
                  Conf(A) ++ ": the peer \"foo\" has the key of " ++ ern_job:shown(Copy)
                  ++ " already",
                  Conf(Zero) ++ ": listen names port 0, which the host picks as the node starts,"
@@ -12164,7 +12240,8 @@ config_peer_refusals_test() ->
 %% report §11.3: where several of `--peer-dir`'s refusals hold, `ern
 %% config` says one of them, one line: a peer whose `listen` names port 0
 %% and whose name is listed already, and a peer directory that is the
-%% node's own, whose `listen` names port 0
+%% node's own, whose `listen` names port 0. The listed name's refusal names
+%% the edit, written with it: it named the entry alone
 config_peer_one_refusal_test() ->
     Dir = tmp(),
     [A, Foo, Zero] = [filename:join(Dir, Name) || Name <- ["a", "foo", "zero/foo"]],
@@ -12174,7 +12251,8 @@ config_peer_one_refusal_test() ->
                            {Zero, "127.0.0.1:0"}]],
     ?assertEqual(0, ern_err(["config", "--config-dir", A, "--peer-dir", Foo])),
     Conf = ern_job:shown(filename:join(A, "ernest.conf")),
-    ?assertEqual(refusal("config", Conf ++ ": a peer is named \"foo\" already"),
+    ?assertEqual(refusal("config", Conf ++ ": a peer is named \"foo\" already; edit its entry"
+                                   " there, or remove it and list foo again"),
                  said(["config", "--config-dir", A, "--peer-dir", Zero])),
     ?assertEqual(refusal("config", ern_job:shown(Zero) ++ " has this node's own key, and a node"
                                    " is no peer of itself"),

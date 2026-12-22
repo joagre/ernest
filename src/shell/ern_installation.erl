@@ -116,13 +116,11 @@ read_manifest() ->
 needs({'Path', Package}) ->
     [text(Name) || Name <- ern_package:named_in(unicode:characters_to_list(Package))].
 
-%% Report §11.9, §11.1: a package's name, the one namespace at the top of
-%% its `src`, Src, a module `src/epx.ern` or a directory `src/epx` that
-%% holds one, each found as directory mode finds a module and held to the
-%% rule of a path's shape; else the refusals, a module whose path breaks
-%% that rule refused in the build's words, each found in the walk's order,
-%% and then a `src` that holds no module or more than one namespace at its
-%% top. A walk that cannot be made is refused as directory mode refuses it.
+%% Report §11.9, §11.1: a package's name, the namespace at the top of Src,
+%% its `src`, which directory mode's walk finds; else the refusals in the
+%% walk's order, a module's path the build refuses first and then a `src`
+%% with no namespace or several at its top. A walk that cannot be made is
+%% refused as directory mode refuses it.
 -spec top_namespace({'Path', binary()}) -> {'Right', binary()} | {'Left', [binary()]}.
 top_namespace({'Path', Given}) ->
     Src = unicode:characters_to_list(Given),

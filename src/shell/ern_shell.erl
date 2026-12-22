@@ -754,20 +754,18 @@ command_word(Path) ->
 %% Report §11.2: at a terminal the shell takes another line where the
 %% parser cannot finish the input. Every reading is tried, the expression,
 %% the declarations and a `let` with a pattern, as `input/1` tries them: an
-%% input that could still become any of them is unfinished. One whose last
-%% token is a `.` is run, since no further line makes it a field's
-%% selection (§11.5), though completion reads it as unfinished. Report
+%% input that could still become any of them is unfinished, one whose last
+%% token is a `.` among them. Report
 %% §11.2's **Inputs**: one that begins with `use` and is read as an
 %% expression is no declaration, so `use` by itself is run. A line being
 %% typed makes no name (slot/1). Report §2.2: an input has no page, so a
 %% `//!` in it is refused, and no further line makes one the module's.
 -spec needs_more(binary()) -> boolean().
 needs_more(Text) ->
-    not is_dot_last(Text)
-        andalso (unfinished(ern_parser:parse_expr(Text, [no_new_names]))
-                 orelse (may_declare(Text)
-                         andalso unfinished(ern_parser:parse_string(Text, [no_new_names, input])))
-                 orelse unfinished(ern_parser:parse_statement(Text, [no_new_names]))).
+    unfinished(ern_parser:parse_expr(Text, [no_new_names]))
+        orelse (may_declare(Text)
+                andalso unfinished(ern_parser:parse_string(Text, [no_new_names, input])))
+        orelse unfinished(ern_parser:parse_statement(Text, [no_new_names])).
 
 %% Report §11.2's **Inputs**: whether the text may be read as
 %% declarations, which it may not where it begins with `use`, read by its
@@ -782,19 +780,6 @@ may_declare(Text) ->
 %% by its position, and are read as a `use`. A comment is no token.
 is_use_input([{ident, _, use} | _] = Tokens) -> not ern_parser:is_use_expression(Tokens);
 is_use_input(_) -> false.
-
-%% Whether the text's last token is a `.`, read as a line being typed is,
-%% so that no name is made of it.
-is_dot_last(Text) ->
-    case ern_lexer:tokenize(Text, [no_new_names]) of
-        {ok, Tokens} ->
-            case lists:reverse(Tokens) of
-                [{eof, _}, {'.', _} | _] -> true;
-                _ -> false
-            end;
-        {error, _} ->
-            false
-    end.
 
 unfinished({error, #diagnostic{incomplete = Incomplete}}) -> Incomplete;
 unfinished(_) -> false.
@@ -1038,7 +1023,7 @@ input(Text, Read) ->
                     {ok, let_binds(Name, Body), named_let(Declaration)};
                 {ok, Declarations} -> declarations(Declarations);
                 {error, DeclarationDiagnostic} ->
-                    case pattern_let(Text, Read) of
+                    case pattern_let(Text, Read, DeclarationDiagnostic) of
                         none ->
                             {error, reported_diagnostic(Text, Read, Diagnostic,
                                                         DeclarationDiagnostic)};
@@ -1055,8 +1040,11 @@ input(Text, Read) ->
 %% point takes it as its parameter (input_entry/2), and the shell gives it
 %% the sum type's own constructor at run (value/3), so the block answers
 %% the names under `Right` or `Some`, or else the `Left` or the `None` that
-%% binds nothing.
-pattern_let(Text, Read) ->
+%% binds nothing. Report §11.5: a `let` the statement's reading reads
+%% further than the declaration's, one with a pattern or with `<-`, is
+%% refused where the statement's error stands, the declaration's reading
+%% having stopped at what only a block's `let` writes.
+pattern_let(Text, Read, #diagnostic{span = DeclarationSpan}) ->
     case ern_parser:parse_statement(Text, Read) of
         {ok, #binding{span = Span, pattern = Pattern, operator = Operator} = Binding} ->
             Names = [Name || {Name, _} <- ern_ast:pattern_bindings(Pattern)],
@@ -1074,9 +1062,19 @@ pattern_let(Text, Read) ->
                                    args = [Bound]},
                     {ok, {arrow, Names}, #e_block{span = Span, statements = [Binding, Rest]}}
             end;
+        {error, #diagnostic{span = Span} = Diagnostic} ->
+            case is_further(Span, DeclarationSpan) of
+                true -> {error, Diagnostic};
+                false -> none
+            end;
         _ ->
             none
     end.
+
+is_further({Line, Column, _}, {DeclarationLine, DeclarationColumn, _}) ->
+    {Line, Column} > {DeclarationLine, DeclarationColumn};
+is_further(_Span, _DeclarationSpan) ->
+    false.
 
 %% Report §11.5: an input that begins where only a declaration may begin is
 %% a declaration a person got wrong, and the declaration parser's error is
@@ -1096,11 +1094,13 @@ reported_diagnostic(Text, Read, Diagnostic, DeclarationDiagnostic) ->
             Diagnostic
     end.
 
-%% Report §11.2: a word read as a declaration's start and followed by `=`
-%% or `!` keeps the declaration's error, with the help that token has
-%% after a name, the expression's (§11.5), where the declaration's has none.
-operator_helped([{ident, _, _}, {Operator, _} | _], #diagnostic{help = undefined} = Declaration,
-                #diagnostic{help = Help}) when Operator =:= '='; Operator =:= '!' ->
+%% Report §11.2: `use`, the one word read as a declaration's start by its
+%% position (§2.4), followed by `=` or `!` keeps the declaration's error,
+%% with the help that token has after a name, the expression's (§11.5),
+%% where the declaration's has none.
+operator_helped([{ident, _, use}, {Operator, _} | _],
+                #diagnostic{help = undefined} = Declaration, #diagnostic{help = Help})
+  when Operator =:= '='; Operator =:= '!' ->
     Declaration#diagnostic{help = Help};
 operator_helped(_Tokens, Declaration, _Diagnostic) ->
     Declaration.
@@ -1176,17 +1176,26 @@ input_entry(_Binds, Expr) ->
                      body = Expr}].
 
 %% Report §11.2: an input checked in the session's scope, its names read
-%% through the session's `use`s and its own (input_resolved/4).
+%% at the root, where the session's namespace stands, through the session's
+%% `use`s, which the session keeps resolved, and its own, which replace the
+%% session's of their last segments and are resolved without them
+%% (ern_resolve:resolved/4).
 check_module(#session{scope = Scope} = Given, Namespace, InputOrigin, Input, Parsed, Binds) ->
     {Session, Seeded} = session_env(Given),
-    IsNamespace = is_namespace(Session),
-    {Declarations, Resolutions, TooLong} = input_resolved(Parsed, Namespace,
-                                                          maps:get(uses, Scope, #{}),
-                                                          IsNamespace),
+    IsNamespace = namespace_test(Session),
+    SessionUses = maps:get(uses, Scope, #{}),
+    {Declarations, Resolved, TooLong} = ern_resolve:resolved(Parsed, Namespace, SessionUses,
+                                                                IsNamespace),
     case ern_typecheck:check(Namespace, Declarations, [],
                              Scope#{input_names => input_names(Session)}, Seeded, TooLong,
                              IsNamespace) of
-        {ok, Typed, Interface, Env} ->
+        {ok, Typed, Interface, InputEnv} ->
+            %% report §11.2's **Printing**: what the input prints is in the
+            %% session's names, its own `use`s among them
+            Printing = in_session_names(Session,
+                                        maps:merge(SessionUses, ern_resolve:uses(Declarations)),
+                                        ern_typecheck:type_state(InputEnv)),
+            Env = ern_typecheck:set_type_state(Printing, InputEnv),
             Type = settled_input_type(input_type(Typed, Binds), Binds, Env),
             Binds1 = generalized(Binds, Typed, Env),
             case undetermined(Type, Env, Binds1, Typed) of
@@ -1202,45 +1211,25 @@ check_module(#session{scope = Scope} = Given, Namespace, InputOrigin, Input, Par
                     {'Left', diagnostic(Session, InputOrigin, Input, [Diagnostic])}
             end;
         {error, Diagnostics} ->
-            Hinted = [quit_hinted(Session, Input,
-                                  previous_hinted(Session,
-                                                  session_hinted(Session,
-                                                                 use_hinted(Session, Namespace,
-                                                                            Resolutions,
-                                                                            IsNamespace,
-                                                                            Diagnostic))))
+            UseHinted = fun(Diagnostic) ->
+                                use_hinted(Session, Namespace, SessionUses, Resolved,
+                                           IsNamespace, Diagnostic)
+                        end,
+            Hinted = [in_scope_refused(Diagnostic,
+                                       quit_hinted(Session, Input,
+                                                   previous_hinted(Session,
+                                                                   session_hinted(Session,
+                                                                                  Diagnostic,
+                                                                                  UseHinted))))
                       || Diagnostic <- Diagnostics],
             {'Left', diagnostic(Session, InputOrigin, Input, ern_build:refused_once(Hinted))}
-    end.
-
-%% Report §11.2's **Scope**, §4.2: an input's names resolved at the root,
-%% where the session's namespace stands, each first segment looked up first
-%% among the last segments of the session's `use`s, SessionUses, and of the
-%% input's own, which replace the session's of their segments; each target
-%% of its own resolved without them. Parsed with its names so resolved and
-%% its own `use`s each holding its target's namespace, what the resolution
-%% read, and the error of each name written longer than its shortest form
-%% (ern_resolve:resolved/3). Where neither has a `use`, each name resolves
-%% at the root as written, and nothing is read.
-input_resolved(Parsed, Namespace, SessionUses, IsNamespace) ->
-    Own = [lists:last(Target) || #use{target = Target} <- Parsed],
-    case {map_size(SessionUses), Own} of
-        {0, []} ->
-            {Parsed, [], []};
-        _ ->
-            Span = {1, 1, {1, 1}},
-            Session = [#use{span = Span, target = Target, target_span = Span}
-                       || Segment := Target <- SessionUses, not lists:member(Segment, Own)],
-            {Resolved, Resolutions, TooLong} = ern_resolve:resolved(Session ++ Parsed, Namespace,
-                                                                    IsNamespace),
-            {lists:nthtail(length(Session), Resolved), Resolutions, TooLong}
     end.
 
 %% Report §4.2, §11.2: whether a namespace holds a module in scope in the
 %% session, at its path or under its directory, the standard library's and
 %% the loaded ones; a namespace of the session's own holds none, and is
 %% asked of each first segment an input writes (ern_resolve:resolved/3).
-is_namespace(Session) ->
+namespace_test(Session) ->
     fun([First | _] = Namespace) ->
         not is_session_segment(First)
             andalso lists:any(fun(#interface{namespace = Module}) ->
@@ -1248,16 +1237,43 @@ is_namespace(Session) ->
                               end, in_scope(Session))
     end.
 
+%% Report §11.2's **Loading and reloading**: a `use` whose target names no
+%% module in scope, which the checker refuses as `unknown-module`
+%% (ern_resolve:refused_use/4) before any help names a module so, is
+%% refused as `:browse` refuses that name (browse/2), with the help the
+%% session gives it.
+in_scope_refused(#diagnostic{code = 'unknown-module', unknown_namespace = Namespace}, Hinted) ->
+    Hinted#diagnostic{message = "no module " ++ ern_namespace:text(Namespace) ++ " is in scope"};
+in_scope_refused(_Diagnostic, Hinted) ->
+    Hinted.
+
 %% Report §11.2's **Scope**, §4.2: a name unknown under the target of a
-%% `use` of the session's, where the root holds a module of its last
-%% segment, which the `use` hides, has the help that names the two and the
-%% `:forget` that reaches the root's (ern_resolve:out_of_reach/6), the root
-%% read as an unknown name's first segment is (is_found/2).
-use_hinted(_Session, _Namespace, [], _IsNamespace, Diagnostic) ->
-    Diagnostic;
-use_hinted(Session, Namespace, Resolutions, IsNamespace, Diagnostic) ->
-    ern_resolve:out_of_reach(Diagnostic, Namespace, Resolutions, IsNamespace,
-                             fun(Segment) -> is_found(Session, Segment) end, session).
+%% `use`, where the root holds a module of its last segment, which the
+%% `use` hides, has the help that names the two (ern_resolve:out_of_reach/6),
+%% the root read as an unknown name's first segment is (is_found/2): under
+%% a `use` of the session's, SessionUses, the `:forget` that reaches the
+%% root's, and under the input's own, which Resolved records, a module's.
+use_hinted(Session, Namespace, SessionUses, Resolved, IsNamespace,
+           #diagnostic{unknown_namespace = [_ | _] = Unknown} = Diagnostic) ->
+    Own = [Target || {{use, _}, Target} <- Resolved],
+    OwnSegments = [lists:last(Target) || Target <- Own],
+    Through = Resolved ++ [{{use, Target}, Target} || Segment := Target <- SessionUses,
+                                                       not lists:member(Segment, OwnSegments)],
+    %% the target the name was written through, the longest before it
+    Writer = case lists:sort([{length(Target), Target} || {{use, _}, Target} <- Through,
+                                                          lists:prefix(Target, Unknown)]) of
+                 [_ | _] = Targets ->
+                     case lists:member(element(2, lists:last(Targets)), Own) of
+                         true -> input;
+                         false -> session
+                     end;
+                 [] ->
+                     session
+             end,
+    ern_resolve:out_of_reach(Diagnostic, Namespace, Through, IsNamespace,
+                             fun(Segment) -> is_found(Session, Segment) end, Writer);
+use_hinted(_Session, _Namespace, _SessionUses, _Resolved, _IsNamespace, Diagnostic) ->
+    Diagnostic.
 
 %% Report §11.2: the interfaces the checker is given in the session: the
 %% loaded modules', the inputs' and the holders', and the previous
@@ -1882,7 +1898,7 @@ record_uses(ErlangModule, Beam, #checked{namespace = Namespace, interface = Inte
                      true -> mentions(References, Namespace);
                      false -> []
                  end,
-    Named = case Binds =:= declarations orelse Keys =/= [] of
+    Named = case declares(Checked) orelse Keys =/= [] of
                 true -> mentions(Interface, Namespace);
                 false -> []
             end,
@@ -2029,8 +2045,8 @@ limit(Count) -> Count.
 %% by name, a `use` by its last segment, which `:forget` takes.
 -spec bindings(#session{}) -> [binary()].
 bindings(#session{scope = Scope} = Session) ->
-    Uses = [use_line(Target) || {_, Target} <- lists:sort(maps:to_list(maps:get(uses, Scope,
-                                                                               #{})))],
+    SessionUses = maps:get(uses, Scope, #{}),
+    Uses = [use_line(Target) || {_, Target} <- lists:sort(maps:to_list(SessionUses))],
     Types = [unicode:characters_to_binary(type_line(Name, QualifiedName, Session))
              || {Name, QualifiedName} <- lists:sort(maps:to_list(maps:get(types, Scope, #{})))],
     TypeState = session_type_state(Session),
@@ -2045,8 +2061,9 @@ bindings(#session{scope = Scope} = Session) ->
 %% Report §11.2: what may stand where the cursor is, which the parser
 %% knows and nothing else does: it says what it wanted where it stopped
 %% (§11.5's diagnostic carries the tag). Both readings are tried, as
-%% `input/1` tries them. Completion decides for itself which kinds of
-%% name a slot admits; this only answers the slot, an
+%% `input/2` tries them, declarations as an input's. Completion decides
+%% for itself which kinds of name a slot admits; this only answers the
+%% slot, an
 %% `Ernest.Shell.Complete.Slot`.
 -spec slot(binary()) -> atom() | {'Fields', [{'Name', binary(), atom(), binary()}]}.
 slot(Before) ->
@@ -2054,7 +2071,7 @@ slot(Before) ->
     %% the host keeps a name for ever, and a `Tab` is pressed at every word
     Read = [no_new_names],
     case [What || {true, What} <- [wanted(ern_parser:parse_expr(Before, Read)),
-                                   wanted(ern_parser:parse_string(Before, Read))],
+                                   wanted(ern_parser:parse_string(Before, [input | Read]))],
                   What =/= undefined] of
         [What | _] -> slot_for(What);
         [] -> 'Expression'
@@ -2198,51 +2215,52 @@ every_name(#session{scope = Scope} = Session) ->
 %% under it stands beside the `use`. Each `use`'s last segment is offered as
 %% its target is, a module or a namespace, and listed as the `use` prints.
 used_names(#session{scope = Scope} = Session, Names) ->
-    case maps:to_list(maps:get(uses, Scope, #{})) of
-        [] ->
+    case maps:get(uses, Scope, #{}) of
+        SessionUses when map_size(SessionUses) =:= 0 ->
             Names;
-        Uses ->
-            Written = [{atom_to_binary(Segment),
-                        unicode:characters_to_binary(ern_namespace:text(Target))}
-                       || {Segment, Target} <- Uses],
-            Segments = [Segment || {Segment, _} <- Written],
+        SessionUses ->
+            Targets = #{unicode:characters_to_binary(ern_namespace:text(Target))
+                            => atom_to_binary(Segment)
+                        || Segment := Target <- SessionUses},
+            Segments = #{Segment => true || _ := Segment <- Targets},
+            Placed = [{Name, nearest_target(Text, Targets)}
+                      || {'Name', Text, _, _} = Name <- Names],
             Derived = [{'Name', <<Segment/binary, Rest/binary>>, Kind,
                         binary:replace(Shown, Text, <<Segment/binary, Rest/binary>>)}
-                       || {'Name', Text, Kind, Shown} <- Names,
-                          {Segment, Target} <- [nearest_target(Text, Written)],
+                       || {{'Name', Text, Kind, Shown}, {Segment, Target}} <- Placed,
                           <<_:(byte_size(Target))/binary, Rest/binary>> <- [Text],
                           Rest =/= <<>>],
-            Kept = [Name || {'Name', Text, Kind, _} = Name <- Names,
-                            nearest_target(Text, Written) =:= none,
-                            not is_hidden(Text, Kind, Segments)],
-            Modules = [Namespace || #interface{namespace = Namespace} <- in_scope(Session)],
-            Used = [name(case lists:member(Target, Modules) of
+            Untouched = [Name || {{'Name', Text, Kind, _} = Name, none} <- Placed,
+                                 not is_hidden(Text, Kind, Segments)],
+            Modules = #{Namespace => true
+                        || #interface{namespace = Namespace} <- in_scope(Session)},
+            Used = [name(case is_map_key(Target, Modules) of
                              true -> 'Module';
                              false -> 'Namespace'
                          end, atom_to_list(Segment), use_line(Target))
-                    || {Segment, Target} <- Uses],
-            Kept ++ Derived ++ Used
+                    || Segment := Target <- SessionUses],
+            Untouched ++ Derived ++ Used
     end.
 
-%% The target, of Written's `use`s, a name stands under or is, and the
-%% `use`'s last segment, the longest target where two hold it; none where
-%% none does.
-nearest_target(Text, Written) ->
-    case lists:reverse(lists:sort([{byte_size(Target), Segment, Target}
-                                   || {Segment, Target} <- Written,
-                                      Text =:= Target
-                                          orelse binary:match(Text, <<Target/binary, ".">>)
-                                                 =:= {0, byte_size(Target) + 1}])) of
-        [{_, Segment, Target} | _] -> {Segment, Target};
+%% The target, of the session's `use`s by their targets' texts, Targets, a
+%% name stands under or is, the longest where two hold it, and the `use`'s
+%% last segment; none where none does. The name's own prefixes are looked
+%% up, so that the time does not grow with the `use`s.
+nearest_target(Text, Targets) ->
+    Prefixes = [Text | [binary:part(Text, 0, Position)
+                        || {Position, _} <- lists:reverse(binary:matches(Text, <<".">>))]],
+    case [{Segment, Prefix} || Prefix <- Prefixes, #{Prefix := Segment} <- [Targets]] of
+        [Found | _] -> Found;
         [] -> none
     end.
 
-%% Whether a name's first segment is one a `use` hides (§4.2): the
-%% segment's names under it, and a module or a namespace of its name.
+%% Whether a name's first segment is one a `use` hides (§4.2), one of
+%% Segments: the segment's names under it, and a module or a namespace of
+%% its name.
 is_hidden(Text, Kind, Segments) ->
     case binary:split(Text, <<".">>) of
-        [First, _] -> lists:member(First, Segments);
-        [_] -> lists:member(Kind, ['Module', 'Namespace']) andalso lists:member(Text, Segments)
+        [First, _] -> is_map_key(First, Segments);
+        [_] -> lists:member(Kind, ['Module', 'Namespace']) andalso is_map_key(Text, Segments)
     end.
 
 %% Every segment of a text begins with a letter or `_`, as a name's does.
@@ -2274,16 +2292,12 @@ session_names() ->
     lists:usort(declared_names(Session, session_type_state(Session)) ++ use_names(Session)).
 
 %% Report §11.2: what completes after `:browse`: what `:browse` alone lists,
-%% each by its name, but a name whose first segment a session's `use` hides
-%% (§4.2), and the last segments of the session's `use`s, each taken whole
-%% and listed as the `use` prints.
+%% each by its name, and the last segments of the session's `use`s, each
+%% taken whole and listed as the `use` prints.
 -spec browse_names() -> [{'Name', binary(), atom(), binary()}].
 browse_names() ->
-    #session{scope = Scope} = Session = kept_session(),
-    Segments = [atom_to_binary(Segment) || Segment <- maps:keys(maps:get(uses, Scope, #{}))],
-    [name('Module', Text, Text) || Text <- browsable(Session),
-                                   not is_hidden(Text, 'Module', Segments)]
-        ++ use_names(Session).
+    Session = kept_session(),
+    [name('Module', Text, Text) || Text <- browsable(Session)] ++ use_names(Session).
 
 %% The last segment of each `use` of the session's, as a command takes it,
 %% whole, and listed as the `use` prints (report §11.2).
@@ -2401,7 +2415,33 @@ session_printing(#session{scope = Scope} = Session, TypeState) ->
     SessionTypes = maps:values(maps:get(types, Scope, #{})),
     Hidden = ern_typecheck:hidden_prelude_types([lists:last(Type) || Type <- SessionTypes],
                                                 prelude()),
-    ern_types:set_scope([], SessionTypes, Hidden, input_names(Session), TypeState).
+    in_session_names(Session, maps:get(uses, Scope, #{}),
+                     ern_types:set_scope([], SessionTypes, Hidden, input_names(Session),
+                                         TypeState)).
+
+%% Report §11.2's **Printing**: the state a type prints under in the
+%% session's names, another module's type under its shortest form at the
+%% prompt under SessionUses (session_form/3).
+in_session_names(Session, SessionUses, TypeState) ->
+    ern_types:as_code(ern_types:set_forms(fun(Namespace) ->
+                                                  session_form(Session, SessionUses, Namespace)
+                                          end, TypeState)).
+
+%% Report §11.2's **Printing**, §4.2: a namespace in the session's names,
+%% its shortest form that resolves at the prompt under SessionUses, the
+%% session's `use`s, or whole where none does, a namespace a `use` hides
+%% among them.
+session_form(Session, SessionUses, Namespace) ->
+    ern_resolve:shortest(Namespace, ['$Input'], SessionUses, namespace_test(Session)).
+
+%% The same of a qualified name, as text: `Box.open` for
+%% `Libsodium.Box.open` under `use Libsodium.Box`.
+session_text(#session{scope = Scope} = Session, [_, _ | _] = QualifiedName) ->
+    ern_namespace:text(session_form(Session, maps:get(uses, Scope, #{}),
+                                    lists:droplast(QualifiedName))
+                       ++ [lists:last(QualifiedName)]);
+session_text(_Session, QualifiedName) ->
+    ern_namespace:text(QualifiedName).
 
 %% Report §11.2: `:forget` removes what the session holds under a name,
 %% what it declared and its `use` that ends in the name, and `*` every
@@ -2417,10 +2457,10 @@ forget(#session{scope = Scope} = Session, Text) ->
     Values = maps:get(values, Scope, #{}),
     Types = maps:get(types, Scope, #{}),
     Constructors = maps:get(constructors, Scope, #{}),
-    Uses = maps:get(uses, Scope, #{}),
+    SessionUses = maps:get(uses, Scope, #{}),
     case segments(Session, Text) of
         {ok, [Name]} when is_map_key(Name, Values); is_map_key(Name, Types);
-                          is_map_key(Name, Uses) ->
+                          is_map_key(Name, SessionUses) ->
             Members = [{MemberOf, Member} || {MemberOf, Member} <- maps:keys(Values),
                                              MemberOf =:= Name],
             Gone = constructors(maps:get(Name, Types, none), Constructors, Session),
@@ -2430,10 +2470,10 @@ forget(#session{scope = Scope} = Session, Text) ->
             Scope1 = Scope#{values => maps:without([Name | Members], Values),
                             types => maps:remove(Name, Types),
                             constructors => maps:without(Gone, Constructors),
-                            uses => maps:remove(Name, Uses)},
+                            uses => maps:remove(Name, SessionUses)},
             {'Right', keep_session(collected(Session#session{scope = Scope1}))};
         _ ->
-            {'Left', <<"the session declares no ", Text/binary>>}
+            {'Left', <<"the session holds nothing under the name ", Text/binary>>}
     end.
 
 %% The constructors of the type being forgotten that still stand for it; one
@@ -2468,14 +2508,14 @@ browse(Given, Text) ->
         {error, Refusal} -> {'Left', Refusal}
     end.
 
-%% Report §11.2: what `:browse` takes, which `:browse` alone lists and
-%% completion after `:browse` offers (browse_names/0), a name a line in the
-%% order of the names by code point: the modules in scope, the standard
-%% library's and the loaded ones, `Prelude`, and each namespace under which
-%% the prelude has functions and no module stands, `Address` (§9), as
-%% prelude_namespace_listing/2 lists one. A module the session made is
-%% spelled as no name and is not listed.
-browsable(Session) ->
+%% Report §11.2: what `:browse` alone lists and completion after `:browse`
+%% offers (browse_names/0), in code point order: the modules in scope,
+%% `Prelude`, and each namespace of the prelude's functions that is no
+%% module's (prelude_namespace_listing/2), but a module the session made,
+%% spelled as no name, and one whose first segment a session's `use` hides
+%% (is_hidden/3).
+browsable(#session{scope = Scope} = Session) ->
+    Segments = #{atom_to_binary(Segment) => true || Segment := _ <- maps:get(uses, Scope, #{})},
     Modules = [Namespace || #interface{namespace = Namespace} <- in_scope(Session)],
     PreludeNamespaces = [Namespace || {[_, _ | _] = QualifiedName, _}
                                           <- ern_typecheck:prelude_values(prelude()),
@@ -2483,7 +2523,7 @@ browsable(Session) ->
                                       not lists:member(Namespace, Modules)],
     lists:usort([Text || Namespace <- [['Prelude'] | Modules ++ PreludeNamespaces],
                          Text <- [unicode:characters_to_binary(ern_namespace:text(Namespace))],
-                         is_name_text(Text)]).
+                         is_name_text(Text), not is_hidden(Text, 'Module', Segments)]).
 
 %% Report §11.2, §9: the prelude's types and values, as `:browse` lists a
 %% module's, since `Prelude` names its namespace (§4.2).
@@ -2559,9 +2599,17 @@ value_line(QualifiedName, #scheme{type = {tfn, _, _, _}} = Scheme, Params, TypeS
     %% `_ : Plan`
     Written = ern_docs:written_params(Params),
     {Head, Marked, Rest} = ern_types:format_call(Scheme, Written, length(Written), TypeState),
-    [ern_namespace:text(QualifiedName), Head, Marked, Rest];
+    [browsed_name(QualifiedName, TypeState), Head, Marked, Rest];
 value_line(QualifiedName, Scheme, _, TypeState) ->
-    [ern_namespace:text(QualifiedName), " : ", ern_types:format_scheme(Scheme, TypeState)].
+    [browsed_name(QualifiedName, TypeState), " : ", ern_types:format_scheme(Scheme, TypeState)].
+
+%% Report §11.2's **Printing**: a module's name as the state prints a type
+%% of its module, in the session's names under session_printing/2's.
+browsed_name([_, _ | _] = QualifiedName, TypeState) ->
+    ern_namespace:text(ern_types:code_namespace(lists:droplast(QualifiedName), TypeState)
+                       ++ [lists:last(QualifiedName)]);
+browsed_name(QualifiedName, _TypeState) ->
+    ern_namespace:text(QualifiedName).
 
 %% Report §11.4: a member's type and its form, as the shell prints types,
 %% its parameters named as its declaration names them; a derived compare,
@@ -2656,7 +2704,7 @@ browse(Text, Namespace, Session) ->
             Pages = type_pages(Entries),
             %% report §3.12: an alias beside the types, in the order of
             %% their names
-            Types = lists:append([page_lines(QualifiedName, Info, Pages)
+            Types = lists:append([page_lines(QualifiedName, Info, Pages, TypeState)
                                   || {QualifiedName, Info}
                                          <- lists:sort(maps:to_list(InterfaceTypes)
                                                        ++ maps:to_list(InterfaceAliases))]),
@@ -2671,29 +2719,27 @@ browse(Text, Namespace, Session) ->
 %% Report §11.2: the modules in scope that stand under a namespace that is
 %% no module's, `Net` where `net/http.ern` is, at any depth, each by its
 %% name in the session, its shortest form under the session's `use`s
-%% (ern_resolve:shortest/4), a name a line in the order of the names by
+%% (session_form/3), a name a line in the order of the names by
 %% code point; none where no module stands under it.
 directory_listing(Namespace, #session{scope = Scope} = Session) ->
-    Uses = maps:get(uses, Scope, #{}),
-    IsNamespace = is_namespace(Session),
+    SessionUses = maps:get(uses, Scope, #{}),
     lists:usort([unicode:characters_to_binary(
-                   ern_namespace:text(ern_resolve:shortest(Module, ['$Input'], Uses,
-                                                           IsNamespace)))
-                 || #interface{namespace = Module} <- in_scope(Session),
-                    lists:prefix(Namespace, Module), Module =/= Namespace]).
+                   ern_namespace:text(session_form(Session, SessionUses, Found)))
+                 || #interface{namespace = Found} <- in_scope(Session),
+                    lists:prefix(Namespace, Found), Found =/= Namespace]).
 
 %% Report §11.2, §11.4: a module's type or alias as its page's code block
 %% writes it, whole, its lines as Pages holds them, but for its own name,
 %% which is the session's; its head alone, `type Counter.Msg`, where the
 %% session reads no documentation of the module (module_docs/2).
-page_lines(QualifiedName, Info, Pages) ->
+page_lines(QualifiedName, Info, Pages, TypeState) ->
     Head = case Info of
                #alias_info{} -> "type alias ";
                #type_info{} -> [type_keyword(Info), "type "]
            end,
     Plain = unicode:characters_to_binary([Head, atom_to_list(lists:last(QualifiedName))]),
     Size = byte_size(Plain),
-    Named = unicode:characters_to_binary([Head, ern_namespace:text(QualifiedName)]),
+    Named = unicode:characters_to_binary([Head, browsed_name(QualifiedName, TypeState)]),
     case maps:find(lists:last(QualifiedName), Pages) of
         {ok, [<<Plain:Size/binary, Rest/binary>> | Lines]} ->
             [<<Named/binary, Rest/binary>> | Lines];
@@ -2849,36 +2895,40 @@ load_suffix(Session, Text) ->
     end.
 
 %% Report §11.2's **Scope** and **Loading and reloading**: what follows a
-%% command's refusal of a name that names nothing: the help of a name under
-%% the target of a session's `use` that hides a module at the root
-%% (use_help/2), and else the `:load` that would put the name in scope, the
-%% name read through the session's `use`s.
+%% command's refusal of a name that names nothing: the `:load` that would
+%% put the name in scope, the name read through the session's `use`s, and
+%% else the help of a name under the target of a session's `use` that hides
+%% a module at the root (use_help/2).
 refused_suffix(Session, Text) ->
-    case use_help(Session, Text) of
-        {ok, Help} -> unicode:characters_to_binary(["; ", Help]);
-        none -> load_suffix(Session, routed_text(Session, Text))
+    case load_suffix(Session, routed_text(Session, Text)) of
+        <<>> ->
+            case use_help(Session, Text) of
+                {ok, Help} -> unicode:characters_to_binary(["; ", Help]);
+                none -> <<>>
+            end;
+        Suffix ->
+            Suffix
     end.
 
 %% Report §11.2's **Scope**: the help of a name whose first segment is the
 %% last segment of a session's `use` where the root holds a module of that
 %% segment, which the `use` hides, in the words an input's diagnostic has
 %% (ern_resolve:out_of_reach/6); none for any other name.
-use_help(#session{scope = Scope} = Session, Text) ->
+use_help(Session, Text) ->
     [First | _] = binary:split(without_dot(Text), <<".">>),
-    case [Target || Segment := Target <- maps:get(uses, Scope, #{}),
-                    atom_to_binary(Segment) =:= First] of
-        [Target] ->
+    case use_target(Session, First) of
+        {ok, Target} ->
             %% the help an input's unknown name under the target has
             Unknown = #diagnostic{code = 'unknown-name', unknown_namespace = Target,
                                   unknown_qualified_name = Target},
             case ern_resolve:out_of_reach(Unknown, ['$Input'], [{{use, Target}, Target}],
-                                          is_namespace(Session),
+                                          namespace_test(Session),
                                           fun(Segment) -> is_found(Session, Segment) end,
                                           session) of
                 #diagnostic{help = undefined} -> none;
                 #diagnostic{help = Help} -> {ok, Help}
             end;
-        [] ->
+        none ->
             none
     end.
 
@@ -2895,15 +2945,22 @@ routed(_Session, Segments) ->
     Segments.
 
 %% The same of a name as it is typed, which may name no atom.
-routed_text(#session{scope = Scope}, Text) ->
+routed_text(Session, Text) ->
     [First | Rest] = binary:split(Text, <<".">>),
+    case {use_target(Session, First), Rest} of
+        {{ok, Target}, []} -> unicode:characters_to_binary(ern_namespace:text(Target));
+        {{ok, Target}, [After]} -> unicode:characters_to_binary([ern_namespace:text(Target), ".",
+                                                                 After]);
+        {none, _} -> Text
+    end.
+
+%% The target of the session's `use` whose last segment is First, as it
+%% is typed, which may name no atom.
+use_target(#session{scope = Scope}, First) ->
     case [Target || Segment := Target <- maps:get(uses, Scope, #{}),
                     atom_to_binary(Segment) =:= First] of
-        [Target] ->
-            unicode:characters_to_binary([ern_namespace:text(Target)
-                                          | [[".", After] || After <- Rest]]);
-        [] ->
-            Text
+        [Target] -> {ok, Target};
+        [] -> none
     end.
 
 %% Report §11.2's **Scope**: a name `:doc` or `Shift-Tab`'s brief reads: one
@@ -3122,10 +3179,10 @@ signature(Before) ->
 
 call_signature(Written, Name, Argument) ->
     Session = reader_session(),
-    Text = unicode:characters_to_binary(ern_namespace:text(Written ++ [Name])),
     %% report §11.2's **Scope**: the callee read through the session's
-    %% `use`s, and shown as written
+    %% `use`s, and shown in the session's names (**Printing**)
     Namespace = routed(Session, Written),
+    Text = unicode:characters_to_binary(session_text(Session, Namespace ++ [Name])),
     %% a callee that does not check, a name not in scope, has none, and
     %% neither has one whose declaration the checker does not hold or whose
     %% type is not a function's
@@ -3201,10 +3258,15 @@ one_name_declared(#session{scope = Scope} = Session, Text, Read) ->
         %% that declared it, as the input's own check prints it; the
         %% interfaces are those the session's environment holds already
         {_, Seeded} = session_env(Session),
-        {ok, _, _, Env} ?= ern_typecheck:check(['$Signature'], [], [],
-                                               Scope#{input_names => input_names(Session)},
-                                               Seeded),
-        {ok, Scheme} ?= ern_typecheck:declared_scheme(Namespace, Name, Env),
+        {ok, _, _, Checked} ?= ern_typecheck:check(['$Signature'], [], [],
+                                                   Scope#{input_names => input_names(Session)},
+                                                   Seeded),
+        {ok, Scheme} ?= ern_typecheck:declared_scheme(Namespace, Name, Checked),
+        %% report §11.2's **Printing**: its type in the session's names
+        Env = ern_typecheck:set_type_state(
+                in_session_names(Session, maps:get(uses, Scope, #{}),
+                                 ern_typecheck:type_state(Checked)),
+                Checked),
         {ok, Namespace, Name, Scheme, Env}
     else
         _ -> none
@@ -3213,8 +3275,8 @@ one_name_declared(#session{scope = Scope} = Session, Text, Read) ->
 read_var(_Session, Var, whole) ->
     Var;
 read_var(#session{scope = Scope} = Session, Var, written) ->
-    case input_resolved(input_entry(it, Var), ['$Type'], maps:get(uses, Scope, #{}),
-                        is_namespace(Session)) of
+    case ern_resolve:resolved(input_entry(it, Var), ['$Type'], maps:get(uses, Scope, #{}),
+                              namespace_test(Session)) of
         {[#fn_declaration{body = Read}], _, []} -> Read;
         _ -> none
     end.
@@ -3238,7 +3300,8 @@ constructor_signature(Namespace, Name, Argument) ->
                           end,
             {Head, Marked, Rest} = ern_types:format_call(Scheme, Names, MarkedIndex,
                                                          session_type_state(Session)),
-            Text = ern_namespace:text(Namespace ++ [Name]),
+            %% report §11.2's **Printing**: in the session's names
+            Text = session_text(Session, routed(Session, Namespace) ++ [Name]),
             {'Some', {unicode:characters_to_binary([Text, Head]),
                       unicode:characters_to_binary(Marked), unicode:characters_to_binary(Rest)}};
         _ ->
@@ -3275,14 +3338,14 @@ constructor_info(QualifiedName, Interfaces) ->
 
 %% Report §11.2: the call is found wherever the input stands, so the text
 %% is read as an expression, as a block's statement, a `let`, and as
-%% declarations, the first that stops inside a call answering.
+%% declarations, an input's (input/2), the first that stops inside a call
+%% answering.
 enclosing_call(Before) ->
     %% read and not run, so no name is made of it (slot/1)
-    Parsers = [fun ern_parser:parse_expr/2, fun ern_parser:parse_statement/2,
-               fun ern_parser:parse_string/2],
-    case [Enclosing || Parse <- Parsers,
-                       {error, #diagnostic{incomplete = true, within = Enclosing}}
-                           <- [Parse(Before, [no_new_names])],
+    Parsed = [ern_parser:parse_expr(Before, [no_new_names]),
+              ern_parser:parse_statement(Before, [no_new_names]),
+              ern_parser:parse_string(Before, [input, no_new_names])],
+    case [Enclosing || {error, #diagnostic{incomplete = true, within = Enclosing}} <- Parsed,
                        Enclosing =/= undefined] of
         [Enclosing | _] -> Enclosing;
         [] -> none
@@ -3362,11 +3425,11 @@ doc_of(Session, Segments) ->
         {ok, Page} ->
             %% report §11.2's **Scope**: the module of a name the session
             %% declares is the one its `use`s name, which hide the root's
-            Module = case is_session_name(Session, Segments) of
-                         true -> routed(Session, Segments);
-                         false -> Segments
-                     end,
-            case module_head(Session, Module) of
+            Declaring = case is_session_name(Session, Segments) of
+                            true -> routed(Session, Segments);
+                            false -> Segments
+                        end,
+            case module_head(Session, Declaring) of
                 {ok, Head} -> {ok, [Page, "\n", Head]};
                 none -> {ok, Page}
             end;
@@ -3380,14 +3443,24 @@ doc_of(Session, Segments) ->
 %% name with its type.
 namespace_doc(_, []) ->
     none;
-namespace_doc(Session, Segments) ->
+namespace_doc(#session{scope = Scope} = Session, Segments) ->
     Prefix = unicode:characters_to_binary(ern_namespace:text(Segments) ++ "."),
-    case [Shown || {'Name', Text, _, Shown} <- every_name(Session),
-                   binary:match(Text, Prefix) =:= {0, byte_size(Prefix)}] of
+    %% report §11.2's **Printing**: in the session's names
+    case [binary:replace(Shown, Text,
+                         unicode:characters_to_binary(session_text(Session,
+                                                                   qualified_name(Text))))
+          || {'Name', Text, _, Shown} <- every_name(Session),
+             binary:match(Text, Prefix) =:= {0, byte_size(Prefix)}] of
         [] -> none;
-        Listed -> {ok, ["# namespace ", ern_namespace:text(Segments), "\n\n",
-                      [["- `", Shown, "`\n"] || Shown <- Listed]]}
+        Listed -> {ok, ["# namespace ",
+                        ern_namespace:text(session_form(Session, maps:get(uses, Scope, #{}),
+                                                        Segments)), "\n\n",
+                        [["- `", Shown, "`\n"] || Shown <- Listed]]}
     end.
+
+%% A name in scope, as text, as its segments, which its interface made.
+qualified_name(Text) ->
+    [binary_to_existing_atom(Segment) || Segment <- binary:split(Text, <<".">>, [global])].
 
 first([]) ->
     none;
@@ -3517,11 +3590,17 @@ entry_name(Segments) ->
 %% Report §11.2: a value's declaration shows the type the shell prints,
 %% `Fs.Entry` and not the page's `Entry`, a member's its form in the
 %% session's names under its heading, and a type's its own.
-module_doc(Session, Segments) ->
+module_doc(#session{scope = Scope} = Session, Segments) ->
+    %% report §11.2's **Printing**: headed in the session's names
+    Written = fun(Namespace) ->
+                      ern_namespace:text(session_form(Session, maps:get(uses, Scope, #{}),
+                                                      Namespace))
+              end,
     case [Section || {Beam, EntryName, What} <- declared_entries(Session, Segments),
                      {ok, Section} <- [ern_page:declaration(Beam, EntryName,
                                                             module_signature(Session, Segments,
-                                                                             What))]] of
+                                                                             What),
+                                                            Written)]] of
         [] -> none;
         Sections -> {ok, lists:join("\n", Sections)}
     end.
@@ -3531,8 +3610,10 @@ module_doc(Session, Segments) ->
 %% heading and its form (report §11.4), as the session writes them; a
 %% type's entry keeps its own.
 module_signature(Session, QualifiedName, value) ->
-    Text = unicode:characters_to_binary(ern_namespace:text(QualifiedName)),
-    case declared_scheme(Session, Text) of
+    Whole = unicode:characters_to_binary(ern_namespace:text(QualifiedName)),
+    %% report §11.2's **Printing**: in the session's names
+    Text = session_text(Session, QualifiedName),
+    case declared_scheme(Session, Whole) of
         {ok, Scheme, Env} ->
             TypeState = ern_typecheck:type_state(Env),
             Params = parameters(Session, lists:droplast(QualifiedName), lists:last(QualifiedName)),
@@ -3656,19 +3737,32 @@ read_beam(File) ->
 %% equality`, declared again where it is the session's (equality_hinted/2),
 %% or the help of an unknown name before a field's selection
 %% (lowercase_hinted/2).
+session_hinted(Session, Diagnostic) ->
+    session_hinted(Session, Diagnostic, fun(Unhinted) -> Unhinted end).
+
+%% The same, an input's, where the `:load` that puts it in scope is
+%% answered first, and then the help UseHinted gives a name a `use` hides
+%% (use_hinted/6), in place of the build's (report §11.2's **Scope**).
 session_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
-                                    help = undefined} = Diagnostic) ->
+                                    help = undefined} = Diagnostic, UseHinted) ->
     case load_help(Session, [atom_to_list(Segment) || Segment <- Namespace]) of
         {ok, Help} ->
             Diagnostic#diagnostic{help = unicode:characters_to_list(Help)};
         none ->
-            Took = fun(Root) -> took(Session, Root) end,
-            IsFound = fun(Segment) -> is_found(Session, Segment) end,
-            Near = {fun() -> beginnings(Session) end, fun(Segment) -> ending(Session, Segment) end},
-            browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound, Near,
-                                                            load_path(Session)))
+            case UseHinted(Diagnostic) of
+                #diagnostic{help = undefined} ->
+                    Took = fun(Root) -> took(Session, Root) end,
+                    IsFound = fun(Segment) -> is_found(Session, Segment) end,
+                    Near = {fun() -> beginnings(Session) end,
+                            fun(Segment) -> ending(Session, Segment) end},
+                    browse_hinted(Session,
+                                  ern_build:unknown_hinted(Diagnostic, Took, IsFound, Near,
+                                                           load_path(Session)));
+                Hinted ->
+                    Hinted
+            end
     end;
-session_hinted(Session, Diagnostic) ->
+session_hinted(Session, Diagnostic, _UseHinted) ->
     Took = fun(Root) -> took(Session, Root) end,
     lowercase_hinted(Session, equality_hinted(ern_build:compare_hinted(Diagnostic, Took), Took)).
 
@@ -4038,11 +4132,29 @@ form_loaded(Session, Name, _Namespace, none) ->
 %% nowhere, the source root written as a path is, as `:reload` names it,
 %% and report §11.9: with the ending of an installed package not built,
 %% where the load path names one at its namespace (ern_build:not_built/2).
+%% Report §11.2's **Loading and reloading**: a name whose first segment is
+%% the last of a session's `use`, and which names with that `use`'s target
+%% in its place a module the load would find, ends with that name whole.
 found_nowhere_text(#session{source_root = SourceRoot} = Session, Name) ->
     Path = ern_namespace:path(string:split(unicode:characters_to_list(Name), ".", all)),
+    Routed = routed_text(Session, Name),
+    Whole = case Routed =/= Name andalso would_find(Session, Routed) of
+                true -> ["; :load takes a name whole, :load ", Routed];
+                false -> []
+            end,
     unicode:characters_to_binary(["no module ", Name, " under the source root ",
                                   ern_job:path_text(SourceRoot), " or on the load path",
-                                  ern_build:not_built(Path, load_path(Session)), "\n"]).
+                                  ern_build:not_built(Path, load_path(Session)), Whole, "\n"]).
+
+%% Whether a module's name, as text, names one `:load` finds: its source
+%% under the source root, or its compiled form on the load path
+%% (is_form_loadable/2).
+would_find(#session{source_root = SourceRoot} = Session, Text) ->
+    Segments = [binary_to_list(Part) || Part <- binary:split(Text, <<".">>, [global])],
+    lists:all(fun is_segment/1, Segments)
+        andalso (is_source(Session, filename:join(SourceRoot,
+                                                  ern_namespace:path(Segments) ++ ".ern"))
+                 orelse is_form_loadable(Session, Segments)).
 
 %% Report §11.2: the modules a `:load` found, compiled and placed, the
 %% sources in the order they use one another and then Roots, the compiled
@@ -5016,14 +5128,14 @@ taken_or_compiled(#session{source_hashes = Loaded} = Session,
             compile_unit(Session, Namespace, Module, Interfaces, Units)
     end.
 
-%% Report §11.2: a compiled form of the module, beside its source or on the
-%% load path, compiled from that source, whose digest it records, by this
-%% build of `ern`, against the interfaces the session holds, and calling no module
-%% the session holds at a unit of another name than its own, a reload's
-%% version among them, since the form calls each module it uses by its
-%% own; the candidates are tried under the source root first and then in
-%% the load path's order (load_path/1), and the first that qualifies is
-%% taken, with its file and its interface chunk.
+%% Report §11.2's **Loading and reloading**: the compiled form of the
+%% module that may stand for its source: one beside it or on the load path
+%% that records the source's digest and this build, checks against the
+%% interfaces the session holds, and calls no module the session holds
+%% under another unit's name, a reload's version among them, since a form
+%% calls each module by its own name. The candidates are tried under the
+%% source root and then in the load path's order (load_path/1), and the
+%% first that qualifies is taken, with its file and its interface chunk.
 %%
 %% The interfaces it is held to are those a compile would check it against:
 %% Interfaces, and for a module it uses that the session has not loaded,
@@ -5346,8 +5458,8 @@ reached_input(Namespace, #reloading{session = Session, changed = Changed, previo
 named_types(Namespace, Session) ->
     #input_text{text = Text, scope = Scope} = kept({input_text, Namespace}, none),
     {declarations, Parsed} = input(Text),
-    {Declarations, _, _} = input_resolved(Parsed, Namespace, maps:get(uses, Scope, #{}),
-                                          is_namespace(Session)),
+    {Declarations, _, _} = ern_resolve:resolved(Parsed, Namespace, maps:get(uses, Scope, #{}),
+                                                namespace_test(Session)),
     Own = [Name || Declaration <- Declarations,
                    not lists:member(kind(Declaration), [value, use, other]),
                    {_, Name} <- [declared_name(Declaration)]],
@@ -5378,9 +5490,9 @@ compiled_again(Namespace, #reloading{session = Session, changed = Changed, lines
     #input_text{text = Text, origin = Origin, scope = Scope} = InputText =
         kept({input_text, Namespace}, none),
     {declarations, Parsed} = input(Text),
-    IsNamespace = is_namespace(Session),
-    {Declarations, _, TooLong} = input_resolved(Parsed, Namespace, maps:get(uses, Scope, #{}),
-                                                IsNamespace),
+    IsNamespace = namespace_test(Session),
+    {Declarations, _, TooLong} = ern_resolve:resolved(Parsed, Namespace,
+                                                      maps:get(uses, Scope, #{}), IsNamespace),
     case ern_typecheck:check(Namespace, Declarations, checked_interfaces(Session),
                              Scope#{input_names => input_names(Session)}, prelude(), TooLong,
                              IsNamespace) of
@@ -5389,7 +5501,7 @@ compiled_again(Namespace, #reloading{session = Session, changed = Changed, lines
                 {ok, Unit} ->
                     {Versioned, Identities, Moved} =
                         new_version(Session, Namespace, Unit, InputText,
-                                    {Typed, Interface, Env}),
+                                    {Declarations, Typed, Interface, Env}),
                     Line = unicode:characters_to_binary([input_name(Origin), ", compiled again"]),
                     Reloading#reloading{session = Versioned,
                                         changed = [{Namespace, Identities} | Changed],
@@ -5417,7 +5529,7 @@ gone(Namespace, Origin, Why, #reloading{session = Session, lines = Lines} = Relo
 %% types it made the previous version's.
 new_version(#session{interfaces = Interfaces, beams = Beams, units = Units} = Session, Namespace,
             Unit, #input_text{origin = Origin, printed_name = PrintedName},
-            {Typed, Interface, Env}) ->
+            {Declarations, Typed, Interface, Env}) ->
     {InputName, Offset} = Site = site(Session, Origin),
     Build = #{source_hash => <<>>, deps => [], session_offset => Offset,
               form_namespace => session_namespace(Session),
@@ -5428,7 +5540,8 @@ new_version(#session{interfaces = Interfaces, beams = Beams, units = Units} = Se
     {module, Unit} = code:load_binary(Unit, atom_to_list(Unit), Beam),
     unit_loaded(Unit, Beam, none),
     record_uses(Unit, Beam, #checked{namespace = Namespace, interface = Compiled,
-                                     declarations = Typed, binds = declarations, site = Site,
+                                     declarations = Declarations, binds = declarations,
+                                     site = Site,
                                      printed_name = PrintedName},
                 Chunk),
     Others = [Other || #interface{namespace = Found} = Other <- Interfaces, Found =/= Namespace],
@@ -5682,10 +5795,9 @@ renamed(Term, _Renames) ->
 renamed_elements(Tuple, Renames) ->
     list_to_tuple([renamed(Element, Renames) || Element <- tuple_to_list(Tuple)]).
 
-%% Report §11.2: the reload names each binding whose type it left of a
-%% previous version, under the first such type the type names, `Counter.Msg
-%% changed: the binding c is of its previous version, Counter$1.Msg`, and
-%% `went` for a type the new version does not declare.
+%% Report §11.2's **Loading and reloading**: a line for each binding the
+%% reload left at a previous version's type, the first such type its type
+%% names, or `went` where the new version declares none of that name.
 previous_lines(_Session, Previous) when map_size(Previous) =:= 0 ->
     [];
 previous_lines(#session{scope = Scope} = Session, Previous) ->

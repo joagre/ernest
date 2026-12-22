@@ -23,7 +23,7 @@
          module_taken/3, at_root/3,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
-         directories/1, gives_up_application/2, looked_in/3, compiled_on/1, is_compiled_against/4,
+         directories/1, gives_up_application/1, looked_in/3, compiled_on/1, is_compiled_against/4,
          compiler_modules/0, compiler_build/0, another_build/2, is_version/1, interface_chunk/1,
          sweep_documents/5, compile_source/6]).
 
@@ -3005,7 +3005,7 @@ load_path(Options) ->
 %% job put its `ebin` on the load path, which `ern build` and `ern doc` do
 %% not. The package's own `ebin` that an option names too is one directory
 %% of the load path, and the root package's own, RootEbin, holds no
-%% application that a named package holds (gives_up_application/2).
+%% application that a named package holds (gives_up_application/1).
 one_holder(Added, Named, RootEbin) ->
     case [{Option, Name, PackageEbin}
           || {_, Ebin} = Option <- Added, filename:basename(Ebin) =:= "ebin", Ebin =/= RootEbin,
@@ -3063,23 +3063,31 @@ with_root(Root, #load_path{roots = Roots, given_alone = Alone} = LoadPath) ->
 directories(#load_path{roots = Roots}) ->
     Roots.
 
-%% Report §11.2, §11.9: whether the root Root of the load path gives up the
+%% Report §11.2, §11.9: whether a root of the load path gives up the
 %% application of its name: one not named `ebin` to any `ebin` of the load
 %% path, and the root package's own `ebin` to a named package's. The host is
 %% given such a root in a form that names no application
 %% (ern_code:without_application/1), and only there, since code:which/1
 %% then answers a path that holds a `.`, from which a module that goes two
-%% directories up to find its `priv` lands one too deep.
--spec gives_up_application(file:filename(), load_path()) -> boolean().
-gives_up_application(Root, #load_path{root_ebin = Root, named = Named}) ->
-    is_held_by_ebin(Root, [Other || #named_package{roots = Roots} <- Named, Other <- Roots]);
-gives_up_application(Root, #load_path{roots = Roots}) ->
-    filename:basename(Root) =/= "ebin" andalso is_held_by_ebin(Root, Roots).
+%% directories up to find its `priv` lands one too deep. The applications
+%% the `ebin` roots hold are gathered once for the load path, so that its
+%% roots are asked in time that grows with their count.
+-spec gives_up_application(load_path()) -> fun((file:filename()) -> boolean()).
+gives_up_application(#load_path{roots = Roots, root_ebin = RootEbin, named = Named}) ->
+    Held = ebin_applications(Roots),
+    NamedHeld = ebin_applications([Other || #named_package{roots = NamedRoots} <- Named,
+                                            Other <- NamedRoots]),
+    fun(Root) when Root =:= RootEbin ->
+            sets:is_element(host_application(Root), NamedHeld);
+       (Root) ->
+            filename:basename(Root) =/= "ebin"
+                andalso sets:is_element(host_application(Root), Held)
+    end.
 
-%% Whether one of Roots named `ebin` has the application Root has.
-is_held_by_ebin(Root, Roots) ->
-    lists:member(host_application(Root), [host_application(Ebin)
-                                          || Ebin <- Roots, filename:basename(Ebin) =:= "ebin"]).
+%% The applications Roots named `ebin` have.
+ebin_applications(Roots) ->
+    sets:from_list([host_application(Ebin) || Ebin <- Roots, filename:basename(Ebin) =:= "ebin"],
+                   [{version, 2}]).
 
 %% The application the host names by a directory of its code path.
 host_application(Dir) ->

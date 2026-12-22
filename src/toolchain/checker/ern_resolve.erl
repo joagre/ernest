@@ -26,7 +26,7 @@
 %% checker, whose rules for them read which binding hides a name.
 -module(ern_resolve).
 
--export([resolved/3, uses/1, qualifiers/3, shortest/4, too_long/4, out_of_reach/6,
+-export([resolved/3, resolved/4, uses/1, qualifiers/3, shortest/4, too_long/4, out_of_reach/6,
          refused_use/4, toolchain_named/3, name_span/2]).
 
 -export_type([is_namespace/0, uses/0, resolution/0, named/0, writer/0]).
@@ -56,8 +56,9 @@
                          | ern_diagnostic:diagnostic()).
 
 %% Report §4.2, §11.2: whose `use`s a name is read under, which the help of
-%% a name a `use` hides names: a module's, or the shell's session's.
--type writer() :: module | session.
+%% a name a `use` hides names: a module's, an input's at the shell's
+%% prompt, or the shell's session's.
+-type writer() :: module | input | session.
 
 %% Report §4.2, §11.1: Parsed with each `use` holding the namespace its
 %% target resolves to and each qualified name's namespace the one it
@@ -70,12 +71,20 @@
 -spec resolved([tuple()], [atom()], is_namespace()) ->
           {[tuple()], [resolution()], [ern_diagnostic:diagnostic()]}.
 resolved(Parsed, OwnNamespace, IsNamespace) ->
+    resolved(Parsed, OwnNamespace, #{}, IsNamespace).
+
+%% Report §11.2's **Scope**: the same, the names read under Given too, `use`s
+%% resolved already, the shell's session's, which Parsed's own replace where
+%% they give the same last segment; what the `.erc` records is Parsed's own.
+-spec resolved([tuple()], [atom()], uses(), is_namespace()) ->
+          {[tuple()], [resolution()], [ern_diagnostic:diagnostic()]}.
+resolved(Parsed, OwnNamespace, Given, IsNamespace) ->
     Targets = [Target || #use{target = Target} <- Parsed],
     {Found, Probed} = lists:mapfoldl(fun(Target, Acc) ->
                                          looked_up(Target, OwnNamespace, IsNamespace, Acc)
                                      end, #{}, Targets),
     Targeted = targeted(Parsed, Found),
-    Uses = uses(Targeted),
+    Uses = maps:merge(Given, uses(Targeted)),
     {WithShortest, _} = with_shortest(lists:usort(written(Parsed, [])),
                                       {OwnNamespace, Uses, IsNamespace}, Probed),
     Resolved = {OwnNamespace, maps:from_list(WithShortest), declared(Parsed)},
@@ -424,8 +433,8 @@ too_long(Span, Written, Whole, Short) ->
 %% Resolved is what the `.erc` records (resolved/3); a name whose first
 %% segment was found at the root asks nothing more.
 %%
-%% Report §11.2: the `use`s are Writer's, a module's or the shell's
-%% session's, whose help of a name its `use` hides names `:forget`.
+%% Report §11.2: the `use`s are Writer's, a module's, an input's, or the
+%% shell's session's, whose help of a name its `use` hides names `:forget`.
 -spec out_of_reach(ern_diagnostic:diagnostic(), [atom()], [resolution()], is_namespace(),
                    fun((atom()) -> boolean()), writer()) -> ern_diagnostic:diagnostic().
 out_of_reach(#diagnostic{unknown_namespace = [_ | _] = Namespace, help = undefined,
@@ -477,15 +486,17 @@ out_of_reach(Diagnostic, _OwnNamespace, _Resolved, _IsNamespace, _AtRoot, _Write
 %% the name that reaches it, written after `..` for a fill's namespace,
 %% whose qualified name is the namespace whole, and at the root, where
 %% AtRoot finds a module, out of reach.
-%% Report §11.2: a `use` of the shell's session, Writer, whose namespace
-%% stands directly under the root, hides a module at the root alone, which
-%% `:forget` of its last segment reaches again.
+%% Report §11.2: a `use` of the shell's session or of an input, Writer,
+%% whose namespace stands directly under the root, hides a module at the
+%% root alone, which `:forget` of the session's `use`'s last segment
+%% reaches again, and the input without its `use`.
 use_hidden(#diagnostic{unknown_namespace = Namespace, unknown_qualified_name = QualifiedName,
                        near_name_help = NearName} = Diagnostic, Target,
            {OwnNamespace, _Uses, IsNamespace} = Place, AtRoot, Writer) ->
     Segment = lists:last(Target),
     Whose = case Writer of
                 module -> "this module's";
+                input -> "this input's";
                 session -> "the session's"
             end,
     Head = case NearName of
@@ -508,8 +519,8 @@ use_hidden(#diagnostic{unknown_namespace = Namespace, unknown_qualified_name = Q
                                          ++ ern_namespace:text(Hidden)};
         {[], _} ->
             Reach = case Writer of
-                        module -> "drop the `use` to reach the root's ";
-                        session -> ":forget " ++ atom_to_list(Segment) ++ " reaches the root's "
+                        session -> ":forget " ++ atom_to_list(Segment) ++ " reaches the root's ";
+                        _ -> "drop the `use` to reach the root's "
                     end,
             case AtRoot(Segment) of
                 true -> Diagnostic#diagnostic{help = Head ++ Reach ++ atom_to_list(Segment)};

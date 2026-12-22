@@ -62,7 +62,7 @@ input_type_closed_as_a_top_level_let_test() ->
     Undetermined(<<"s">>, OfS),
     Undetermined(<<"t">>, OfT).
 
-%% report §11.2's *Inputs*, §4.2: an input whose first token is `use` is
+%% report §11.2's **Inputs**, §4.2: an input whose first token is `use` is
 %% read as an expression where `use` ends it, and otherwise as a `use`,
 %% refused as a module's `use` is: one that shortens nothing, and one whose
 %% target names nothing in scope
@@ -162,3 +162,53 @@ lock_taker(Holder, Name) ->
 
 next_taken() ->
     receive {taken, _, _} = Taken -> Taken end.
+
+%% report §11.2's **Editing**: `Enter` takes another line where the
+%% parser cannot finish the input, one whose last token is a `.` among
+%% them, as `1 +`. Written with the fix: an input that ended in a `.` ran,
+%% and was refused
+dot_last_takes_another_line_test() ->
+    ?assert(ern_shell:needs_more(<<"q.">>)),
+    ?assert(ern_shell:needs_more(<<"Io.">>)),
+    ?assert(ern_shell:needs_more(<<"1 +">>)),
+    ?assertNot(ern_shell:needs_more(<<"q.x">>)).
+
+%% report §11.2's **Inputs**, §5.5, §6.2: a `let` with `<-` gives its names
+%% the type a `let` with `=` gives, a spawned function's mailbox type that
+%% nothing fixed `Never`, on a peer too; the rest the session stands for
+%% fixes nothing.
+%% And report §11.5: a `let` whose pattern is not a name, or that has
+%% `<-`, is refused where its syntax error stands, and not at the pattern.
+%% Written with the fix: the `<-` was refused as undetermined, or on a peer
+%% as `crossing-type-variable`, and the
+%% errors were placed at the pattern, `expected a name instead of `#(``,
+%% or at the `<-` as a top-level `let`'s
+let_input_read_as_a_blocks_test() ->
+    ern_shell:loaded(#loaded{}),
+    Self = self(),
+    Inputs = [<<"let w <- Right(spawn(fn() = Unit))">>,
+              <<"let far <- Peer.spawn(\"foo\", fn() = Unit, 2000)">>,
+              <<"let #(x, y) = #(1 2)">>,
+              <<"let [h, t] = [1 2]">>,
+              <<"let v <- Right(1 2)">>],
+    Main = fun() ->
+               Session = ern_shell:start(undefined, self(), {'Path', <<".">>}, {'Path', <<".">>},
+                                         false, self()),
+               Self ! {checked, [ern_shell:check(Session, {'Prompt', 1}, Input)
+                                 || Input <- Inputs]}
+           end,
+    try
+        ok = ern_rt:run_main(Main, <<"main">>, #{stdout => fun(_) -> ok end})
+    after
+        persistent_term:erase({ern_shell, loaded})
+    end,
+    [Arrow, Far, Tuple, List, Bound] = receive {checked, Checked} -> Checked end,
+    ?assertMatch({'Right', _}, Arrow),
+    ?assertMatch({'Right', _}, Far),
+    Says = fun({'Left', Text}, Said) -> ?assertMatch({_, _}, binary:match(Text, Said)) end,
+    Says(Tuple, <<"input 1:1:19: [unexpected-token] the integer `2` cannot follow an"
+                  " expression">>),
+    Says(List, <<"input 1:1:17: [unexpected-token] the integer `2` cannot follow an"
+                 " expression">>),
+    Says(Bound, <<"input 1:1:18: [unexpected-token] the integer `2` cannot follow an"
+                  " expression">>).

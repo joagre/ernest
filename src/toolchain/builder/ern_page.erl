@@ -10,7 +10,7 @@
 -module(ern_page).
 
 -export([page/2, prelude_page/0, module_head/1, manual/2, member_order/1, declaration/3,
-         session_declaration/3, prelude_declaration/1, appeared/2, pages/6,
+         declaration/4, session_declaration/3, prelude_declaration/1, appeared/2, pages/6,
          code_modified/1, read_compiled/3, outdated/2]).
 
 -include_lib("checker/include/ern_types.hrl").
@@ -283,11 +283,18 @@ since_text(Version, PackageName) -> unicode:characters_to_binary([PackageName, "
 %% module's names.
 -spec declaration(binary(), binary(), signature()) -> {ok, unicode:chardata()} | none.
 declaration(Beam, Name, Signature) ->
+    declaration(Beam, Name, Signature, fun ern_namespace:text/1).
+
+%% Report §11.2's **Printing**: the same, headed by the module's namespace
+%% as Written writes it, the shell's in the session's names.
+-spec declaration(binary(), binary(), signature(), fun(([atom(), ...]) -> string())) ->
+          {ok, unicode:chardata()} | none.
+declaration(Beam, Name, Signature, Written) ->
     {ok, #{interface := #interface{namespace = Namespace}}} = ern_interface:read(Beam),
     {ok, {docs_v1, _, ernest, _, _, _, Entries}} = ern_docs:read(Beam),
     case find(Name, Entries) of
         {ok, Entry} ->
-            {ok, with_signature(Entry, ern_namespace:text(Namespace) ++ ".", Signature,
+            {ok, with_signature(Entry, Written(Namespace) ++ ".", Signature,
                                 package_name(Namespace))};
         none ->
             none

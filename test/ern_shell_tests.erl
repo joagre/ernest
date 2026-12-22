@@ -77,7 +77,7 @@ receive_in_an_input() ->
                   " with a constructor's pattern">>),
     ?assertEqual(nomatch, binary:match(Output, <<"$input">>)).
 
-%% report §11.2's *Inputs*, *Printing* and *Scope*, §4.2: a `use` at the
+%% report §11.2's **Inputs**, **Printing** and **Scope**, §4.2: a `use` at the
 %% prompt is the session's and prints as `use` and its target; a later
 %% input, a declaration among them, names the target by its last segment,
 %% and a name written whole where the `use` names it shorter is refused as
@@ -85,8 +85,10 @@ receive_in_an_input() ->
 %% declaration made under the earlier keeps what it named. An input that
 %% begins with a `use` holds no `let` and no expression, so the refusal of
 %% what follows its `use`s, or a declaration after them, names no `let`;
-%% and `use` alone is an expression. And *Loading and reloading*: a `use` whose target names
-%% nothing in scope is answered with the `:load` that would put it there
+%% and `use` alone is an expression. And **Loading and reloading**: a `use`
+%% whose target names no module in scope is refused as `:browse` refuses
+%% it, with the `:load` that would put it there; written with the fix,
+%% where it said the module was not under the source root
 use_inputs_test_() ->
     ern_harness:counted_test({waits, 1}, fun use_inputs/0).
 
@@ -117,11 +119,10 @@ use_inputs() ->
     has(Output, <<"input 14:1:24: [unexpected-token] expected a declaration (`export`, `type`,"
                   " `abstract`, `fn`, `foreign`) instead of the integer `1`">>),
     has(Output, <<"input 12:1:1: [unknown-name] unknown name use">>),
-    has(Output, <<"[unknown-module] no module Far.Away under the source root or on the load"
-                  " path">>),
+    has(Output, <<"[unknown-module] no module Far.Away is in scope\n">>),
     has(Output, <<"= help: :load Far.Away puts it in scope">>).
 
-%% report §11.2's *Commands*: `:bindings` lists the session's `use`s, as an
+%% report §11.2's **Commands**: `:bindings` lists the session's `use`s, as an
 %% input prints one, before what it declares; `:type` reads a name through
 %% them and refuses a `use`; `:forget` of a `use`'s last segment forgets
 %% the `use`, after which the segment names what it named before, and
@@ -149,10 +150,14 @@ use_commands() ->
     has(Output, <<"[unknown-name] unknown name Box.seal">>),
     has(Output, <<"> the session declares nothing yet\n">>).
 
-%% report §11.2's *Commands* and *Scope*: `:browse` and `:doc` read a first
-%% segment through the session's `use`s, the names they print whole, and
+%% report §11.2's **Commands**, **Scope** and **Printing**: `:browse` and
+%% `:doc` read a first segment through the session's `use`s, and write
+%% each name in the session's names, which a `use` shortens: `:browse`'s
+%% lines, `:doc`'s heading and declaration, a type, and what `:doc` of a
+%% namespace lists, where a doc block's text stays as written; and
 %% `:browse` of a namespace that is no module's lists the modules under it,
-%% each by its name in the session, which a `use` shortens
+%% each by its name in the session. Written with the fix, where the names
+%% were written whole
 use_browse_and_doc_test_() ->
     ern_harness:counted_test({waits, 1}, fun use_browse_and_doc/0).
 
@@ -163,15 +168,23 @@ use_browse_and_doc() ->
                                                    ":browse Box\n",
                                                    ":doc Box.seal\n",
                                                    ":doc Box\n",
+                                                   ":doc Box.Key\n",
+                                                   "Box.Key(n = 1)\n",
+                                                   ":doc Lib\n",
                                                    "use Net.Http\n",
                                                    ":browse Net\n"]),
     has(Output, <<"> Net.Http\n">>),
-    has(Output, <<"> type Lib.Box.Key = Key(n : Int)\nLib.Box.seal(x : Int) : Int\n">>),
-    has(Output, <<"    Lib.Box.seal(x : Int) : Int\n\nSeals it.\n">>),
+    has(Output, <<"> type Box.Key = Key(n : Int)\nBox.seal(x : Int) : Int\n">>),
+    has(Output, <<"> Box.seal\n\n    Box.seal(x : Int) : Int\n\nSeals it.\n">>),
     has(Output, <<"A box under Lib.">>),
-    has(Output, <<"> Http\n">>).
+    has(Output, <<"> Box.Key\n\n">>),
+    has(Output, <<" : Box.Key\n">>),
+    has(Output, <<"> namespace Lib\n\n">>),
+    has(Output, <<"`Box.seal : (Int) -> Int`">>),
+    has(Output, <<"> Http\n">>),
+    lacks(Output, <<"Lib.Box.seal(">>).
 
-%% report §11.2's *Scope*, §4.2: a `use` of the session's hides the root's
+%% report §11.2's **Scope**, §4.2: a `use` of the session's hides the root's
 %% module of its last segment, and a name unknown under its target, in an
 %% input and in a command, has the help that names `:forget`, after which
 %% the root's module is reached again
@@ -192,7 +205,41 @@ use_hides() ->
     has(Output, <<"> no documentation for Box.open; ", Help/binary, "\n">>),
     has(Output, <<"> 2 : Int\n">>).
 
-%% report §11.5, §11.2's *Scope*: a `use` whose target names a type, under
+%% report §11.2's **Scope**, **Loading and reloading** and **Commands**,
+%% written with the fix: under an input's own `use` that hides the root's
+%% module, the help is a module's, where it named the session's `use` and
+%% `:forget`; under the session's, the `:load` that puts a name in scope
+%% stands in place of the hiding help, in an input, `:doc` and `:browse`;
+%% `:load` of a name under a `use`'s last segment names the name whole;
+%% `:browse` alone leaves out the module the `use` hides; and `:forget` of
+%% a name under which the session holds nothing is refused so
+use_load_help_first_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_load_help_first/0).
+
+use_load_help_first() ->
+    {0, Output} = source_root_session(use_root(), [":load Lib.Box\n:load Other.Box\n",
+                                                   ":load Box\n",
+                                                   "use Other.Box fn h() : Int ="
+                                                   " Box.open(1)\n",
+                                                   "use Lib.Box\n",
+                                                   "Box.Sub.f()\n",
+                                                   ":doc Box.Sub.f\n",
+                                                   ":browse Box.Sub\n",
+                                                   ":load Box.Sub\n",
+                                                   ":browse\n",
+                                                   ":forget Box\n",
+                                                   ":forget Box\n"]),
+    has(Output, <<"= help: Box here is Other.Box, which this input's `use` names; drop the"
+                  " `use` to reach the root's Box\n">>),
+    has(Output, <<"[unknown-name] unknown name Lib.Box.Sub.f">>),
+    has(Output, <<"= help: :load Lib.Box.Sub puts it in scope\n">>),
+    has(Output, <<"> no documentation for Box.Sub.f; :load Lib.Box.Sub puts it in scope\n">>),
+    has(Output, <<"> no module Box.Sub is in scope; :load Lib.Box.Sub puts it in scope\n">>),
+    has(Output, <<" or on the load path; :load takes a name whole, :load Lib.Box.Sub\n">>),
+    has(Output, <<"\nBool\nBytes\n">>),
+    has(Output, <<"> the session holds nothing under the name Box\n">>).
+
+%% report §11.5, §11.2's **Scope**: a `use` whose target names a type, under
 %% a `use` of the session's that gives that name already, has the help that
 %% writes the name the session's `use` gives it. Written with the fix
 use_of_a_type_under_the_sessions_test_() ->
@@ -205,7 +252,7 @@ use_of_a_type_under_the_sessions() ->
     has(Output, <<"[use-of-declaration] Lib.Box.Key is a type, which no `use` names\n">>),
     has(Output, <<"= help: `Box.Key` names it\n">>).
 
-%% report §11.2's *Commands* and *Scope*: `:doc` of a type the session
+%% report §11.2's **Commands** and **Scope**: `:doc` of a type the session
 %% declares beside a `use` of its name shows the type and the head of the
 %% module the `use` names, and not the root's module of that name, which
 %% the `use` hides. A regression test: the root's head was shown
@@ -220,7 +267,7 @@ use_doc_of_a_session_type() ->
     has(Output, <<"    type Box = Box(Int)\n\nErnest module Lib.Box\n\nA box under Lib.\n">>),
     lacks(Output, <<"Ernest module Box\n">>).
 
-%% report §11.2's *Loading and reloading*: `:reload` compiles a declaration
+%% report §11.2's **Loading and reloading**: `:reload` compiles a declaration
 %% of the session's again under the session's `use`s as they stood at its
 %% input, though a later `use` replaced the one it was written under
 use_reload_test_() ->
@@ -241,7 +288,7 @@ use_reload() ->
     has(Output, <<"Lib.Box, compiled again\ninput 4, compiled again\n> 11 : Int\n"
                   "> 101 : Int\n">>).
 
-%% report §11.2's *Completion* and *Scope*: after a `use`'s last segment
+%% report §11.2's **Completion** and **Scope**: after a `use`'s last segment
 %% and its dot the names under its target complete; `:forget` and
 %% `:browse` complete the last segments of the session's `use`s, whole and
 %% listed as the `use` prints; and `Shift-Tab` inside a call reads the
@@ -280,7 +327,7 @@ use_completion() ->
 %% A source root for the tests of `use` at the prompt (report §11.2):
 %% `Lib.Box` and `Other.Box`, which a `use` names by `Box`, a module `Box`
 %% at the root, which such a `use` hides, `Net.Http`, above which no module
-%% `Net` stands, and `Far.Away`, which no test loads.
+%% `Net` stands, and `Far.Away` and `Lib.Box.Sub`, which no test loads.
 use_root() ->
     Dir = ern_helpers:tmp("ern_use_"),
     Files = [{"lib/box.ern", "//! A box under Lib.\n\n/// Seals it.\n"
@@ -289,7 +336,8 @@ use_root() ->
              {"other/box.ern", "export fn seal(x : Int) : Int = x + 100\n"},
              {"box.ern", "export fn open(x : Int) : Int = x * 2\n"},
              {"net/http.ern", "export fn parse(s : String) : String = s\n"},
-             {"far/away.ern", "export fn f() : Int = 7\n"}],
+             {"far/away.ern", "export fn f() : Int = 7\n"},
+             {"lib/box/sub.ern", "export fn f() : Int = 3\n"}],
     lists:foreach(fun({File, Text}) ->
                           Path = filename:join(Dir, File),
                           ok = filelib:ensure_dir(Path),
@@ -4409,6 +4457,43 @@ expression_holds_it() ->
                   "> 2 : Int\n> 3 : Int\n> 4 : Int\n> ",
                   Units/binary>>).
 
+%% report §11.2's **Completion** and **Scope**: what completion reaches, and
+%% an input, costs about the same under the session's `use`s as under
+%% none. One session loads 400 modules and counts the node's reductions of
+%% the names completion reaches and of fifty inputs of `1`, then again
+%% after a `use` of each module. Written with the fix: completion matched
+%% each name against every `use`, which made its count 5.3 times, and each
+%% input resolved every `use` of the session again, 1.29 times; they are
+%% 1.2 and 1.0 times now
+use_cost_flat_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_cost_flat/0).
+
+use_cost_flat() ->
+    Dir = ern_helpers:tmp("ern_use_cost_"),
+    Indices = [integer_to_list(Index) || Index <- lists:seq(1, 400)],
+    lists:foreach(fun(Index) ->
+                          Path = filename:join(Dir, "lib/m" ++ Index ++ ".ern"),
+                          ok = filelib:ensure_dir(Path),
+                          ok = file:write_file(Path, "export fn f() : Int = " ++ Index ++ "\n")
+                  end, Indices),
+    Read = "reductions()\n",
+    Ones = lists:duplicate(50, "1\n"),
+    {0, Output} =
+        source_root_session(Dir, [
+            "foreign fn statistics(item : Foreign.Term) : #(Int, Int) = \"erlang:statistics/1\"\n",
+            "fn reductions() : Int = {"
+            " let #(total, _) = statistics(Foreign.atom(\"exact_reductions\")); total }\n",
+            "foreign fn names() : Foreign.Term = \"ern_shell:names/0\"\n",
+            "fn named() : Int = {"
+            " let before = reductions(); let _ = names(); reductions() - before }\n",
+            [[":load Lib.M", Index, "\n"] || Index <- Indices],
+            "named()\n", Read, Ones, Read,
+            [["use Lib.M", Index, "\n"] || Index <- Indices],
+            "named()\n", Read, Ones, Read]),
+    [NamedBefore, FirstStart, FirstEnd, NamedAfter, SecondStart, SecondEnd] = answers(Output, 5),
+    ?assert(NamedAfter < 2 * NamedBefore),
+    ?assert(SecondEnd - SecondStart < 1.1 * (FirstEnd - FirstStart)).
+
 %% report §11.2 *Inputs*: an input's cost does not grow with the session.
 %% One session answers two hundred inputs of `1` at its start, then again
 %% after a thousand declarations, and reads the host's count of the node's
@@ -5235,7 +5320,8 @@ arrow_let() ->
                                "let q <- 5\n"
                                "let Some(s) <- Some(Some(1))\n"
                                "let r <- Some([])\n"
-                               "let p <- Some(spawn(fn() = Clock.sleep(1)))\n"
+                               "let p <- Some(self())\n"
+                               "let w <- Some(spawn(fn() = Clock.sleep(1)))\n"
                                "z\n"),
     has(Output, <<"> x : Int\n> 2 : Int\n">>),
     has(Output, <<"> y : String\n> \"two\" : String\n">>),
@@ -5259,6 +5345,10 @@ arrow_let() ->
                   " it is List(a)">>),
     has(Output, <<"annotate the binding,"
                   " `let p : Address(T) <- ...`">>),
+    %% report §6.2: a spawned function's mailbox type that nothing fixed is
+    %% `Never`, as a `let` with `=` gives it; changed with the fix, where it
+    %% was refused as not settled
+    has(Output, <<"> w : Address(Never)\n">>),
     has(Output, <<"unknown name z">>).
 
 %% report §11.2, §3.9, §4.6, §8.6: a `let` at the prompt is a block `let`, so
@@ -7897,14 +7987,14 @@ import_at_the_prompt() ->
     has(Output, <<"> 2 : Int\n">>).
 
 %% report §11.5, §11.2: an input that is `quit`, `exit`, `q` or `halt`,
-%% alone or called with no argument, and with a `.` after it, which runs at
-%% once, has the help that names `:quit` for the error it meets, and none
-%% where the session binds the name or the input holds more
+%% alone or called with no argument, and with a `.` after it, which a blank
+%% line runs, has the help that names `:quit` for the error it meets, and
+%% none where the session binds the name or the input holds more
 quit_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun quit_at_the_prompt/0).
 
 quit_at_the_prompt() ->
-    {0, Output} = line_session(["quit\n", "exit()\n", "q().\n", "halt\n", "quit(1)\n",
+    {0, Output} = line_session(["quit\n", "exit()\n", "q().\n", "\n", "halt\n", "quit(1)\n",
                                 "quit + 1\n", "let q = 1\n", "q()\n"]),
     ?assertEqual(4, ern_pty:count(Output, <<"  | = help: :quit ends the shell\n">>)),
     has(Output, <<"1 | q().\n  |     ^\n"
@@ -7944,15 +8034,16 @@ constructor_in_lowercase_at_the_prompt() ->
     lacks(Output, <<":browse">>).
 
 %% report §11.2, §11.5: in line mode an input whose last token is a `.`
-%% runs at once, refused with the help of a closing `.`, and the next line
-%% is an input of its own; one that ends where the grammar expects more
-%% takes the next line
+%% takes the next line, as one that ends where the grammar expects more
+%% does, and a blank line runs it, refused with the help of a closing `.`.
+%% Changed with the fix, where such an input ran at once
 closing_dot_in_line_mode_test_() ->
     ern_harness:counted_test({waits, 1}, fun closing_dot_in_line_mode/0).
 
 closing_dot_in_line_mode() ->
-    {0, Output} = line_session(["let x = 1\n", "x.\n", "2\n", "1 + 2.\n", "{ x.\n", "1 +\n",
-                                "3\n", "use Lib.\n", "42.\n"]),
+    {0, Output} = line_session(["let x = 1\n", "x.\n", "\n", "2\n", "1 + 2.\n", "\n",
+                                "{ x.\n", "\n", "1 +\n", "3\n", "use Lib.\n", "\n", "42.\n",
+                                "\n"]),
     Help = <<"  | = help: nothing ends with `.`, and statements are separated by `;`\n">>,
     [has(Output, Said)
      || Said <- [<<"input 2:1:3: [unexpected-token] expected a field's name instead of the end of"
@@ -7969,30 +8060,33 @@ closing_dot_in_line_mode() ->
                    " input\n1 | use Lib.\n  |         ^\n", Help/binary>>,
                  <<"input 8:1:4: [unexpected-token] expected a field's name instead of the end of"
                    " input\n1 | 42.\n  |    ^\n", Help/binary>>]],
-    ?assertEqual(1, ern_pty:count(Output, <<"... ">>)).
+    ?assertEqual(6, ern_pty:count(Output, <<"... ">>)).
 
-%% report §11.2, §11.5: at a terminal `Enter` runs an input whose last token
-%% is a `.`, no line taken and no hint said, and it is refused with the help
-%% of a closing `.`
+%% report §11.2, §11.5: at a terminal `Enter` takes another line after an
+%% input whose last token is a `.`, the hint said once, and `Enter` on the
+%% blank line runs it, refused with the help of a closing `.`. Changed with
+%% the fix, where `Enter` ran it, no line taken and no hint said
 closing_dot_at_a_terminal_test_() ->
-    ern_harness:counted_test({waits, 5}, fun closing_dot_at_a_terminal/0).
+    ern_harness:counted_test({waits, 6}, fun closing_dot_at_a_terminal/0).
 
 closing_dot_at_a_terminal() ->
     Home = fresh_home(),
     Screen = screen("HOME=" ++ Home ++ " ../bin/ern shell",
                     [{expect, "> "},
                      {send, hex("1 + 2.\r")},
+                     {expect, "Enter runs a finished input"},
+                     {send, hex("\r")},
                      {expect, "input 1:1:7"},
                      {send, hex("let x = 1\r")},
                      {expect, "x : Int"},
                      {send, hex("x.\r")},
+                     {send, hex("\r")},
                      {expect, "input 3:1:3"},
                      {send, "04"}],
                     {30, 100}),
     ?assertEqual(2, ern_pty:count(Screen, <<"= help: nothing ends with `.`, and statements are"
                                             " separated by `;`">>)),
-    lacks(Screen, <<"... ">>),
-    lacks(Screen, <<"Enter runs a finished input">>).
+    ?assertEqual(1, ern_pty:count(Screen, <<"Enter runs a finished input">>)).
 
 %% report §11.5, §4.2, §11.2: an unknown name before a field's selection,
 %% which with its first letter in uppercase names a module under the source

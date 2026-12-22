@@ -234,7 +234,9 @@ add_peer(ConfigDir, PeerDir) ->
     Key =/= Own
         orelse ern_job:fail(Shown ++ " has this node's own key, and a node is no peer of itself"),
     not lists:keymember(Name, #peer.name, Peers)
-        orelse fail(ConfigDir, ?CONF, "a peer is named " ++ ern_conf:quoted(Name) ++ " already"),
+        orelse fail(ConfigDir, ?CONF, "a peer is named " ++ ern_conf:quoted(Name)
+                                      ++ " already; edit its entry there, or remove it and list "
+                                      ++ unicode:characters_to_list(Name) ++ " again"),
     case lists:keyfind(Key, #peer.public_key, Peers) of
         false -> ok;
         #peer{name = Listed} ->

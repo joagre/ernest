@@ -57,13 +57,12 @@ installs() ->
     ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
     ?assertEqual({0, "1\n", ""}, ern(Tree, Work, "run main.erc")).
 
-%% report §11.9: each directory and file the jobs write, every user may
-%% read and its owner alone may write, and a file its owner may run, every
-%% user may run, whatever the host's mask: under a mask of 077 the
-%% installation's package, its `lib`, the lock, the manifest, the package's
-%% directories and files, a file its owner may run, the build's directory
-%% and its compiled module, an archive copied in, and `share/man/man3` made
-%% with its parents and a manual page written there
+%% report §11.9: the modes of what the jobs write hold whatever the host's
+%% mask: under a mask of 077 the installation's package, its `lib`, the
+%% lock, the manifest, the package's directories and files, a file its
+%% owner may run, the build's directory and its compiled module, an archive
+%% copied in, and `share/man/man3` made with its parents and a manual page
+%% written there
 modes_test_() ->
     {timeout, 120, fun modes/0}.
 
@@ -1247,8 +1246,11 @@ uninstall_unwritten_page() ->
 %%
 
 %% report §11.9, §11: the repository's own build refuses `ern install`, in
-%% each of its forms, and writes nothing, and an address as an installation
-%% refuses it; `ern uninstall` there is told no package is installed
+%% each of its forms, and writes nothing, but an address, which it refuses
+%% as an installation does, before it looks at the installation, its scheme
+%% in either case; `ern uninstall` there is told no package is installed.
+%% Written with the scheme in uppercase, which was resolved as a path and
+%% lost a slash
 checkout_test() ->
     Work = tmp(),
     Ern = filename:join(ern_tree:tree(), "bin/ern"),
@@ -1256,9 +1258,11 @@ checkout_test() ->
         " PREFIX=dir installs one that does\n",
     ?assertEqual({1, "", Refused}, run(Ern, Work, "install")),
     ?assertEqual({1, "", Refused}, run(Ern, Work, "install leaf")),
-    Address = "https://example.org/epx/epx-0.3.0.tar.gz",
-    ?assertEqual({1, "", lines([address_refusal(Address)])},
-                 run(Ern, Work, "install " ++ Address)),
+    [?assertEqual({1, "", lines([address_refusal(Address)])},
+                  run(Ern, Work, "install " ++ Address))
+     || Address <- ["https://example.org/epx/epx-0.3.0.tar.gz",
+                    "HTTPS://example.org/epx/epx-0.3.0.tar.gz",
+                    "Http://example.org/epx/epx-0.3.0.tar.gz"]],
     ?assertEqual({1, "", "ern uninstall: no leaf is installed\n"},
                  run(Ern, Work, "uninstall leaf")),
     ?assertNot(filelib:is_dir(ern_tree:build("package"))).

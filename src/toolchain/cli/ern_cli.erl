@@ -25,12 +25,17 @@
 %% of the modules it uses, as its interface chunk records them, so that a
 %% directory's run, whose modules and doc examples load one after another
 %% on that path, finds, reads, checks and loads each unit once (program/5,
-%% examples/5, reach/5); none on another load path.
--record(holding, {load_path = none, held = #{}}).
+%% examples/5, reach/5); none on another load path. Beside them on any load
+%% path, `read`: each `.erc` the job has read, by its absolute path, its
+%% bytes or why they could not be read, which a load takes in place of
+%% reading the file again, or `{taken, Namespace}` once a load took them,
+%% so that each is read once for the job.
+-record(holding, {load_path = none, held = #{}, read = #{}}).
 
 %% A load under way: the units reached, the top first, the same as a set,
-%% `seen`, and the units held, those of this load among them (reach/5).
--record(loading, {units = [], seen = #{}, held = #{}}).
+%% `seen`, the units held, those of this load among them, and the files
+%% read (#holding{}, reach/5).
+-record(loading, {units = [], seen = #{}, held = #{}, read = #{}}).
 
 %%
 %% Entry
@@ -284,8 +289,10 @@ job(Job, Spec, Positional, Args, Work, ErrorDevice) ->
     %% own, is not written, nor what the host logs as it ends the job, in
     %% every job (said_otherwise/2). Each job makes a table of its own for
     %% the filter, deletes it as it ends, and puts its filter in the place of
-    %% the job's before, since a test's host runs many jobs, some at once,
-    %% and none drops a warning another wrote
+    %% the job's before. The filter is the host's one, so in a test's host,
+    %% which runs many jobs, some at once, the job begun last judges every
+    %% job's warnings by its own table, and once it has ended every warning
+    %% is written; a launch runs one job
     Warned = ets:new(ern_warned, [public]),
     _ = logger:remove_primary_filter(?MODULE),
     _ = logger:add_primary_filter(?MODULE, {fun ?MODULE:said_otherwise/2, Warned}),
@@ -546,15 +553,16 @@ resolved_option(Option) ->
     Option.
 
 %% Report §11.9: `ern uninstall`'s word is a package's name, and no path;
-%% and `ern install`'s that begins as an address does is refused as it was
-%% given, here, since resolved it has lost a slash. More words than one are
-%% counted/3's to refuse.
+%% and `ern install`'s that begins as an address does, its scheme in either
+%% case, is refused as it was given, here, since resolved it has lost a
+%% slash. More words than one are counted/3's to refuse.
 resolved_arguments("uninstall", Words) ->
     Words;
-resolved_arguments("install", ["https://" ++ _ = Address]) ->
-    address_fail(Address);
-resolved_arguments("install", ["http://" ++ _ = Address]) ->
-    address_fail(Address);
+resolved_arguments("install", [Word]) ->
+    case is_address(Word) of
+        true -> address_fail(Word);
+        false -> [resolved_path(Word)]
+    end;
 resolved_arguments("format", Words) ->
     [case Word of
          "-" -> standard_input;
@@ -562,6 +570,12 @@ resolved_arguments("format", Words) ->
      end || Word <- Words];
 resolved_arguments(_Job, Words) ->
     [resolved_path(Word) || Word <- Words].
+
+%% Report §11.9: whether a word begins with `https://` or `http://`, the
+%% scheme in either case.
+is_address(Word) ->
+    lists:any(fun(Scheme) -> string:prefix(string:lowercase(Word), Scheme) =/= nomatch end,
+              ["https://", "http://"]).
 
 %% Report §11.9: `ern install`'s refusal of an address.
 -spec address_fail(string()) -> no_return().
@@ -1103,7 +1117,7 @@ is_regular_file(File) ->
 
 format_options() ->
     [{check, undefined, "check", undefined,
-      "name the modules not laid out, and change none"},
+      "name the modules not in the layout, and change none"},
      verbose_option(), help_option()].
 
 %% Report §11.6: each module named, and every module under each directory
@@ -1381,18 +1395,24 @@ test(Options, [Path], ErrorDevice) ->
     ern_build:package_said(Options, Say),
     case ern_job:path_kind(Path) of
         directory ->
-            Files = ern_job:compiled_under(Path),
+            %% report §11.2: each `.erc` read once for the job, here, and
+            %% the module each holds named before any runs
+            Read = [{File, ern_job:absolute(File), ern_job:regular_bytes(File)}
+                    || File <- ern_job:compiled_under(Path)],
+            Held = [{File, Absolute, held_namespace(Bytes)} || {File, Absolute, Bytes} <- Read],
             %% report §11.2, §8.7: the load path of a run given
             %% `--config-dir` holds the root of each module found, as each
             %% module's run puts its own first
             Roots = case has_config_dir(Options) of
-                        true -> module_roots(Files);
+                        true -> module_roots(Held);
                         false -> []
                     end,
             LoadPath = lists:foldr(fun ern_build:with_root/2, ern_build:load_path(Options), Roots),
+            Holding = #holding{read = #{Absolute => Bytes || {_, Absolute, Bytes} <- Read}},
             with_config_dir(Options, LoadPath, Say,
                             fun(Node) ->
-                                report_tree(tree_tests(Files, Options, Say, ErrorDevice, Node))
+                                report_tree(tree_tests(headed_files(Held), Options, Say,
+                                                       ErrorDevice, Node, Holding))
                             end);
         regular ->
             {Namespace, LoadPath, Loaded} = program(Path, Options, Say, "test"),
@@ -1406,36 +1426,57 @@ test(Options, [Path], ErrorDevice) ->
             ern_job:given_refused(Path, Kind)
     end.
 
-%% Report §11.2, §8.7: the root of each module of Files, once each, in
+%% The namespace of the module a `.erc` read holds, or none where it was
+%% not read or holds no interface chunk, which its run refuses at its turn.
+held_namespace({ok, Beam}) ->
+    case ern_build:interface_chunk(Beam) of
+        {ok, #{interface := #interface{namespace = Namespace}}} -> Namespace;
+        _ -> none
+    end;
+held_namespace({error, _}) ->
+    none.
+
+%% Report §11.2, §8.7: the root of each module of Held, once each, in
 %% their order, a `.erc` at the path of the namespace it holds; one that
 %% does not read or stands elsewhere gives none, and its run refuses it at
-%% its turn (program/4).
-module_roots(Files) ->
-    lists:foldl(fun(File, Roots) ->
-                        Absolute = ern_job:absolute(File),
-                        case module_root(Absolute) of
+%% its turn (program/5).
+module_roots(Held) ->
+    lists:foldl(fun({_File, Absolute, Namespace}, Roots) ->
+                        case module_root(Absolute, Namespace) of
                             {ok, Root} -> Roots ++ [Root || not lists:member(Root, Roots)];
                             none -> Roots
                         end
-                end, [], Files).
+                end, [], Held).
 
-module_root(File) ->
-    case ern_job:regular_bytes(File) of
-        {ok, Beam} ->
-            case ern_build:interface_chunk(Beam) of
-                {ok, #{interface := #interface{namespace = Namespace}}} ->
-                    Root = ern_job:root_of(File, Namespace),
-                    case ern_job:relative(File, Root) =:= ern_namespace:module_path(Namespace)
-                         ++ ".erc" of
-                        true -> {ok, Root};
-                        false -> none
-                    end;
-                _ ->
-                    none
-            end;
-        {error, _} ->
-            none
+module_root(_File, none) ->
+    none;
+module_root(File, Namespace) ->
+    Root = ern_job:root_of(File, Namespace),
+    case ern_job:relative(File, Root) =:= ern_namespace:module_path(Namespace) ++ ".erc" of
+        true -> {ok, Root};
+        false -> none
     end.
+
+%% Report §11.2: each file of Held with the heading of its module's run:
+%% the module's name, and after it, where another file holds a module of
+%% that name, the file's path between parentheses, as §11.5 writes one,
+%% `Board (build/board.erc)`; none for a file whose module was not read,
+%% whose run refuses it before any heading.
+headed_files(Held) ->
+    Count = lists:foldl(fun({_, _, none}, Acc) -> Acc;
+                           ({_, _, Namespace}, Acc) ->
+                                maps:update_with(Namespace, fun(N) -> N + 1 end, 1, Acc)
+                        end, #{}, Held),
+    [{File, heading(File, Namespace, Count)} || {File, _, Namespace} <- Held].
+
+heading(_File, none, _Count) ->
+    none;
+heading(File, Namespace, Count) ->
+    Name = ern_namespace:text(Namespace),
+    unicode:characters_to_binary(case Count of
+                                     #{Namespace := 1} -> Name;
+                                     #{} -> [Name, " (", ern_job:shown(File), ")"]
+                                 end).
 
 %% Report §11.2: the modules of a directory in the order of their paths,
 %% each with tests run as `ern test file.erc` runs it, in a runtime of its
@@ -1449,13 +1490,12 @@ module_root(File) ->
 %%
 %% Each module's run takes the units an earlier one loaded on its load path
 %% as held (program/5), so a unit is read once in the job, said once
-%% (--verbose), and its program still initializes the whole reach.
-tree_tests(Files, Options, Say, ErrorDevice, Node) ->
-    tree_tests(Files, Options, Say, ErrorDevice, Node, #holding{}).
-
+%% (--verbose), and its program still initializes the whole reach. Files
+%% are each with its heading (headed_files/1), and Holding holds the bytes
+%% of every one, read before the first run.
 tree_tests([], _Options, _Say, _ErrorDevice, _Node, _Holding) ->
     [];
-tree_tests([File | Files], Options, Say, ErrorDevice, Node, Holding) ->
+tree_tests([{File, Heading} | Files], Options, Say, ErrorDevice, Node, Holding) ->
     {{Namespace, LoadPath, Loaded}, Holding1} = program(File, Options, Say, "test", Holding),
     %% report §11.2: a module's doc examples are cases as its tests are
     {{Examples, _} = Cases, Holding2} = examples(Namespace, LoadPath, Loaded, Say, Holding1),
@@ -1464,8 +1504,7 @@ tree_tests([File | Files], Options, Say, ErrorDevice, Node, Holding) ->
         false ->
             tree_tests(Files, Options, Say, ErrorDevice, Node, Holding2);
         true ->
-            Name = unicode:characters_to_binary(ern_namespace:text(Namespace)),
-            case run_tests(Namespace, Loaded, Cases, Name, ErrorDevice, Node) of
+            case run_tests(Namespace, Loaded, Cases, Heading, ErrorDevice, Node) of
                 {ran, _, _} = Ran ->
                     [Ran | tree_tests(Files, Options, Say, ErrorDevice, Node, Holding2)];
                 Ended ->
@@ -1482,15 +1521,16 @@ examples(Namespace, LoadPath, Loaded, Say) ->
     Cases.
 
 %% The same, where Holding holds the units the job loaded before on
-%% LoadPath, taken as held, and beside the cases what the job holds after
-%% the examples' loads, which a later module's run takes as held.
-examples(Namespace, LoadPath, Loaded, Say, #holding{held = Held} = Holding) ->
+%% LoadPath, taken as held, and the files it read, and
+%% beside the cases what the job holds after the examples' loads, which a
+%% later module's run takes as held.
+examples(Namespace, LoadPath, Loaded, Say, Holding) ->
     Reading = reading(program, Say),
-    Load = fun(Named, Waiting, Acc, HeldAcc) ->
-               load(Named, Waiting, LoadPath, Acc, HeldAcc, Reading)
+    Load = fun(Named, Waiting, Acc, HoldingAcc) ->
+               load(Named, Waiting, LoadPath, Acc, HoldingAcc, Reading)
            end,
-    {Examples, Units, Held1} = ern_examples:cases(Namespace, Loaded, LoadPath, Load, Held),
-    {{Examples, Units}, Holding#holding{held = Held1}}.
+    {Examples, Units, Holding1} = ern_examples:cases(Namespace, Loaded, LoadPath, Load, Holding),
+    {{Examples, Units}, Holding1}.
 
 %% Report §11.2, §11.8: a directory without a test says so; status 1 where
 %% a case failed or a fault counted, and the status of the run that ended
@@ -1974,11 +2014,22 @@ is_journal() ->
 %% none, named as the user named it and not by what it holds. A module the
 %% host compiled from another language holds no interface, and is none.
 compiled(File) ->
-    Beam = ern_job:read(File),
+    compiled(File, unread).
+
+%% The same, of the file's bytes as the job read them before, or unread.
+compiled(File, Read) ->
+    Beam = read_once(File, Read),
     case ern_chunk:read(Beam, ern_interface:chunk_name()) of
         {ok, _} -> Beam;
         _ -> ern_job:fail(File ++ " is not a compiled module")
     end.
+
+%% Report §11.2: a file's bytes, as the job read them before, or read now,
+%% where it read none or loaded them already, on another load path; one it
+%% could not read refused as ern_job:read/1 refuses it.
+read_once(_File, {ok, Bytes}) -> Bytes;
+read_once(File, {error, Error}) -> ern_job:refused(File, Error);
+read_once(File, _Unread) -> ern_job:read(File).
 
 %% Report §11.2: a file given to run that is no `.erc`, and a module's
 %% source among them, which is built first, the file a word of the command
@@ -2010,19 +2061,17 @@ program(File, Options, Say, Job) ->
 %% The same, where Holding holds the units the job loaded before, taken as
 %% held where the module's load path is theirs, and beside the result what
 %% the job holds after it on that load path.
-program(File, Options, Say, Job, Holding) ->
+program(File, Options, Say, Job, #holding{read = Read} = Holding) ->
     filename:extension(File) =:= ".erc" orelse ern_job:fail(not_compiled(File)),
     Absolute = ern_job:absolute(File),
-    Beam = compiled(File),
-    Namespace = case ern_build:interface_chunk(Beam) of
-                    {ok, #{interface := #interface{namespace = Found}}} ->
-                        Found;
-                    {error, Error} ->
-                        %% report §11.9: the load path's refusals stand
-                        %% before that of another build's form
-                        _ = ern_build:load_path(Options),
-                        unread(File, Beam, Error)
-                end,
+    {Namespace, Read1} = case maps:get(Absolute, Read, unread) of
+                             {taken, Holds} ->
+                                 {Holds, Read};
+                             Bytes ->
+                                 Beam = compiled(File, Bytes),
+                                 {given_namespace(File, Beam, Options),
+                                  Read#{Absolute => {ok, Beam}}}
+                         end,
     ModuleRoot = ern_job:root_of(Absolute, Namespace),
     %% report §11.2: the path shape of §11.1 holds for each directory
     %% between the root and the file and for the file's name, refused as
@@ -2048,10 +2097,22 @@ program(File, Options, Say, Job, Holding) ->
                #holding{load_path = LoadPath, held = Taken} -> Taken;
                #holding{} -> #{}
            end,
-    #loading{units = Loaded, held = Held1} =
-        reach(Namespace, [], LoadPath, #loading{held = Held},
+    #loading{units = Loaded, held = Held1, read = Read2} =
+        reach(Namespace, [], LoadPath, #loading{held = Held, read = Read1},
               reading(program, Say, packageless_job(Job, File, Options))),
-    {{Namespace, LoadPath, Loaded}, #holding{load_path = LoadPath, held = Held1}}.
+    {{Namespace, LoadPath, Loaded}, #holding{load_path = LoadPath, held = Held1, read = Read2}}.
+
+%% The namespace of the module a `.erc` given to a job holds.
+given_namespace(File, Beam, Options) ->
+    case ern_build:interface_chunk(Beam) of
+        {ok, #{interface := #interface{namespace = Found}}} ->
+            Found;
+        {error, Error} ->
+            %% report §11.9: the load path's refusals stand before that of
+            %% another build's form
+            _ = ern_build:load_path(Options),
+            unread(File, Beam, Error)
+    end.
 
 %% Report §11.1, §11.2: each component of a `.erc`'s path from its root,
 %% Relative, of the path shape, the refusal naming the file from the
@@ -2069,14 +2130,15 @@ shaped_under(File, Relative) ->
 %% library's build, put ahead of the program's roots at the run's start
 %% (ern_code:load_runtime/0), keeps found first, and which is not put there
 %% again. A directory that gives up the application of its name
-%% (ern_build:gives_up_application/2) is given in the form by which the host
+%% (ern_build:gives_up_application/1) is given in the form by which the host
 %% names none.
 %% Appendix E.28: the load path is kept, where Code.load finds the modules
 %% a module it loads uses (ern_build:load_path/0).
 host_path(LoadPath) ->
     ern_build:set_load_path(LoadPath),
     Libraries = ern_tree:libraries(),
-    ok = code:add_pathsz([case ern_build:gives_up_application(Dir, LoadPath) of
+    GivesUp = ern_build:gives_up_application(LoadPath),
+    ok = code:add_pathsz([case GivesUp(Dir) of
                               true -> ern_code:without_application(Dir);
                               false -> Dir
                           end || Dir <- ern_build:directories(LoadPath),
@@ -2190,7 +2252,7 @@ said_otherwise(#{msg := {"Error in process " ++ _, [_ | Args]},
         {system_limit, [{erlang, Spawn, _, _} | _]}
           when Spawn =:= spawn; Spawn =:= spawn_link; Spawn =:= spawn_opt;
                Spawn =:= spawn_monitor -> stop;
-        {_, Frames} when length(Frames) > 0 ->
+        {_, [_ | _] = Frames} ->
             case is_on_load_runner(lists:last(Frames)) of
                 true -> stop;
                 false -> ignore
@@ -2848,15 +2910,17 @@ reading(Reader, Say, Unread) ->
 %% Load a module and, first, its dependencies, each once, beside Loaded;
 %% the result lists modules most recently loaded first, so dependencies
 %% come last. Waiting are the modules whose loads wait on Namespace's, the
-%% one that uses it first, and none for one loaded for itself. Held holds
+%% one that uses it first, and none for one loaded for itself. Holding holds
 %% the units the job loaded before on LoadPath, each with the modules it
-%% uses (#holding{}); beside the result, Held with the units this load
-%% loaded.
-load(Namespace, Waiting, LoadPath, Loaded, Held, Reading) ->
-    #loading{units = Units, held = Held1} =
+%% uses, and the files it read (#holding{}); beside the result, Holding
+%% with the units this load loaded and the files it took.
+load(Namespace, Waiting, LoadPath, Loaded, #holding{held = Held, read = Read} = Holding,
+     Reading) ->
+    #loading{units = Units, held = Held1, read = Read1} =
         reach(Namespace, Waiting, LoadPath,
-              #loading{units = Loaded, seen = maps:from_keys(Loaded, []), held = Held}, Reading),
-    {Units, Held1}.
+              #loading{units = Loaded, seen = maps:from_keys(Loaded, []), held = Held,
+                       read = Read}, Reading),
+    {Units, Holding#holding{held = Held1, read = Read1}}.
 
 %% Report §11.2: a unit held, which the job loaded before on this load
 %% path, is taken as it was loaded, with the modules it uses, which were
@@ -2880,12 +2944,19 @@ reach(Namespace, Waiting, LoadPath, #loading{seen = Seen, held = Held} = Loading
 
 %% A unit not held: found, read, checked against the modules it uses,
 %% which are reached first, and loaded, and held from then on.
-read_and_load(Namespace, Waiting, LoadPath, Loading, Reading) ->
+read_and_load(Namespace, Waiting, LoadPath, #loading{read = Read} = Given, Reading) ->
     {Reader, StdlibHash, Say, Unread} = Reading,
     ErlangModule = ern_namespace:erlang_module(Namespace),
     no_cycle(Namespace, Waiting),
     File = compiled_file(Namespace, Waiting, LoadPath, Reader, Unread),
-    Beam = ern_job:read(File),
+    %% report §11.2: a file the job read before is taken, and only its
+    %% module's namespace held from then on
+    Absolute = ern_job:absolute(File),
+    Beam = read_once(File, maps:get(Absolute, Read, unread)),
+    Loading = case Read of
+                  #{Absolute := _} -> Given#loading{read = Read#{Absolute => {taken, Namespace}}};
+                  #{} -> Given
+              end,
     #{deps := DependencyHashes} = Chunk = held_chunk(Namespace, File, Beam, Reader),
     same_build(File, Chunk),
     say_read(Say, Namespace, File),

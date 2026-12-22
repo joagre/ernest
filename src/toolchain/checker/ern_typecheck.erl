@@ -4043,7 +4043,7 @@ post_checks(Declaration,
     %% report §6.2, §3.11: the definition's inference ends here, and a
     %% spawned function's mailbox type nothing fixed is Never before
     %% anything reads the definition's types
-    Env1 = unfixed_mailboxes(Type, Solved),
+    Env1 = unfixed_mailboxes(fixing_type(Declaration, Type, Solved), Solved),
     %% report §4.9: what each use of a requirement is supplied with, read
     %% now that the definition's types are known
     {Supplied, Env2} = supplied(Declaration,
@@ -4107,6 +4107,27 @@ unfixed_mailboxes(Type, #env{mailboxes = Mailboxes, receives = Receives,
     Never#env{mailboxes = [{Mailbox, What} || {Mailbox, What, enclosing} <- Unfixed],
               receives = [Receive || {_, Mailbox, _} = Receive <- Receives,
                                      ern_types:unfixed(Mailbox, TypeState1) =:= enclosing]}.
+
+%% Report §11.2, §6.2: the type of a definition by whose calls a spawned
+%% function's mailbox type is fixed: an input at the prompt that is a
+%% `let` with `<-` takes the rest the session stands for as a parameter,
+%% one no program writes, `$rest`, which fixes nothing, so that its
+%% mailbox types are Never as at a block's end.
+fixing_type(#fn_declaration{params = Params}, Type, #env{type_state = TypeState}) ->
+    case ern_types:resolve(Type, TypeState) of
+        {tfn, ParamTypes, Effect, Result} when length(ParamTypes) =:= length(Params) ->
+            {tfn, [ParamType || {#param{pattern = Pattern}, ParamType}
+                                    <- lists:zip(Params, ParamTypes),
+                                not is_session_rest(Pattern)],
+             Effect, Result};
+        _ ->
+            Type
+    end;
+fixing_type(_Declaration, Type, _Env) ->
+    Type.
+
+is_session_rest(#p_var{name = Name}) -> hd(atom_to_list(Name)) =:= $$;
+is_session_rest(_Pattern) -> false.
 
 %% Report §8.1, §6.8: the entry point's process has mailbox Never where its
 %% mailbox type is a variable, so a `receive` with a pattern clause at that

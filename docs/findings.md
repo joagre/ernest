@@ -151,7 +151,7 @@ Each by an agent, from a brief that names the lines in its files and the shape o
 
 - **N2, D9**: `ern test` of a directory writes a heading's path where two `.erc` hold one module.
 - **K kept**: `Enter` on an input whose last token is a `.` takes another line, as on `1 +`, where it ran the input and refused it.
-- **L14**: a child whose fault reaches its supervisor's limit is reported `faulted`, as §11.2 has `faulted, restarted` only where the process restarts.
+- **L14**: kept, as E.22 reads it: a child's own `restarting` restarts it at the fault where its group gives up, and it then waits, so `faulted, restarted` is true of it.
 - **M2**: `let p <- e` at the prompt closes an open mailbox type as `Never`, as `let p = e` does.
 - **L2**: a destructuring `let` at the prompt reports a later syntax error where it stands.
 - **C4-2, C4-3, C4-10, C4-11**: the `:load` help before the hiding help, and `:load` of a namespace under a `use` says it takes the namespace whole; an input's own `use` has the module's help; `:forget`'s refusal names what the session holds.

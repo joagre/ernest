@@ -72,7 +72,7 @@ timing off
 > > > input 47:1:1: [unknown-name] unknown name x
 1 | x
   | ^
-> the session declares no nosuchname
+> the session holds nothing under the name nosuchname
 > Option.andThen(option : Option(a), f : (a) -> Option(b) receiving e) : Option(b) receiving e
 Option.forEach(option : Option(a), f : (a) -> Unit receiving e) : Unit receiving e
 Option.isNone(option : Option(a)) : Bool

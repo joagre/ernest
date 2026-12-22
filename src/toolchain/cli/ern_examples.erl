@@ -24,17 +24,17 @@
 %% whether it is the documented module, `inside`, or one of its own,
 %% `outside`, the text before the example's, the checker's environment
 %% seeded with the interfaces it is checked against beside those of the
-%% modules it names (compiled/6), the build it is compiled with, whether
-%% its unit is the namespace's own or one of a fresh name
-%% (example_module/6), the units the example's program initializes
+%% modules it names (compiled/6), the build it is compiled with, its unit
+%% the namespace's own outside and one of a fresh name inside
+%% (example_module/6, unit_built/3), the units the example's program initializes
 %% beside its own and those of the modules it names, as the run loaded
 %% them, the top first (§8.5), and the modules the load of a module it
 %% names waits on: inside the documented module, that module, so that a
 %% module that uses it is a cycle (§4.1); and outside it, the documented
 %% module's interface, whose names the example writes as a caller does
 %% (qualifying/2), none inside.
--record(example_module, {namespace, where, before = <<>>, env, build, unit = own, uses,
-                         waiting = [], documented = none}).
+-record(example_module, {namespace, where, before = <<>>, env, build, uses, waiting = [],
+                         documented = none}).
 
 %% Report §11.2: a doc example found: its case's name, where it is
 %% compiled, `inside` the documented module or `outside` it, its block's
@@ -268,25 +268,31 @@ where(_) -> outside.
 %% line or a comment among a block's lines stands on none (report §2.2).
 lined(Declarations, {source, Source, _}) ->
     {ok, Tokens} = ern_lexer:tokenize(Source),
-    Lines = [{[Line || {Line, _, _} <- DocLines], ern_lexer:doc_text(DocLines)}
-             || {Kind, _, DocLines} <- Tokens, Kind =:= doc orelse Kind =:= module_doc],
+    Blocks = [{[Line || {Line, _, _} <- DocTokens], ern_lexer:doc_text(DocTokens)}
+              || {Kind, _, DocTokens} <- Tokens, Kind =:= doc orelse Kind =:= module_doc],
     {Lined, _} = lists:mapfoldl(fun({Declaration, Docs}, Left) ->
-                                     {Own, Rest} = lists:mapfoldl(fun doc_line/2, Left, Docs),
+                                     {Own, Rest} = lists:mapfoldl(fun doc_lines/2, Left, Docs),
                                      {{Declaration, Own}, Rest}
-                                 end, Lines, Declarations),
+                                 end, Blocks, Declarations),
     Lined.
 
 %% A doc block with the lines its lines stand on, the first of the
 %% source's doc blocks left, Left, that holds its text, and those after
 %% that one.
-doc_line({Where, Doc}, [{Lines, Doc} | Rest]) -> {{Where, Doc, Lines}, Rest};
-doc_line(Documented, [_ | Rest]) -> doc_line(Documented, Rest);
-doc_line({Where, Doc}, []) -> {{Where, Doc, none}, []}.
+doc_lines({Where, Doc}, [{Lines, Doc} | Rest]) -> {{Where, Doc, Lines}, Rest};
+doc_lines(Documented, [_ | Rest]) -> doc_lines(Documented, Rest);
+doc_lines({Where, Doc}, []) -> {{Where, Doc, none}, []}.
 
 %% The lines of the source an example's lines stand on, from its first,
-%% Offset lines into a doc block whose lines stand on DocLines, or none.
+%% Offset lines into a doc block whose lines stand on DocLines, or none;
+%% none too where its fence opens on the block's last line, and no line
+%% of the block holds the example.
 example_lines(none, _Offset) -> none;
-example_lines(DocLines, Offset) -> lists:nthtail(Offset, DocLines).
+example_lines(DocLines, Offset) ->
+    case lists:nthtail(Offset, DocLines) of
+        [] -> none;
+        SourceLines -> SourceLines
+    end.
 
 %% Report §11.2: the source of the module, Namespace, that its `.erc`, Erc,
 %% was compiled from, as its unit as loaded, Documented, records it, and
@@ -334,7 +340,7 @@ example_module(inside, _Index, Namespace, {UsedEnv, _OwnEnv, _Interface},
     #example_module{namespace = Namespace, where = inside, before = <<Source/binary, "\n">>,
                     env = UsedEnv,
                     build = #{source_hash => <<>>, deps => [], standard => Standard},
-                    unit = fresh, uses = Used, waiting = [Namespace]}.
+                    uses = Used, waiting = [Namespace]}.
 
 texts(Docs) ->
     [Text || #{<<"en">> := Text} <- Docs].
@@ -389,8 +395,8 @@ taken(_Line) ->
 %% (promised/1); any other is `compiled` where it compiles. Neither of the
 %% last two runs anything (laid_out/3).
 %%
-%% Report §11.2: an example whose declarations are refused, read alone,
-%% fails with that refusal, placed in the example's own lines.
+%% Report §11.2: an example whose declarations or body are refused, read
+%% alone, fails with that refusal, placed in the example's own lines.
 example(Name, Block, SourceLines,
         #example_module{namespace = Namespace, before = Before} = Module, Naming, Held) ->
     {Laid, Last} = laid_out(Namespace, Before, Block),
@@ -448,8 +454,8 @@ concluded(Name, {ok, _, _, _, _}, {refusal, ErrorCode}, _Origin, _Module) ->
 concluded(Name, {ok, _, _, _, _}, none, _Origin, _Module) ->
     {unrun(Name, 'Compiled'), none};
 concluded(Name, {ok, Typed, Interface, Env, Uses}, {value, Expected}, {_Seam, _, SourceLines},
-       #example_module{namespace = Namespace, before = Before, build = Build, unit = Unit}) ->
-    case unit_built(Namespace, Unit, Build) of
+       #example_module{namespace = Namespace, where = Where, before = Before, build = Build}) ->
+    case unit_built(Namespace, Where, Build) of
         {ok, Built} ->
             {Case, Loaded} = loaded(Name, Namespace, Typed, Interface, Env, Built, Expected),
             Named = #framing{name = Name, namespace = Namespace, before_lines = lines(Before),
@@ -468,19 +474,26 @@ unrun(Name, Outcome) ->
 
 %% Report §11.2, §11.5: an error of an example as its case's line writes
 %% it: where it stands in the example (placed/4), its error code, its
-%% message and the help of an example, if it has one (example_help/2).
-diagnosed(#diagnostic{code = ErrorCode, message = Message} = Diagnostic,
-          {Seam, BeforeLines, SourceLines}, Module) ->
+%% message (example_message/2) and the help of an example, if it has one
+%% (example_help/2).
+diagnosed(#diagnostic{code = ErrorCode} = Diagnostic, {Seam, BeforeLines, SourceLines},
+          Module) ->
     [placed(Diagnostic, Seam, BeforeLines, SourceLines), "[", atom_to_list(ErrorCode), "] ",
-     Message | example_help(Diagnostic, Module)].
+     example_message(Diagnostic, Module) | example_help(Diagnostic, Module)].
+
+%% Report §11.2: an example compiled inside its module has the module's
+%% `use`s, so a `use` it writes anywhere, which the parser refuses as one
+%% after the module's first declaration, is refused in words of its own.
+example_message(#diagnostic{misplaced_use = true}, #example_module{where = inside}) ->
+    "a `use` stands in no example of a private declaration";
+example_message(#diagnostic{message = Message}, _Module) ->
+    Message.
 
 %% Report §11.2, §4.2: the case's line writes a diagnostic's help, where
-%% it has one. An example compiled inside its module has the module's
-%% `use`s, so a `use` it writes anywhere, which the parser refuses as one
-%% after the module's first declaration, is given the help that says so in
-%% place of the parser's; and in an example outside it, an unknown name the
-%% documented module exports has the help that qualifies it in place of any
-%% other (qualifying/2).
+%% it has one: for a `use` in an example compiled inside its module, the
+%% help that says it has the module's in place of the parser's; and in an
+%% example outside it, for an unknown name the documented module exports,
+%% the help that qualifies it in place of any other (qualifying/2).
 example_help(#diagnostic{misplaced_use = true}, #example_module{where = inside}) ->
     ["; an example of a private declaration has its module's `use`s"];
 example_help(#diagnostic{help = Help} = Diagnostic, Module) ->
@@ -587,15 +600,15 @@ source_line(Number, BeforeLines, SourceLines) ->
 
 %% Report §11.2, Appendix E.0 shape rule 6: the text of the module, of the
 %% namespace Namespace, that an example, Block, is compiled in, after
-%% Before, with its seam, or the refusal of its declarations; and beside it
-%% what the example's last line promises (split_result/1). The parser reads
-%% the example's `use`s and declarations, and where its body begins, by its
-%% tokens alone (ern_parser:example_parts/1). The body is the body of
-%% `docExample`, whose head stands on the body's first line, before its
-%% first token and after a space, so that it joins no token before it, and
-%% so that each line of the example stands on the line after
-%% Before's that is its line in the doc block, and a diagnostic and a trace
-%% name the example's line (placed/4, frames/2).
+%% Before, with its seam, or the refusal of its declarations or body; and
+%% beside it what the example's last line promises (split_result/1). The
+%% parser reads the example's `use`s and declarations, and where its body
+%% begins, by its tokens alone (ern_parser:example_parts/1). The body is
+%% the body of `docExample`, whose head stands on the body's first line,
+%% before its first token and after a space, so that it joins no token
+%% before it, and so that each line of the example stands on the line
+%% after Before's that is its line in the doc block, and a diagnostic and
+%% a trace name the example's line (placed/4, frames/2).
 %%
 %% An example with a value runs: `docExample` gives its value to `Io.show`
 %% as the module writes it (shown/1), so that the example's last call
@@ -637,13 +650,13 @@ place(Declared) ->
 shown(['Io']) -> "show";
 shown(_) -> "Io.show".
 
-%% The build an example is compiled with: inside its module, the module's
-%% unit named as a version is, the first name with `$` and a number the
-%% host holds no code of (ern_code:fresh_unit/1), or the refusal of a name
-%% past the host's limit.
-unit_built(_Namespace, own, Build) ->
+%% The build an example is compiled with: outside its module, its own
+%% namespace's unit; inside it, the module's unit named as a version is,
+%% the first name with `$` and a number the host holds no code of
+%% (ern_code:fresh_unit/1), or the refusal of a name past the host's limit.
+unit_built(_Namespace, outside, Build) ->
     {ok, Build};
-unit_built(Namespace, fresh, Build) ->
+unit_built(Namespace, inside, Build) ->
     case ern_code:fresh_unit(Namespace) of
         {ok, Unit} -> {ok, Build#{units => #{Namespace => Unit}}};
         {error, _} = Error -> Error
@@ -732,13 +745,11 @@ toolchain_named(Laid) ->
     case lists:reverse(Laid) of
         [#fn_declaration{name = docShown, body = #e_call{callee = Callee} = Call} = Shown,
          #fn_declaration{name = docExample} = Example | Declared] ->
-            Calls = Call#e_call{callee = Callee#e_var{name = ?EXAMPLE}},
+            Called = Call#e_call{callee = Callee#e_var{name = ?EXAMPLE}},
             lists:reverse(Declared, [Example#fn_declaration{name = ?EXAMPLE},
-                                     Shown#fn_declaration{name = ?SHOWN, body = Calls}]);
+                                     Shown#fn_declaration{name = ?SHOWN, body = Called}]);
         [#fn_declaration{name = docExample} = Example | Declared] ->
-            lists:reverse(Declared, [Example#fn_declaration{name = ?EXAMPLE}]);
-        _ ->
-            Laid
+            lists:reverse(Declared, [Example#fn_declaration{name = ?EXAMPLE}])
     end.
 
 %% Report §11.2, §11.1: the modules an example's module, Declarations,

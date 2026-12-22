@@ -204,7 +204,7 @@ load_runtime() ->
 
 %% Report §11.2: the load path's directory Dir as the host's code path takes
 %% it where it holds no application: a library's of the toolchain's, and one
-%% that gives up its name (ern_build:gives_up_application/2). The host takes
+%% that gives up its name (ern_build:gives_up_application/1). The host takes
 %% every directory of its code path for an application's, named by the
 %% directory, or by the one before a trailing `ebin`, up to its first `-`
 %% (code_server's get_name/1), and the first directory of a name keeps it,
