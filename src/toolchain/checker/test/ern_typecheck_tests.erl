@@ -2762,6 +2762,31 @@ toolchains_own_names_test() ->
                                    "fn f() : P = P(..Ernest.Shell.Style)\n")),
     ?assertEqual(ok, Checked(['Ernest', 'Shell'], "fn f() : Int = Ernest.Shell.Style.quiet()\n")).
 
+%% report §4.2, §11.5: a `use` whose target stands under `Ernest` is
+%% refused at its target in the words of a name there, the target named
+%% whole, though the module's interface is given; one under `Ernest` names
+%% it. Written with the fix
+toolchains_own_use_test() ->
+    {ok, _, Interface, _} =
+        ern_typecheck:check_string(['Ernest', 'Shell', 'Style'], "export fn quiet() : Int = 1\n"),
+    Checked = fun(Namespace, Text) ->
+                  {ok, Named} = ern_parser:parse_string(Text),
+                  case ern_typecheck:check(Namespace, Named, [Interface]) of
+                      {error, [#diagnostic{code = Code, message = Message, span = Span}]} ->
+                          {Code, Message, Span};
+                      {ok, _, _, _} ->
+                          ok
+                  end
+              end,
+    Why = ": a name under Ernest is the toolchain's own, and no program's",
+    ?assertEqual({'toolchain-namespace', "unknown module Ernest.Shell.Style" ++ Why,
+                  {1, 5, {1, 23}}},
+                 Checked(['Main'], "use Ernest.Shell.Style\n\nfn f() : Int = Style.quiet()\n")),
+    ?assertEqual({'toolchain-namespace', "unknown module Ernest.Nope" ++ Why, {1, 5, {1, 16}}},
+                 Checked(['Main'], "use Ernest.Nope\n\nfn f() : Int = 1\n")),
+    ?assertEqual(ok, Checked(['Ernest', 'Other'],
+                             "use Ernest.Shell.Style\n\nfn f() : Int = Style.quiet()\n")).
+
 %% report §8.7, §11.1, §11.2: an interface given after another of its
 %% module, a reload's version, takes the place of what the first held of
 %% each of its values, a function's reach among it, which the interface
@@ -3213,9 +3238,8 @@ operator_implementation_test() ->
     ?assertEqual("the implementation names arity 3, and plus has 2 parameters",
                  refusal("foreign fn plus(a : Int, b : Int) : Int = \"erlang:+/3\"")).
 
-%% report §8.4: of every one to three of the characters `-+*/=<>!:`, which
-%% the checker took bare as a function before, it takes exactly the
-%% operators `erlang` exports, the names of its exports that Erlang quotes
+%% report §8.4: of every one to three of the characters `-+*/=<>!:`, the
+%% checker takes exactly the operators `erlang` exports, the names of its exports that Erlang quotes
 %% and that are no reserved word. Written with the code
 erlang_operators_test() ->
     Characters = "-+*/=<>!:",
@@ -3271,6 +3295,16 @@ quoted_implementation_test() ->
     ?assertEqual("the implementation's module name is 256 characters long, and the host's names"
                  " are at most 255",
                  refusal(Declared("'" ++ lists:duplicate(256, $\s) ++ "':f/1"))).
+
+%% report §8.4: a module's name is not empty, so an implementation whose
+%% module is `''` is written otherwise and refused, where the Erlang the
+%% emitter wrote for it failed to compile; a function's `''` is a name
+%% §8.4 takes. Written with the fix
+empty_module_implementation_test() ->
+    ?assertEqual("the implementation of f is not written `module:function/arity`",
+                 refusal("foreign fn f(a : Int) : Int = \"'':f/1\"")),
+    ?assertEqual(error, ern_typecheck:foreign_implementation(<<"'':''/1">>)),
+    ?assertEqual({ok, {lists, '', 1}}, ern_typecheck:foreign_implementation(<<"lists:''/1">>)).
 
 %% report §11.1: a `foreign fn` whose implementation names a unit, a module
 %% `ern@` and a path, is refused at the string, since a unit's functions are
@@ -4929,6 +4963,22 @@ failed_declaration_keeps_its_signature_test() ->
                           "    OrderedSet.toList(OrderedSet.fromList(list))\n"
                           "fn f() : String = Io.show(unique([\"b\", \"a\"]))\n")).
 
+%% report §11.5: a use of a definition whose signature a use of a failed
+%% definition left open draws no error of its own from it, a definition
+%% one step further among them; the failed definition's error stands
+%% alone. A regression test: `outer(...)` was refused as never returning,
+%% written with the fix
+open_through_a_failed_use_test() ->
+    Inner = "fn inner(list) =\n    List.reverse(Io.debug(list))\n",
+    Refused = ["Io.debug needs List(a).show, and Io.show writes a type known whole, or a"
+               " requirement's type variable"],
+    ?assertEqual(Refused, refusals(Inner ++ "fn outer(list) =\n    inner(list)\n"
+                                   "export fn main() : Unit =\n"
+                                   "    Io.println(Io.show(outer([3, 1, 2])))\n")),
+    ?assertEqual(Refused, refusals(Inner ++ "fn middle(list) = inner(list)\n"
+                                   "fn outer(list) = middle(list)\n"
+                                   "export fn main() : Unit = Io.println(Io.show(outer([1])))\n")).
+
 %% report §3.9, §11.5: an unannotated fn's body is checked against the
 %% result type its uses gave it, a group member's, a local one's among them,
 %% or the body's own recursive one, and a body that disagrees is a mismatch;
@@ -6252,14 +6302,15 @@ lambda_annotation_variables_test() ->
 %% report §8.4: a foreign fn's implementation is named module:function/arity,
 %% and the arity is its parameter count; either mistake is a compile error.
 %% A regression test: the checker conformed before it was written. It does
-%% not cover a module or function missing at run time. The help names the
-%% quotes, white space outside quotes is refused and the arity is decimal
-%% digits alone, written with the code that reads quotes
+%% not cover a module or function missing at run time. The help says each
+%% is written as Erlang writes an atom, its words written with the fix;
+%% white space outside quotes is refused and the arity is decimal digits
+%% alone, written with the code that reads quotes
 foreign_implementation_name_test() ->
     Named = "the implementation of tick is not written `module:function/arity`",
     %% the help gives the arity to write: a regression test
     ?assertEqual({Named, "write the host's module and function and the arity 1, as"
-                         " `module:function/1`, a name Erlang quotes between single quotes"},
+                         " `module:function/1`, each as Erlang writes an atom"},
                  refusal_and_help("foreign fn tick(n : Int) : Int = \"erlang:abs\"")),
     ?assertEqual(Named, refusal("foreign fn tick(n : Int) : Int = \"abs/1\"")),
     ?assertEqual(Named, refusal("foreign fn tick(n : Int) : Int = \"erlang:abs/x\"")),
@@ -10141,6 +10192,30 @@ todo_test() ->
     ?assertEqual({"unknown name todo", Fault},
                  refusal_and_help("fn f(x : Int) : Int = todo(\"later\")\n")).
 
+%% report §11.5, §7.3: an unknown name `panic`, unqualified, has `todo`'s
+%% help, in place of any other; where a constructor `Panic` is visible,
+%% the help that writes it stands. Written with the fix
+panic_test() ->
+    Fault = "a fault is written `fault(\"...\")`",
+    ?assertEqual({"unknown name panic", Fault},
+                 refusal_and_help("fn f(x : Int) : Int = panic(\"no\")\n")),
+    ?assertEqual({"unknown name panic", Fault}, refusal_and_help("fn f(x : Int) : Int = panic\n")),
+    ?assertEqual({"unknown name panic", "the constructor is `Panic`"},
+                 refusal_and_help("type Mood = Panic | Calm\nfn f() : Mood = panic\n")).
+
+%% report §11.5, §3.1, §3.2: an unknown constructor `Nil`, unqualified, has
+%% the help that names `Unit` and `[]`, in place of any other, as a value
+%% and as a pattern; a module's own `Nil` is a constructor. Written with
+%% the fix
+nil_test() ->
+    Nil = "there is no `Nil`: the value that says nothing is `Unit`, and an empty list is `[]`",
+    ?assertEqual({"unknown constructor Nil", Nil}, refusal_and_help("fn f() : Unit = Nil\n")),
+    ?assertEqual({"unknown constructor Nil", Nil},
+                 refusal_and_help("fn f(xs : List(Int)) : Int = match xs { Nil -> 0 | _ -> 1 }\n")),
+    ?assertEqual({"unknown constructor Nil", Nil},
+                 refusal_and_help("fn f() : Unit = { let nil = 1; Nil }\n")),
+    ?assertEqual(ok, ok("type L = Nil | Leaf(Int)\nfn f() : L = Nil\n")).
+
 %% report §11.5, §6.2: an unknown name `Process.send` or `process.send` has
 %% the help that writes a send, in place of any other
 a_send_named_test() ->
@@ -10202,6 +10277,30 @@ a_unit_callee_test() ->
                  refusal_and_help("fn f(u : Unit) : Int = u(1)\n")),
     ?assertEqual({"n is not a function; it has type Int", undefined},
                  refusal_and_help("fn f(n : Int) : Int = n(1)\n")).
+
+%% report §11.5, §5.4: an operator whose left operand is of type Unit has
+%% the help that separates statements, at a mismatch of its operands and of
+%% a left operand that is no Bool alike; a field selected of an expression
+%% of type Unit has the help of the token after a `.`. A left operand of
+%% another type has neither. Written with the fix
+a_unit_operand_test() ->
+    Separated = "statements are separated by `;`",
+    ?assertEqual({"both operands of `-` must have the same type: expected Unit, found Int",
+                  Separated},
+                 refusal_and_help("fn f(k : Int) : Unit = {\n  Io.println(\"k\")\n  -k\n}\n")),
+    ?assertEqual({"the left operand of `&&`: expected Bool, found Unit", Separated},
+                 refusal_and_help("fn f(b : Bool) : Bool = Io.println(\"k\") && b\n")),
+    ?assertEqual({"both operands of `-` must have the same type: expected Float, found Int",
+                  undefined},
+                 refusal_and_help("fn f(x : Float, k : Int) : Float = x - k\n")),
+    Ended = "nothing ends with `.`, and statements are separated by `;`",
+    ?assertEqual({"Unit has no field count", Ended},
+                 refusal_and_help("fn count() : Int = 1\n"
+                                  "fn f() : Int = {\n  Io.println(\"a\").\n  count()\n}\n")),
+    ?assertEqual({"Unit has no field size", Ended},
+                 refusal_and_help("fn f(u : Unit) : Int = u.size\n")),
+    ?assertEqual({"Int has no field size", undefined},
+                 refusal_and_help("fn f(n : Int) : Int = n.size\n")).
 
 %% report §11.5, §4.5, §6.6: a help writes an argument as §11.5's call
 %% writes one: a name, a constructor of no fields, a field's selection or
@@ -10486,6 +10585,21 @@ a_to_string_test() ->
     ?assertEqual(undefined, Help("type T = T(Int)\nfn f(t : T) : String = t\n")),
     ?assertEqual(undefined, Help("fn f(t : Foreign.Term) : String = t\n")),
     ?assertEqual(undefined, Help("fn f(s : String) : Int = s\n")).
+
+%% report §11.5, Appendix E.21: where the expected type is `Process` and
+%% the found type an `Address`, the help writes `Process.fromAddress` on
+%% the expression where it is a name and on `...` otherwise; a mismatch
+%% the other way has none. Written with the fix
+a_process_from_an_address_test() ->
+    Help = fun(Text) -> element(2, refusal_and_help(Text)) end,
+    ?assertEqual({"the argument does not fit kill: expected Process, found Address(Int)",
+                  "write `Process.fromAddress(asker)`"},
+                 refusal_and_help("fn f(asker : Address(Int)) : Unit = kill(asker)\n")),
+    ?assertEqual("write `Process.fromAddress(...)`",
+                 Help("fn f() : Unit = kill(spawn(fn() : Unit receiving Int = Unit))\n")),
+    ?assertEqual("write `Process.fromAddress(asker)`",
+                 Help("fn f(asker : Address(Int)) : Process = asker\n")),
+    ?assertEqual(undefined, Help("fn f(p : Process) : Address(Int) = p\n")).
 
 %% report §11.5: the left operand of `<>` whose right operand is a String
 %% has the help that writes its type's `toString` on it, on the operand

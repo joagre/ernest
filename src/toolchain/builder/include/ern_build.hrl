@@ -39,9 +39,9 @@
                         sha256 :: binary() | none}).
 
 %% A job's load path (report §11.1, §11.2, §11.9): its directories in
-%% order, `roots`, which the host's code path and a node's start take
-%% whole, the named packages, `named`, in the manifest's order, each of
-%% whose namespaces is found under its build alone, which provides no other,
+%% order, `roots`, which a node's start takes whole, the named packages,
+%% `named`, in the manifest's order, each of whose namespaces is found
+%% under its build alone, which provides no other,
 %% the roots that a `--load-path` alone puts there, `given_alone`, which
 %% a refusal of a module found out of its place names leaving out
 %% (ern_build:found_out_of_place/4), and the root package's own `ebin`,

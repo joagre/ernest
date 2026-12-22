@@ -2086,7 +2086,7 @@ A build of one file, `ern build main.ern`, compiles that module alone, so a prog
 
 `--source-root dir` names the source root. Without that option, the source root is the directory `ern build` is given, or for a single file the working directory. No segment of a module's namespace, at any depth, may be a namespace the prelude or the standard library has, nor `Ernest`, the toolchain's own: `io.ern`, `fs/entry.ern`, `shop/io.ern`, `ernest.ern` and `ernest/shell.ern` are refused (report §4.2).
 
-The namespace of a library that ships with the toolchain, such as `Json` (report Appendix G), is not reserved: a program's module of that name hides the library, which stands last on the load path. A module that hides a library is refused where the program uses another library that uses the hidden one. `ansi.ern` is refused beside a module that uses `Markdown`, since `Markdown` uses `Ansi`. A node and the shell's `:load` refuse such a module whether or not the program uses that other library. The refusal ends with what to do: `ansi.ern: Ansi hides the library Ansi, which the library Markdown uses; give ansi another name` (report §11.1).
+The namespace of a library that ships with the toolchain, such as `Json` (report Appendix G), is not reserved: a program's module of that name hides the library, which stands last on the load path. A module that hides a library is refused where the program uses another library that uses the hidden one. `ansi.ern` is refused beside a module that uses `Markdown`, since `Markdown` uses `Ansi`. A node and the shell's `:load` refuse such a module whether or not the program uses that other library. The refusal ends with what to do: `ansi.ern: Ansi hides the library Ansi, which the library Markdown names; give ansi another name` (report §11.1).
 
 **Declarations use local names.** In `shop/order.ern`, `export fn parse(...)` declares `parse`, which the code outside reaches as `Shop.Order.parse`, and the code inside by its plain name.
 
@@ -3546,7 +3546,7 @@ An installation holds one version of a package. `ern install` of another version
 ```console
 $ ern uninstall leaf
 $ ern run words.erc
-ern run: no module Leaf, which Words uses, on the load path
+ern run: no module Leaf, which Words names, on the load path
 ```
 
 When a new Ernest is installed, it keeps the packages but not their builds, since one `ern` refuses a module that another `ern` compiled. Its `make install` says `kept: leaf 1.2.0; ern install builds them`, and `ern install` with no argument builds them.
@@ -3630,7 +3630,7 @@ So a file changed after it was unpacked is built as it stands, and so is a check
 ```console
 $ cd ..
 $ ern run chart/build/main.erc
-ern run: no module Leaf, which Main uses, on the load path; ern run read the installation's package, and --package-dir chart reads the package chart/build/main.erc stands in
+ern run: no module Leaf, which Main names, on the load path; ern run read the installation's package, and --package-dir chart reads the package chart/build/main.erc stands in
 $ ern run --package-dir chart chart/build/main.erc
 to be or not
 ```
@@ -3656,7 +3656,7 @@ When the checkout's `VERSION` moves on, the build refuses the link until the ent
 ```console
 $ echo 1.3.0 > ../leaf/VERSION
 $ ern build src
-ern build: package.conf: the entry for leaf says 1.2.0, and lib/leaf holds 1.3.0; the entry says 1.3.0 to build the link
+ern build: package.conf: the entry for leaf says 1.2.0, and lib/leaf holds 1.3.0; change the entry to 1.3.0 to build the link
 ```
 
 `ern unpack` run meanwhile takes the link away, since `lib` still holds the entry's archive, and unpacks 1.2.0 in its place. Once 1.3.0 is released, the entry gains its archive's `url` and `sha256`, and removing the link lets `ern unpack` unpack the archive in its place.

@@ -147,7 +147,7 @@ atom_text(Name) ->
         andalso not lists:member(Characters, reserved_words()),
     case Bare of
         true -> unicode:characters_to_binary(Characters);
-        false -> unicode:characters_to_binary([$', [quoted(Char) || Char <- Characters], $'])
+        false -> unicode:characters_to_binary([$', [atom_char(Char) || Char <- Characters], $'])
     end.
 
 %% Erlang's reserved words, which the host quotes as atoms, the words of
@@ -159,18 +159,18 @@ reserved_words() ->
      "orelse", "receive", "rem", "try", "when", "xor"].
 
 %% A character of a quoted atom as io_lib:write_atom/1 writes it.
-quoted($') -> "\\'";
-quoted($\\) -> "\\\\";
-quoted(Char) when Char >= $\s, Char =< $~; Char >= 16#A0 -> [Char];
-quoted($\n) -> "\\n";
-quoted($\r) -> "\\r";
-quoted($\t) -> "\\t";
-quoted($\v) -> "\\v";
-quoted($\b) -> "\\b";
-quoted($\f) -> "\\f";
-quoted($\e) -> "\\e";
-quoted($\d) -> "\\d";
-quoted(Char) -> [$\\ | io_lib:format("~3.8.0B", [Char])].
+atom_char($') -> "\\'";
+atom_char($\\) -> "\\\\";
+atom_char(Char) when Char >= $\s, Char =< $~; Char >= 16#A0 -> [Char];
+atom_char($\n) -> "\\n";
+atom_char($\r) -> "\\r";
+atom_char($\t) -> "\\t";
+atom_char($\v) -> "\\v";
+atom_char($\b) -> "\\b";
+atom_char($\f) -> "\\f";
+atom_char($\e) -> "\\e";
+atom_char($\d) -> "\\d";
+atom_char(Char) -> [$\\ | io_lib:format("~3.8.0B", [Char])].
 
 %% Report §8.4: the name of the unquoted atom Text begins with, as erl_scan
 %% reads one, and the text after it: a lowercase letter, Latin-1's but `÷`

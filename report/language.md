@@ -465,7 +465,7 @@ The type of an exported declaration, the field types of an exported type that is
 
 **Taken namespaces.** The prelude's namespaces are taken, `Prelude` and the name of every type whose namespace §9 fills, as `Int` and `Address`, and so is each namespace of the standard library: `address.ern` at the source root is an error, and so is `io.ern`. A prelude type whose namespace §9 fills with nothing takes no namespace: `down.ern` at the source root provides the namespace `Down`, and the type `Down` is still the prelude's.
 
-`Ernest` is taken too, with every namespace under it; the toolchain's own Ernest stands there, the shell as `Ernest.Shell` (§11.2). `ernest.ern` at the source root and `ernest/shell.ern` under it are errors as `io.ern` is, and a program names nothing under `Ernest`: `Ernest.Shell.main` is an unknown name, said so.
+`Ernest` is taken too, with every namespace under it; the toolchain's own Ernest stands there, the shell as `Ernest.Shell` (§11.2). `ernest.ern` at the source root and `ernest/shell.ern` under it are errors as `io.ern` is, and a program names nothing under `Ernest`: `Ernest.Shell.main` is an unknown name, and the target of `use Ernest.Shell.Style` an unknown module, each said so.
 
 No segment of a module namespace, at any depth, is a taken one, `Ernest` among them: `fs/entry.ern`, `fides/io.ern` and `fides/ernest.ern` are errors as `io.ern` is. The toolchain's own source roots are the exception: the standard library's provides the prelude's namespaces and its own, and the shell's provides `Ernest` and what stands under it, each root's files providing its namespaces alone, built to a build root of the toolchain's own. A file under one is compiled with it as the source root (§11.1); another source root is an error.
 

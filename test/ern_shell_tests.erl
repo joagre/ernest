@@ -192,6 +192,19 @@ use_hides() ->
     has(Output, <<"> no documentation for Box.open; ", Help/binary, "\n">>),
     has(Output, <<"> 2 : Int\n">>).
 
+%% report §11.5, §11.2's *Scope*: a `use` whose target names a type, under
+%% a `use` of the session's that gives that name already, has the help that
+%% writes the name the session's `use` gives it. Written with the fix
+use_of_a_type_under_the_sessions_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_of_a_type_under_the_sessions/0).
+
+use_of_a_type_under_the_sessions() ->
+    {0, Output} = source_root_session(use_root(), [":load Lib.Box\n",
+                                                   "use Lib.Box\n",
+                                                   "use Lib.Box.Key\n"]),
+    has(Output, <<"[use-of-declaration] Lib.Box.Key is a type, which no `use` names\n">>),
+    has(Output, <<"= help: `Box.Key` names it\n">>).
+
 %% report §11.2's *Commands* and *Scope*: `:doc` of a type the session
 %% declares beside a `use` of its name shows the type and the head of the
 %% module the `use` names, and not the root's module of that name, which
@@ -2453,7 +2466,7 @@ load_and_output_control_written() ->
                   "> s\\x1Bs/bad.ern:1:16: [unexpected-token] expected an expression instead"
                   " of `=`\n1 | export let x = = 1\n  |                ^\n"
                   "> ", Refused/binary,
-                  "M is not loaded, since it uses Lib, which failed\n"
+                  "M is not loaded, since it names Lib, which failed\n"
                   "> input 4:1:1: [unknown-name] unknown name M.f\n"
                   "1 | M.f()\n  | ^^^\n  | = help: :load M was refused: ",
                   Refused/binary,
@@ -3879,7 +3892,7 @@ load_unreadable_dependency() ->
     {0, Output} = source_root_session(Dir, ":load Top\n1\n"),
     has(Output, <<"> ", (shown(Dir, "dep.erc"))/binary,
                   ": not a compiled module\n"
-                  "Top is not loaded, since it uses Dep,"
+                  "Top is not loaded, since it names Dep,"
                   " which failed\n">>),
     has(Output, <<"1 : Int">>).
 
@@ -3901,7 +3914,7 @@ load_empty_atoms_dependency() ->
     lacks(Output, <<":load Empty">>),
     has(Output, <<"> ", (shown(Dir, "empty.erc"))/binary,
                   ": not a compiled module\n"
-                  "Top is not loaded, since it uses Empty,"
+                  "Top is not loaded, since it names Empty,"
                   " which failed\n">>),
     lacks(Output, <<"fault">>),
     has(Output, <<"1 : Int">>).
@@ -4095,7 +4108,7 @@ load_another_build() ->
     has(Output, <<"> ", (Refused("greet.erc", <<"0.14.0">>))/binary, "> ">>),
     has(Output, <<"unknown name Greet.hi">>),
     has(Output, <<"> ", (Refused("greet.erc", <<"0.14.0">>))/binary,
-                  "Top is not loaded, since it uses Greet, which failed\n">>),
+                  "Top is not loaded, since it names Greet, which failed\n">>),
     has(Output, <<"> ", (Refused("gone.erc", <<"0.13.0">>))/binary>>),
     lacks(Output, <<"41 : Int">>),
     lacks(Output, <<"fault">>),
@@ -4133,7 +4146,8 @@ load_records_not_of_kind() ->
                 (string:trim(Version))/binary, "; ern build compiles it again\n">>,
     {0, Output} = source_root_session(Dir, ":load Greet\n:load Top\n:load Kept\nKept.k()\n"),
     has(Output, <<"> ", Refused/binary, "> ">>),
-    has(Output, <<"> ", Refused/binary, "Top is not loaded, since it uses Greet, which failed\n">>),
+    has(Output, <<"> ", Refused/binary,
+                  "Top is not loaded, since it names Greet, which failed\n">>),
     has(Output, <<"Kept, compiled from ", (shown(Dir, "kept.ern"))/binary, "\n">>),
     has(Output, <<"43 : Int">>),
     lacks(Output, <<"fault">>),
@@ -4157,7 +4171,7 @@ load_failed_dependency() ->
     ok = file:write_file(filename:join(Dir, "dep.ern"), "export fn f() : Int = \"x\"\n"),
     {0, Output} = source_root_session(Dir, ":load Top\n1\n"),
     has(Output, <<"expected Int, found String">>),
-    has(Output, <<"Top is not loaded, since it uses Dep, which"
+    has(Output, <<"Top is not loaded, since it names Dep, which"
                   " failed">>),
     lacks(Output, <<"first">>),
     has(Output, <<"1 : Int">>).
@@ -5928,7 +5942,7 @@ reload_refused_for_a_sourceless_user() ->
                              ":reload\nUser.twice()\n"]),
     has(Output, <<"User, from ", (shown(Library, "user.erc"))/binary,
                   "\n> 10 : Int\n">>),
-    has(Output, <<"User uses what the reload changes, and the source"
+    has(Output, <<"User names what the reload changes, and the source"
                   " root holds no source of it\n"
                   "nothing was reloaded\n> 10 : Int\n">>).
 
@@ -6119,7 +6133,7 @@ package_load_found_elsewhere() ->
                            "sf_leaf/inner.erc",
                            <<"SfLeaf.Inner">>, <<>>))/binary,
                   "> ", Leaf/binary,
-                  "SfUser is not loaded, since it uses SfLeaf,"
+                  "SfUser is not loaded, since it names SfLeaf,"
                   " which failed\n">>).
 
 %% report §11.9, §11.2, §11.5: the shell started where the working
@@ -6175,7 +6189,7 @@ installation_package_load() ->
     Built = <<"no module SiEpx under the source root or on the load path">>,
     [has(Refused, <<"> ", Line/binary, Ending/binary>>)
      || Line <- [<<"no module SiEpx under the source root . or on the load path">>,
-                 <<"no module SiEpx, which SiUser uses, under the source root . or on the load"
+                 <<"no module SiEpx, which SiUser names, under the source root . or on the load"
                    " path">>,
                  <<"si_caller.ern:1:29: [unknown-module] ", Built/binary>>,
                  <<"input 4:1:1: [unknown-module] ", Built/binary>>]],
@@ -6287,7 +6301,7 @@ file_source_root() ->
 %% uses (Appendix G.3), the file named as the shell names it.
 hides_ansi(Dir, File) ->
     <<(shown(Dir, File))/binary, ": Ansi hides the library Ansi, which the library Markdown"
-      " uses; give ansi another name">>.
+      " names; give ansi another name">>.
 
 %% A program's compiled form of Ansi under Dir, written as a build of the
 %% toolchain that held no module to the refusal of one that hides a
@@ -6410,7 +6424,7 @@ base64_package(Dir) ->
 %% named as the shell names it.
 hides_base64(Pkg) ->
     <<(shown(Pkg, "src/base64.ern"))/binary, ": Base64 hides the library Base64, which the"
-      " package hs_server uses; give base64 another name">>.
+      " package hs_server names; give base64 another name">>.
 
 %% The shell started in the root package Pkg, its source root the package's
 %% `src`, given the inputs Inputs: its status and what it wrote.
@@ -6589,7 +6603,7 @@ load_a_forms_source_that_fails() ->
                                             ":load Main\n:load Util\nMain.greet()\n"]),
     [_Banner, Unchecked, UncheckedAlone, _Written, Unparsed, UnparsedAlone, Unknown | _] =
         binary:split(Output, <<"\n> ">>, [global]),
-    Line = <<"\nMain is not loaded, since it uses Util, which failed">>,
+    Line = <<"\nMain is not loaded, since it names Util, which failed">>,
     has(Unchecked, shown(Dir, "util.ern")),
     ?assertEqual(<<UncheckedAlone/binary, Line/binary>>, Unchecked),
     has(Unparsed, shown(Dir, "util.ern")),
@@ -6683,7 +6697,7 @@ reload_hiding_through_a_form() ->
                                             ":reload\nMain.count(\"x\")\n"]),
     has(Output, <<"> ", (shown(Dir, "ansi.ern"))/binary,
                   ": Ansi hides the library Ansi, which the library"
-                  " Markdown uses; give ansi another name\n"
+                  " Markdown names; give ansi another name\n"
                   "nothing was reloaded\n"
                   "> 0 : Int\n">>).
 
@@ -6715,9 +6729,9 @@ load_names_each_user_of_a_failed_module() ->
     ?assertMatch({0, _}, Parse),
     ?assert(Parse < Check),
     ?assertEqual(1, length(binary:matches(Answer, <<(shown(Dir, "c.ern"))/binary, ":1:">>))),
-    has(Answer, <<"\nB is not loaded, since it uses C, which failed"
-                  "\nD is not loaded, since it uses C, which failed"
-                  "\nA is not loaded, since it uses B, which"
+    has(Answer, <<"\nB is not loaded, since it names C, which failed"
+                  "\nD is not loaded, since it names C, which failed"
+                  "\nA is not loaded, since it names B, which"
                   " is not loaded">>),
     lacks(Answer, <<"compiled from">>),
     has(Unknown, <<"unknown name A.a">>).
@@ -6745,8 +6759,8 @@ load_names_users_through_a_form() ->
     {0, Output} = source_root_session(Dir, ":load Top\nTop.top()\n"),
     [_Banner, Answer, Unknown | _] = binary:split(Output, <<"\n> ">>, [global]),
     ?assertMatch({0, _}, binary:match(Answer, <<(shown(Dir, "util.ern"))/binary, ":1:">>)),
-    has(Answer, <<"\nMain is not loaded, since it uses Util, which"
-                  " failed\nTop is not loaded, since it uses Main,"
+    has(Answer, <<"\nMain is not loaded, since it names Util, which"
+                  " failed\nTop is not loaded, since it names Main,"
                   " which is not loaded">>),
     has(Unknown, <<"unknown name Top.top">>).
 
@@ -6767,10 +6781,10 @@ load_answers_the_cause() ->
     ok = file:delete(filename:join(Dir, "c.erc")),
     ok = file:write_file(filename:join(Dir, "a.ern"), "export fn a() : String = B.b()\n"),
     {0, Output} = source_root_session(Dir, ":load A\n:load B\n"),
-    Nowhere = <<"no module C, which B uses, under the source root ", (shown(Dir, ""))/binary,
+    Nowhere = <<"no module C, which B names, under the source root ", (shown(Dir, ""))/binary,
                 " or on the load path\n">>,
     has(Output, <<"> ", Nowhere/binary,
-                  "A is not loaded, since it uses B, which failed\n"
+                  "A is not loaded, since it names B, which failed\n"
                   "> ", Nowhere/binary, "> ">>),
     lacks(Output, <<"which is not there">>).
 
@@ -6789,7 +6803,7 @@ load_a_source_naming_a_module_found_nowhere() ->
     has(Output, <<"> ", (shown(Dir, "a.ern"))/binary,
                   ":1:26: [unknown-module] no module Zed under the source root or"
                   " on the load path\n">>),
-    lacks(Output, <<"no module Zed, which A uses">>),
+    lacks(Output, <<"no module Zed, which A names">>),
     lacks(Output, <<"is not loaded">>).
 
 %% report §11.2, §11.1: a compiled form at the namespace of a library's
@@ -6856,7 +6870,7 @@ load_names_users_of_a_refused_form() ->
                          "export fn top() : String = Main.greet()\n"),
     {0, Output} = source_root_session(Dir, ":load Top\nTop.top()\n"),
     has(Output, <<"> Main was compiled against another Util; build"
-                  " Main again\nTop is not loaded, since it uses"
+                  " Main again\nTop is not loaded, since it names"
                   " Main, which failed\n> ">>),
     has(Output, <<"unknown name Top.top">>).
 
@@ -6887,7 +6901,7 @@ reload_names_users_of_a_refused_form() ->
                                                          " Main.greet()\n"),
                                             ":reload\nA.a()\n"]),
     has(Output, <<"> Main was compiled against another Util; build"
-                  " Main again\nA is not loaded, since it uses"
+                  " Main again\nA is not loaded, since it names"
                   " Main, which failed\nnothing was reloaded\n"
                   "> \"a\" : String\n">>).
 
@@ -6910,7 +6924,7 @@ load_names_users_of_a_cycle() ->
     ok = file:write_file(filename:join(Dir, "top.ern"), "export fn top() : String = Util.name()\n"),
     {0, Output} = source_root_session(Dir, ":load Top\nTop.top()\n"),
     has(Output, <<"> module cycle: Main, Util\n"
-                  "Top is not loaded, since it uses Util, which"
+                  "Top is not loaded, since it names Util, which"
                   " failed\n> input 2:1:1: [unknown-name] unknown name"
                   " Top.top\n">>).
 
@@ -6934,8 +6948,8 @@ reload_names_users_of_a_failed_module() ->
                                             write_source(Dir, "a.ern",
                                                          "export fn a() : Int = B.b()\n"),
                                             ":reload\nA.a()\n"]),
-    has(Output, <<"\nB is not loaded, since it uses C, which failed\n"
-                  "A is not loaded, since it uses B, which is not loaded\n"
+    has(Output, <<"\nB is not loaded, since it names C, which failed\n"
+                  "A is not loaded, since it names B, which is not loaded\n"
                   "nothing was reloaded\n> 1 : Int\n">>),
     ?assertEqual(1, length(binary:matches(Output, <<(shown(Dir, "c.ern"))/binary, ":1:">>))).
 

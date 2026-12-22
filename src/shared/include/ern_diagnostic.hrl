@@ -6,7 +6,7 @@
                      incomplete = false,
                      expected = undefined, within = undefined, unknown_namespace = undefined,
                      unknown_qualified_name = undefined, unknown_name = undefined,
-                     nearest_help = undefined,
+                     nearest_help = undefined, near_name_help = undefined,
                      uncompared = undefined, lowercase_module = undefined,
                      found_nowhere = undefined, unequal = undefined, misplaced_use = false}).
 %% span: ern_diagnostic:span(), the primary span.
@@ -51,6 +51,11 @@
 %%   name of its kind that its namespace exports, or the names that begin
 %%   with it (§11.5), which is the help where none of §4.2's or the shell's
 %%   `:load` stands (ern_build:nearest_hinted/1); `undefined` where none is.
+%% near_name_help: string() | undefined, of nearest_help the help that names
+%%   the nearest name, where one is near and no conversion stands in its
+%%   place, which begins the help of a name unknown under a `use`'s target
+%%   in place of its first clause (report §4.2, ern_resolve:out_of_reach/6);
+%%   `undefined` where none is.
 %% uncompared: {Namespace, Name, Underivable}, another module's type Name,
 %%   of the module Namespace, that a refusal needs an order of and that has
 %%   none, and whether it derives nothing, a foreign type or a type with no

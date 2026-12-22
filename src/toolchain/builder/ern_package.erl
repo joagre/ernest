@@ -777,7 +777,7 @@ version_rule(Words, Name, Version, Package) ->
         {version, Held} ->
             WayOut = case file:read_link_info(Package, [raw]) of
                          {ok, #file_info{type = symlink}} ->
-                             ["the entry says ", Held, " to build the link"];
+                             ["change the entry to ", Held, " to build the link"];
                          _ ->
                              ["remove it, and ", placer(element(1, Words) =:= installed),
                               " puts ", Version, " there"]

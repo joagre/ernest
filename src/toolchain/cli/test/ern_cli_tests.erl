@@ -424,7 +424,7 @@ empty_atoms_build_test() ->
                       end),
     Said = captured(),
     ?assertMatch({_, _}, binary:match(Said, <<"ern run: src/dep.erc: not a compiled module\n">>)),
-    ?assertMatch({_, _}, binary:match(Said, <<"ern build: no module Dep, which Top uses:"
+    ?assertMatch({_, _}, binary:match(Said, <<"ern build: no module Dep, which Top names:"
                                               " lib/dep.erc: not a compiled module; compile Dep"
                                               " first\n">>)).
 
@@ -882,7 +882,7 @@ sibling_resolved_without_a_source_root_test() ->
                       end),
     Said = captured(),
     ?assertEqual(2, length(binary:matches(Said, <<"ern build: no module Src.Net.Http, which"
-                                                  " Src.Main uses: src/net/http.erc: no such"
+                                                  " Src.Main names: src/net/http.erc: no such"
                                                   " file or directory; compile Src.Net.Http"
                                                   " first\n">>))),
     ?assertEqual(nomatch, binary:match(Said, <<"unknown name">>)).
@@ -1098,7 +1098,8 @@ dependency_not_built_test() ->
     Dir = pair(tmp()),
     {1, Said} = said(["build", "--source-root", Dir ++ "/src", "--build-root", Dir ++ "/build",
                       Dir ++ "/src/main.ern"]),
-    ?assertEqual(<<"ern build: no module Net.Http, which Main uses: ", (list_to_binary(Dir))/binary,
+    ?assertEqual(<<"ern build: no module Net.Http, which Main names: ",
+                   (list_to_binary(Dir))/binary,
                    "/build/net/http.erc: no such file or directory; compile Net.Http first\n">>,
                  Said),
     ?assertEqual(0, ern(["build", "--source-root", Dir ++ "/src",
@@ -1119,7 +1120,7 @@ dependency_another_build_test() ->
     Http = Dir ++ "/build/net/http.erc",
     {ok, Beam} = file:read_file(Http),
     Refusal = fun(Said) ->
-                  iolist_to_binary(["ern build: no module Net.Http, which Main uses: ", Http,
+                  iolist_to_binary(["ern build: no module Net.Http, which Main names: ", Http,
                                     ": ", Said, "; compile Net.Http first\n"])
               end,
     ok = file:write_file(Http, ern_helpers:forge(Beam, fun(Chunk) ->
@@ -1149,7 +1150,7 @@ dependency_written_by_another_build_test() ->
     Greet = Dir ++ "/greet/build/greet.erc",
     {ok, Beam} = file:read_file(Greet),
     Refusal = fun(Job, Said) ->
-                  iolist_to_binary([Job, ": no module Greet, which Main uses: ", Greet, ": ",
+                  iolist_to_binary([Job, ": no module Greet, which Main names: ", Greet, ": ",
                                     Said, "; compile Greet first\n"])
               end,
     Forms = [{fun(Chunk) -> Chunk#{compiler => <<"0.14.0+0a1b">>} end,
@@ -1217,7 +1218,7 @@ dependency_build_tested_first_test() ->
                                                                             end)),
                         ?assertEqual({1, iolist_to_binary(
                                            ["source root .\nbuild root .\n",
-                                            "ern build: no module Greet, which Main uses: ", Greet,
+                                            "ern build: no module Greet, which Main names: ", Greet,
                                             ": ", Said, "; compile Greet first\n"])},
                                      said(["build", "--verbose", "--load-path", "../greet/build",
                                            "main.ern"]))
@@ -1408,7 +1409,7 @@ refused_dependency_fails_its_module_alone_test() ->
     Output = captured(),
     ?assertMatch({_, _}, binary:match(Output, <<"y.ern:1:22: [type-mismatch] the value does not"
                                                 " have the declared type">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"ern build: no module Util, which A uses: ">>)).
+    ?assertMatch({_, _}, binary:match(Output, <<"ern build: no module Util, which A names: ">>)).
 
 %% report §11.1, §11.6: in a directory build or format a path that breaks
 %% the path shape fails its file alone, named from the working directory,
@@ -1459,9 +1460,9 @@ uncompiled_dependent_is_said_test() ->
           "export fn main() : Unit = Io.println(Int.toString(Util.f()))\n"),
     write(Dir, "src/top.ern", "export fn top() : Unit = Main.main()\n"),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    ?assertMatch({_, _}, said_text(<<"ern build: Main is not compiled, since it uses Util, which"
+    ?assertMatch({_, _}, said_text(<<"ern build: Main is not compiled, since it names Util, which"
                                      " failed\n">>)),
-    ?assertMatch({_, _}, said_text(<<"ern build: Top is not compiled, since it uses Main, which is"
+    ?assertMatch({_, _}, said_text(<<"ern build: Top is not compiled, since it names Main, which is"
                                      " not compiled\n">>)).
 
 %% report §11: a link where `ern build` writes a `.erc` is replaced by the
@@ -1986,7 +1987,7 @@ module_under_a_library_namespace_test() ->
 %% The refusal of a program's `ansi.ern`, or of its compiled form, which
 %% hides the library Ansi, which the library Markdown uses (Appendix G.3).
 hides_ansi(File) ->
-    File ++ ": Ansi hides the library Ansi, which the library Markdown uses;"
+    File ++ ": Ansi hides the library Ansi, which the library Markdown names;"
         " give ansi another name".
 
 %% A module's compiled form under the source root Under, written as a
@@ -2026,7 +2027,7 @@ tree_hiding_a_library_refused_test() ->
                 Said
             end,
     Refused = list_to_binary(["ern build: ", hides_ansi("ansi.ern"), "\n"]),
-    Skipped = <<"ern build: Main is not compiled, since it uses Ansi, which failed\n">>,
+    Skipped = <<"ern build: Main is not compiled, since it names Ansi, which failed\n">>,
     ?assertEqual(<<Refused/binary, Skipped/binary>>, Built(["."])),
     ?assert(filelib:is_regular(Dir ++ "/other.erc")),
     ?assertNot(filelib:is_regular(Dir ++ "/ansi.erc")),
@@ -2189,7 +2190,7 @@ first_dependent_named_test() ->
     Program = Dir ++ "/program/zed.ern",
     Refusal = fun(Dependent) ->
                       ern_job:shown(Program) ++ ": Zed hides the library Zed, which the library "
-                          ++ Dependent ++ " uses; give zed another name"
+                          ++ Dependent ++ " names; give zed another name"
               end,
     LoadPath = ern_build:load_path_of([]),
     ?assertEqual(Refusal("Alpha"),
@@ -2258,11 +2259,11 @@ source_root_module_not_compiled_test() ->
                                                      "src/main.ern"])),
                           ?assertEqual(1, ern_err(["doc", "main.ern"]))
                       end),
-    ?assertEqual(<<"ern build: no module Json, which Main uses: json.erc: no such file or"
+    ?assertEqual(<<"ern build: no module Json, which Main names: json.erc: no such file or"
                    " directory; compile Json first\n"
-                   "ern build: no module Util, which Main uses: build/util.erc: no such file or"
+                   "ern build: no module Util, which Main names: build/util.erc: no such file or"
                    " directory; compile Util first\n"
-                   "ern doc: no module Json, which Main uses: json.erc: no such file or"
+                   "ern doc: no module Json, which Main names: json.erc: no such file or"
                    " directory; compile Json first\n">>,
                  captured()),
     ?assertNot(filelib:is_regular(Dir ++ "/main.erc")),
@@ -2282,7 +2283,7 @@ directory_under_the_source_root_test() ->
     in_directory(Dir, fun() ->
                           ?assertEqual(1, build_err(["--source-root", "src", "src/app"]))
                       end),
-    ?assertEqual(<<"ern build: no module Json, which App.Main uses: src/json.erc: no such"
+    ?assertEqual(<<"ern build: no module Json, which App.Main names: src/json.erc: no such"
                    " file or directory; compile Json first\n">>,
                  captured()),
     ?assert(filelib:is_regular(Dir ++ "/src/app/other.erc")),
@@ -2928,6 +2929,51 @@ own_type_name_beside_module_test() ->
     ?assertMatch({_, _}, said_text(<<"main.ern:5:46: [named-member] `Main.Stack.compare` names a"
                                      " member, which an expression reaches through `compare`\n">>)).
 
+%% report §11.1, §4.2: a `use` whose target names nothing, and a qualified
+%% name of the same shape, name no module, the module before the last
+%% segment neither: a misspelt one is refused as the unknown module or name
+%% it is, where it was a module cycle and nothing compiled, where a module
+%% that failed hid it, and where a single source asked for that module's
+%% `.erc`. A target that names that module's type names the module, and the
+%% cycle through it is refused. Written with the fix
+named_nothing_names_no_module_test() ->
+    Dir = tmp(),
+    write(Dir, "src/app.ern", "export fn main() : Unit = Io.println(Handler.greet())\n"),
+    write(Dir, "src/app/models/user.ern", "export fn one() : Int = 1\n"),
+    write(Dir, "src/app/handler.ern", "use App.Modles\n\nexport fn greet() : String = \"hi\"\n"),
+    {1, Misspelt} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    ?assertMatch({_, _}, binary:match(Misspelt, <<"src/app/handler.ern:1:5: [unknown-module] no"
+                                                  " module App.Modles under the source root or"
+                                                  " on the load path\n">>)),
+    ?assertMatch({_, _}, binary:match(Misspelt, <<"\nern build: App is not compiled, since it"
+                                                  " names App.Handler, which failed\n">>)),
+    write(Dir, "src/app/handler.ern",
+          "export fn greet() : String = Int.toString(App.Modles.User.one())\n"),
+    {1, Qualified} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    ?assertMatch({_, _}, binary:match(Qualified, <<"[unknown-name] unknown name"
+                                                   " App.Modles.User.one\n">>)),
+    write(Dir, "src/app.ern", "export type Modles = Modles\n\n"
+                              "export fn main() : Unit = Io.println(Handler.greet())\n"),
+    write(Dir, "src/app/handler.ern", "use App.Modles\n\nexport fn greet() : String = \"hi\"\n"),
+    ?assertEqual({1, <<"ern build: module cycle: App, App.Handler\n">>},
+                 said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    Failed = tmp(),
+    write(Failed, "src/geo.ern", "export fn area() : Int = \"x\"\n"),
+    write(Failed, "src/app/al.ern", "use Geo.Shapez\n\nexport fn f() : Int = 1\n"),
+    {1, Hidden} = said(["build", "--build-root", Failed ++ "/build", Failed ++ "/src"]),
+    ?assertMatch({_, _}, binary:match(Hidden, <<"src/app/al.ern:1:5: [unknown-module] no module"
+                                                " Geo.Shapez under the source root or on the"
+                                                " load path\n">>)),
+    ?assertEqual(nomatch, binary:match(Hidden, <<"is not compiled">>)),
+    Alone = tmp(),
+    write(Alone, "src/geo.ern", "export fn area() : Int = 1\n"),
+    write(Alone, "src/app/al.ern", "use Geo.Nothing\n\nexport fn f() : Int = 1\n"),
+    {1, Single} = said(["build", "--source-root", Alone ++ "/src", "--build-root",
+                        Alone ++ "/build", Alone ++ "/src/app/al.ern"]),
+    ?assertMatch({_, _}, binary:match(Single, <<"src/app/al.ern:1:5: [unknown-module] no module"
+                                                " Geo.Nothing under the source root or on the"
+                                                " load path\n">>)).
+
 %% report §4.2, §4.5: a `compare` that the module of a type's name exports,
 %% where the type declares none, is that module's function and no member of
 %% the type, so `compare` on the type is refused as on any type without
@@ -2955,7 +3001,7 @@ module_compare_is_no_member_test() ->
 equality_type_name_beside_module_test() ->
     Dir = tmp(),
     write(Dir, "src/main/stack.ern", "export fn one() : Int = 1\n"),
-    Refused = <<"ern build: no module Main.Stack, which Main uses: ", (list_to_binary(Dir))/binary,
+    Refused = <<"ern build: no module Main.Stack, which Main names: ", (list_to_binary(Dir))/binary,
                 "/build/main/stack.erc: no such file or directory; compile Main.Stack first\n">>,
     [begin
          write(Dir, "src/main.ern",
@@ -3353,6 +3399,80 @@ use_refused_test() ->
               [<<"  |     ------------- first written here\n">>,
                <<"help: name them `Lib.SecretBox` and `Other.SecretBox`\n">>]}]].
 
+%% report §11.5, §4.2: the help of a `use` refused at its target writes
+%% the name that names it where the `use` stands, in its shortest resolving
+%% form: under a `use` that gives it, `Box.Key`, and the prelude's and the
+%% module's own plain, the module's own named plain in the message too, a
+%% one-segment target among them; none where another `use` hides that
+%% name's first segment. A target that names what its module keeps private
+%% is refused as a private name; a `use` that would shorten nothing where
+%% another gives its last segment is the second `use` of that segment, in
+%% either order; and a target whose first segment is another `use`'s last
+%% has the help that writes it whole where so written it names a
+%% namespace, and none where it names nothing. Written with the fix
+use_refused_help_test() ->
+    [begin
+         Dir = tmp(),
+         write(Dir, "src/lib/secret_box.ern", "export type Key = Key(Int)\n"
+                                              "type Hidden = Hidden\n"
+                                              "export fn hidden() : Int = match Hidden {\n"
+                                              "    Hidden -> 1\n"
+                                              "}\n"),
+         write(Dir, "src/stack.ern", "export type Item = Item(Int)\n"),
+         write(Dir, "src/other/stack.ern", "export let two : Int = 2\n"),
+         write(Dir, "src/lib/box.ern", "export let one : Int = 1\n"),
+         write(Dir, "src/top/box.ern", "export let three : Int = 3\n"),
+         write(Dir, "src/net/http/client.ern", "export let four : Int = 4\n"),
+         write(Dir, "src/" ++ File, Uses ++ "\ntype Foo = Foo\n\n"
+                                             "export fn main() : Unit = Unit\n"),
+         {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+         ?assertEqual({Uses, Lines}, {Uses, [Line || Line <- Lines,
+                                                     binary:match(Said, Line) =/= nomatch]}),
+         ?assertEqual({Uses, 1}, {Uses, length(binary:matches(Said, <<": [">>))}),
+         ?assertEqual({Uses, length(Lines) - 1},
+                      {Uses, length(binary:matches(Said, <<"help: ">>))})
+     end
+     || {File, Uses, Lines} <-
+            [{"main.ern", "use Lib.SecretBox\nuse Lib.SecretBox.Key\n",
+              [<<"main.ern:2:5: [use-of-declaration] Lib.SecretBox.Key is a type, which no `use`"
+                 " names\n">>,
+               <<"help: `SecretBox.Key` names it\n">>]},
+             {"main.ern", "use Prelude.Some\n",
+              [<<"main.ern:1:5: [use-of-declaration] Prelude.Some is a constructor, which no"
+                 " `use` names\n">>,
+               <<"help: `Some` names it without a `use`\n">>]},
+             {"main.ern", "use Prelude.Option\n",
+              [<<"[use-of-declaration] Prelude.Option is a type, which no `use` names\n">>,
+               <<"help: `Option` names it without a `use`\n">>]},
+             {"main.ern", "use Other.Stack\nuse Stack.Item\n",
+              [<<"main.ern:2:5: [use-of-declaration] Stack.Item is a type, which no `use`"
+                 " names\n">>]},
+             {"main.ern", "use Lib.SecretBox.Hidden\n",
+              [<<"main.ern:1:5: [private-name] Lib.SecretBox.Hidden is a type Lib.SecretBox"
+                 " keeps private\n">>,
+               <<"help: `export type Hidden` in Lib.SecretBox exports it\n">>]},
+             {"main.ern", "use Main.Foo\n",
+              [<<"main.ern:1:5: [use-of-declaration] Foo is a type, which no `use` names\n">>,
+               <<"help: `Foo` names it without a `use`\n">>]},
+             {"main.ern", "use Foo\n",
+              [<<"main.ern:1:5: [use-of-declaration] Foo is a type, which no `use` names\n">>,
+               <<"help: `Foo` names it without a `use`\n">>]},
+             {"top/app.ern", "use Lib.Box\nuse Top.Box\n",
+              [<<"top/app.ern:2:5: [duplicate-use] the `use`s of Lib.Box and Top.Box both give"
+                 " the name Box\n">>,
+               <<"help: name them `Lib.Box` and `Box`\n">>]},
+             {"top/app.ern", "use Top.Box\nuse Lib.Box\n",
+              [<<"top/app.ern:2:5: [duplicate-use] the `use`s of Top.Box and Lib.Box both give"
+                 " the name Box\n">>,
+               <<"help: name them `Box` and `Lib.Box`\n">>]},
+             {"main.ern", "use Net.Http\nuse Http.Client\n",
+              [<<"main.ern:2:5: [unknown-module] no module Http.Client under the source root or"
+                 " on the load path\n">>,
+               <<"help: write `use Net.Http.Client`\n">>]},
+             {"main.ern", "use Net.Http\nuse Http.Nope\n",
+              [<<"main.ern:2:5: [unknown-module] no module Http.Nope under the source root or on"
+                 " the load path\n">>]}]].
+
 %% report §4.2, §11.5: a `use`'s target is written in its shortest
 %% resolving form, and one written longer is a `use` §4.2 refuses, reported
 %% alone at its target, as any name so written is, the first refused `use`
@@ -3454,6 +3574,62 @@ use_hides_test() ->
              {"top/app.ern", "export fn key(x : Int) : Box.Key = Box.Key(=x)\n",
               {1, [<<"[one-positional-field] Lib.Box.Key has one positional field\n">>,
                    <<"help: write `Box.Key(x)`\n">>]}}]].
+
+%% report §4.2, §11.5: under a `use`, where the target exports a name near
+%% the one written, the help begins with the nearest name's in place of its
+%% first clause and keeps the way to the hidden module after its `;`; and
+%% the help names the `use` the name was written through, the longest
+%% target before it, whatever the order of the targets' last segments.
+%% Written with the fix
+use_hides_near_name_test() ->
+    [begin
+         Dir = tmp(),
+         write(Dir, "src/box.ern", "export fn open() : Int = 1\n"),
+         write(Dir, "src/lib/box.ern", "export fn opened() : Int = 2\n"),
+         write(Dir, "src/lib/box/inner.ern", "export fn one() : Int = 4\n"),
+         write(Dir, "src/lib/box/a.ern", "export fn one() : Int = 5\n"),
+         write(Dir, "src/top/box.ern", "export fn open() : Int = 3\n"),
+         write(Dir, "src/top/inner.ern", "export fn one() : Int = 6\n"),
+         write(Dir, "src/top/a.ern", "export fn one() : Int = 7\n"),
+         write(Dir, "src/" ++ File, Uses ++ "\n" ++ Body),
+         {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+         ?assertEqual({Body, Lines},
+                      {Body, [Line || Line <- Lines, binary:match(Said, Line) =/= nomatch]})
+     end
+     || {File, Uses, Body, Lines} <-
+            [{"main.ern", "use Lib.Box\n", "export fn main() : Int = Box.open()\n",
+              [<<"help: the nearest name Lib.Box exports is `Box.opened`; drop the `use` to"
+                 " reach the root's Box\n">>]},
+             {"top/app.ern", "use Lib.Box\n", "export fn main() : Int = Box.open()\n",
+              [<<"help: the nearest name Lib.Box exports is `Box.opened`; write"
+                 " `Top.Box.open` to reach Top.Box\n">>]},
+             {"top/app.ern", "use Lib.Box\nuse Lib.Box.Inner\n",
+              "export fn main() : Int = Inner.nope()\n",
+              [<<"help: Inner here is Lib.Box.Inner, which this module's `use` names; write"
+                 " `Top.Inner.nope` to reach Top.Inner\n">>]},
+             {"top/app.ern", "use Lib.Box\nuse Lib.Box.A\n",
+              "export fn main() : Int = A.nope()\n",
+              [<<"help: A here is Lib.Box.A, which this module's `use` names; write"
+                 " `Top.A.nope` to reach Top.A\n">>]}]].
+
+%% report §11.5: where one module the job reaches, and no other, has a
+%% first segment found nowhere as the last of two or more, the help writes
+%% its `use` and the name it then gives, at each use; where two have it,
+%% neither is named, and the segment is refused once. Written with the fix
+module_named_by_its_last_segment_test() ->
+    Dir = tmp(),
+    write(Dir, "src/shop/order.ern", "export fn parse(s : String) : Int = 1\n"),
+    write(Dir, "src/main.ern", "export fn main() : Int = Order.parse(\"x\")\n\n"
+                               "fn other() : Int = Order.parse(\"y\")\n"),
+    Help = <<"help: write `use Shop.Order`, and `Order.parse` then names it\n">>,
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    ?assertEqual(2, length(binary:matches(Said, Help))),
+    ?assertEqual(2, length(binary:matches(Said, <<"[unknown-module] no module Order under the"
+                                                  " source root or on the load path\n">>))),
+    write(Dir, "src/other/order.ern", "export fn x() : Int = 1\n"),
+    {1, Two} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    ?assertEqual(nomatch, binary:match(Two, <<"help:">>)),
+    ?assertEqual(1, length(binary:matches(Two, <<"[unknown-module]">>))).
 
 %% report §11.5, §4.2: a first segment found nowhere is helped with the
 %% nearest of the namespaces a qualified name may begin with there, the
@@ -6250,7 +6426,8 @@ doc_example_writes_use_test() ->
     ?assertEqual(<<"module Main example 1: passed\n"
                    "Main.wrapped example 1: passed\n"
                    "Main.wrapped example 2: failed: 26:1: [unknown-module] no module Box under"
-                   " the source root or on the load path\n"
+                   " the source root or on the load path; write `use Lib.Deep.Box`, and"
+                   " `Box.wrap` then names it\n"
                    "3 cases, 1 failed\n">>,
                  captured()).
 
@@ -8871,7 +9048,7 @@ stale_erc_is_no_module_test() ->
     ?assertEqual(0, build_err(Args)),
     ok = file:delete(Dir ++ "/src/net/http.ern"),
     ?assertEqual(1, build_err(Args)),
-    ?assertMatch({_, _}, said_text(list_to_binary("no module Net.Http, which Main uses: "
+    ?assertMatch({_, _}, said_text(list_to_binary("no module Net.Http, which Main names: "
                                                   ++ BuildRoot
                                                   ++ "/net/http.erc was compiled from "
                                                   ++ Dir ++ "/src/net/http.ern,"
@@ -10434,7 +10611,7 @@ doc_beside_a_failed_module_test() ->
                                                            ++ ["--build-root", "build", "src"])
                                      end)
                end,
-    Skipped = <<"ern doc: User is not compiled, since it uses Bad, which failed\n">>,
+    Skipped = <<"ern doc: User is not compiled, since it names Bad, which failed\n">>,
     Index = filename:join(BuildRoot, "_index.md"),
     Listed = <<"# Modules\n\n- [Good](good.md)\n">>,
     Standing = fun(Names) -> [Name || Name <- Names,
@@ -12982,7 +13159,7 @@ dependency_source_unopened_test() ->
                      ?assertEqual({0, <<>>}, Build("src/util.ern")),
                      ?assertEqual({0, <<>>}, Build("src/user.ern")),
                      pipe_at("src/util.ern"),
-                     ?assertEqual(refusal("build", "no module Util, which User uses: src/util.erc"
+                     ?assertEqual(refusal("build", "no module Util, which User names: src/util.erc"
                                                    " was compiled from src/util.ern, which is"
                                                    " not there"),
                                   Build("src/user.ern"))
@@ -13012,7 +13189,7 @@ later_root_source_unopened_test() ->
                      later_root_util(),
                      Build = ["build", "--source-root", "src", "--build-root", "build",
                               "--load-path", "lp", "src/user.ern"],
-                     ?assertEqual(refusal("build", "no module Util, which User uses:"
+                     ?assertEqual(refusal("build", "no module Util, which User names:"
                                                    " build/util.erc: no such file or directory;"
                                                    " compile Util first"),
                                   said(Build)),
@@ -14733,7 +14910,8 @@ package_build_rules_said() ->
     ?assertEqual(Before, held()).
 
 %% report §11.9: where a named package's directory is a link, the version
-%% line ends `; the entry says 1.3.0 to build the link`
+%% line ends `; change the entry to 1.3.0 to build the link`, its words
+%% written with the fix
 package_build_linked_version_test() ->
     Elsewhere = tmp(),
     in_directory(Elsewhere, fun() -> whole_package("leaf", "1.3.0", []) end),
@@ -14744,8 +14922,8 @@ package_build_linked_version_test() ->
                      write(".", "package.conf", manifest_of([{"leaf", "1.2.0"}])),
                      write(".", "main.ern", hello()),
                      ?assertEqual(refusal("build", "package.conf: the entry for leaf says 1.2.0,"
-                                                   " and lib/leaf holds 1.3.0; the entry says"
-                                                   " 1.3.0 to build the link"),
+                                                   " and lib/leaf holds 1.3.0; change the entry"
+                                                   " to 1.3.0 to build the link"),
                                   said(["build", "main.ern"]))
                  end).
 
@@ -15366,9 +15544,9 @@ package_build_failure_passes_on() ->
                  %% is compared whole
                  [Diagnostic, After] = binary:split(Said, <<"\n\n">>),
                  ?assertMatch(<<"lib/fp_leaf/src/fp_leaf/util.ern:2:5: ", _/binary>>, Diagnostic),
-                 ?assertEqual(<<"ern build: FpMid.User is not compiled, since it uses FpLeaf.Util,"
+                 ?assertEqual(<<"ern build: FpMid.User is not compiled, since it names FpLeaf.Util,"
                                 " which failed\n"
-                                "ern build: FpMain is not compiled, since it uses FpMid.User,"
+                                "ern build: FpMain is not compiled, since it names FpMid.User,"
                                 " which is not compiled\n">>,
                               After),
                  [?assert(filelib:is_regular(Erc))
@@ -15404,7 +15582,7 @@ package_earlier_release() ->
     root_manifest(["er_leaf"]),
     write(".", "src/er_main.ern",
           "export fn main() : Unit =\n    Io.println(Int.toString(ErLeaf.one()))\n"),
-    Uncompiled = "ern build: ErMain is not compiled, since it uses ErLeaf, which failed\n",
+    Uncompiled = "ern build: ErMain is not compiled, since it names ErLeaf, which failed\n",
     After = fun() ->
                 {1, Said} = said(["build", "src"]),
                 %% the diagnostic ends in a blank line, and what follows it
@@ -15440,7 +15618,7 @@ package_root_earlier_release() ->
     {1, Built} = said(["build", "src"]),
     [_, BuiltAfter] = binary:split(Built, <<"\n\n">>),
     ?assertEqual(iolist_to_binary([Line("build"), "ern build: ErUser is not compiled, since it"
-                                   " uses ErBad, which failed\n"]),
+                                   " names ErBad, which failed\n"]),
                  BuiltAfter),
     {1, Documented} = said(["doc", "src/er_bad.ern"]),
     [_, DocumentedAfter] = binary:split(Documented, <<"\n\n">>),
@@ -15464,7 +15642,7 @@ package_build_unwritable() ->
     try
         ?assertEqual(refused_lines("build", ["lib/bu_leaf/build: permission denied, and"
                                              " bu_leaf.erc is written whole by a rename there",
-                                             "BuMid is not compiled, since it uses BuLeaf, which"
+                                             "BuMid is not compiled, since it names BuLeaf, which"
                                              " failed"]),
                      said(["build", "bu_main.ern"]))
     after
@@ -15573,7 +15751,7 @@ package_hiding_dependent() ->
           "export fn main() : Unit =\n    Io.println(Io.show(HdServer.decoded(\"aGk=\")))\n"),
     Refused = fun(Job) ->
                   refusal(Job, "src/base64.ern: Base64 hides the library Base64, which the package"
-                               " hd_server uses; give base64 another name")
+                               " hd_server names; give base64 another name")
               end,
     ?assertEqual(Refused("build"), said(["build", "src"])),
     ?assert(filelib:is_regular("lib/hd_server/build/hd_server.erc")),
@@ -15612,7 +15790,7 @@ package_hiding_dependent_run() ->
     Erc = current_form(tmp(), "base64.ern", "export fn mine() : String =\n    \"mine\"\n"),
     {ok, _} = file:copy(Erc, "build/base64.erc"),
     [?assertEqual(refusal(Job, "build/base64.erc: Base64 hides the library Base64, which the"
-                               " package hr_server uses; give base64 another name"),
+                               " package hr_server names; give base64 another name"),
                   said([Job, File]))
      || {Job, File} <- [{"run", "build/hr_main.erc"}, {"test", "build/hr_checked.erc"}]].
 
@@ -16088,7 +16266,7 @@ named_package_advice() ->
     write(Project, "src/main.ern", "export fn main() : Unit = Io.println(Leaf.hello())\n"),
     named_package(Project, "leaf", "1.0.0", "leaf"),
     Forged(filename:join(Project, "lib/leaf/build/leaf.erc")),
-    ?assertEqual({1, iolist_to_binary(["ern doc: no module Leaf, which Main uses:"
+    ?assertEqual({1, iolist_to_binary(["ern doc: no module Leaf, which Main names:"
                                        " lib/leaf/build/leaf.erc", Cause,
                                        "; ern build builds it\n"])},
                  in_directory(Project, fun() -> said(["doc", "src"]) end)),
@@ -16097,7 +16275,7 @@ named_package_advice() ->
     installation_programs(Work),
     Erc = installation_package(Tree) ++ "/lib/ip_epx/build/ip_epx.erc",
     Forged(Erc),
-    ?assertEqual({1, "", "ern doc: no module IpEpx, which IpMain uses: " ++ Erc ++ Cause
+    ?assertEqual({1, "", "ern doc: no module IpEpx, which IpMain names: " ++ Erc ++ Cause
                   ++ "; ern install builds it\n"},
                  installed_ern(Tree, Work, "doc ip_main.ern")).
 
@@ -16127,7 +16305,7 @@ installation_package_outside() ->
     {1, "", Given} = installed_ern(Tree, Elsewhere, "run --verbose --package-dir " ++ Project
                                    ++ " ip_main.erc"),
     ?assertEqual(lines(["manifest " ++ Project ++ "/package.conf", "read IpMain from ip_main.erc",
-                        "ern run: no module IpEpx, which IpMain uses, on the load path"]),
+                        "ern run: no module IpEpx, which IpMain names, on the load path"]),
                  Given).
 
 %% report §11.9: an installation that holds no installation's package gives
@@ -16386,7 +16564,7 @@ installation_package_not_built() ->
     ?assert(lists:prefix("ip_filled.ern:4:20: [unknown-module] no module IpEpx under the source"
                          " root or on the load path; ip_epx 0.3.0 is installed and not built; ern"
                          " install builds it\n", Filled)),
-    [?assertEqual({1, "", "ern " ++ Job ++ ": no module IpEpx, which " ++ User ++ " uses, on the"
+    [?assertEqual({1, "", "ern " ++ Job ++ ": no module IpEpx, which " ++ User ++ " names, on the"
                    " load path; ip_epx 0.3.0 is installed and not built; ern install builds it\n"},
                   installed_ern(Tree, Work, Job ++ " " ++ Given))
      || {Job, Given, User} <- [{"run", "ip_main.erc", "IpMain"},
@@ -16431,7 +16609,7 @@ unread_package() ->
     Dir = tmp(),
     App = leaf_app(Dir),
     Ending = fun(Job, Package, File) ->
-                 iolist_to_binary(["ern ", Job, ": no module Leaf, which App uses, on the load"
+                 iolist_to_binary(["ern ", Job, ": no module Leaf, which App names, on the load"
                                    " path; ern ", Job, " read no package, and --package-dir ",
                                    Package,
                                    " reads the package ", File, " stands in\n"])
@@ -16457,13 +16635,13 @@ unread_package_quoted() ->
     Dir = tmp(),
     App = leaf_app(Dir),
     ok = file:rename(App, filename:join(Dir, "my app")),
-    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; ern run"
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App names, on the load path; ern run"
                              " read no package, and --package-dir 'my app' reads the package"
                              " my app/build/app.erc stands in\n">>},
                  streams_in(Dir, ["run", "my app/build/app.erc"])),
     Escaped = [$c, 16#1B, $g],
     ok = file:rename(filename:join(Dir, "my app"), filename:join(Dir, Escaped)),
-    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; ern run"
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App names, on the load path; ern run"
                              " read no package\n">>},
                  streams_in(Dir, ["run", Escaped ++ "/build/app.erc"])).
 
@@ -16479,7 +16657,7 @@ unread_package_dash() ->
     Dir = tmp(),
     leaf_app(filename:join(Dir, "-work")),
     File = filename:join(Dir, "-work/app/build/app.erc"),
-    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; ern run"
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App names, on the load path; ern run"
                              " read no package, and --package-dir ./-work/app reads the package"
                              " -work/app/build/app.erc stands in\n">>},
                  streams_in(Dir, ["run", File])),
@@ -16502,11 +16680,11 @@ unread_package_none_test_() ->
 unread_package_none() ->
     Dir = tmp(),
     App = leaf_app(Dir),
-    Plain = <<"ern run: no module Gone, which Uses uses, on the load path\n">>,
+    Plain = <<"ern run: no module Gone, which Uses names, on the load path\n">>,
     ?assertEqual({1, <<>>, Plain}, streams_in(App, ["run", "build/uses.erc"])),
     ?assertEqual({1, <<>>, Plain},
                  streams_in(Dir, ["run", "--package-dir", "app", "app/build/uses.erc"])),
-    ?assertEqual({1, <<>>, <<"ern run: no module Gone, which Uses uses, on the load path; ern run"
+    ?assertEqual({1, <<>>, <<"ern run: no module Gone, which Uses names, on the load path; ern run"
                              " read no package\n">>},
                  streams_in(Dir, ["run", "app/build/uses.erc"])),
     Lone = tmp(),
@@ -16544,7 +16722,7 @@ unread_package_own_build() ->
                                                         "demo.ern"]))
                            end),
     Ending = fun(Job, Build) ->
-                 iolist_to_binary(["ern ", Job, ": no module Leaf, which Demo uses, on the load"
+                 iolist_to_binary(["ern ", Job, ": no module Leaf, which Demo names, on the load"
                                    " path; ern ", Job, " read no package, and --load-path ",
                                    Build, " finds Leaf\n"])
              end,
@@ -16581,7 +16759,7 @@ unread_package_open() ->
                  end),
     App = leaf_app(Dir),
     Plain = fun(User) ->
-                iolist_to_binary(["ern run: no module Leaf, which ", User, " uses, on the load"
+                iolist_to_binary(["ern run: no module Leaf, which ", User, " names, on the load"
                                   " path; ern run read no package\n"])
             end,
     sticky_mode(Pkg, 8#1777),
@@ -16609,11 +16787,11 @@ unread_package_neither() ->
     ok = file:rename(filename:join(App, "build/stray.erc"),
                      filename:join(App, "lib/leaf/build/stray.erc")),
     Read = <<"; ern run read no package\n">>,
-    ?assertEqual({1, <<>>, <<"ern run: no module Stray, which Strays uses, on the load path",
+    ?assertEqual({1, <<>>, <<"ern run: no module Stray, which Strays names, on the load path",
                              Read/binary>>},
                  streams_in(Dir, ["run", "app/build/strays.erc"])),
     ok = file:del_dir_r(filename:join(App, "lib")),
-    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path",
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App names, on the load path",
                              Read/binary>>},
                  streams_in(Dir, ["run", "app/build/app.erc"])).
 
@@ -16629,14 +16807,14 @@ unread_package_installation() ->
     Tree = installed_epx(),
     Work = tmp(),
     leaf_app(Work),
-    ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; ern run read"
+    ?assertEqual({1, "", "ern run: no module Leaf, which App names, on the load path; ern run read"
                   " the installation's package, and --package-dir app reads the package"
                   " app/build/app.erc stands in\n"},
                  installed_ern(Tree, Work, "run app/build/app.erc")),
     installation_programs(filename:join(Work, "app")),
     ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build --source-root app app/ip_main.ern")),
     ok = file:del_dir_r(installation_package(Tree) ++ "/lib/ip_epx/build"),
-    ?assertEqual({1, "", "ern run: no module IpEpx, which IpMain uses, on the load path; ip_epx"
+    ?assertEqual({1, "", "ern run: no module IpEpx, which IpMain names, on the load path; ip_epx"
                   " 0.3.0 is installed and not built; ern install builds it\n"},
                  installed_ern(Tree, Work, "run app/ip_main.erc")).
 
@@ -16657,11 +16835,11 @@ unread_package_node() ->
     ?assertEqual(0, ern_err(["config", "--config-dir", filename:join(Work, "node")])),
     ?assertEqual({0, "lone\n", ""},
                  installed_ern(ern_tree:tree(), Work, "run app/build/lone.erc")),
-    ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; a node"
+    ?assertEqual({1, "", "ern run: no module Leaf, which App names, on the load path; a node"
                   " started with --config-dir reads every module of its load path\n"},
                  installed_ern(ern_tree:tree(), Work,
                                "run --config-dir node app/build/lone.erc")),
-    ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; ern run read"
+    ?assertEqual({1, "", "ern run: no module Leaf, which App names, on the load path; ern run read"
                   " no package, and --package-dir app reads the package app/build/app.erc"
                   " stands in\n"},
                  installed_ern(ern_tree:tree(), Work, "run --config-dir node app/build/app.erc")).

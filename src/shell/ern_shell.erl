@@ -3664,9 +3664,9 @@ session_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
         none ->
             Took = fun(Root) -> took(Session, Root) end,
             IsFound = fun(Segment) -> is_found(Session, Segment) end,
-            Beginnings = fun() -> beginnings(Session) end,
-            browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound,
-                                                            Beginnings, load_path(Session)))
+            Near = {fun() -> beginnings(Session) end, fun(Segment) -> ending(Session, Segment) end},
+            browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound, Near,
+                                                            load_path(Session)))
     end;
 session_hinted(Session, Diagnostic) ->
     Took = fun(Root) -> took(Session, Root) end,
@@ -3723,6 +3723,20 @@ is_found(#session{interfaces = Interfaces, source_root = SourceRoot} = Session, 
                                     fun() ->
                                         ern_build:at_root(Segment, SourceRoot, load_path(Session))
                                     end).
+
+%% Report §11.5: the modules of two segments or more whose last is Segment
+%% that the session reaches, each written whole, as an input under the
+%% root names it: those it loaded, and those a build finds
+%% (ern_build:ending_in/3), the source root's read through the session's
+%% local half.
+ending(#session{interfaces = Interfaces, source_root = SourceRoot} = Session, Segment) ->
+    lists:usort([Namespace || #interface{namespace = [_, _ | _] = Namespace} <- Interfaces,
+                              lists:last(Namespace) =:= Segment]
+                ++ ern_job:read_through(source_access(Session),
+                                        fun() ->
+                                            ern_build:ending_in(Segment, SourceRoot,
+                                                                load_path(Session))
+                                        end)).
 
 %% Report §4.2, §11.5: the first segments a name may begin with at the
 %% prompt: a module's the session loaded, and those a build finds at the
@@ -4425,7 +4439,7 @@ used_placed(Namespace, Dependencies,
                     end,
             Unplaced = failed(Namespace,
                               unicode:characters_to_binary([ern_namespace:text(Namespace),
-                                                            " is not loaded, since it uses ",
+                                                            " is not loaded, since it names ",
                                                             ern_namespace:text(Dependency),
                                                             Which]),
                               Placing),
@@ -4445,7 +4459,7 @@ used_placed(Namespace, Dependencies,
 %% ending of an installed package not built (§11.9).
 found_nowhere(#session{source_root = SourceRoot} = Session, Namespace, Dependency) ->
     unicode:characters_to_binary(["no module ", ern_namespace:text(Dependency), ", which ",
-                                  ern_namespace:text(Namespace), " uses, under the source root ",
+                                  ern_namespace:text(Namespace), " names, under the source root ",
                                   ern_job:path_text(SourceRoot), " or on the load path",
                                   ern_build:not_built(ern_namespace:module_path(Dependency),
                                                       load_path(Session)), "\n"]).
@@ -4856,7 +4870,7 @@ compile_all(Session, ChangedSources) ->
                         SourcelessUsers ->
                             {error, [unicode:characters_to_binary(
                                        [ern_namespace:text(Namespace),
-                                        " uses what the reload changes,"
+                                        " names what the reload changes,"
                                         " and the source root holds no source of it\n"])
                                      || Namespace <- SourcelessUsers]}
                     end

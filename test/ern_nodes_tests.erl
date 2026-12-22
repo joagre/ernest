@@ -563,7 +563,7 @@ missing_module(Base) ->
     Main = filename:join(Build, "main.erc"),
     Old = filename:join(Build, "old.erc"),
     Run = fun(Words) -> finished([?ERN, " run ", Words, " 2>&1"]) end,
-    Missing = "ern run: no module Extra, which User uses, on the load path",
+    Missing = "ern run: no module Extra, which User names, on the load path",
     Rule = "; a node started with --config-dir reads every module of its load path",
     ?assertEqual({0, "ran\n"}, Run(Main)),
     ?assertEqual({1, Missing ++ Rule ++ "\n"}, Run(["--config-dir ", Lone, " ", Main])),
@@ -726,7 +726,7 @@ hiding_a_library(Base) ->
     Run = fun(Words) -> finished([?ERN, " run ", Words, " 2>&1"]) end,
     ?assertEqual({0, "ran\n"}, Run(Main)),
     Refusal = "ern run: " ++ ern_job:shown(Ansi) ++ ": Ansi hides the library Ansi, which the"
-        " library Markdown uses; give ansi another name\n",
+        " library Markdown names; give ansi another name\n",
     ?assertEqual({1, Refusal}, Run(["--config-dir ", Lone, " ", Main])),
     Bare = ern_harness:made(Base, "bare", ern_harness:free_port()),
     ?assertEqual({1, Refusal}, Run(["--config-dir ", Bare, " --load-path ", Build])),
@@ -6830,7 +6830,7 @@ attached_load_names_a_user_of_a_failed_module(Base) ->
     entered(Shell, Ops, [":load Top", "1"], "1 : Int"),
     {Out, _} = detached(Attached, Ops),
     ern_harness:has(Out, "expected Int, found String"),
-    ern_harness:has(Out, "\nTop is not loaded, since it uses Dep, which failed\n> 1 : Int\n"),
+    ern_harness:has(Out, "\nTop is not loaded, since it names Dep, which failed\n> 1 : Int\n"),
     ern_harness:stop(Node, WaitNode).
 
 %% report §11.2 *The attached shell*, *Inputs*, §11.8: a session that ends

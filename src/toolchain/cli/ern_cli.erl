@@ -3026,7 +3026,7 @@ placed(Root, File, Beam, Namespace) ->
 %% under another root refused before it is read, as a file at a module's
 %% path that holds another module is (held_chunk/4), the program's load and
 %% the start under `--config-dir` alike (§8.7). One the path lacks is named
-%% with the module that uses it, `no module Util, which Main uses, on the
+%% with the module that depends on it, `no module Util, which Main names, on the
 %% load path`; report §8.7: and, for a node started with `--config-dir`,
 %% with the rule that makes a module the program does not use its need,
 %% after a semicolon; report §11.9: and last, where the module stands at the
@@ -3050,7 +3050,7 @@ compiled_file(Namespace, Waiting, LoadPath, Reader, Unread) ->
     end.
 
 used_by([]) -> "";
-used_by([User | _]) -> [", which ", ern_namespace:text(User), " uses,"].
+used_by([User | _]) -> [", which ", ern_namespace:text(User), " names,"].
 
 %% Report §11.2: the ending of the refusal of the module Namespace found
 %% nowhere: for a node started with `--config-dir`, its rule; for either

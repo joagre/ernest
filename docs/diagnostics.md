@@ -2133,7 +2133,7 @@ example.ern:2:5: [malformed-implementation] the implementation of size is not wr
 1 | foreign fn size(t : Foreign.Term) : Int =
 2 |     "tuple_size"
   |     ^^^^^^^^^^^^
-  | = help: write the host's module and function and the arity 1, as `module:function/1`, a name Erlang quotes between single quotes
+  | = help: write the host's module and function and the arity 1, as `module:function/1`, each as Erlang writes an atom
 ```
 
 ### `implementation-names-unit`: A foreign implementation that names a unit (§11.1)
