@@ -403,8 +403,8 @@ doc_heading_level_test() ->
     Module = "//! The module.\n//!\n//! # Wrong\n\nfn f() = 1\n",
     ?assertMatch({error, #diagnostic{span = {3, 1, {3, 4}}, help = "write it `##`" ++ _}},
                  ern_parser:parse_string(list_to_binary(Module))),
-    Declaration = "/// F.\n///\n/// ## Wrong\nfn f() = 1\n",
-    ?assertMatch({error, #diagnostic{span = {3, 1, _}, help = "write it `###`" ++ _}},
+    Declaration = "fn g() = 1\n\n/// F.\n///\n/// ## Wrong\nfn f() = 1\n",
+    ?assertMatch({error, #diagnostic{span = {5, 1, _}, help = "write it `###`" ++ _}},
                  ern_parser:parse_string(list_to_binary(Declaration))),
     Fine = "//! The module.\n//!\n//! ## Examples\n//!\n//! ```\n//! # a comment\n//! ```\n\n"
            "/// F.\n///\n/// ### Errors\nfn f() = 1\n",
@@ -1358,12 +1358,15 @@ module_doc_block_test() ->
 
 %% report §2.2: a `//!` anywhere but before the module's first token and
 %% its first `///` is an error: after a token, after the first token, after
-%% a `///`, and in a text with no page, an input at the prompt and a doc
-%% example (§11.2), where it is no incomplete input
+%% a `///`, and in a doc example's module and an input at the prompt
+%% (§11.2), where it is no incomplete input. Report §11.5: in a module the
+%% help says where one stands, and in an input and an example that they
+%% have none, the help written with the fix
 module_doc_block_misplaced_test() ->
     Help = "a `//!` line stands at the head of a module, before its first `use`, declaration"
            " and `///`; a comment is written `//`",
     Refused = {"a doc block documents nothing here", Help},
+    NoneHere = "an input and an example have no module doc block; a comment is written `//`",
     ?assertEqual(Refused, refusal_and_help("use A.B\n//! M.\nfn f() = 1")),
     ?assertEqual(Refused, refusal_and_help("fn f() = 1\n\n//! M.\n")),
     ?assertEqual(Refused, refusal_and_help("fn f() = {\n    //! M.\n    1\n}")),
@@ -1371,15 +1374,19 @@ module_doc_block_misplaced_test() ->
     ?assertEqual(Refused, refusal_and_help("//! M.\n/// F.\n//! N.\nfn f() = 1")),
     ?assertMatch({error, #diagnostic{span = {2, 1, _}, help = Help, incomplete = false}},
                  ern_parser:parse_string("fn f() =\n//! M.\n")),
-    NoPage = fun(Text) -> ern_parser:parse_string(Text, [no_module_doc]) end,
-    ?assertMatch({error, #diagnostic{span = {1, 1, _}, help = Help, incomplete = false}},
+    NoPage = fun(Text) -> ern_parser:parse_string(Text, [example]) end,
+    ?assertMatch({error, #diagnostic{span = {1, 1, _}, help = NoneHere, incomplete = false}},
                  NoPage("//! M.\nfn f() = 1")),
-    ?assertMatch({error, #diagnostic{help = Help, incomplete = false}}, NoPage("//! M.")),
+    ?assertMatch({error, #diagnostic{help = NoneHere, incomplete = false}}, NoPage("//! M.")),
     ?assertMatch({ok, [#fn_declaration{doc = <<"F.">>}]}, NoPage("/// F.\nfn f() = 1")),
-    ?assertMatch({error, #diagnostic{help = Help, incomplete = false}},
+    ?assertMatch({error, #diagnostic{help = NoneHere, incomplete = false}},
                  ern_parser:parse_expr("//! M.\n1")),
-    ?assertMatch({error, #diagnostic{help = Help, incomplete = false}},
+    ?assertMatch({error, #diagnostic{help = NoneHere, incomplete = false}},
                  ern_parser:parse_statement("//! M.")),
+    ?assertMatch({error, #diagnostic{span = {1, 1, _}, help = NoneHere}},
+                 ern_parser:parse_string("//! M.\nfn f() = 1", [input])),
+    ?assertMatch({error, #diagnostic{span = {1, 1, _}, help = NoneHere}},
+                 ern_parser:parse_example("//! M.\n1")),
     %% a `///` at the input's end stays incomplete, since the declaration it
     %% documents may follow
     ?assertMatch({error, #diagnostic{incomplete = true}}, NoPage("/// F.\n")).
@@ -1670,7 +1677,7 @@ input_after_its_uses_lists_no_let_test() ->
     [?assertEqual("expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`,"
                   " `foreign`) instead of the integer `42`",
                   Refusal("use Lib.Box\n42", Options))
-     || Options <- [[no_module_doc], []]].
+     || Options <- [[example], []]].
 
 %% report §11.2: a doc example is read as a module's `use`s and
 %% declarations followed by its body, by its tokens: the body begins at the
@@ -1730,7 +1737,7 @@ example_read_by_its_tokens_test() ->
 %% compiled into, where the parser marks its refusal as a misplaced `use`'s
 example_use_marked_misplaced_test() ->
     [?assertMatch({error, #diagnostic{misplaced_use = true}},
-                  ern_parser:parse_string(Text, [no_module_doc]))
+                  ern_parser:parse_string(Text, [example]))
      || Text <- ["fn f() = 1\nfn docExample() = Io.show({ use A.B\nf()\n})",
                  "fn docExample() = Io.show({ f();\nuse A.B;\nf()\n})"]].
 
@@ -1764,9 +1771,8 @@ token_found_test() ->
     ?assertEqual("an interpolation", Found("\"s \\{x}\"")),
     ?assertEqual("a character literal", Found("'c'")),
     ?assertEqual("`}`", Found("}")),
-    ?assertEqual("expected a declaration (`type`, `abstract`, `fn`, `let`, `foreign`) instead of"
-                 " a doc block",
-                 refusal("export\n/// D.\nfn f() : Int = 1")),
+    ?assertEqual("expected an expression instead of a doc block",
+                 refusal("fn f() : Int =\n/// D.\nfn g() : Int = 1")),
     ?assertEqual("expected an expression instead of the end of input", refusal("fn f() : Int =")).
 
 %% report §5.4, §11.5: where a let's name stands alone, an annotation's `:`
@@ -2985,12 +2991,15 @@ a_send_bang_test() ->
 %% the input, `fn` or `let`, follows a statement ended with a `.` as Erlang
 %% ends a form; such an input ends where the grammar expects more, which
 %% completion reads, though the prompt runs it (§11.2). A type name after
-%% the `.` is none of them, on its line or the next, and the `.` is refused
+%% a `.` that follows an expression names no field, on its line or the
+%% next, and has the help too, written with the fix
 a_closing_dot_test() ->
     Help = "nothing ends with `.`, and statements are separated by `;`",
-    ?assertEqual({"expected `;` or `}` instead of `.`", undefined},
+    ?assertEqual({"expected a field's name instead of the type name `Io`", Help},
                  refusal_and_help("fn f() : Unit = {\n  Io.println(\"a\").\n"
                                   "  Io.println(\"b\")\n}")),
+    ?assertEqual({"expected a field's name instead of the type name `Io`", Help},
+                 refusal_and_help("fn f() : Unit = Io.println(\"a\").\nIo.println(\"b\")")),
     ?assertEqual({"expected a field's name instead of `}`", Help},
                  refusal_and_help("fn f() : Unit = { Io.println(\"a\"). }")),
     ?assertEqual({"expected a field's name instead of the end of input", Help},
@@ -3000,7 +3009,7 @@ a_closing_dot_test() ->
     ?assertEqual({"expected a name after `.` instead of the end of input", Help},
                  refusal_and_help("fn f() : Int = Io.")),
     ?assert(is_incomplete_expression("Io.println(\"a\").")),
-    ?assertEqual({"expected end of input instead of `.`", undefined},
+    ?assertEqual({"expected a field's name instead of the type name `Y`", Help},
                  expression_refusal_and_help("x.Y")),
     ?assertEqual({"`let` is a reserved word, and names nothing", Help},
                  expression_refusal_and_help("x.let")),
@@ -3340,13 +3349,14 @@ an_after_where_a_name_stands_test() ->
 %% declaration's, a lambda's or a foreign one's, is refused at the arrow with
 %% one message whatever follows it, a type, a requirement, a brace, a body or
 %% the input's end, and the help writes the result type and the body both;
-%% the grammar is unchanged. A regression test: the refusal read a type
-%% ahead and then `=` or `receiving`, and called the rest a body, so that
-%% `-> Bool needs`, `-> Int {` and a foreign function's result type were
-%% told a body follows `=`
+%% the grammar is unchanged; the help is an example, `as in`, since its
+%% types and its body are not the code's, written so with the fix. A
+%% regression test: the refusal read a type ahead and then `=` or
+%% `receiving`, and called the rest a body, so that `-> Bool needs`, `-> Int
+%% {` and a foreign function's result type were told a body follows `=`
 an_arrow_after_the_parameters_test() ->
     Refusal = {"a function's result type follows `:` and its body `=`, not `->`",
-               "write `fn(x) : Int = x + 1`"},
+               "as in `fn(x) : Int = x + 1`"},
     ?assertMatch({error, #diagnostic{span = {1, 17, _}}},
                  ern_parser:parse_string("fn inc(x : Int) -> Int = x + 1")),
     ?assertEqual(Refusal, refusal_and_help("fn inc(x : Int) -> Int = x + 1")),
@@ -3396,18 +3406,31 @@ use_is_an_identifier_elsewhere_test() ->
                  expression("{ let use = 1; use + 1 }")),
     ?assertMatch(#e_call{callee = #e_var{name = use}}, expression("use(1)")).
 
-%% report §11.5, §5.3, §5.5: a name after the name `use`, at a module's
-%% head as in an expression, writes Gleam's `use`, and has the help that
-%% gives its callback
-gleam_use_at_the_head_test() ->
-    Use = "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an"
-          " Either or an Option",
+%% report §11.5, §4.2: a name after the name `use`, at a module's head,
+%% first in an input at the prompt and at a doc example's head, which is a
+%% module's (§11.2), writes a module's name in lowercase, and has the help
+%% that names it with an uppercase letter; a string after it first in an
+%% input names a file, which `:load` loads. Written with the fix: a name
+%% had the help of Gleam's `use`, which a module's head never holds, and a
+%% string none
+a_name_after_use_at_the_head_test() ->
+    Use = "a `use` names a module, whose name begins with an uppercase letter, as in"
+          " `use Shop.Order`",
     ?assertMatch({error, #diagnostic{span = {1, 5, _},
-                                     message = "expected a type name instead of the name `x`",
+                                     message = "expected a type name instead of the name `geo`",
                                      help = Use}},
-                 ern_parser:parse_string("use x <- f()\nfn g() = x")),
+                 ern_parser:parse_string("use geo.Vec\nfn g() = 1")),
     ?assertEqual({"expected a type name instead of the name `x`", Use},
                  refusal_and_help("//! The module.\n\nuse A.B\nuse x <- f()")),
+    ?assertMatch({error, #diagnostic{help = Use}}, ern_parser:parse_string("use shop", [input])),
+    ?assertMatch({error, #diagnostic{help = Use}}, ern_parser:parse_example("use geo.Vec\n1")),
+    ?assertMatch({error, #diagnostic{message = "expected a type name instead of a string literal",
+                                     help = "a module is loaded with `:load`, as in `:load Main`"}},
+                 ern_parser:parse_string("use \"main.ern\"", [input])),
+    ?assertMatch({error, #diagnostic{help = undefined}},
+                 ern_parser:parse_string("use \"main.ern\"")),
+    ?assertMatch({error, #diagnostic{help = undefined}},
+                 ern_parser:parse_string("use A.B\nuse \"main.ern\"", [input])),
     ?assertEqual({"expected a type name instead of `(`", undefined},
                  refusal_and_help("use (A)")).
 
@@ -3567,3 +3590,176 @@ a_declaration_word_inside_brackets_test() ->
                       refusal_and_help("fn f() = match x { 1 -> a" ++ Gap ++ "foreign }"))
      end || Gap <- [" ", "\n"]],
     ?assertMatch([#fn_declaration{}, #type_declaration{}], declarations("fn f() = 1\ntype T = A")).
+
+%% report §2.2: a doc block between `export`, `abstract` or `foreign` and
+%% the word after it stands inside a declaration's head and documents
+%% nothing, in a module and in a doc example alike. Written with the fix:
+%% it was refused as an unexpected token
+doc_block_inside_a_declaration_head_test() ->
+    Detached = fun({error, #diagnostic{span = {2, 1, _}, code = 'detached-doc-block',
+                                       message = "a doc block documents nothing here"}}) -> true;
+                  (_) -> false
+               end,
+    [?assert(Detached(ern_parser:parse_string(Text)))
+     || Text <- ["export\n/// D.\nfn g() : Int = 2", "abstract\n/// D.\ntype T = T",
+                 "foreign\n/// D.\nfn f(x : Int) : Int = \"erlang:abs/1\"",
+                 "export\n/// D.\nabstract type T = T"]],
+    ?assert(Detached(ern_parser:parse_example("export\n/// D.\nfn g() : Int = 2;\ng()"))).
+
+%% report §2.2, Appendix I: a `///` in a doc example's body, or inside a
+%% call's brackets there, documents nothing, and is refused with the code a
+%% module's has; a `//!` there is refused as one in an example. Written
+%% with the fix: each was refused as an unexpected token
+doc_block_in_an_example_body_test() ->
+    Doc = "a doc block stands directly above a top-level declaration, a constructor or a named"
+          " field; a comment is written `//`",
+    Example = "an input and an example have no module doc block; a comment is written `//`",
+    Refused = fun(Text) ->
+                      {error, #diagnostic{span = {2, 1, _}, code = 'detached-doc-block',
+                                          help = Help}} = ern_parser:parse_example(Text),
+                      Help
+              end,
+    ?assertEqual(Doc, Refused("1;\n/// D.\n2")),
+    ?assertEqual(Doc, Refused("f(\n/// D.\n1)")),
+    ?assertEqual(Doc, Refused("1;\n/// D.\nfn g() = 2;\ng()")),
+    ?assertEqual(Example, Refused("1;\n//! D.\n2")),
+    ?assertEqual(Example, Refused("f(\n//! D.\n1)")),
+    ?assertMatch({error, #diagnostic{span = {1, 3, _}, code = 'unexpected-token'}},
+                 ern_parser:parse_example("1 2;\n/// D.\n3")),
+    %% report §2.2: inside a declaration before the body, as in a module.
+    %% Written with the fix
+    ?assertEqual(Doc, Refused("fn f() = {\n/// D.\n1 }\nf()")),
+    ?assertEqual(Doc, Refused("let x = g(\n/// D.\n1)\nx")),
+    ?assertMatch({error, #diagnostic{code = 'detached-doc-block', help = Doc}},
+                 ern_parser:parse_string("fn f() = {\n/// D.\n1 }")).
+
+%% report §11.5, §11.4: a `///` block that stands first in its file, before
+%% a `use`, is refused as detached, and one first in its file with a
+%% heading of level two refused as shallow, each with the help that names
+%% `//!`, the module's doc block it was meant as; elsewhere, and in an
+%% input, the help is the one each has. Written with the fix
+first_doc_block_in_its_file_test() ->
+    Help = "a module's doc block is written with `//!`",
+    ?assertMatch({error, #diagnostic{span = {1, 1, _}, code = 'detached-doc-block', help = Help}},
+                 ern_parser:parse_string("/// The shop.\n\nuse Shop.Order\nfn f() = 1")),
+    ?assertMatch({error, #diagnostic{span = {2, 1, _}, code = 'shallow-heading', help = Help}},
+                 ern_parser:parse_string("/// The shop.\n/// ## Examples\nfn f() = 1")),
+    ?assertMatch({error, #diagnostic{code = 'shallow-heading', help = "write it `###`" ++ _}},
+                 ern_parser:parse_string("//! M.\n/// F.\n/// ## Examples\nfn f() = 1")),
+    [?assertMatch({error, #diagnostic{code = 'detached-doc-block', help = "a doc block" ++ _}},
+                  ern_parser:parse_string(Text, Options))
+     || {Text, Options} <- [{"fn f() = 1\n/// F.\n", []}, {"/// F.\nuse A.B", [input]}]].
+
+%% report §11.5, §11.2: a doc example's `let` before its body that binds a
+%% pattern, or binds with `<-`, is refused as a top-level `let` is, with
+%% the help that ends it with `;` in place of any other; one that binds a
+%% name with `=` is a declaration. Written with the fix
+example_let_ended_by_a_semicolon_test() ->
+    Help = "end the `let` with `;`, and the example's body begins at it",
+    ?assertMatch({error, #diagnostic{span = {1, 5, _},
+                                     message = "expected a name instead of `#(`", help = Help}},
+                 ern_parser:parse_example("let #(a, b) = #(1, 2)\na + b")),
+    ?assertMatch({error, #diagnostic{span = {1, 7, _}, code = 'bind-outside-block', help = Help}},
+                 ern_parser:parse_example("let a <- Some(1)\nSome(a)")),
+    ?assertMatch({error, #diagnostic{help = Help}},
+                 ern_parser:parse_example("/// D.\nlet _ = 1\n2")),
+    ?assertMatch({ok, {1, 1}}, ern_parser:parse_example("let #(a, b) = #(1, 2);\na + b")),
+    ?assertMatch({ok, {2, 1}}, ern_parser:parse_example("let me = 1\nme")).
+
+%% report §11.5, §4.6: a `#(`, a `[` or a `_` where a top-level `let`'s
+%% name stands has the help that a pattern is bound in a block; an input's
+%% `let` at the prompt is a block's (§11.2), and its refusal has none.
+%% Written with the fix
+top_level_let_of_a_pattern_test() ->
+    Help = "a top-level `let` binds one name; a pattern is bound in a block",
+    ?assertEqual({"expected a name instead of `#(`", Help},
+                 refusal_and_help("let #(x, y) = #(1, 2)")),
+    ?assertEqual({"expected a name instead of `[`", Help}, refusal_and_help("let [x] = [1]")),
+    ?assertEqual({"expected a name instead of `_`", Help}, refusal_and_help("let _ = 1")),
+    ?assertMatch({error, #diagnostic{help = undefined}},
+                 ern_parser:parse_string("let #(x, y) = #(1 2)", [input])).
+
+%% report §11.5, §4.2: another language's habits after a `use`'s type
+%% names: `as`, which names the target otherwise, and a `{` after the `.`,
+%% which imports its names; each has the help the table writes, the names
+%% as typed. Written with the fix
+habits_after_a_use_test() ->
+    As = "a `use` names its target by its last segment, `Order`, and by no other name",
+    ?assertEqual({"expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`,"
+                  " `foreign`) instead of the reserved word `as`", As},
+                 refusal_and_help("use Shop.Order as O\nfn f() = 1")),
+    ?assertMatch({error, #diagnostic{help = As}},
+                 ern_parser:parse_string("use Shop.Order as O", [input])),
+    ?assertMatch({error, #diagnostic{help = As}},
+                 ern_parser:parse_example("use Shop.Order as O\n1")),
+    ?assertEqual({"expected a type name instead of `{`",
+                  "write `use Shop.Order`, and `Order.parse` then names it"},
+                 refusal_and_help("use Shop.Order.{parse, total}")),
+    ?assertEqual({"expected a type name instead of `{`", "write `use Shop.Order`"},
+                 refusal_and_help("use Shop.Order.{Order}")),
+    %% report §11.5, §4.2: after one type name, which no `use` shortens, the
+    %% first name in the braces written whole, and no help where none stands
+    %% first. Written with the fix
+    ?assertEqual({"expected a type name instead of `{`", "`Io.println` names it without a `use`"},
+                 refusal_and_help("use Io.{println}")),
+    ?assertEqual({"expected a type name instead of `{`", undefined},
+                 refusal_and_help("use Io.{Show}")).
+
+%% report §11.5, §4.2, §4.4, §3.5, §11.2: Gleam's habits where a declaration
+%% stands: `pub`, the word after it as typed where it begins a declaration,
+%% and at the prompt before `fn`, `type` or `let` the help that a
+%% declaration there takes no word; `opaque` after `export`; and a `{`
+%% straight after a type's name or parameters. Written with the fix
+habits_of_a_declaration_test() ->
+    ?assertEqual({"expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`,"
+                  " `foreign`) instead of the name `pub`",
+                  "a declaration is exported with `export`, as `export fn`"},
+                 refusal_and_help("pub fn main() = 1")),
+    ?assertEqual("a declaration is exported with `export`, as `export type`",
+                 help("fn f() = 1\npub type T = T")),
+    ?assertEqual("a declaration is exported with `export`", help("pub const x = 1")),
+    Prompt = "there is no `pub`, and a declaration at the prompt is written without it",
+    [?assertEqual(Prompt, expression_help(Text))
+     || Text <- ["pub fn main() = 1", "pub let x = 1", "pub type T = T"]],
+    ?assertEqual({"expected a declaration (`type`, `abstract`, `fn`, `let`, `foreign`) instead of"
+                  " the name `opaque`",
+                  "a type whose constructors its module keeps is `export abstract type`"},
+                 refusal_and_help("export opaque type T = T")),
+    Brace = "a type's constructors follow `=`, as in `type Msg = Inc(Int) | Reset`",
+    [?assertMatch({error, #diagnostic{message = "expected a declaration" ++ _, help = Brace}},
+                  ern_parser:parse_string(Text))
+     || Text <- ["type Msg { Inc(Int) }", "type Box(a) { Box(a) }",
+                 "export abstract type Msg { Inc(Int) }"]],
+    ?assertEqual(undefined, help("type Msg = Inc\n{ 1 }")).
+
+%% report §11.5, Appendix E.2: a `[` after an expression takes an element
+%% as another language does, and a `<-` after a `||` inside a list's
+%% brackets writes a comprehension; each has the help that names Ernest's
+%% form, and a `<-` in a list without the `||` keeps the help that it is
+%% one token. Written with the fix
+habits_of_a_list_test() ->
+    Index = "a list's element is taken with `List.get(list, index)`, and statements are"
+            " separated by `;`",
+    ?assertEqual({"expected end of input instead of `[`", Index},
+                 expression_refusal_and_help("xs[0]")),
+    ?assertEqual(Index, expression_help("{ xs[0] }")),
+    ?assertEqual(Index, help("fn f(xs : List(Int)) = xs[0]")),
+    Comprehension = "there are no comprehensions: `List.map` and `List.filter` make the list",
+    ?assertEqual({"expected `,` or `]` instead of `<-`", Comprehension},
+                 expression_refusal_and_help("[x * 2 || x <- [1, 2]]")),
+    ?assertEqual(Comprehension, expression_help("[x || x <- xs, x > 1]")),
+    ?assertEqual("`<-` is one token; write `a < -1` to compare with a negative number",
+                 expression_help("[a <- b]")).
+
+%% report §11.5, §11.2, shell.md's **Inputs**: a doc example whose first
+%% tokens are `use` and `=` or `!` is read by the rule for an input at the
+%% prompt, and refused with the help that token has after a name. Written
+%% with the fix
+example_use_before_an_operator_test() ->
+    ?assertMatch({error, #diagnostic{span = {1, 5, _},
+                                     message = "expected a type name instead of `=`",
+                                     help = "there is no assignment: `let` binds a name, and"
+                                            " equality is written `==`"}},
+                 ern_parser:parse_example("use = 3")),
+    ?assertMatch({error, #diagnostic{help = "a send is written `send(address, message)`"}},
+                 ern_parser:parse_example("use ! 3")).

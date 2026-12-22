@@ -1399,10 +1399,8 @@ format_reductions(Text) ->
     {reductions, After} = erlang:process_info(self(), reductions),
     After - Before.
 
-%% report §11.6: a module's `use`s stand each on a line of its own, in the
-%% order written, with no blank line between two of them and one between
-%% the last and the first declaration; the blank line after the module's
-%% doc block stays
+%% report §11.6, its rule for a module's `use`s, beside the blank line
+%% after the module's doc block
 uses_test() ->
     laid_as(["//! The module.",
              "",

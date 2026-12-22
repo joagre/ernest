@@ -16,6 +16,8 @@
 //! The module's doc block.
 use Libsodium.SecretBox
 use Net.Http
+use
+    Lib.Box
 
 /// A list in order, smallest first.
 type Shape = Dot | Circle(radius : Int)
@@ -132,6 +134,9 @@ fn gleam() = { use x <- f(); x }
   (ernest-color-painted "Libsodium.SecretBox" 'font-lock-type-face)
   (ernest-color-painted "SecretBox\n" 'font-lock-type-face)
   (ernest-color-painted "use Net" 'font-lock-keyword-face)
+  ;; and across a line break, which decides nothing (report §2.1); written
+  ;; with the fix, which painted it on the target's line alone
+  (ernest-color-painted "use\n" 'font-lock-keyword-face)
   (ernest-color-painted "use =" 'font-lock-variable-name-face)
   (ernest-color-painted "use x" nil)
   ;; neither the apostrophe in the comment above nor the backslash that

@@ -30,24 +30,40 @@
 parse(Tokens) ->
     parse(Tokens, module).
 
-%% The same, the tokens read as Reading says: a `module`'s, a `text`
-%% with no page, a doc example, or an `input` at the prompt. A text with no
-%% page has no doc block of the module's and a `//!` in it is refused
-%% (report §2.2); an input's refusals are its own (program/2).
+%% The same, the tokens read as Reading says: a `module`'s, a doc
+%% `example`'s, which has no page, or an `input`'s at the prompt, which
+%% has none either. Report §2.2: only a module has a doc block of its own,
+%% and a `//!` elsewhere is refused; an input's refusals are its own
+%% (program/2).
 parse(Tokens, Reading) ->
     try
         {ModuleDoc, Tokens1} = case Reading of
                                    module -> module_doc(Tokens);
                                    _ -> {undefined, Tokens}
                                end,
-        ok = check_placed_docs(Tokens1),
+        ok = check_placed_docs(Tokens1, Reading),
         Declarations = program(Tokens1, Reading),
-        ok = doc_headings(Tokens),
+        ok = doc_headings(Tokens, Reading),
         {ok, case ModuleDoc of undefined -> Declarations; _ -> [ModuleDoc | Declarations] end}
     catch
         throw:{parse_error, #diagnostic{} = Diagnostic} ->
-            {error, incomplete_at_end(Tokens, Diagnostic)}
+            {error, incomplete_at_end(Tokens, first_doc_helped(Reading, Tokens, Diagnostic))}
     end.
+
+%% Report §11.5: a `///` block that stands first in its file, before a
+%% `use`, is refused as detached with the help that names `//!`, the
+%% module's doc block it was likely meant as.
+first_doc_helped(module, [{doc, Position, _}, {ident, _, use} | _],
+                 #diagnostic{code = 'detached-doc-block', span = Span} = Diagnostic) ->
+    case ern_diagnostic:span(Position) of
+        Span -> Diagnostic#diagnostic{help = module_doc_help()};
+        _ -> Diagnostic
+    end;
+first_doc_helped(_Reading, _Tokens, Diagnostic) ->
+    Diagnostic.
+
+module_doc_help() ->
+    "a module's doc block is written with `//!`".
 
 %% Report §11.2: the parser stopped at the end of the input, so more input
 %% could finish it and the shell takes another line. The parser is the one
@@ -65,18 +81,17 @@ parse_string(Text) ->
 
 %% The same, the text read under the options: with `no_new_names` the
 %% shell reads a line being typed and makes no name of it (the lexer's
-%% option); with `no_module_doc` the text has no page, a doc example, and
-%% a `//!` in it is refused (report §2.2); and with `input` it is an input
-%% at the prompt, which has no page either.
--spec parse_string(unicode:chardata(), [no_new_names | no_module_doc | input]) ->
+%% option); with `example` the text is a doc example's module, and with
+%% `input` an input at the prompt, neither of which has a page (parse/2).
+-spec parse_string(unicode:chardata(), [no_new_names | example | input]) ->
           {ok, [tuple()]} | {error, ern_diagnostic:diagnostic()}.
 parse_string(Text, Options) ->
-    Reading = case {lists:member(input, Options), lists:member(no_module_doc, Options)} of
+    Reading = case {lists:member(input, Options), lists:member(example, Options)} of
                   {true, _} -> input;
-                  {false, true} -> text;
+                  {false, true} -> example;
                   {false, false} -> module
               end,
-    case ern_lexer:tokenize(Text, Options -- [no_module_doc, input]) of
+    case ern_lexer:tokenize(Text, Options -- [example, input]) of
         {ok, Tokens} -> parse(Tokens, Reading);
         {error, _} = Error -> Error
     end.
@@ -92,6 +107,7 @@ parse_example(Text) ->
     case ern_lexer:tokenize(Text) of
         {ok, Tokens} ->
             try
+                ok = no_module_doc_in_example(Tokens),
                 {ok, example_body(Tokens)}
             catch
                 throw:{parse_error, #diagnostic{} = Diagnostic} -> {error, Diagnostic}
@@ -108,7 +124,8 @@ parse_expr(Text) ->
 -spec parse_expr(unicode:chardata(), [no_new_names]) ->
           {ok, tuple()} | {error, ern_diagnostic:diagnostic()}.
 parse_expr(Text, Options) ->
-    parse_one(Text, Options, fun(Tokens) -> ok = check_docs_attached(Tokens), expr(Tokens) end,
+    parse_one(Text, Options,
+              fun(Tokens) -> ok = check_docs_attached(Tokens, input), expr(Tokens) end,
               expression).
 
 %% One statement of a block, for the shell: report §11.2, a `let` at the
@@ -121,7 +138,7 @@ parse_statement(Text) ->
           {ok, tuple()} | {error, ern_diagnostic:diagnostic()}.
 parse_statement(Text, Options) ->
     parse_one(Text, Options,
-              fun(Tokens) -> ok = check_docs_attached(Tokens), statement(Tokens) end,
+              fun(Tokens) -> ok = check_docs_attached(Tokens, input), statement(Tokens) end,
               expression).
 
 %% One type, for the prelude tables and tests.
@@ -172,6 +189,12 @@ prompt_helped(expression, [{ident, _, alias} | Rest], Diagnostic) ->
 prompt_helped(expression, [{'=', _} | _], Diagnostic) ->
     Diagnostic#diagnostic{help = "an input ends with its line; write the `=` at the end of the"
                                  " line before it"};
+%% Report §11.5, §11.2: Gleam's `pub` before a declaration at the prompt,
+%% where a declaration is the session's without a word.
+prompt_helped(expression, [{ident, _, pub}, {Word, _} | _], Diagnostic)
+  when Word =:= fn; Word =:= type; Word =:= 'let' ->
+    Diagnostic#diagnostic{help = "there is no `pub`, and a declaration at the prompt is written"
+                                 " without it"};
 prompt_helped(_, _, Diagnostic) ->
     Diagnostic.
 
@@ -187,7 +210,12 @@ module_doc(Tokens) ->
 %% deeper, and one in a declaration's, a constructor's or a field's of
 %% level three or deeper, the levels above being the page's own; one above
 %% is an error at its `///` or `//!` line. A heading in fenced code is code.
-doc_headings(Tokens) ->
+%% A `///` block first in a module's file was likely meant as its module's
+%% doc block, and the help names `//!`.
+doc_headings([{doc, _, DocLines} | Rest], module) ->
+    helped(module_doc_help(), fun() -> headings(DocLines, 3) end),
+    doc_headings(Rest, other);
+doc_headings(Tokens, _Reading) ->
     lists:foreach(fun({module_doc, _, DocLines}) -> headings(DocLines, 2);
                      ({doc, _, DocLines}) -> headings(DocLines, 3);
                      (_) -> ok
@@ -314,33 +342,31 @@ heading_too_high(Line, Column, Level, 3) ->
 %% top-level declaration, or, inside a type declaration, before a
 %% constructor or a field, whatever blank lines stand between; anywhere
 %% else it documents nothing and is an error. A `//!` block here stands
-%% after the module's first token or its first `///`, or in a text with no
-%% page, and is an error wherever it stands.
+%% after the module's first token or its first `///`, or in a text Reading
+%% reads that has no page, and is an error wherever it stands.
 %%
 %% InType is true inside a type or abstract type declaration, where no
 %% expression can occur. Depth counts the open brackets, so that only a
-%% declaration's word outside every bracket is top-level, or ends a type;
-%% `type` begins a type's declaration only before a token that may follow
-%% it in one (report §2.4). The brackets counted are those inside which a
-%% declaration's word or a documented part stands: a block's braces, whose
-%% `let` and `fn` declare nothing at the top level, and the parentheses of
-%% a type's parameters, its fields and a tuple type, whose type names are
-%% no constructors; no such word stands directly inside a list's brackets
-%% or a bitstring's.
-check_docs_attached(Tokens) ->
-    check_docs_attached(Tokens, false, 0).
+%% declaration's word outside every bracket is top-level, or ends a type.
+%% The brackets counted are those inside which a declaration's word or a
+%% documented part stands: a block's braces, whose `let` and `fn` declare
+%% nothing at the top level, and the parentheses of a type's parameters,
+%% its fields and a tuple type, whose type names are no constructors; no
+%% such word stands directly inside a list's brackets or a bitstring's.
+check_docs_attached(Tokens, Reading) ->
+    check_docs_attached(Tokens, false, 0, Reading).
 
-check_docs_attached([{module_doc, Position, _} | _], _InType, _Depth) ->
-    throw({parse_error, module_doc_misplaced(Position)});
-check_docs_attached([{doc, _, _} | [{module_doc, _, _} | _] = Rest], InType, Depth) ->
+check_docs_attached([{module_doc, Position, _} | _], _InType, _Depth, Reading) ->
+    throw({parse_error, module_doc_misplaced(Position, Reading)});
+check_docs_attached([{doc, _, _} | [{module_doc, _, _} | _] = Rest], InType, Depth, Reading) ->
     %% the `//!` is the error, whatever the `///` documents
-    check_docs_attached(Rest, InType, Depth);
-check_docs_attached([{doc, Position, _}, Next | Rest], InType, Depth) ->
+    check_docs_attached(Rest, InType, Depth, Reading);
+check_docs_attached([{doc, Position, _}, Next | Rest], InType, Depth, Reading) ->
     Attached = (Depth =:= 0 andalso is_declaration_start(Next, Rest))
                orelse (InType andalso is_documented_part(Next, Rest, Depth)),
     case {Attached, Next} of
         {true, _} ->
-            check_docs_attached([Next | Rest], InType, Depth);
+            check_docs_attached([Next | Rest], InType, Depth, Reading);
         {false, {eof, _}} ->
             %% report §11.2: the declaration it documents may come on the
             %% next line, so the shell takes one
@@ -348,7 +374,7 @@ check_docs_attached([{doc, Position, _}, Next | Rest], InType, Depth) ->
         {false, _} ->
             throw({parse_error, doc_documents_nothing(Position)})
     end;
-check_docs_attached([Token | Rest], InType, Depth) ->
+check_docs_attached([Token | Rest], InType, Depth, Reading) ->
     {InType1, Depth1} =
         case ern_lexer:symbol(Token) of
             Symbol when Symbol =:= '('; Symbol =:= '#('; Symbol =:= '{' -> {InType, Depth + 1};
@@ -360,8 +386,8 @@ check_docs_attached([Token | Rest], InType, Depth) ->
                  Depth};
             _ -> {InType, Depth}
         end,
-    check_docs_attached(Rest, InType1, Depth1);
-check_docs_attached([], _, _) ->
+    check_docs_attached(Rest, InType1, Depth1, Reading);
+check_docs_attached([], _, _, _) ->
     ok.
 
 doc_documents_nothing(Position) ->
@@ -369,13 +395,26 @@ doc_documents_nothing(Position) ->
                "a doc block stands directly above a top-level declaration, a constructor or a"
                " named field; a comment is written `//`").
 
-%% Report §2.2: a `//!` block that is not the module's. The text may end
-%% after it, but nothing that follows makes it the module's, so it is no
-%% incomplete input (report §11.2).
-module_doc_misplaced(Position) ->
+%% Report §2.2: a doc example's first `//!` block, in Tokens, wherever it
+%% stands, refused before the example is parsed, as check_placed_docs/2
+%% refuses a module's at once.
+no_module_doc_in_example(Tokens) ->
+    case lists:keyfind(module_doc, 1, Tokens) of
+        {module_doc, Position, _} -> throw({parse_error, module_doc_misplaced(Position, example)});
+        false -> ok
+    end.
+
+%% Report §2.2: a `//!` block that is not the module's, of a text Reading
+%% reads. The text may end after it, but nothing that follows makes it the
+%% module's, so it is no incomplete input (report §11.2). Report §11.5: an
+%% input and a doc example have no module doc block, and the help says so.
+module_doc_misplaced(Position, module) ->
     diagnostic(Position, 'detached-doc-block', "a doc block documents nothing here",
                "a `//!` line stands at the head of a module, before its first `use`, declaration"
-               " and `///`; a comment is written `//`").
+               " and `///`; a comment is written `//`");
+module_doc_misplaced(Position, _Reading) ->
+    diagnostic(Position, 'detached-doc-block', "a doc block documents nothing here",
+               "an input and an example have no module doc block; a comment is written `//`").
 
 %% Report §2.2: inside a type declaration, a doc block documents a
 %% constructor or its `|`, outside every bracket, or a named field's name,
@@ -390,9 +429,9 @@ is_documented_part(_, _, _) -> false.
 %% stands above: a misplaced bracket makes such an error, and makes a
 %% well-placed doc block look misplaced, so that error is reported. No
 %% bracket makes a `//!` block the module's, so one is refused at once.
-check_placed_docs(Tokens) ->
+check_placed_docs(Tokens, Reading) ->
     try
-        check_docs_attached(Tokens)
+        check_docs_attached(Tokens, Reading)
     catch
         throw:{parse_error, #diagnostic{span = DocSpan} = DocDiagnostic} ->
             case [{Kind, Next}
@@ -446,9 +485,8 @@ is_declaration_head(foreign, [{Next, _} | _]) ->
 is_declaration_head(_, _) ->
     false.
 
-%% Appendix A's TypeDecl and AliasDecl: `type` before a type name or
-%% `alias`.
-is_type_head([{type, _} | Rest]) -> is_declaration_head(type, Rest);
+%% Appendix A's TypeDecl and AliasDecl, which begin with `type`.
+is_type_head([{type, _} | _]) -> true;
 is_type_head(_) -> false.
 
 %%
@@ -461,50 +499,74 @@ program(Tokens) ->
 
 %% The same of a text Reading reads (parse/2). Report §11.2's **Inputs**:
 %% an input that begins with a `use` holds `use`s and then declarations,
-%% none of them a `let`, so a refusal after its `use`s names no `let`.
+%% none of them a `let`, so a refusal after its `use`s names no `let`; an
+%% input's `let` is a block's, so no help names a top-level `let`.
 program(Tokens, Reading) ->
-    {Uses, Tokens1} = uses(Tokens, []),
+    {Uses, Tokens1} = uses(Tokens, [], Reading),
     Within = case {Reading, Uses} of
                  {input, [_ | _]} -> use_input;
+                 {input, []} -> input;
                  _ -> module
              end,
-    Uses ++ declarations(Tokens1, Within, []).
+    Uses ++ after_uses(Uses, Tokens1, fun() -> declarations(Tokens1, Within, []) end).
 
 %% Within is what the declarations stand in (declaration/4).
 declarations([{eof, _}], _Within, Acc) ->
     lists:reverse(Acc);
 declarations(Tokens, Within, Acc) ->
-    {Declaration, Tokens1} = declaration(Tokens, Acc =:= [], expression_ended(Acc), Within),
+    Parse = fun() -> declaration(Tokens, Acc =:= [], expression_ended(Acc), Within) end,
+    {Declaration, Tokens1} = case is_type_brace(Tokens, Acc) of
+                                 true -> helped_at(hd(Tokens), type_brace_help(), Parse);
+                                 false -> Parse()
+                             end,
     declarations(Tokens1, Within, [Declaration | Acc]).
+
+%% Report §11.5, §3.5: whether Tokens begin with a `{` straight after the
+%% name or the parameters of a type's declaration, the last of Acc, where
+%% another language opens its constructors.
+is_type_brace([{'{', _} | _], [#type_declaration{constructors = []} | _]) ->
+    true;
+is_type_brace([{'{', _} | _],
+              [#abstract_declaration{declaration = #type_declaration{constructors = []}} | _]) ->
+    true;
+is_type_brace(_, _) ->
+    false.
+
+type_brace_help() ->
+    "a type's constructors follow `=`, as in `type Msg = Inc(Int) | Reset`".
 
 %% Report §11.2: a doc example's `use`s and declarations, and the place of
 %% the first token of its body, the statements of a block. An example whose
 %% first token is `use` is read as an expression or as a `use` by the rule
-%% for an input at the prompt (**Inputs**).
-example_body([{ident, _, use} | _] = Tokens) ->
+%% for an input at the prompt (**Inputs**), and a `=` or a `!` after it has
+%% the help it has there, after a name (§11.5).
+example_body([{ident, _, use} = Use | Rest] = Tokens) ->
     case is_use_expression(Tokens) of
         true ->
             body_place(Tokens);
         false ->
-            {_, Rest} = uses(Tokens, []),
-            example_declarations(Rest, true)
+            Parse = fun() ->
+                            {Uses, Rest1} = uses(Tokens, [], example),
+                            after_uses(Uses, Rest1, fun() -> example_declarations(Rest1, true) end)
+                    end,
+            case Rest of
+                [{Operator, _} | _] when Operator =:= '='; Operator =:= '!' ->
+                    {Var, _} = primary([Use | Rest]),
+                    helped(after_expression_help({other, Var}, Rest), Parse);
+                _ ->
+                    Parse()
+            end
     end;
 example_body(Tokens) ->
     example_declarations(Tokens, true).
 
-%% Report §11.2: the body begins at the first statement that begins no
-%% top-level declaration: an expression, or a `fn` or a `let` that a `;`
-%% ends. A token that cannot continue the declaration before it begins the
-%% body, and one that can, `(` or `-`, continues it, as the declaration's
-%% parse reads it. An example without a body is refused where it ends.
-%% Report §2.2: a doc block before the body documents nothing, and a `//!`
-%% is refused wherever an example holds one. First is whether no
-%% declaration stands before.
+%% Report §11.2: where an example's declarations end and its body begins,
+%% as its paragraph on an example reads them; the declaration's own parse
+%% decides which token continues it. Report §2.2: a doc block before the
+%% body documents nothing. First is whether no declaration stands before.
 example_declarations([{eof, Position}], _First) ->
     fail(Position, 'missing-block-value', "an example ends with an expression, not a declaration",
          "write the body after the declarations, and end a `fn` or a `let` before it with `;`");
-example_declarations([{module_doc, Position, _} | _], _First) ->
-    throw({parse_error, module_doc_misplaced(Position)});
 example_declarations([{doc, Position, _} | Rest] = Tokens, First) ->
     case is_example_declaration(Rest) of
         true -> example_declaration(Tokens, First);
@@ -517,18 +579,66 @@ example_declarations(Tokens, First) ->
     end.
 
 %% A declaration's refusal after an expression is not met here, since a
-%% token that cannot continue the expression begins the body.
+%% token that cannot continue the expression begins the body. Report
+%% §11.5: a `let` refused as a top-level `let` that a block would take, one
+%% that binds a pattern or binds with `<-`, has the help that ends it with
+%% `;`, which makes it the body's. Report §2.2: a doc block inside the
+%% declaration documents nothing (doc_refused/2).
 example_declaration(Tokens, First) ->
-    {_, Rest} = declaration(Tokens, First, none, example),
-    example_declarations(Rest, false).
+    try declaration(Tokens, First, none, example) of
+        {_, Rest} -> example_declarations(Rest, false)
+    catch
+        throw:{parse_error, #diagnostic{code = ErrorCode} = Diagnostic} ->
+            case {doc_refused(Tokens, Diagnostic), is_block_let(undocumented(Tokens), ErrorCode)} of
+                {Diagnostic, true} ->
+                    throw({parse_error, Diagnostic#diagnostic{help = "end the `let` with `;`, and"
+                                                                     " the example's body begins"
+                                                                     " at it"}});
+                {Refused, _} ->
+                    throw({parse_error, Refused})
+            end
+    end.
+
+%% Whether Tokens begin a `let` that a block binds and a top-level `let`
+%% does not, refused with ErrorCode: one whose pattern is no name, or one
+%% that binds with `<-`.
+is_block_let([{'let', _} | _], 'bind-outside-block') ->
+    true;
+is_block_let([{'let', _} | Rest], _ErrorCode) ->
+    try pattern(Rest) of
+        {#p_var{}, _} -> false;
+        _ -> true
+    catch
+        throw:{parse_error, _} -> false
+    end;
+is_block_let(_, _) ->
+    false.
+
+undocumented([{doc, _, _} | Tokens]) -> Tokens;
+undocumented(Tokens) -> Tokens.
 
 %% Report §11.2: where the body, Tokens, begins. The body is the statements
 %% of a block that the example's end closes, and is refused as one, so that
 %% a body unfinished where the example ends is refused at the end of input.
+%% Report §2.2: no doc block stands in a body, so one the body's parse
+%% stops at documents nothing, and a `//!` was refused before.
 body_place([Token | _] = Tokens) ->
-    _ = statements(Tokens, [], eof),
+    try statements(Tokens, [], eof) of
+        _ -> ok
+    catch
+        throw:{parse_error, Diagnostic} -> throw({parse_error, doc_refused(Tokens, Diagnostic)})
+    end,
     {Line, Column, _, _} = ern_lexer:position(Token),
     {Line, Column}.
+
+%% Report §2.2: the refusal of a parse of Tokens, in an example, that
+%% stopped at a doc block, which documents nothing there; any other
+%% refusal, Diagnostic, as it is.
+doc_refused(Tokens, #diagnostic{span = Span} = Diagnostic) ->
+    case [Position || {doc, Position, _} <- Tokens, ern_diagnostic:span(Position) =:= Span] of
+        [Position | _] -> doc_documents_nothing(Position);
+        [] -> Diagnostic
+    end.
 
 %% Report §11.2, §2.4: whether Tokens begin a top-level declaration of an
 %% example: `export`, `type`, `abstract` or `foreign`, a `fn` that names
@@ -562,26 +672,46 @@ is_use_expression(_) ->
     false.
 
 %% Report §2.4, §4.2: `use` is a word where a module's first declaration
-%% may begin, so every `use` before it begins a `use`.
-uses([{ident, Position, use} | Rest], Acc) ->
-    {Use, Rest1} = use(Position, Rest),
-    uses(Rest1, [Use | Acc]);
-uses(Tokens, Acc) ->
+%% may begin, so every `use` before it begins a `use`. Reading is what
+%% reads them (parse/2), and the first `use` of an input is told apart.
+uses([{ident, Position, use} | Rest], Acc, Reading) ->
+    {Use, Rest1} = use(Position, Rest, Reading =:= input andalso Acc =:= []),
+    uses(Rest1, [Use | Acc], Reading);
+uses(Tokens, Acc, _Reading) ->
     {lists:reverse(Acc), Tokens}.
 
+%% Report §11.5, §4.2: what Parse reads after the `use`s, Uses, whose
+%% first of Tokens, the `as` after the last one's type names, writes
+%% another language's alias of a module, which Ernest names by its last
+%% segment.
+after_uses([_ | _] = Uses, [{as, _} = As | _], Parse) ->
+    #use{target = Target} = lists:last(Uses),
+    helped_at(As, "a `use` names its target by its last segment, `"
+                  ++ atom_to_list(lists:last(Target)) ++ "`, and by no other name", Parse);
+after_uses(_Uses, _Tokens, Parse) ->
+    Parse().
+
 %% Appendix A's Use: `use` and type names joined by `.`. Report §11.5: a
-%% name after `use` writes Gleam's `use`, which a lambda or `<-` gives, and
-%% a name after the type names names what they hold, which a `use` of them
-%% reaches.
-use(_Position, [{ident, _, _} = Token | _]) ->
-    expected_instead("a type name", Token, callback_help());
-use(Position, Tokens) ->
+%% name after `use` writes a module's name in lowercase, and a string
+%% after the first `use` of an input, FirstInInput, a file another
+%% language loads, which `:load` loads; a name after the type names names
+%% what they hold, which a `use` of them reaches.
+use(_Position, [{ident, _, _} = Token | _], _FirstInInput) ->
+    expected_instead("a type name", Token,
+                     "a `use` names a module, whose name begins with an uppercase letter, as in"
+                     " `use Shop.Order`");
+use(_Position, [{string, _, _} = Token | _], true) ->
+    expected_instead("a type name", Token, "a module is loaded with `:load`, as in `:load Main`");
+use(Position, Tokens, _FirstInInput) ->
     {First, FirstPosition, Rest} = expect_typename_position(Tokens),
     {Target, Rest1} = use_target(Rest, [First]),
     spanned({#use{span = Position, target = Target,
                   target_span = ern_diagnostic:span(span_through(FirstPosition, Tokens, Rest1))},
              Rest1}).
 
+%% Report §11.5, §4.2: a `{` after the `.` after the type names imports
+%% names as another language does, and the help says how the first name in
+%% the braces is written (braced_use_help/2).
 use_target([{'.', _} | [Token | Rest] = Tokens], Acc) ->
     dot_ended(Tokens, "expected a type name after `.`",
               fun() ->
@@ -591,6 +721,10 @@ use_target([{'.', _} | [Token | Rest] = Tokens], Acc) ->
                       {ident, _, Name} ->
                           expected_instead("a type name", Token,
                                            used_name_help(lists:reverse(Acc), Name));
+                      {'{', Position} ->
+                          {ErrorCode, Message} = instead("expected a type name", Token),
+                          wanted(typename, Position, ErrorCode, Message,
+                                 braced_use_help(lists:reverse(Acc), Rest));
                       _ ->
                           expect_typename_position(Tokens)
                   end
@@ -604,6 +738,22 @@ use_target(Rest, Acc) ->
 used_name_help([Only], Name) ->
     "`" ++ atom_to_list(Only) ++ "." ++ atom_to_list(Name) ++ "` names it without a `use`";
 used_name_help(Target, Name) ->
+    use_then_help(Target, Name).
+
+%% The help of a `{` after a `use`'s type names, Target, before Tokens:
+%% after one type name, which a `use` cannot shorten, the first name in
+%% the braces written whole, and no help where none stands first; after
+%% more, the `use` of them and how that name is then written.
+braced_use_help([_] = Target, [{ident, _, Name} | _]) ->
+    used_name_help(Target, Name);
+braced_use_help([_], _) ->
+    undefined;
+braced_use_help(Target, [{ident, _, Name} | _]) ->
+    use_then_help(Target, Name);
+braced_use_help(Target, _) ->
+    "write `use " ++ dotted(Target) ++ "`".
+
+use_then_help(Target, Name) ->
     "write `use " ++ dotted(Target) ++ "`, and `" ++ atom_to_list(lists:last(Target)) ++ "."
     ++ atom_to_list(Name) ++ "` then names it".
 
@@ -622,9 +772,9 @@ ended(Expr) -> Expr.
 %% First is whether no declaration stands before, so that a `use` may
 %% stand here; Ended is the expression the declaration before ends in, or
 %% none; Within is what the declaration stands in: a `module`, an input at
-%% the prompt that began with a `use`, `use_input`, where no `let` may
-%% stand, or a doc `example`, where a body may follow its declaration's
-%% (expr/2).
+%% the prompt, `input`, or one that began with a `use`, `use_input`, where
+%% no `let` may stand, or a doc `example`, where a body may follow its
+%% declaration's (expr/2).
 declaration(Tokens, First, Ended, Within) ->
     Place = case Within of
                 example -> example;
@@ -632,14 +782,14 @@ declaration(Tokens, First, Ended, Within) ->
             end,
     {Doc, Tokens1} = doc(Tokens),
     {Export, Tokens2} = case Tokens1 of
-                            [{export, _} | Rest] -> {true, Rest};
+                            [{export, _} | Rest] -> {true, no_doc_after(Rest)};
                             _ -> {false, Tokens1}
                         end,
     case Tokens2 of
         [{type, _} | _] -> type_declaration(Tokens2, Doc, Export);
         [{abstract, _} | _] -> abstract_declaration(Tokens2, Doc, Export);
         [{fn, _} | _] -> fn_declaration(Tokens2, Doc, Export, Place);
-        [{'let', _} | _] -> let_declaration(Tokens2, Doc, Export, Place);
+        [{'let', _} | _] -> let_declaration(Tokens2, Doc, Export, Place, Within);
         [{foreign, _} | _] -> foreign_declaration(Tokens2, Doc, Export);
         [{'<-', _} = Token | _] ->
             expected_instead("a declaration", Token);
@@ -651,21 +801,24 @@ declaration(Tokens, First, Ended, Within) ->
             Words = ["`export`" || not Export] ++ ["`type`", "`abstract`", "`fn`"]
                     ++ ["`let`" || Within =/= use_input] ++ ["`foreign`"],
             Declarations = "a declaration (" ++ lists:append(lists:join(", ", Words)) ++ ")",
-            Starts = case not Export andalso First andalso Doc =:= undefined of
+            Starts = case not Export andalso First of
                          true -> "a `use` or " ++ Declarations;
                          false -> Declarations
                      end,
-            After = case Doc =:= undefined andalso not Export of
-                        true -> Ended;
-                        false -> none
+            After = case Export of
+                        false -> Ended;
+                        true -> none
                     end,
             %% report §11.5, §4.2: a `use` takes no `export`, and after the
             %% module's first declaration a `use` before a type name stands
-            %% where none may
+            %% where none may; §4.4: `abstract` is the word for another
+            %% language's `opaque`
             Help = case {Export, Tokens2} of
                        {true, [{ident, _, use}, {typename, _, _} | _]} when not First ->
                            misplaced_use;
                        {true, [{ident, _, use} | _]} -> "a `use` takes no `export`";
+                       {true, [{ident, _, opaque} | _]} ->
+                           "a type whose constructors its module keeps is `export abstract type`";
                        _ -> declaration_help(Tokens2, After)
                    end,
             wanted(declaration, ern_lexer:position(Token), 'unexpected-token',
@@ -677,10 +830,10 @@ declaration(Tokens, First, Ended, Within) ->
 %% `use` of two or more type names after it, and a `-` before the name
 %% `import` too; the name `alias` before such type names writes their
 %% `use`, and the name `use` before a type name says where a `use`
-%% stands; a `-` before any other name or a reserved word
-%% writes a module's attribute as Erlang does, and a `%` its comment. A
-%% token directly after a declaration's body, the expression After, has the
-%% help it has after any expression.
+%% stands; a `-` before any other name or a reserved word writes a
+%% module's attribute as Erlang does, and a `%` its comment; the name
+%% `pub`, Gleam's, names `export`. A token directly after a declaration's
+%% body, the expression After, has the help it has after any expression.
 declaration_help([{ident, _, Name} | Rest], _After) when Name =:= import; Name =:= open ->
     module_word_help(Name, Rest);
 declaration_help([{ident, _, alias} | Rest] = Tokens, After) ->
@@ -690,6 +843,8 @@ declaration_help([{ident, _, alias} | Rest] = Tokens, After) ->
     end;
 declaration_help([{ident, _, use}, {typename, _, _} | _], _After) ->
     misplaced_use;
+declaration_help([{ident, _, pub} | Rest], _After) ->
+    pub_help(Rest);
 declaration_help([{'%', _} | _], _After) ->
     comment_help();
 declaration_help([{'-', _}, {ident, _, import} | Rest], _After) ->
@@ -703,6 +858,16 @@ declaration_help([{'-', _}, Next | _], _After) ->
     end;
 declaration_help(Tokens, After) ->
     declaration_help_after(Tokens, After).
+
+%% Report §11.5, §4.2: Gleam's `pub` where a declaration stands, before
+%% Tokens, names `export`, and how it stands before the word after it where
+%% that word begins a declaration.
+pub_help([Next | _]) ->
+    case lists:member(ern_lexer:symbol(Next), ?DECLARATION_STARTS) of
+        true -> "a declaration is exported with `export`, as `export "
+                ++ atom_to_list(ern_lexer:symbol(Next)) ++ "`";
+        false -> "a declaration is exported with `export`"
+    end.
 
 declaration_help_after(_, none) ->
     undefined;
@@ -764,6 +929,11 @@ comment_help() ->
 
 doc([{doc, _, DocLines} | Rest]) -> {ern_lexer:doc_text(DocLines), Rest};
 doc(Tokens) -> {undefined, Tokens}.
+
+%% Report §2.2: a doc block after `export`, `abstract` or `foreign`, the
+%% first of Tokens, stands inside its declaration and documents nothing.
+no_doc_after([{doc, Position, _} | _]) -> throw({parse_error, doc_documents_nothing(Position)});
+no_doc_after(Tokens) -> Tokens.
 
 %% Report §3.5, Appendix A's TypeDecl: without `=` the type has no
 %% constructor, and its declaration ends after its parameters. `alias`
@@ -926,7 +1096,7 @@ field_type(Tokens) ->
     {Type, Rest}.
 
 abstract_declaration([{abstract, Position} | Rest], Doc, Export) ->
-    {TypeDeclaration, Rest1} = case Rest of
+    {TypeDeclaration, Rest1} = case no_doc_after(Rest) of
                                    [{type, _} | _] ->
                                        type_declaration(Rest, undefined, false);
                                    [Token | _] ->
@@ -1027,26 +1197,33 @@ declaration_name([Token | _]) ->
     fail(ern_lexer:position(Token), ErrorCode, Message).
 
 %% Report §4.5, §4.6, Appendix A's LetDecl: a `let` declares no member.
-let_name([{ident, _, Name} | Rest]) ->
+%% Report §11.5: a pattern where its name stands, as a block's `let` takes
+%% one, has the help that says a top-level `let` binds a name, but in an
+%% input at the prompt, Within, whose `let` is a block's (program/2).
+let_name([{ident, _, Name} | Rest], _Within) ->
     {Name, Rest};
-let_name([{typename, Position, MemberOf}, {'.', _}, {ident, _, Name} | _] = Tokens)
+let_name([{typename, Position, MemberOf}, {'.', _}, {ident, _, Name} | _] = Tokens, _Within)
   when Name =/= compare, Name =/= negate ->
     after_dot(tl(tl(Tokens)), "expected a name after `.`"),
     fail(Position, 'let-member', "a `let` declares no member of " ++ atom_to_list(MemberOf),
          "a type's values are named in its module, as its functions are:"
          " write `let " ++ atom_to_list(Name) ++ "`");
-let_name([{typename, Position, MemberOf}, {'.', _} | _] = Tokens) ->
+let_name([{typename, Position, MemberOf}, {'.', _} | _] = Tokens, _Within) ->
     {_, Member, _} = declaration_name(Tokens),
     fail(Position, 'let-member', "a `let` declares no member of " ++ atom_to_list(MemberOf),
          "a member is declared with `fn`: write `fn " ++ atom_to_list(MemberOf) ++ "."
          ++ atom_to_list(Member) ++ "(...)`");
-let_name([{typename, _, _} = Token | _]) ->
+let_name([{typename, _, _} = Token | _], _Within) ->
     fail(ern_lexer:position(Token), 'unexpected-token',
          "expected a name instead of " ++ describe(Token),
          "a value's name begins with a lowercase letter");
-let_name([Token | _]) ->
+let_name([Token | _], Within) ->
     {ErrorCode, Message} = instead("expected a name", Token),
-    fail(ern_lexer:position(Token), ErrorCode, Message).
+    Help = case Within =/= input andalso lists:member(ern_lexer:symbol(Token), ['#(', '[', '_']) of
+               true -> "a top-level `let` binds one name; a pattern is bound in a block";
+               false -> undefined
+           end,
+    fail(ern_lexer:position(Token), ErrorCode, Message, Help).
 
 params(Tokens) ->
     Rest = expect(Tokens, '('),
@@ -1141,7 +1318,7 @@ unmarked_before_body(Parsed, _) ->
 optional_result_type([{'->', Position} | _], _Marks) ->
     fail(Position, 'arrow-result-type',
          "a function's result type follows `:` and its body `=`, not `->`",
-         "write `fn(x) : Int = x + 1`");
+         "as in `fn(x) : Int = x + 1`");
 optional_result_type([{':', _} | Rest], Marks) ->
     {Type, Rest1} = unmarked_before_body(type(Rest, Marks), Marks),
     case Rest1 of
@@ -1171,8 +1348,8 @@ is_bare_effectful_function(#t_fn{span = {_, _, End}, effect = Effect}) when Effe
 is_bare_effectful_function(_) ->
     false.
 
-let_declaration([{'let', Position} | Rest], Doc, Export, Place) ->
-    {Name, Rest1} = let_name(Rest),
+let_declaration([{'let', Position} | Rest], Doc, Export, Place, Within) ->
+    {Name, Rest1} = let_name(Rest, Within),
     {Annotation, Rest2} = case Rest1 of
                               [{':', _} | AfterColon] ->
                                   unmarked_before_body(type(AfterColon), plain);
@@ -1239,7 +1416,8 @@ foreign_declaration([{foreign, Position}, {fn, _} | Rest], Doc, Export) ->
             fail(ern_lexer:position(Token), 'unexpected-token',
                  "expected the implementation name as a string instead of " ++ describe(Token))
     end;
-foreign_declaration([{foreign, _}, Token | _], _Doc, _Export) ->
+foreign_declaration([{foreign, _} | Rest], _Doc, _Export) ->
+    [Token | _] = no_doc_after(Rest),
     fail(ern_lexer:position(Token), 'unexpected-token',
          "expected `type` or `fn` after `foreign` instead of " ++ describe(Token)).
 
@@ -1713,6 +1891,11 @@ calls(Expr, [{'.', _} | [{ident, FieldPosition, Field} | Rest] = Tokens]) ->
                              field_span = ern_diagnostic:span(FieldPosition)},
     {Selection, Rest1} = spanned({Unspanned, Rest}),
     calls(Selection, Rest1);
+calls(_Expr, [{'.', _}, {typename, Position, _} = Token | _]) ->
+    %% report §11.5: a type name after the `.` names no field, so the `.`
+    %% ended a statement, as Erlang ends a form
+    fail(Position, 'unexpected-token', "expected a field's name instead of " ++ describe(Token),
+         closing_dot_help());
 calls(Expr, [{'.', _} | [Token | _] = After] = Tokens) ->
     %% report §11.5: the token after the `.` may show that it ended a
     %% statement, as Erlang ends a form; report §4.5, Appendix A: a member
@@ -1746,11 +1929,10 @@ no_component_after({float, Position, _} = Token) ->
 no_component_after(_) ->
     ok.
 
-%% Report §11.5: whether Tokens, the tokens after a `.`, show that a
-%% statement was ended with the `.`: a `}`, the end of the input, `fn`,
-%% `let`, the name `use` before a type name, or `type`, `abstract`,
-%% `foreign` or `export` before a token that may follow it in a
-%% declaration.
+%% Report §11.5's row for the token after a `.`: whether Tokens, the
+%% tokens after it, show that a statement was ended with the `.`, wherever
+%% the `.` stands. The row's type name, which an expression's `.` alone
+%% refuses, is calls/2's.
 is_after_closing_dot([{Symbol, _} | _]) when Symbol =:= '}'; Symbol =:= eof; Symbol =:= fn;
                                             Symbol =:= 'let' ->
     true;
@@ -1922,11 +2104,21 @@ bracketed([{'[', Position} | Rest], Kind) ->
                             [{']', _} | _] -> {[], Rest};
                             _ -> list_elements(Rest, Kind, [])
                         end,
+    no_comprehension(Kind, Rest1, last(Elements)),
     spanned({bracketed_node(Kind, list, Position, Elements),
              closed(Kind, Rest1, ']', last(Elements))});
 bracketed([{'<<', Position} | Rest], Kind) ->
     {Segments, Rest1} = bit_segments(Rest, Kind),
     spanned({bracketed_node(Kind, bitstring, Position, Segments), Rest1}).
+
+%% Report §11.5, Appendix E.2: a `<-` after an element whose last operator
+%% is `||` writes another language's comprehension, which Ernest has not.
+no_comprehension(expression, [{'<-', _} = Arrow | _], #e_binop{operator = '||'}) ->
+    fail(ern_lexer:position(Arrow), 'unexpected-token',
+         "expected " ++ items_expected(']') ++ " instead of " ++ describe(Arrow),
+         "there are no comprehensions: `List.map` and `List.filter` make the list");
+no_comprehension(_Kind, _Tokens, _Last) ->
+    ok.
 
 element_parser(expression) -> fun expr/1;
 element_parser(pattern) -> fun nested_pattern/1.
@@ -2546,6 +2738,14 @@ helped(Help, Parse) ->
         throw({parse_error, Diagnostic#diagnostic{help = Help}})
     end.
 
+%% What Parse reads, its refusal of Token given the help Help.
+helped_at(Token, Help, Parse) ->
+    Span = ern_diagnostic:span(ern_lexer:position(Token)),
+    try Parse()
+    catch throw:{parse_error, #diagnostic{span = Span} = Diagnostic} ->
+        throw({parse_error, Diagnostic#diagnostic{help = Help}})
+    end.
+
 named_pattern(Position, Namespace, Name, Tokens) ->
     {Fields, Rest} = named_fields(Tokens, Namespace, Name, []),
     spanned({namespaced(#p_constructor{span = Position, name = Name, args = {named, Fields}},
@@ -2990,12 +3190,12 @@ last_operand(Expr) -> Expr.
 %% `import` or `open` before a type name, which the expression's last
 %% operand before it is or the token is; after a top-level declaration's
 %% body, where a declaration may follow, the name `import`, `open` or
-%% `alias` before type names joined by `.`; the name `use` before a type
-%% name, or the type name after it, a `use` where none may stand; then,
-%% after a clause's body, a token that begins a pattern that `or`, `when`
-%% or `->` follows, which begins the next clause without its `|` (§5.9);
-%% and any other name or literal after an expression, a call written
-%% without its parentheses.
+%% `alias` before type names joined by `.`, and `pub`; the name `use`
+%% before a type name, or the type name after it, a `use` where none may
+%% stand; then, after a clause's body, a token that begins a pattern that
+%% `or`, `when` or `->` follows, which begins the next clause without its
+%% `|` (§5.9); and any other name or literal after an expression, a call
+%% written without its parentheses.
 token_help(_Place, #e_var{namespace = [], name = use}, {ident, _, _}, _Rest) ->
     callback_help();
 token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'andalso'; Name =:= 'orelse' ->
@@ -3013,6 +3213,8 @@ token_help(declaration, _Expr, {ident, _, Name}, [{typename, _, _} | _] = Rest)
 token_help(_Place, _Expr, {ident, _, Name}, [{typename, _, _} | _])
   when Name =:= import; Name =:= open ->
     no_module_word_help(Name);
+token_help(declaration, _Expr, {ident, _, pub}, Rest) ->
+    pub_help(Rest);
 token_help(declaration, _Expr, {ident, _, alias} = Token, Rest) ->
     case alias_help(Rest) of
         undefined -> operand_help(declaration, [Token | Rest]);
@@ -3026,12 +3228,16 @@ token_help(Place, _Expr, Token, Rest) ->
     operand_help(Place, [Token | Rest]).
 
 %% The help of the first of Tokens after an expression at Place by the
-%% tokens alone: the next clause's, or a call's.
+%% tokens alone: the next clause's, a call's, or an index's.
 operand_help(Place, [Token | _] = Tokens) ->
     IsLaterClause = Place =:= clause_body andalso is_clause_start(Tokens),
     case {IsLaterClause, is_operand(Token)} of
         {true, _} -> clauses_help();
         {false, true} -> "a call is written `f(x)`, and statements are separated by `;`";
+        {false, false} when element(1, Token) =:= '[' ->
+            %% report §11.5, Appendix E.2: another language's index
+            "a list's element is taken with `List.get(list, index)`, and statements are"
+            " separated by `;`";
         {false, false} -> undefined
     end.
 

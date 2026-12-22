@@ -4900,10 +4900,47 @@ doc_example_module_doc_comment_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/adds.erc"])),
     ?assertEqual(<<"module Adds example 1: failed: 4:1: [detached-doc-block] a doc block documents"
-                   " nothing here; a `//!` line stands at the head of a module, before its first"
-                   " `use`, declaration and `///`; a comment is written `//`\n"
+                   " nothing here; an input and an example have no module doc block; a comment is"
+                   " written `//`\n"
                    "Adds.f example 1: failed: 16:1: [unknown-name] unknown name nope\n"
                    "2 cases, 2 failed\n">>,
+                 captured()).
+
+%% report §2.2, §11.5, §11.2: a `///` in a doc example's body documents
+%% nothing and is refused as `detached-doc-block`, which `// refused:`
+%% names; an example that begins `use =` has the help `=` has after a
+%% name, as at the prompt; and a `let` before the body that binds a
+%% pattern has the help that ends it with `;`. Written with the fix
+doc_example_parse_helps_test() ->
+    Dir = tmp(),
+    write(Dir, "src/adds.ern",
+          "/// One more.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// 1;\n"
+          "/// /// D.\n"
+          "/// 2\n"
+          "/// // refused: detached-doc-block\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// use = 3\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// let #(a, b) = #(1, 2)\n"
+          "/// a + b\n"
+          "/// ```\n"
+          "export fn f(n : Int) : Int = n + 1\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/adds.erc"])),
+    ?assertEqual(<<"Adds.f example 1: refused\n"
+                   "Adds.f example 2: failed: 11:5: [unexpected-token] expected a type name"
+                   " instead of `=`; there is no assignment: `let` binds a name, and equality is"
+                   " written `==`\n"
+                   "Adds.f example 3: failed: 15:5: [unexpected-token] expected a name instead of"
+                   " `#(`; end the `let` with `;`, and the example's body begins at it\n"
+                   "3 cases, 2 failed\n">>,
                  captured()).
 
 %% report §11.2: a doc example whose last line is `// refused: c` is

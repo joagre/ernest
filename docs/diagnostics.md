@@ -508,7 +508,7 @@ $ ern build example.ern
 example.ern:1:20: [arrow-result-type] a function's result type follows `:` and its body `=`, not `->`
 1 | fn double(n : Int) -> Int = n * 2
   |                    ^^
-  | = help: write `fn(x) : Int = x + 1`
+  | = help: as in `fn(x) : Int = x + 1`
 ```
 
 ### `unexpected-token`: `abstract` before something other than a type (§3.6, §4.4)

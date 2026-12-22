@@ -70,6 +70,17 @@ fn f() : Int = {
     let z = 2 /* b */ + /* c */ 3;
     y + z + Http.size(Box.open())
 }
+")
+    ;; a block comment that only a line comment follows ends the code
+    ;; before it, so the line ends in its operator (report §11.6); written
+    ;; with the fix, the line after it moved to the block's column without
+    ("trailing-comments.ern" . "fn f(x : Int) : Int = {
+    let y =
+        x
+            + /* a */ // b
+            2;
+    y
+}
 "))
   "Texts as `ern format' lays them out, each its name and its text.")
 

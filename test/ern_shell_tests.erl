@@ -4854,9 +4854,9 @@ module_doc_comment_needs_no_more_test() ->
                  <<"//! M.\nuse Lib.Box">>, <<"1 +\n//! M.">>]],
     ?assert(ern_shell:needs_more(<<"/// F.">>)).
 
-%% report §2.2, §11.2: a `//!` at the prompt is refused with the help that
-%% says where one stands, and a `///` block, a blank line after it, documents
-%% the declaration after it
+%% report §2.2, §11.2, §11.5: a `//!` at the prompt is refused with the
+%% help that says an input has none, and a `///` block, a blank line after
+%% it, documents the declaration after it
 module_doc_comment_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun module_doc_comment_at_the_prompt/0).
 
@@ -4865,8 +4865,8 @@ module_doc_comment_at_the_prompt() ->
                                "    n * 2\n:doc double\n"),
     [has(Output, Said)
      || Said <- [<<"> input 1:1:1: [detached-doc-block] a doc block documents nothing here\n">>,
-                 <<"= help: a `//!` line stands at the head of a module, before its first `use`,"
-                   " declaration and `///`; a comment is written `//`\n">>,
+                 <<"= help: an input and an example have no module doc block; a comment is"
+                   " written `//`\n">>,
                  <<"Doubles.">>]].
 
 %% report §11.2's **Inputs**, §2.4: at the prompt `use` by itself is a

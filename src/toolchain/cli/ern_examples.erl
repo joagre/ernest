@@ -700,7 +700,7 @@ parts_at(Expected, Got, At) ->
 checked(Text, #example_module{namespace = Namespace, where = Where, env = Seeded} = Module,
         {_, _, LoadPath} = Naming, Held) ->
     Options = case Where of
-                  outside -> [no_module_doc];
+                  outside -> [example];
                   inside -> []
               end,
     case ern_parser:parse_string(Text, Options) of

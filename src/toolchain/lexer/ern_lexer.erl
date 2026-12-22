@@ -231,7 +231,7 @@ lex_doc(Kind, Input, Line, Column, PreviousEnd, Acc, Lexing) ->
         orelse error_at(Line, Column, 'trailing-doc-comment',
                         ["a doc comment `", opener(Kind), "` stands on a line of its own; a note"
                          " after code is written `//`"]),
-    {DocLines, Comments, Rest, EndLine} = doc_block(Kind, Input, Line, Column, PreviousEnd, []),
+    {DocLines, Comments, Rest, EndLine} = doc_block(Kind, Input, Line, Column, PreviousEnd, [], []),
     Token = {Kind, {Line, Column, {EndLine, 1}, PreviousEnd}, DocLines},
     Among = case Lexing#lexing.comments of
                 true -> Comments;
@@ -262,20 +262,19 @@ with_comment(false, _Text, _Position, Acc) ->
 %% between, whatever blank lines and comments stand among them. One space
 %% after the `///` or the `//!` is dropped. Answers the lines, the comments
 %% among them as tokens, reversed, the rest from the line after the last
-%% one, and that line's number.
-doc_block(Kind, Input, Line, Column, PreviousEnd, Lines) ->
+%% one, and that line's number. Lines and Comments gather in reverse, so
+%% that a block's cost grows with its lines and its comments.
+doc_block(Kind, Input, Line, Column, PreviousEnd, Lines, Comments) ->
     Content = case Input of [$\s | Rest] -> Rest; _ -> Input end,
     {Text, Rest1} = line(Content),
     Lines1 = [{Line, Column, unicode:characters_to_binary(Text)} | Lines],
     %% Rest1 is the line's line feed and what follows, or nothing, so no
     %% column is read before the next line's
     case next_doc_line(Kind, Rest1, Line, Column, PreviousEnd, []) of
-        {yes, Rest2, NextLine, NextColumn, Comments} ->
-            {DocLines, Later, Rest3, EndLine} =
-                doc_block(Kind, Rest2, NextLine, NextColumn, PreviousEnd, Lines1),
-            {DocLines, Later ++ Comments, Rest3, EndLine};
+        {yes, Rest2, NextLine, NextColumn, Among} ->
+            doc_block(Kind, Rest2, NextLine, NextColumn, PreviousEnd, Lines1, Among ++ Comments);
         no ->
-            {lists:reverse(Lines1), [], after_newline(Rest1), Line + 1}
+            {lists:reverse(Lines1), Comments, after_newline(Rest1), Line + 1}
     end.
 
 line(Input) -> line(Input, []).

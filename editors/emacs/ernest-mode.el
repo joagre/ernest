@@ -257,8 +257,8 @@ reserved word does; a name elsewhere, `f(receiving)'."
       ;; stand (report §2.4): `needs' before a member, `derives' before
       ;; `compare' or `equality', `alias' after `type', `receiving' after
       ;; a type and before one, and `use' before its target's first type
-      ;; name (report §4.2)
-      ("\\_<\\(use\\)[ \t]+[A-Z]" 1 'font-lock-keyword-face)
+      ;; name (report §4.2), on its line or a later one (report §2.1)
+      ("\\_<\\(use\\)[ \t\n]+[A-Z]" 1 'font-lock-keyword-face)
       (,(concat "\\_<\\(needs\\)[ \t]+" lower "\\.") 1 'font-lock-keyword-face)
       ("\\_<\\(derives\\)[ \t]+\\(?:compare\\|equality\\)\\_>" 1 'font-lock-keyword-face)
       ("\\_<type[ \t]+\\(alias\\)\\_>" 1 'font-lock-keyword-face)
@@ -327,10 +327,12 @@ bar, so `| x -> {' anchors its body at `x'."
 (defun ernest--code-line-end ()
   "The end of the code on this line, a trailing comment left out.
 A block comment that code follows on the line, `let y = /* a */ 1;',
-is passed over, so the code ends after it."
+is passed over, so the code ends after it; one that only comments
+follow, `x + /* a */ // b', is trailing too."
   (save-excursion
     (let* ((limit (line-end-position))
            (state (syntax-ppss (line-beginning-position)))
+           (run nil)
            (end nil))
       (goto-char (line-beginning-position))
       ;; `parse-partial-sexp' stops just inside the next comment to open,
@@ -345,7 +347,9 @@ is passed over, so the code ends after it."
             ;; close, ends the code
             (if (or (not (forward-comment 1))
                     (progn (skip-chars-forward " \t") (>= (point) limit)))
-                (setq end comment)
+                (setq end (or run comment))
+              ;; the first of comments that only spaces part
+              (setq run (and (looking-at-p "/[/*]") (or run comment)))
               (setq state (syntax-ppss (point)))))))
       (goto-char end)
       (skip-chars-backward " \t")

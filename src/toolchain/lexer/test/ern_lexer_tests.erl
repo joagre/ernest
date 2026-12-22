@@ -300,6 +300,31 @@ comments_among_doc_lines_test() ->
                  [{element(1, Token), {Line, Column}}
                   || Token <- Tokens, {Line, Column, _, _} <- [ern_lexer:position(Token)]]).
 
+%% report §2.2, and CLAUDE.md's *What the user wants of Ernest*: the work
+%% of lexing a doc block grows with its lines and the comments among them,
+%% and not with their square. The work is the host's count of the
+%% reductions of the lexing, for a block of 1,000 lines with a comment
+%% after each and for one eight times as long, with the comments kept and
+%% without; the bound is a tenth over eight. Written with the fix, and
+%% seen to fail without it: the comments gathered after each line were
+%% appended to those of every later line
+doc_block_comments_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      [?assert(doc_block_reductions(8000, Options)
+                               < 8.8 * doc_block_reductions(1000, Options))
+                       || Options <- [[], [comments]]]
+                  end}.
+
+%% The reductions of lexing a doc block of Count lines, a comment after
+%% each, under Options.
+doc_block_reductions(Count, Options) ->
+    Text = lists:append(lists:duplicate(Count, "/// a line\n// a note\n")) ++ "x",
+    {reductions, Before} = erlang:process_info(self(), reductions),
+    {ok, [{doc, _, DocLines} | _]} = ern_lexer:tokenize(Text, Options),
+    {reductions, After} = erlang:process_info(self(), reductions),
+    Count = length(DocLines),
+    After - Before.
+
 %% report §2.2: `//!` to end of line is a module's doc comment, and its
 %% lines with no token between them form one doc block, read as a `///`
 %% block's; a `///` line ends it, as a `//!` line ends a `///` block
