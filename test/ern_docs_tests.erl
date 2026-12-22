@@ -266,14 +266,32 @@ code_lines(Program) ->
             lists:sum([code_lines(string:prefix(File, "examples/"))
                        || File <- ern_repository:files(["examples/" ++ Program ++ "**/*.ern"])]);
         _ ->
-            Lines = binary:split(ern_repository:read("examples/" ++ Program), <<"\n">>,
-                                 [global]),
-            Code = lists:dropwhile(fun(Line) -> Line =:= <<>> end,
-                                   lists:dropwhile(fun(<<"//!", _/binary>>) -> true;
-                                                      (_) -> false
-                                                   end, Lines)),
-            length(Code) - 1
+            code_lines_after_doc(ern_repository:read("examples/" ++ Program))
     end.
+
+%% The lines of a source's code after its module doc block, as the
+%% toolchain's lexer reads the block (report §2.2), whatever blank lines and
+%% comments stand before and among its lines, and after the blank lines that
+%% follow it, as `wc -l` counts them.
+code_lines_after_doc(Text) ->
+    {ok, [{module_doc, {_, _, {Following, _}, _}, _} | _]} =
+        ern_lexer:tokenize(Text, [no_new_names]),
+    Code = lists:dropwhile(fun(Line) -> Line =:= <<>> end,
+                           lists:nthtail(Following - 1, binary:split(Text, <<"\n">>, [global]))),
+    length(Code) - 1.
+
+%% report §2.2, examples/README.md: an example's code is counted after its
+%% module doc block as the lexer reads it, a comment before the block and
+%% one among its lines no code. A regression test, written after the count.
+code_lines_after_doc_test() ->
+    ?assertEqual(2, code_lines_after_doc(<<"// lead\n"
+                                           "\n"
+                                           "//! X: a program\n"
+                                           "// a note among\n"
+                                           "//! Run it.\n"
+                                           "\n"
+                                           "export fn main() : Unit =\n"
+                                           "    Io.println(\"x\")\n">>)).
 
 %% docs/development.md *Building*, `make unchecked`: a test records a block
 %% it checks, its document's path from the repository's root and the line
@@ -413,15 +431,18 @@ comment_paths(File) ->
              string:find(Path, "*") =:= nomatch, string:find(Path, "<") =:= nomatch,
              string:find(Path, "$") =:= nomatch].
 
-%% README.md, guide/why.md, docs/development.md "The layout of the
-%% repository": the claims the README lists are the ones why.md argues each
-%% under a heading of its own in *The claims, in code*, in one order and one
-%% wording, each of the README's linked to its heading; why.md lists them
-%% under its opening in that order, with any claim it argues under no
-%% heading, and why.md and guide/README.md count the claims listed in words.
-%% A regression test: docs/development.md said a test held the two lists
-%% equal, and none did; it does not read how many of the claims show a
-%% program.
+%% README.md, guide/why.md, tour/README.md, docs/development.md "The layout
+%% of the repository": the claims the README lists are the ones why.md
+%% argues each under a heading of its own in *The claims, in code*, in one
+%% order and one wording, each of the README's linked to its heading; why.md
+%% lists them under its opening in that order, with any claim it argues
+%% under no heading, and why.md and guide/README.md count the claims listed
+%% in words. Each claim the tour names, ``*Why Ernest*'s claim *X*`` or
+%% ``*Why Ernest*'s claims *X* and *Y*``, is one of the headings, so that a
+%% claim renamed or folded there is not named still. A regression test:
+%% docs/development.md said a test held the two lists equal, and none did,
+%% and the tour named two claims why.md had folded; it does not read how
+%% many of the claims show a program.
 claims_test() ->
     Readme = ern_repository:read("README.md"),
     Why = ern_repository:read("guide/why.md"),
@@ -436,7 +457,13 @@ claims_test() ->
     Argued = [binary_to_list(Text) || {3, Text} <- heads(Claims)],
     Anchors = [{binary_to_list(Text), binary_to_list(Anchor)}
                || {3, Text, Anchor} <- anchored(heads(Why))],
+    Named = [Claim || Found <- matches(ern_repository:read("tour/README.md"),
+                                       "\\*Why Ernest\\*'s claims? \\*([^*]+)\\*"
+                                       "(?: and \\*([^*]+)\\*)?"),
+                      Claim <- Found, Claim =/= ""],
     ?assert(length(Argued) > 3),
+    ?assertNotEqual([], Named),
+    ?assertEqual([], [Claim || Claim <- Named, not lists:member(Claim, Argued)]),
     ?assertEqual(Argued, [Title || Title <- Listed, lists:member(Title, Argued)]),
     ?assertEqual(Argued, [Title || {Title, _} <- Linked]),
     ?assertEqual([], Linked -- Anchors),

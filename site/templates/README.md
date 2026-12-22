@@ -41,8 +41,9 @@ A list's item takes its look from a fragment under `fragments/`, one file an ite
 | `version.html` | a report file's version line, a module's `since` line, or the line under a package's heading naming its release, above its text | `version_html` |
 | `margin-line.html` | the guide's sections that cite a report section, under its heading | `links_html` |
 | `package-list.html` | Packages' list of packages | `rows_html` |
-| `package.html` | a package of the list: its icon, its project's name, in the text's face since it names a repository and no module, linked to its repository, its purpose, and the line of its release where it has one | `icon`, `href`, `name`, `purpose_html`, `release_html` |
-| `package-release.html` | the line under the purpose of a package whose release `site/package.conf` names: its version, the least release of Ernest, the packages it needs, its platform where it has one and its license, then the links "Manual pages", to its contents page, and "Download", to its release's archive; it holds the package's entry of `package.conf`, JSON on one line, which the script's button copies | `entry`, `release`, `pages`, `archive` |
+| `package.html` | a package of the list: its icon, its project's name, in the text's face since it names a repository and no module, linked to its repository, its purpose, and the line of its release, or of its platform and its license where it has none | `icon`, `href`, `name`, `purpose_html`, `release_html` |
+| `package-release.html` | the line under the purpose of a package whose release `site/package.conf` names: its version, the least release of Ernest, the packages it needs, its platform where it has one and its license, then the links "Manual pages", to its contents page, and "Download", to its release's archive; it holds the package's entry of `package.conf`, JSON on one line, which the script's button copies | `manifest_entry`, `release_line`, `pages`, `archive` |
+| `package-unreleased.html` | the line under the purpose of a package whose release `site/package.conf` does not name: its platform where it has one and its license | `license_line` |
 
 A test, `test/ern_site_tests.erl`, holds each file here to the tokens its row lists, and the generator refuses to fill a template given a token it does not hold or not given one it does.
 

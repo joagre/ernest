@@ -326,10 +326,11 @@ site:
 # which the manual page is written with, libs/crypto, whose digest names
 # the site's assets, libs/uri, which reads a link's fragment back, and
 # libs/regex, whose patterns find a text's citations, a heading's number
-# and a list item's start. The site's generator and the clones' listing
-# reach the toolchain's lexer and the host's scanner through the tools' one
-# helper, tools/ern_lexemes.erl, compiled to the root of the build, where
-# `ern run` finds it on the load path (report §11.2).
+# and a list item's start. The site's generator and the clones' and the
+# words' listings reach the toolchain's lexer and the host's scanner
+# through the tools' one helper, tools/ern_lexemes.erl, compiled to the
+# root of the build, where `ern run` finds it on the load path (report
+# §11.2).
 tools: lib-ansi lib-markdown lib-crypto lib-uri lib-regex lib-json build/tools/ern_lexemes.beam
 	@bin/ern build --verbose --build-root build/tools tools
 

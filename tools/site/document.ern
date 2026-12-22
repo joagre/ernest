@@ -1,23 +1,22 @@
-//
-// The documents of one page each, as docs/design/site.md's *The root* and
-// *The other pages* say: Why, guide/why.md, at /why/; the questions,
-// guide/faq.md, at /faq/; Install, the README's *Installing*, at /install/;
-// Releases, CHANGES.md, at /releases/; the deployment guide,
-// guide/deployment.md, at /deployment/; and the examples' list,
-// examples/README.md, at /examples/, each program of which has a page that
-// Site.Examples writes. A document that numbers none of its
-// headings anchors each by its GitHub anchor, a second heading of the same
-// anchor numbered as GitHub numbers it, and the deployment guide, which
-// numbers them, by its number (site.md *Anchors*). A page has a sidebar
-// where it has two headings for it or more.
-//
-// Packages, site/packages.md, at /packages/, is such a document whose list
-// right under *The packages* is the packages', each line through a fragment
-// of its own: the package's icon, its project linked to its repository, and
-// its purpose, followed, where site/package.conf names its release, by the
-// line of what a program needs to know to take it, which ends in links to
-// its manual pages and its archive (site.md *The other pages*).
-//
+//! The documents of one page each, as docs/design/site.md's *The root* and
+//! *The other pages* say: Why, guide/why.md, at /why/; the questions,
+//! guide/faq.md, at /faq/; Install, the README's *Installing*, at /install/;
+//! Releases, CHANGES.md, at /releases/; the deployment guide,
+//! guide/deployment.md, at /deployment/; and the examples' list,
+//! examples/README.md, at /examples/, each program of which has a page that
+//! Site.Examples writes. A document that numbers none of its
+//! headings anchors each by its GitHub anchor, a second heading of the same
+//! anchor numbered as GitHub numbers it, and the deployment guide, which
+//! numbers them, by its number (site.md *Anchors*). A page has a sidebar
+//! where it has two headings for it or more.
+//!
+//! Packages, site/packages.md, at /packages/, is such a document whose list
+//! right under *The packages* is the packages', each line through a fragment
+//! of its own: the package's icon, its project linked to its repository, and
+//! its purpose, followed, where site/package.conf names its release, by the
+//! line of what a program needs to know to take it, which ends in links to
+//! its manual pages and its archive, and otherwise by a line of its platform,
+//! where it has one, and its license (site.md *The other pages*).
 
 // A document of one page: its source, the header's room it stands in,
 // where it stands in one, the heading the page shows where it is not the
@@ -212,7 +211,8 @@ fn isPackagesHeading(placed : CodeBlock.Placed) : Bool =
 /// The page of the packages, site/packages.md, the packages' list a package a
 /// line. A package whose release site/package.conf names has the line of
 /// what a program needs to know to take it, with links to its manual pages
-/// and its archive.
+/// and its archive; any other has the line of its platform, where it has
+/// one, and its license.
 export fn packagesWritten(run : Run.Run,
                           releases : List(Manifest.Release)) : Either(String, Unit) = {
     let document =
@@ -236,8 +236,12 @@ fn packageHtml(run : Run.Run,
     let line <-
         match List.find(releases,
                         fn(release) = Manifest.repository(release) == package.repository) {
-            Some(release) -> releaseHtml(run, package, release)
-          | None -> Right([])
+            Some(release) ->
+                releaseHtml(run, package, release)
+          | None ->
+                Run.filled(run,
+                           "fragments/package-unreleased.html",
+                           [#("license_line", Template.Plain(licenseText(package)))])
         };
     Run.filled(run,
                "fragments/package.html",
@@ -258,30 +262,36 @@ fn releaseHtml(run : Run.Run,
     let needs <- Manifest.needs(run.root, release);
     Run.filled(run,
                "fragments/package-release.html",
-               [#("entry", Template.Plain(entryText(release))),
-                #("release", Template.Plain(releaseText(release, needs, package))),
-                #("pages", Template.Plain("/packages/\{release.project}/")),
+               [#("manifest_entry", Template.Plain(entryText(release))),
+                #("release_line", Template.Plain(releaseText(release, needs, package))),
+                #("pages", Template.Plain(Links.packageAddress(release.project))),
                 #("archive", Template.Plain(release.url))])
 }
 
 // What a program needs to know to take a package: its version, the least
-// release of Ernest it is written for, the packages it needs, its platform,
-// where it has one, and its license,
+// release of Ernest it is written for, the packages it needs, and its
+// platform, where it has one, and its license as `licenseText` gives them,
 // `0.6.0 · Ernest 0.15.0 or later · Linux on x86-64 · 0BSD`.
 fn releaseText(release : Manifest.Release, needs : Manifest.Needs, package : Package) : String = {
     let packages =
-        String.join(List.map(needs.packages, fn(#(name, version)) = "\{name} \{version} or later"),
+        String.join(List.map(needs.packages, fn(need) = "\{need.name} \{need.version} or later"),
                     ", ");
     let parts =
         [release.version, "Ernest \{needs.ernest} or later"]
             <> (if packages == "" then [] else ["needs \{packages}"])
-            <> (match package.platform {
-                    Some(platform) -> [platform]
-                  | None -> []
-                })
-            <> [package.license];
+            <> [licenseText(package)];
     String.join(parts, " · ")
 }
+
+// A package's platform, where it has one, and its license, as
+// site/packages.md gives them, `Linux on x86-64 · 0BSD`: the line under the
+// purpose of a package whose release site/package.conf does not name, and
+// the end of the release's line.
+fn licenseText(package : Package) : String =
+    match package.platform {
+        Some(platform) -> "\{platform} · \{package.license}"
+      | None -> package.license
+    }
 
 // A release's entry of a project's package.conf, JSON on one line, its
 // fields in the order site/package.conf writes them, which `Json.encode`
@@ -329,11 +339,38 @@ fn packageOf(item : List(Markdown.Block)) : Either(String, Package) = {
       | _ ->
             None
     };
-    Either.fromOption(found,
-                      "\{packagesSource}: a package's line is "
-                          <> "`[project](\{Manifest.repositoriesOrigin}<owner>/<project>), "
-                          <> "license: purpose` or `..., license, platform: purpose`")
+    match found {
+        Some(package) -> Right(package)
+      | None -> Left(misformed(item))
+    }
 }
+
+// Why a line of the packages' list is refused: the line, by the project its
+// link names where it begins with one and by its text otherwise, and the
+// two forms of a package's line.
+fn misformed(item : List(Markdown.Block)) : String = {
+    let named = match item {
+        [Markdown.Paragraph(Markdown.Link(=text) :: _)] -> {
+            let project = Markdown.text(text);
+            "the line of \{project}"
+        }
+      | _ -> {
+            let written = Markdown.text(List.flatMap(item, inlinesOf));
+            "the line \"\{written}\""
+        }
+    };
+    "\{packagesSource}: \{named} is not a package's; a package's line is "
+        <> "`[project](\{Manifest.repositoriesOrigin}<owner>/<project>), license: purpose` or "
+        <> "`..., license, platform: purpose`"
+}
+
+// A block's inlines where it is a paragraph, which is all a list item of
+// the packages' list holds.
+fn inlinesOf(block : Markdown.Block) : List(Markdown.Inline) =
+    match block {
+        Markdown.Paragraph(inlines) -> inlines
+      | _ -> []
+    }
 
 // Whether a url is the repository on GitHub of a project.
 fn isRepository(url : String, project : String) : Bool =
@@ -374,7 +411,9 @@ let writesReleases =
                             Package(..package, =platform));
         Test.equal(#(needing([], None),
                      needing([], Some("Linux on x86-64")),
-                     needing([#("http", "0.3.0"), #("leaf", "1.2.0")], Some("Linux on x86-64")),
+                     needing([Manifest.Need(name = "http", version = "0.3.0"),
+                              Manifest.Need(name = "leaf", version = "1.2.0")],
+                             Some("Linux on x86-64")),
                      entryText(release)),
                    #("0.2.0 · Ernest 0.15.0 or later · MIT",
                      "0.2.0 · Ernest 0.15.0 or later · Linux on x86-64 · MIT",
@@ -383,3 +422,17 @@ let writesReleases =
                      "{\"name\": \"tree\", \"version\": \"0.2.0\", \"url\": "
                          <> "\"https://example.org/tree.tar.gz\", \"sha256\": \"0c4a\"}"))
     })
+
+/// A package whose release site/package.conf does not name has the line of
+/// its platform, where it has one, and its license.
+let writesLicenses = Test.Case(name = "writes the line of a package with no release", run = fn() = {
+    let package =
+        Package(project = "ernest-tree",
+                repository = "https://github.com/ada/ernest-tree",
+                license = "MIT",
+                platform = None,
+                purpose = []);
+    Test.equal(#(licenseText(package),
+                 licenseText(Package(..package, platform = Some("Linux on x86-64")))),
+               #("MIT", "Linux on x86-64 · MIT"))
+})

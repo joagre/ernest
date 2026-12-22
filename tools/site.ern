@@ -1,35 +1,33 @@
-//
-// The website's generator: it reads the repository's documents and the
-// site's own files, site/templates/ and site/root/, fills the templates,
-// writes the site as static files, checks every link of it, and ends, as
-// docs/design/site.md's *The generation* says. It writes the root's assets,
-// the icons gathered into one file, and the three logos the site shows; each
-// kind of page through the module that knows it, the guide and the tour
-// (Site.Book), the report (Site.Report), the library (Site.Library), the
-// packages whose releases site/package.conf names (Site.Packages), the
-// documents of a page each (Site.Document), the examples' list among them,
-// and the examples' programs (Site.Examples); the site's own pages, the
-// homepage, the shell's, the 404 page and the page at /projects/; and the
-// robots' file.
-//
-// Every page's qualified names link to the library's declarations, a
-// package's page's to every package's too, its citations of the report to
-// the pages of the report's files, and its citations of the log to the
-// log's entries, so the three are read first;
-// the site's links are checked once every page is written (Site.Check), so
-// that a site with one that leads nowhere is refused; and the sitemap is
-// written last, from the addresses of the pages the check read.
-//
-// `ern run site.erc root out version tag`: `root` holds the repository's
-// files, a checkout or a tag's export, with the library's pages `make doc`
-// writes and the packages' `make site` writes under build/; `out`, which
-// must not be there yet,
-// is where the site is written, so that a page whose source is gone goes;
-// `version` is the release the site shows, and `tag` the revision its links
-// to GitHub name and its pages' dates are read at. A page's date is its
-// source's last commit at the tag, which git gives in the working
-// directory, a checkout, since an export has no history.
-//
+//! The website's generator: it reads the repository's documents and the
+//! site's own files, site/templates/ and site/root/, fills the templates,
+//! writes the site as static files, checks every link of it, and ends, as
+//! docs/design/site.md's *The generation* says. It writes the root's assets,
+//! the icons gathered into one file, and the three logos the site shows; each
+//! kind of page through the module that knows it, the guide and the tour
+//! (Site.Book), the report (Site.Report), the library (Site.Library), the
+//! packages whose releases site/package.conf names (Site.Packages), the
+//! documents of a page each (Site.Document), the examples' list among them,
+//! and the examples' programs (Site.Examples); the site's own pages, the
+//! homepage, the shell's, the 404 page and the page at /projects/; and the
+//! robots' file.
+//!
+//! Every page's qualified names link to the library's declarations, a
+//! package's page's to every package's too, its citations of the report to
+//! the pages of the report's files, and its citations of the log to the
+//! log's entries, so the three are read first;
+//! the site's links are checked once every page is written (Site.Check), so
+//! that a site with one that leads nowhere is refused; and the sitemap is
+//! written last, from the addresses of the pages the check read.
+//!
+//! `ern run site.erc root out version tag`: `root` holds the repository's
+//! files, a checkout or a tag's export, with the library's pages `make doc`
+//! writes and the packages' `make site` writes under build/; `out`, which
+//! must not be there yet,
+//! is where the site is written, so that a page whose source is gone goes;
+//! `version` is the release the site shows, and `tag` the revision its links
+//! to GitHub name and its pages' dates are read at. A page's date is its
+//! source's last commit at the tag, which git gives in the working
+//! directory, a checkout, since an export has no history.
 
 // The claims of Why the homepage shows, its first, the ones a newcomer
 // reads at once (site.md *The homepage*).

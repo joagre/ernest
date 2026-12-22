@@ -1,33 +1,31 @@
-//
-// The documents' listings, for the full review's readers of the report, the
-// guide and the tour to start from (docs/reviews/full.md; the log's *The
-// Documents Before the Launch*). Each reads the report's five files, the
-// guide's documents under guide/ and the tour, tour/README.md, and fails
-// nothing: a listing, not a limit.
-//
-// `ern run documents.erc job` writes the job's listing on standard output, a
-// line a fact and its counts last. Each reads a document's blocks as
-// `Markdown.located` answers them, each at its first line, a block's text
-// being its inlines' text, a code span's code and a link's text among it, a
-// code block's lines and an HTML block's. A section is a heading of the first
-// to the third level, with the blocks after it up to the next one.
-//
-// - `lengths`: each section of the guide and the tour with its words, those
-//   of its blocks' text, and a heading of the first or second level with the
-//   words of the sections under it too.
-// - `citations`: each section of the report, `§3.9` or `Appendix E.17`, with
-//   the blocks of the guide and the tour whose text cites it outside code, a
-//   `§` read as the documents' test reads it, each at its first line; then
-//   each section none cites.
-// - `terms`: each term of Appendix F with its count in the report, the
-//   glossary aside, in the guide and in the tour (*The terms*).
-// - `unchecked`: each code block no test's record names, by its mark and
-//   its place, and each test that records the blocks it checks, with the
-//   count its record names or why it is read as naming none (*The
-//   blocks*).
-// - `edits`: each section of the three by the commits that changed a line of
-//   it, most first (*The edits*).
-//
+//! The documents' listings, for the full review's readers of the report, the
+//! guide and the tour to start from (docs/reviews/full.md; the log's *The
+//! Documents Before the Launch*). Each reads the report's five files, the
+//! guide's documents under guide/ and the tour, tour/README.md, and fails
+//! nothing: a listing, not a limit.
+//!
+//! `ern run documents.erc job` writes the job's listing on standard output, a
+//! line a fact and its counts last. Each reads a document's blocks as
+//! `Markdown.located` answers them, each at its first line, a block's text
+//! being its inlines' text, a code span's code and a link's text among it, a
+//! code block's lines and an HTML block's. A section is a heading of the first
+//! to the third level, with the blocks after it up to the next one.
+//!
+//! - `lengths`: each section of the guide and the tour with its words, those
+//!   of its blocks' text, and a heading of the first or second level with the
+//!   words of the sections under it too.
+//! - `citations`: each section of the report, `§3.9` or `Appendix E.17`, with
+//!   the blocks of the guide and the tour whose text cites it outside code, a
+//!   `§` read as the documents' test reads it, each at its first line; then
+//!   each section none cites.
+//! - `terms`: each term of Appendix F with its count in the report, the
+//!   glossary aside, in the guide and in the tour (*The terms*).
+//! - `unchecked`: each code block no test's record names, by its mark and
+//!   its place, and each test that records the blocks it checks, with the
+//!   count its record names or why it is read as naming none (*The
+//!   blocks*).
+//! - `edits`: each section of the three by the commits that changed a line of
+//!   it, most first (*The edits*).
 
 // The listing the command line asks for.
 type Job = Lengths | CitedSections | Terms | Unchecked | Edits

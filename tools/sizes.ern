@@ -1,22 +1,20 @@
-//
-// Each module's size and its growth, for a review's readers to start from
-// (docs/reviews/full.md, docs/reviews/release.md): each module git tracks
-// of the Erlang under src/ and test/ and of the Ernest under src/, tools/,
-// examples/ and tour/, but the two kinds named last, by its lines now, at
-// the last release's tag and at the tag before it, largest first, with its
-// growth since each. A listing, not a limit.
-//
-// `ern run sizes.erc` writes a line a module on standard output and each
-// language's totals last. It reads the files git tracks in the working
-// directory, the repository's root, and two tags: the last, as `git
-// describe --tags --abbrev=0` names it, and the one that names before it.
-// A module's lines at a tag are its lines now less those git counts it
-// added since the tag and plus those it removed, so a module git finds
-// moved since, from wherever it stood, is counted from its old path, and
-// one git finds no earlier form of is new. The files THIRD_PARTY_LICENSES
-// says were copied from upstream and the Erlang the compiler wrote under
-// test/fixtures/emitted/ are left out.
-//
+//! Each module's size and its growth, for a review's readers to start from
+//! (docs/reviews/full.md, docs/reviews/release.md): each module git tracks
+//! of the Erlang under src/ and test/ and of the Ernest under src/, tools/,
+//! examples/ and tour/, but the two kinds named last, by its lines now, at
+//! the last release's tag and at the tag before it, largest first, with its
+//! growth since each. A listing, not a limit.
+//!
+//! `ern run sizes.erc` writes a line a module on standard output and each
+//! language's totals last. It reads the files git tracks in the working
+//! directory, the repository's root, and two tags: the last, as `git
+//! describe --tags --abbrev=0` names it, and the one that names before it.
+//! A module's lines at a tag are its lines now less those git counts it
+//! added since the tag and plus those it removed, so a module git finds
+//! moved since, from wherever it stood, is counted from its old path, and
+//! one git finds no earlier form of is new. The files THIRD_PARTY_LICENSES
+//! says were copied from upstream and the Erlang the compiler wrote under
+//! test/fixtures/emitted/ are left out.
 
 // A module: its path now, its lines now and its lines at the two tags, 0
 // where it is new since.

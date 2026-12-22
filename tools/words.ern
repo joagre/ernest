@@ -1,70 +1,70 @@
-//
-// The words of the documents and the comments, in four listings: every
-// prose paragraph of the tracked documents past a count of words, a list
-// item among them, or every comment block of the Erlang and the Ernest, for
-// its writer to read again for a turn it may hide (docs/code_style.md,
-// *Every language*); every sentence of a first reader's pages past a count
-// (docs/writing.md, *Sentences*); and every run of a count of words or more
-// that a comment block shares with a section of the report, for the
-// review's readers to check against it (docs/reviews/full.md). The count is
-// 100 where none is given, 35 for the sentences and 25 for the runs; 150 is
-// the ceiling the style tests hold paragraphs and blocks to, since a block
-// past it no reader takes in whole. A list, not a limit: a paragraph that
-// holds one thing stays whole.
-//
-// `ern run words.erc paragraphs [count]` lists the paragraphs, a line each
-// on standard output, its path, line, words and first characters, `ern run
-// words.erc sentences [count]` the sentences the same way, `ern run
-// words.erc comments [count]` the comment blocks, with path, line and
-// words, and `ern run words.erc restated [count]` the runs, with path, the
-// line of the run's first word, words and section, longest first. Each
-// reads the files git tracks in the working directory, the repository's
-// root, in git's order, the sentences their list of pages in its order and
-// then the modules' sources in git's order, and one the working tree lacks
-// ends it, its line naming the file, as does a listed page git does not
-// track.
-//
-// A paragraph is one that `Markdown.located` answers, a list item's and a
-// block quote's among them, at its first line, and its words are those of
-// its text: a code span's code and a link's text are among them, a URL and
-// the markup are not. A heading, a table, a code block and an HTML block are
-// no paragraph. The log and the proposals are left out.
-//
-// A sentence stands in such a paragraph and ends at a `.`, `?` or `!`
-// outside a code span, after any closing quote, parenthesis or bracket,
-// where whitespace or the paragraph's end follows; emphasis's markers are
-// no part of the text. A colon, a semicolon and a dash end none, and nor
-// does a stop inside a word, a version's, a section number's or a file
-// name's. No abbreviation is read, since the pages write none. Its words
-// are counted as its paragraph's, and its line is its first word's, each
-// line from the paragraph's first counted by its runs between whitespace,
-// a quote's and a list item's markers left out.
-//
-// The module pages and the examples are a first reader's pages too: the doc
-// blocks of the sources of the standard library, of the libraries that ship
-// with Ernest and of the examples. A doc block is a run of lines whose
-// first characters but blanks are `///`, a `////` comment's not, or `//!`,
-// and its text is each line after the `///` or the `//!` and one space, its
-// last line left out where it is `since` and a version, as `ern_page.erl`
-// reads it. The text's sentences are read as a page's, each at its line in
-// the source.
-//
-// A comment block is a run of comment lines, `%%` or `//`, a doc block's
-// `///` and `//!` among them, which a blank comment line or a line of code
-// ends, and a list item after the marker, `- ` or `1. `, begins one of its
-// own; a comment beside code is no block. The vendored getopt is left out.
-//
-// A run's word is a run of letters, digits and `_` in any case, so markup,
-// punctuation and a line's end part none. A section of the report is a
-// heading of the second or third level whose title begins with a number,
-// with every line after it up to the next, its file's lines before the
-// first in none; in a file that holds no section before its first part,
-// report/shell.md, that part's heading opens its section, `11.2.1 The
-// shell` §11.2. A window of a block's words, the count long, is shared
-// where it stands within one section, and shared windows that follow one
-// another make a run, cited by the section its first window first stands
-// in.
-//
+//! The words of the documents and the comments, in four listings: every
+//! prose paragraph of the tracked documents past a count of words, a list
+//! item among them, or every comment block of the Erlang and the Ernest, for
+//! its writer to read again for a turn it may hide (docs/code_style.md,
+//! *Every language*); every sentence of a first reader's pages past a count
+//! (docs/writing.md, *Sentences*); and every run of a count of words or more
+//! that a comment block shares with a section of the report, for the
+//! review's readers to check against it (docs/reviews/full.md). The count is
+//! 100 where none is given, 35 for the sentences and 25 for the runs; 150 is
+//! the ceiling the style tests hold paragraphs and blocks to, since a block
+//! past it no reader takes in whole. A list, not a limit: a paragraph that
+//! holds one thing stays whole.
+//!
+//! `ern run words.erc paragraphs [count]` lists the paragraphs, a line each
+//! on standard output, its path, line, words and first characters, `ern run
+//! words.erc sentences [count]` the sentences the same way, `ern run
+//! words.erc comments [count]` the comment blocks, with path, line and
+//! words, and `ern run words.erc restated [count]` the runs, with path, the
+//! line of the run's first word, words and section, longest first. Each
+//! reads the files git tracks in the working directory, the repository's
+//! root, in git's order, the sentences their list of pages in its order and
+//! then the modules' sources in git's order, and one the working tree lacks
+//! ends it, its line naming the file, as does a listed page git does not
+//! track.
+//!
+//! A paragraph is one that `Markdown.located` answers, a list item's and a
+//! block quote's among them, at its first line, and its words are those of
+//! its text: a code span's code and a link's text are among them, a URL and
+//! the markup are not. A heading, a table, a code block and an HTML block are
+//! no paragraph. The log and the proposals are left out.
+//!
+//! A sentence stands in such a paragraph and ends at a `.`, `?` or `!`
+//! outside a code span, after any closing quote, parenthesis or bracket,
+//! where whitespace or the paragraph's end follows; emphasis's markers are
+//! no part of the text. A colon, a semicolon and a dash end none, and nor
+//! does a stop inside a word, a version's, a section number's or a file
+//! name's. No abbreviation is read, since the pages write none. Its words
+//! are counted as its paragraph's, and its line is its first word's, each
+//! line from the paragraph's first counted by its runs between whitespace,
+//! a quote's and a list item's markers left out.
+//!
+//! The module pages and the examples are a first reader's pages too: the doc
+//! blocks of the sources of the standard library, of the libraries that ship
+//! with Ernest and of the examples. A doc block is one the toolchain's lexer
+//! reads (report §2.2), through the tools' helper, tools/ern_lexemes.erl:
+//! its `///` lines, a `////` comment's not, or its `//!` lines, whatever
+//! blank lines and comments stand among them. Its text is each line after
+//! the `///` or the `//!` and one space, its last line left out where it is
+//! `since` and a version, as `ern_page.erl` reads it. The text's sentences
+//! are read as a page's, each at its line in the source, and a source the
+//! lexer refuses ends the tool, its line naming the file.
+//!
+//! A comment block is a run of comment lines, `%%` or `//`, a doc block's
+//! `///` and `//!` among them, which a blank comment line or a line of code
+//! ends, and a list item after the marker, `- ` or `1. `, begins one of its
+//! own; a comment beside code is no block. The vendored getopt is left out.
+//!
+//! A run's word is a run of letters, digits and `_` in any case, so markup,
+//! punctuation and a line's end part none. A section of the report is a
+//! heading of the second or third level whose title begins with a number,
+//! with every line after it up to the next, its file's lines before the
+//! first in none; in a file that holds no section before its first part,
+//! report/shell.md, that part's heading opens its section, `11.2.1 The
+//! shell` §11.2. A window of a block's words, the count long, is shared
+//! where it stands within one section, and shared windows that follow one
+//! another make a run, cited by the section its first window first stands
+//! in.
 
 // The listing the command line asks for.
 type Job = Paragraphs | Sentences | Comments | Restated
@@ -108,8 +108,7 @@ let pages : List(String) =
 
 // The modules, as git names them, whose doc blocks, the module pages and
 // the examples, have their sentences read after the pages.
-let modules : List(String) =
-    ["src/stdlib/*.ern", "src/libs/*/*.ern", "examples/*.ern", "examples/upgrade/*/*.ern"]
+let modules : List(String) = ["src/stdlib/*.ern", "src/libs/*/*.ern", "examples/*.ern"]
 
 // The sources, as git names them, whose comments are read.
 let sources : List(String) =
@@ -359,45 +358,30 @@ fn wordLine(lines : Map(Int, String), line : Int, index : Int, markers : Regex.P
 //
 
 // The sentences of the source's doc blocks past the measure, in order, each
-// at its line in the source.
-fn docSentencesOf(file : String, text : String, measure : Int) : List(Passage) =
-    List.flatMap(docBlocks(text),
-                 fn(#(first, written)) =
-                     List.map(sentencesOf(file, written, measure),
-                              fn(sentence) = Passage(..sentence, line = first + sentence.line - 1)))
-
-// The doc blocks of the source in order, each its first line and its text.
-fn docBlocks(text : String) : List(#(Int, String)) = {
-    let #(open, found) =
-        List.foldLeft(List.indexed(String.lines(text)),
-                      #(None, []),
-                      fn(#(open, found), #(index, line)) = match #(docOf(line), open) {
-                          #(Some(doc), None) ->
-                              #(Some(#(index + 1, [doc])), found)
-                        | #(Some(doc), Some(#(first, lines))) ->
-                              #(Some(#(first, doc :: lines)), found)
-                        | #(None, Some(block)) ->
-                              #(None, block :: found)
-                        | #(None, None) ->
-                              #(None, found)
-                      });
-    let blocks = Option.withDefault(Option.map(open, fn(block) = block :: found), found);
-    List.reverse(List.map(blocks,
-                          fn(#(first, lines)) = #(first, withoutSince(List.reverse(lines)))))
+// at the line its first word stands on in the source.
+fn docSentencesOf(file : String, text : String, measure : Int) : List(Passage) = {
+    let blocks = match docBlocks(text) {
+        Some(found) -> found
+      | None -> Repository.quit("words", "\{file}: the toolchain's lexer refuses it")
+    };
+    List.flatMap(blocks, fn(lines) = {
+        let written = withoutSince(List.map(lines, fn(#(_, doc)) = doc));
+        List.map(sentencesOf(file, written, measure), fn(sentence) = {
+            let line = match List.get(lines, sentence.line - 1) {
+                Some(#(number, _)) -> number
+              | None -> fault("a sentence stands on a line of its doc block")
+            };
+            Passage(..sentence, =line)
+        })
+    })
 }
 
-// The text of a doc block's line after its blanks, its `///` or its `//!`
-// and one space, or `None` for any other line, a `////` comment's among
-// them (report §2.2).
-fn docOf(line : String) : Option(String) =
-    match String.toList(String.trimStart(line)) {
-        '/' :: '/' :: '/' :: '/' :: _ -> None
-      | '/' :: '/' :: '/' :: ' ' :: text -> Some(String.fromList(text))
-      | '/' :: '/' :: '/' :: text -> Some(String.fromList(text))
-      | '/' :: '/' :: '!' :: ' ' :: text -> Some(String.fromList(text))
-      | '/' :: '/' :: '!' :: text -> Some(String.fromList(text))
-      | _ -> None
-    }
+// The doc blocks of the source in order, each its lines, a line its number
+// in the source and its text, as the toolchain's lexer reads them (report
+// §2.2), through the tools' helper (tools/ern_lexemes.erl); or none where
+// the lexer refuses the source.
+foreign fn docBlocks(code : String) : Option(List(List(#(Int, String)))) =
+    "ern_lexemes:doc_blocks/1"
 
 // The block's text, its last line but blanks left out where it is `since`
 // and a version, as `ern_page.erl`'s `split_since` leaves it out.
@@ -761,6 +745,18 @@ let readsDocBlocks = Test.Case(name = "reads a doc block's sentences", run = fn(
     Test.equal(List.map(docSentencesOf("f.ern", text, 0),
                         fn(sentence) = #(sentence.line, sentence.words, sentence.first)),
                [#(3, 2, "One two."), #(8, 3, "Three four five.")])
+})
+
+/// A doc block runs on across the blank lines and the comments among its
+/// lines, as the toolchain's lexer reads it: a sentence across a comment is
+/// one, at its first word's line, and a `since` line after a blank line is
+/// left out.
+let readsDocBlocksWhole = Test.Case(name = "reads a doc block across its comments", run = fn() = {
+    let text =
+        "/// One two\n// a note among the lines\n/// three four.\n\n/// since 0.1.0\nfn f() = 1\n";
+    Test.equal(List.map(docSentencesOf("f.ern", text, 0),
+                        fn(sentence) = #(sentence.line, sentence.words, sentence.first)),
+               [#(1, 4, "One two three four.")])
 })
 
 /// A module's doc block, its `//!` lines, is read as a `///` block is, and

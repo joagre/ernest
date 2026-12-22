@@ -678,7 +678,8 @@ packages() ->
 %% guide's §9.6's, made as its first two blocks make it and put under `lib`
 %% by hand, and the manifest's `…` are filled with a url and a digest of
 %% their form, so it does not cover the page's `ern unpack`, which §9.6
-%% shows and packages/0 runs.
+%% shows and packages/0 runs. Its steps: the first block's three commands,
+%% the build and the run.
 packages_page_test_() ->
     ern_harness:counted_test({waits, 5}, fun packages_page/0).
 

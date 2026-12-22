@@ -1,16 +1,16 @@
-//
-// The packages' pages: for each release site/package.conf names
-// (`Site.Manifest`), each module's page `ern doc` wrote under
-// build/projects/<project>/, which `make site` writes from the release's
-// archive, at its path under /packages/<project>/, and the package's
-// contents page, as docs/design/site.md's *The root* says. A package's
-// project is its repository's name on GitHub, `ernest-epx` for the package
-// `epx`. A module's page is written as a library's is (`Site.Library`), on
-// its package's shelf: its book is the project, and its footer names its
-// source in the package's repository at the release's tag. A qualified name
-// on a package's page links to the library's declarations and every
-// package's, and one two packages declare is refused (site.md *Links*).
-//
+//! The packages' pages: for each release site/package.conf names
+//! (`Site.Manifest`), each module's page `ern doc` wrote under
+//! build/projects/<project>/, which `make site` writes from the release's
+//! archive, at its path under /packages/<project>/, and the package's
+//! contents page, as docs/design/site.md's *The root* says. The directory
+//! keeps the name `projects` so that `make site` still builds a tag whose
+//! generator reads it there (site.md *The generation*). A package's
+//! project is its repository's name on GitHub, `ernest-epx` for the package
+//! `epx`. A module's page is written as a library's is (`Site.Library`), on
+//! its package's shelf: its book is the project, and its footer names its
+//! source in the package's repository at the release's tag. A qualified name
+//! on a package's page links to the library's declarations and every
+//! package's, and one two packages declare is refused (site.md *Links*).
 
 /// The packages as the build holds them: each release with its modules,
 /// read from their pages, and every package's declarations by their
@@ -79,7 +79,7 @@ export fn written(run : Run.Run, packages : Packages) : Either(String, Unit) = {
 // described by its heading and names no source.
 fn packageWritten(run : Run.Run, shown : Shown) : Either(String, Unit) = {
     let release = shown.release;
-    let contents = "/packages/\{release.project}/";
+    let contents = Links.packageAddress(release.project);
     let shelf =
         Library.Shelf(book = release.project,
                       =contents,

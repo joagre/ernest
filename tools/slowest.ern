@@ -1,22 +1,20 @@
-//
-// The slowest tests of make test-full, for the release review's readers to
-// start from (docs/reviews/release.md): the 30 tests of the most time,
-// slowest first, by EUnit's own timings, which ern_recorder
-// (src/runtime/test) writes in each host where make test-full runs EUnit,
-// one file a host. A listing, not a limit.
-//
-// `ern run slowest.erc dir` reads every `.times` file in dir, a line a
-// test, its milliseconds, its module, its function and its description,
-// tab between them, and writes a line a test on standard output, its
-// seconds, its name and how many of EUnit's tests it counts, then the
-// totals. A test is named by its module and its function, the function a
-// fun is written in for a fun's, `b_test_` for `-b_test_/0-fun-2-`, and by
-// its description after them where it has one. The tests of one name are
-// counted as one, their times summed, so a generator's tests without a
-// description are its own; a test EUnit canceled has no time, and a
-// library case `ern test` runs is no test of EUnit's, so neither is
-// listed.
-//
+//! The slowest tests of make test-full, for the release review's readers to
+//! start from (docs/reviews/release.md): the 30 tests of the most time,
+//! slowest first, by EUnit's own timings, which ern_recorder
+//! (src/runtime/test) writes in each host where make test-full runs EUnit,
+//! one file a host. A listing, not a limit.
+//!
+//! `ern run slowest.erc dir` reads every `.times` file in dir, a line a
+//! test, its milliseconds, its module, its function and its description,
+//! tab between them, and writes a line a test on standard output, its
+//! seconds, its name and how many of EUnit's tests it counts, then the
+//! totals. A test is named by its module and its function, the function a
+//! fun is written in for a fun's, `b_test_` for `-b_test_/0-fun-2-`, and by
+//! its description after them where it has one. The tests of one name are
+//! counted as one, their times summed, so a generator's tests without a
+//! description are its own; a test EUnit canceled has no time, and a
+//! library case `ern test` runs is no test of EUnit's, so neither is
+//! listed.
 
 // A test's time, under its name: its milliseconds and EUnit's tests it
 // counts.

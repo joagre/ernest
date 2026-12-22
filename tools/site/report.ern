@@ -1,15 +1,13 @@
-//
-// The report's pages: each of its files whole, as report/README.md's table
-// names them, a page each, as docs/design/site.md's *The root* says, under
-// the report's name with the file's version line; its chapters and sections
-// anchored by their numbers or their appendices' letters, a part of a
-// section by its section's number and its name, a sidebar two levels deep,
-// or of its parts in a file that holds no section, previous and next in the
-// table's order, and under each section the guide cites the guide's sections
-// that cite it (site.md *Links*); and the report's contents page, each file
-// with its chapters a line each, or its parts. A report's code block gets
-// Copy alone.
-//
+//! The report's pages: each of its files whole, as report/README.md's table
+//! names them, a page each, as docs/design/site.md's *The root* says, under
+//! the report's name with the file's version line; its chapters and sections
+//! anchored by their numbers or their appendices' letters, a part of a
+//! section by its section's number and its name, a sidebar two levels deep,
+//! or of its parts in a file that holds no section, previous and next in the
+//! table's order, and under each section the guide cites the guide's sections
+//! that cite it (site.md *Links*); and the report's contents page, each file
+//! with its chapters a line each, or its parts. A report's code block gets
+//! Copy alone.
 
 /// The report, its files read in the order report/README.md's table names
 /// them, and the README's opening, the blocks after its title and before

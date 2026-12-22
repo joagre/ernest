@@ -1,13 +1,11 @@
-//
-// What the tools read the repository with: the time each request of a file
-// or a run of git is given, the report's files, git's output, a file's
-// bytes and its text, a list of paths without the files
-// THIRD_PARTY_LICENSES says were copied from upstream, and the end of a
-// tool that cannot go on, its line on standard error under the tool's
-// name. A path is a path from the repository's root, where make runs
-// each tool. A file git tracks that the working tree lacks ends the tool
-// that reads it, and the line names it.
-//
+//! What the tools read the repository with: the time each request of a file
+//! or a run of git is given, the report's files, git's output, a file's
+//! bytes and its text, a list of paths without the files
+//! THIRD_PARTY_LICENSES says were copied from upstream, and the end of a
+//! tool that cannot go on, its line on standard error under the tool's
+//! name. A path is a path from the repository's root, where make runs
+//! each tool. A file git tracks that the working tree lacks ends the tool
+//! that reads it, and the line names it.
 
 /// The milliseconds each request of a file, and each run of git or rm, is
 /// given.

@@ -1,13 +1,11 @@
-//
-// The HTML of a document's tree: `html`, one clause for each of
-// libs/markdown's blocks, and `inline`, one for each of its inlines, written
-// to be read as site/templates/README.md says. A block element stands on a
-// line of its own, indented four spaces a level, and its inline content on
-// its line; a `<pre>`'s body is written from the line's start. Text is
-// escaped whole, so an entity or a tag that a source writes in its text
-// shows as written; an HTML block a source writes is written as it is
-// (docs/design/site.md *The templates*).
-//
+//! The HTML of a document's tree: `html`, one clause for each of
+//! libs/markdown's blocks, and `inline`, one for each of its inlines, written
+//! to be read as site/templates/README.md says. A block element stands on a
+//! line of its own, indented four spaces a level, and its inline content on
+//! its line; a `<pre>`'s body is written from the line's start. Text is
+//! escaped whole, so an entity or a tag that a source writes in its text
+//! shows as written; an HTML block a source writes is written as it is
+//! (docs/design/site.md *The templates*).
 
 /// The page's top-level blocks, each code block with the buttons the
 /// generator decided it gets (`Site.CodeBlock.placed`) and the declarations its
@@ -87,9 +85,10 @@ fn unlinked(inlines : List(Markdown.Inline)) : List(Markdown.Inline) =
       | _ -> [inline]
     })
 
-/// A module's name, or a declaration's qualified by it, which a line may
-/// break after each of its dots (docs/design/site.md *The other pages*).
-export fn qualified(name : String) : String =
+/// The HTML of a module's name, or of a declaration's qualified by it,
+/// escaped, with `<wbr>` after each of its dots, so that a line may break
+/// there (docs/design/site.md *The other pages*).
+export fn breakableName(name : String) : String =
     String.replace(Template.escaped(name), ".", ".<wbr>")
 
 /// A heading's element, at its level, with the class of what it heads, and
@@ -101,7 +100,7 @@ export fn heading(level : Int, text : List(Markdown.Inline), headed : CodeBlock.
         CodeBlock.SectionHeading ->
             #("", inlinesHtml(text))
       | CodeBlock.DeclarationHeading ->
-            #(" class=\"declaration\"", "<code>" <> qualified(Markdown.text(text)) <> "</code>")
+            #(" class=\"declaration\"", "<code>" <> breakableName(Markdown.text(text)) <> "</code>")
       | CodeBlock.ExamplesHeading ->
             #(" class=\"examples\"", inlinesHtml(text))
     };

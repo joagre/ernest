@@ -1,11 +1,9 @@
-//
-// A code block's HTML: Ernest colored as the toolchain's own lexer reads it,
-// each qualified name of the library in it a link to its declaration, a
-// console as written, a transcript with each input marked, and the buttons
-// each block of a document gets beside Copy, decided by the guide tests' own
-// grouping of its blocks (test/ern_guide_tests.erl), so that a block offered
-// to the shell is one those tests run in a bare shell.
-//
+//! A code block's HTML: Ernest colored as the toolchain's own lexer reads it,
+//! each qualified name of the library in it a link to its declaration, a
+//! console as written, a transcript with each input marked, and the buttons
+//! each block of a document gets beside Copy, decided by the guide tests' own
+//! grouping of its blocks (test/ern_guide_tests.erl), so that a block offered
+//! to the shell is one those tests run in a bare shell.
 
 /// The buttons a code block gets beside Copy, which every block but a
 /// signature has: Paste, for a module that runs alone in a bare shell, for
@@ -351,11 +349,8 @@ fn inputs(lines : List(String)) : List(String) =
 fn language(info : String) : String =
     Option.withDefault(List.get(String.words(info), 0), "")
 
-/// The blocks, each with Copy alone: a document none of whose blocks a test
-/// runs in a bare shell, the tour's and the README's, whose programs are
-/// the reader's own files, which their sessions load or run on nodes as
-/// ern_tour_tests runs them, the deployment guide's, a node's, and the
-/// report's and the release notes'.
+/// The blocks, each with Copy alone, as a document none of whose blocks a
+/// test runs in a bare shell gives them.
 export fn copied(blocks : List(Markdown.Block)) : List(Placed) =
     List.map(blocks, fn(block) = unlinked(block, CopyAlone))
 
@@ -562,12 +557,12 @@ fn tokensHtml(found : List(Token),
         [] ->
             []
       | word :: target :: following when isUse(word) && target.kind == TypeName -> {
-            let #(name, later) = qualified(target, following);
+            let #(name, later) = nameTokens(target, following);
             let linked = nameHtml(name, Map.get(links, textOf(name)));
             [tokenHtml(word)] <> linked <> tokensHtml(later, links, uses)
         }
       | token :: following when token.kind == TypeName -> {
-            let #(name, later) = qualified(token, following);
+            let #(name, later) = nameTokens(token, following);
             nameHtml(name, Map.get(links, usedName(name, uses))) <> tokensHtml(later, links, uses)
         }
       | token :: rest ->
@@ -605,7 +600,7 @@ fn usedName(name : List(Token), uses : Map(String, String)) : String =
 fn usesOf(found : List(Token)) : Map(String, String) =
     match found {
         word :: target :: following when isUse(word) && target.kind == TypeName -> {
-            let #(name, later) = qualified(target, following);
+            let #(name, later) = nameTokens(target, following);
             let last = match List.last(name) {
                 Some(token) -> token.text
               | None -> fault("a name holds the token it begins with")
@@ -626,10 +621,10 @@ fn textOf(name : List(Token)) : String =
 
 // The tokens of the name that begins with the first token, it and each `.`
 // and name after it with nothing between, and the tokens after them.
-fn qualified(first : Token, rest : List(Token)) : #(List(Token), List(Token)) =
+fn nameTokens(first : Token, rest : List(Token)) : #(List(Token), List(Token)) =
     match rest {
         dot :: next :: following when isJoined(dot, next) -> {
-            let #(name, later) = qualified(next, following);
+            let #(name, later) = nameTokens(next, following);
             #(first :: dot :: name, later)
         }
       | _ ->

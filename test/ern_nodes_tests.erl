@@ -9504,11 +9504,11 @@ example_built(Base, Example) ->
                            "../examples/" ++ Example]),
     filename:join(BuildRoot, filename:rootname(Example) ++ ".erc").
 
-%% A stream's lines, each without the time a line of standard error begins
-%% with where it is a file.
+%% A stream's lines that hold text, each without the time a line of
+%% standard error begins with where it is a file.
 lines(Text) ->
-    [re:replace(Line, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ", "", [{return, binary}])
-     || Line <- string:split(unicode:characters_to_binary(Text), "\n", all), Line =/= <<>>].
+    [Line || Line <- ern_integration_tests:unstamped_lines(unicode:characters_to_binary(Text)),
+             Line =/= <<>>].
 
 %% The lines of a stream that an example's doc block quotes, in their order.
 quoted_lines(Example, Text) ->

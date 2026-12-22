@@ -11,7 +11,7 @@
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("kernel/include/file.hrl").
 
--export([del/1, block/2, shown/2, quotes/2, printed/1, build/1, sh/1, sh/2, succeed/1,
+-export([del/1, unstamped_lines/1, block/2, shown/2, quotes/2, build/1, sh/1, sh/2, succeed/1,
          succeed/2]).
 
 %% Report §11.1: an example compiled into test/build, the libraries' builds
@@ -21,6 +21,10 @@
 
 %% A program kept for the tests, compiled into test/build.
 -define(BUILD_PROGRAM, "--source-root fixtures/programs --build-root build ").
+
+%% Report §11.2: the time a line of standard error begins with where it is
+%% a file or a pipe.
+-define(STAMP, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z ").
 
 %% The programs kept for the tests. Each example is built and run, or
 %% connected to, by a test of its own below, snake but played by
@@ -41,27 +45,43 @@ programs_test_() ->
 program(Build, Name) ->
     0 = build(Build ++ Name ++ ".ern"),
     {0, Output} = sh("../bin/ern run build/" ++ Name ++ ".erc"),
-    ?assertEqual(expected(Name), unstamped(lines(Output))).
+    ?assertEqual(expected(Name), unstamped(sorted_lines(Output))).
 
-%% The examples compiled here: snake waits for a terminal, so it is only
-%% compiled here and ern_terminal_tests plays it under a pseudo-terminal;
-%% the others run below. The echo measurement, kept for the tests, prints
-%% timings, so it is compiled alone.
--define(COMPILES, ["file_sync", "interpreter", "snake"]).
-
-%% report §11.1: each example of ?COMPILES, and the echo measurement,
-%% compiles as `ern build` compiles a program.
+%% report §11.1: the echo measurement, kept for the tests, compiles as `ern
+%% build` compiles a program; it prints timings, so it is compiled alone.
 compiles_test_() ->
-    {inparallel,
-     [{Name, ern_harness:counted_test({waits, 1},
-              fun() -> compiles(?BUILD ++ "../examples/", Name) end)}
-      || Name <- ?COMPILES]
-     ++ [{"echo", ern_harness:counted_test({waits, 1},
-                   fun() -> compiles(?BUILD_PROGRAM ++ "fixtures/programs/", "echo") end)}]}.
+    ern_harness:counted_test({waits, 1}, fun compiles/0).
 
-compiles(Build, Name) ->
-    0 = build(Build ++ Name ++ ".ern"),
-    ?assert(filelib:is_regular("build/" ++ Name ++ ".erc")).
+compiles() ->
+    0 = build(?BUILD_PROGRAM ++ "fixtures/programs/echo.ern"),
+    ?assert(filelib:is_regular("build/echo.erc")).
+
+%% report §2.2: an example's doc block is read as the toolchain's lexer
+%% reads it, a comment before it and one among its lines left out, so its
+%% runs are found; and a span a line break parts in a list item, the item's
+%% next line indented, is quoted. A regression test, written after the
+%% helpers.
+doc_read_as_lexed_test() ->
+    Dir = "build/doc_read",
+    ok = del(Dir),
+    ok = filelib:ensure_path(Dir),
+    Path = Dir ++ "/x.ern",
+    ok = file:write_file(Path, <<"// lead\n"
+                                 "\n"
+                                 "//! X: a program\n"
+                                 "// a note among\n"
+                                 "//! Run it:\n"
+                                 "//!\n"
+                                 "//!     $ ern run x.erc\n"
+                                 "//!     x\n"
+                                 "//!\n"
+                                 "//! - an item that quotes `the peer c\n"
+                                 "//!   connected`\n"
+                                 "\n"
+                                 "export fn main() : Unit = Io.println(\"x\")\n">>),
+    Lines = doc_lines(Path),
+    ?assertEqual([[<<"$ ern run x.erc">>, <<"x">>]], blocks(Lines, [])),
+    ?assert(is_quoted(Lines, "the peer c connected")).
 
 %% report §8.1, §11.1, §11.2: hello as its doc block runs it. A regression
 %% test, written with the example.
@@ -228,7 +248,7 @@ interpreter() ->
     ?assertEqual([0, 0, 0], as_shown("interpreter.ern")),
     0 = build(?BUILD ++ "../examples/interpreter.ern"),
     {0, Output} = sh("../bin/ern run build/interpreter.erc < fixtures/input/interpreter.in"),
-    ?assertEqual(expected("interpreter"), lines(Output)),
+    ?assertEqual(expected("interpreter"), sorted_lines(Output)),
     Long = "build/interpreter_long.in",
     ok = file:write_file(Long, ["1 + 2\n1 + ", lists:duplicate(1300000, $9), "\n3 * 4\n"]),
     {0, LongOutput} = sh("../bin/ern run build/interpreter.erc < " ++ Long),
@@ -412,7 +432,7 @@ run_for(Dir, Command, Until, Signal) ->
                      ended(Program, ProcessNumber)
              end,
     {ok, Output} = file:read_file(Out),
-    {Status, lines(Output)}.
+    {Status, sorted_lines(Output)}.
 
 %% The status of the program the port Program runs, once it has ended
 %% after its signal, or once it is killed one step of the harness's later,
@@ -457,7 +477,7 @@ changes(Dir) ->
 %% Whether the program run_for/4 runs in Dir has printed Line whole.
 has_printed(Dir, Line) ->
     case file:read_file(filename:join(Dir, "run.out")) of
-        {ok, Output} -> lists:member(Line, lines(Output));
+        {ok, Output} -> lists:member(Line, sorted_lines(Output));
         {error, enoent} -> false
     end.
 
@@ -952,7 +972,7 @@ stdin() ->
                     ++ ErrorFile)),
     {ok, Said} = file:read_file(ErrorFile),
     ?assertEqual([<<"Lines.main faulted: the standard input is not UTF-8">>],
-                 untraced(unstamped(lines(Said)))),
+                 untraced(unstamped(sorted_lines(Said)))),
     ?assertEqual({0, <<"head\n", 255, 16#e9/utf8, "tail\nbytes 8\n">>},
                  Launch("head\\n\\377\\303\\251tail\\n", "stream")),
     %% a read does not wait for more than has arrived: the second byte is
@@ -2720,10 +2740,14 @@ waiting_program(Dir) ->
     0 = build("--source-root " ++ Dir ++ " " ++ Dir ++ "/waited.ern").
 
 %% Report §11.2: the lines a run wrote on standard error, in their order,
-%% without the time each begins with where it is a file.
+%% without the time each begins with where it is a file, as ern_nodes_tests
+%% reads a node's streams too.
+-spec unstamped_lines(binary()) -> [binary()].
 unstamped_lines(Text) ->
-    [re:replace(Line, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ", "", [{return, binary}])
-     || Line <- binary:split(Text, <<"\n">>, [global, trim])].
+    [unstamped_line(Line) || Line <- binary:split(Text, <<"\n">>, [global, trim])].
+
+unstamped_line(Line) ->
+    re:replace(Line, ?STAMP, "", [{return, binary}]).
 
 %% report §11.2: a runtime whose loads have brought one of the host's
 %% limits to four fifths says so on standard error at a run's start, once
@@ -2813,7 +2837,7 @@ modules_test_() ->
 modules() ->
     {0, _} = sh("../bin/ern build --build-root build/modules fixtures/programs/modules"),
     {0, Output} = sh("../bin/ern run build/modules/main.erc"),
-    ?assertEqual(expected("modules"), lines(Output)).
+    ?assertEqual(expected("modules"), sorted_lines(Output)).
 
 %% report §4.2, §11.1, Appendix E.1: a program shows an address of a
 %% mailbox type another module keeps private, which its build describes
@@ -2841,7 +2865,7 @@ private_mailbox_exposed() ->
                              <<"the process of Exposed.main:12 faulted:"
                                " message does not match Plain.Msg">>,
                              <<"Fault(\"message does not match Plain.Msg\")">>]),
-                 untraced(unstamped(lines(Output)))).
+                 untraced(unstamped(sorted_lines(Output)))).
 
 %% report §3.11, §4.2, §8.7: `Peer.spawn` of a function whose mailbox type
 %% another module keeps private compiles, the type known whole; the program
@@ -2943,9 +2967,11 @@ catalog_example(Heading) ->
 
 expected(Name) ->
     {ok, Bytes} = file:read_file("fixtures/outputs/" ++ Name ++ ".out"),
-    lines(Bytes).
+    sorted_lines(Bytes).
 
-lines(Bytes) ->
+%% A text's lines, sorted, since the lines of different processes interleave
+%% by scheduling.
+sorted_lines(Bytes) ->
     lists:sort(binary:split(Bytes, <<"\n">>, [global, trim])).
 
 %% Report §11.2: standard error's lines without the trace beneath each
@@ -2962,20 +2988,19 @@ is_frame(_) -> false.
 %% the time a line begins with where standard error is a file or a pipe,
 %% as it is here; stamped_test_ checks the time itself.
 unstamped(Lines) ->
-    lists:sort([re:replace(Line, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ", "", [{return, binary}])
-                || Line <- Lines]).
+    lists:sort([unstamped_line(Line) || Line <- Lines]).
 
-%% Report §2.2: the lines of an example's module doc block, each without its
-%% `//!` and the one space after it. Example is a path under examples/,
-%% read from this directory.
+%% Report §2.2: the lines of an example's module doc block, as the
+%% toolchain's lexer reads them, each without its `//!` and the one space
+%% after it, whatever blank lines and comments stand before and among them.
+%% Example is a path under examples/, read from this directory.
 doc(Example) ->
-    {ok, Text} = file:read_file("../examples/" ++ Example),
-    [case Line of
-         <<"//! ", Rest/binary>> -> Rest;
-         <<"//!">> -> <<>>
-     end
-     || Line <- lists:takewhile(fun(<<"//!", _/binary>>) -> true; (_) -> false end,
-                                binary:split(Text, <<"\n">>, [global]))].
+    doc_lines("../examples/" ++ Example).
+
+doc_lines(Path) ->
+    {ok, Text} = file:read_file(Path),
+    {ok, [{module_doc, _, DocLines} | _]} = ern_lexer:tokenize(Text, [no_new_names]),
+    [Line || {_, _, Line} <- DocLines].
 
 %% The code blocks of an example's doc block, each its lines without the
 %% four spaces that indent them.
@@ -3020,11 +3045,15 @@ shown(Example, Command) ->
     Printed.
 
 %% Whether an example's doc block quotes Text as code, `Text`, its lines
-%% joined as a reader reads them, a span that a line break parts among
-%% them.
+%% joined as a reader reads them, each without the spaces it begins with,
+%% so that a span a line break parts is found, in a list item too.
 -spec quotes(string(), iodata()) -> boolean().
 quotes(Example, Text) ->
-    Joined = iolist_to_binary(lists:join(<<" ">>, doc(Example))),
+    is_quoted(doc(Example), Text).
+
+is_quoted(Lines, Text) ->
+    Joined = iolist_to_binary(lists:join(<<" ">>, [string:trim(Line, leading, " ")
+                                                   || Line <- Lines])),
     binary:match(Joined, iolist_to_binary(["`", Text, "`"])) =/= nomatch.
 
 %% Report §11.1, §11.2: each run an example's doc block shows, run as a
@@ -3072,11 +3101,6 @@ hashed_as_set(Lines) ->
          _ -> Line
      end || Line <- Lines].
 
-%% Report §11.2: what a run printed, standard output and standard error,
-%% its lines sorted as a terminal shows them (unstamped/1).
--spec printed(binary() | string()) -> [binary()].
-printed(Output) ->
-    unstamped(lines(iolist_to_binary(Output))).
 
 %% A build in this node, as `ern build` does it: a launch of `ern` costs
 %% the start of a host, which the builds here, which only ready what a test

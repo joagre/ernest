@@ -1,18 +1,16 @@
-//
-// Report Appendix E.16: writes the table `Terminal.width` reads into
-// src/stdlib/terminal.ern, between its two marker lines, from Unicode's data
-// of the version the host's grapheme segmentation follows, and refuses data
-// of another. `make unicode UC_SPEC=dir` runs it, as `ern run
-// unicode_width.erc dir`, dir holding EastAsianWidth.txt, emoji-data.txt
-// and UnicodeData.txt, as OTP's lib/stdlib/uc_spec does.
-//
-// A code point is Zero when it is a combining mark (Mn, Me), a format
-// character (Cf) or a control (Cc); else Wide when it is East Asian Wide or
-// Fullwidth or of emoji presentation; else Pictographic when it is extended
-// pictographic; and any other counts one and is not listed. The table is
-// laid out as `ern format` lays it out (report §11.6): an entry a line, each
-// under the first.
-//
+//! Report Appendix E.16: writes the table `Terminal.width` reads into
+//! src/stdlib/terminal.ern, between its two marker lines, from Unicode's data
+//! of the version the host's grapheme segmentation follows, and refuses data
+//! of another. `make unicode UC_SPEC=dir` runs it, as `ern run
+//! unicode_width.erc dir`, dir holding EastAsianWidth.txt, emoji-data.txt
+//! and UnicodeData.txt, as OTP's lib/stdlib/uc_spec does.
+//!
+//! A code point is Zero when it is a combining mark (Mn, Me), a format
+//! character (Cf) or a control (Cc); else Wide when it is East Asian Wide or
+//! Fullwidth or of emoji presentation; else Pictographic when it is extended
+//! pictographic; and any other counts one and is not listed. The table is
+//! laid out as `ern format` lays it out (report §11.6): an entry a line, each
+//! under the first.
 
 // The columns a code point the table lists counts, as `Terminal.width` names
 // them.

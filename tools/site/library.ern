@@ -1,21 +1,19 @@
-//
-// The library's pages: each module's page `ern doc` writes under build/,
-// which `make doc` runs, at its path under /man/, the declarations every
-// page's qualified names link to, and the contents pages, as
-// docs/design/site.md's *The root* says: /man/ lists the standard
-// library's modules and the libraries in two groups, a module a line, its
-// name and the purpose its own page opens with, and ends with the
-// toolchain's §11; /man/stdlib/ and /man/libs/ hold the two groups, and
-// /man/libs/<name>/ a library's modules. A module's page
-// anchors each declaration by its qualified name as its heading writes it,
-// `#List.size`, lists the declarations by their short names under the
-// module's, gives a signature no tools and an example Paste, and names the
-// module's source in its footer, since its page is itself generated.
-//
-// A package's module's page is written as a library's is, on the shelf of
-// its package (`Shelf`), and its package's contents page lists its modules
-// as a library's does (`Site.Packages`).
-//
+//! The library's pages: each module's page `ern doc` writes under build/,
+//! which `make doc` runs, at its path under /man/, the declarations every
+//! page's qualified names link to, and the contents pages, as
+//! docs/design/site.md's *The root* says: /man/ lists the standard
+//! library's modules and the libraries in two groups, a module a line, its
+//! name and the purpose its own page opens with, and ends with the
+//! toolchain's §11; /man/stdlib/ and /man/libs/ hold the two groups, and
+//! /man/libs/<name>/ a library's modules. A module's page
+//! anchors each declaration by its qualified name as its heading writes it,
+//! `#List.size`, lists the declarations by their short names under the
+//! module's, gives a signature no tools and an example Paste, and names the
+//! module's source in its footer, since its page is itself generated.
+//!
+//! A package's module's page is written as a library's is, on the shelf of
+//! its package (`Shelf`), and its package's contents page lists its modules
+//! as a library's does (`Site.Packages`).
 
 /// The library as the build holds it: /man/'s opening, its groups with
 /// their modules, each module's page read, and its other items, the
@@ -259,22 +257,12 @@ export fn moduleWritten(run : Run.Run, shelf : Shelf, module : Module) : Either(
                    [#("layout", Run.layout(sidebar)),
                     #("contents_html", Template.Markup(sidebar)),
                     #("book_html", Template.Markup(book)),
-                    #("heading_html",
-                      Template.Markup([Template.Line("<h1>"
-                                                         <> Html.qualified(module.name)
-                                                         <> "</h1>")])),
+                    #("heading_html", Run.nameHeadingHtml(module.name)),
                     #("body_html", Template.Markup(body)),
                     #("page_nav_html", Template.Markup([]))]);
     let source = match shelf.release {
-        None ->
-            Option.map(module.source, Run.Own)
-      | Some(release) ->
-            Option.map(module.source,
-                       fn(path) =
-                           Run.Released(repository = Manifest.repository(release),
-                                        project = release.project,
-                                        tag = release.tag,
-                                        =path))
+        None -> Option.map(module.source, Run.Own)
+      | Some(release) -> Option.map(module.source, fn(path) = Run.Released(=release, =path))
     };
     let _ <-
         Run.pageWritten(run,
@@ -463,7 +451,7 @@ export fn moduleList(run : Run.Run, rows : List(Row)) : Either(String, List(Temp
                         Run.filled(run,
                                    "fragments/module.html",
                                    [#("href", Template.Plain(row.module.address)),
-                                    #("name_html", Run.qualified(row.module.name)),
+                                    #("name_html", Run.breakableName(row.module.name)),
                                     #("purpose_html", Run.inlined(row.purpose))]));
     Run.filled(run, "fragments/module-list.html", [#("rows_html", Run.markup(lines))])
 }

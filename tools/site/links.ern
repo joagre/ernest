@@ -1,17 +1,15 @@
-//
-// A page's links: a citation in the text made a link to the section it
-// names, and a link the source writes for GitHub led to the page the site
-// shows its target on, as docs/design/site.md's *Anchors* and *Links* say. A
-// citation is a form the documents' test reads (test/ern_docs_tests.erl),
-// as `Citations` reads it (tools/citations.ern): `§x.y`, alone, after the
-// report, the guide or the deployment guide or in a list after one, an
-// appendix or one of its sections, and `E.n`; and beside them the log's
-// *Title*, which links to the log's entry on GitHub, and a qualified name of
-// the library in backticks, which links to its declaration. A section's
-// anchor is its number, `#6.5`, `#E.17`, a part's its section's number and
-// its name, `#11.2-loading-and-reloading`; a heading of a document that
-// numbers none has its GitHub anchor.
-//
+//! A page's links: a citation in the text made a link to the section it
+//! names, and a link the source writes for GitHub led to the page the site
+//! shows its target on, as docs/design/site.md's *Anchors* and *Links* say. A
+//! citation is a form the documents' test reads (test/ern_docs_tests.erl),
+//! as `Citations` reads it (tools/citations.ern): `§x.y`, alone, after the
+//! report, the guide or the deployment guide or in a list after one, an
+//! appendix or one of its sections, and `E.n`; and beside them the log's
+//! *Title*, which links to the log's entry on GitHub, and a qualified name of
+//! the library in backticks, which links to its declaration. A section's
+//! anchor is its number, `#6.5`, `#E.17`, a part's its section's number and
+//! its name, `#11.2-loading-and-reloading`; a heading of a document that
+//! numbers none has its GitHub anchor.
 
 /// The page whose links are made: its source's path in the repository, its
 /// own address, the tag the site is built from, each chapter of the report
@@ -116,13 +114,19 @@ fn packagePage(path : String) : Option(String) = {
     let page <- String.stripSuffix(rest, ".md");
     match String.splitOnce(page, "/") {
         Some(#(project, "_index")) when project != "" ->
-            Some("/packages/\{project}/")
+            Some(packageAddress(project))
       | Some(#(project, module)) when project != "" && module != "" ->
             Some("/packages/\{page}.html")
       | _ ->
             None
     }
 }
+
+/// The address of a package's contents page, by its project,
+/// `/packages/ernest-epx/`, which the packages' list links to under the
+/// package's line (site.md *The root*).
+export fn packageAddress(project : String) : String =
+    "/packages/\{project}/"
 
 // A program of the examples, a `.ern` file under examples/, at its path
 // with `.html` for `.ern`, `/examples/upgrade/v1/counter.html` for

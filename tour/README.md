@@ -372,7 +372,7 @@ input 21:1:15: [type-mismatch] the argument does not fit Counter.apply: expected
 
 `:reload` brings `Tally` in from the build and compiles `Counter` again, and this time a type changed. Each reload makes a *version* of the module, counted from the first load; `Counter$3` is the third, as in chapter 4's trace. A trace numbers every version but the first. A type is numbered only where the version that holds it is no longer current. `CounterMsg` did not change from the first version to the third, so the three versions share it. The shared type takes the number of the newest of the three, `Counter$3.CounterMsg` (report §11.2). A process keeps its mailbox type for life. So the two counters spawned under the old type are of `Counter$3.CounterMsg`: `counter`, bound in chapter 4 and since ended, and `far`, spawned in chapter 2 under the first version. The compiler refuses them the new protocol and gives the reason.
 
-The claims *Code travels* and *The mailbox in the function's type* meet here. A process on another node that has run since chapter 2 cannot be sent what it does not take. Only `far`, bound before the reload, still reaches that process. That process is killed. Chapter 8 changes a counter's code without a kill, through the door chapter 6 gives it. A new counter counts per key:
+*Why Ernest*'s claims *Code travels* and *The mailbox in the function's type* meet here. A process on another node that has run since chapter 2 cannot be sent what it does not take. Only `far`, bound before the reload, still reaches that process. That process is killed. Chapter 8 changes a counter's code without a kill, through the door chapter 6 gives it. A new counter counts per key:
 
 ```console
 > let counter = spawn(fn() = Counter.count(Tally.empty()))

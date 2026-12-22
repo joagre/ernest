@@ -1,16 +1,14 @@
-//
-// The manifests the site reads (report §11.9). site/package.conf names each
-// package's release, its archive by its url and its digest, as
-// docs/design/site.md's *The generation* says: the releases the site shows
-// the manual pages of. Each url is a release's asset on GitHub, whose path
-// names the repository, its owner and its project, the release's tag and the
-// archive's file, so that the generator links a page to its source at the
-// tag. `make site` downloads each archive through `tools/downloads.ern`,
-// which reads the manifest here too, and the generator writes each package's
-// pages (`Site.Packages`). A package's own manifest, in its unpacked archive,
-// says what the package needs, which its line on the Packages page shows
-// (`Site.Document`).
-//
+//! The manifests the site reads (report §11.9). site/package.conf names each
+//! package's release, its archive by its url and its digest, as
+//! docs/design/site.md's *The generation* says: the releases the site shows
+//! the manual pages of. Each url is a release's asset on GitHub, whose path
+//! names the repository, its owner and its project, the release's tag and the
+//! archive's file, so that the generator links a page to its source at the
+//! tag. `make site` downloads each archive through `tools/downloads.ern`,
+//! which reads the manifest here too, and the generator writes each package's
+//! pages (`Site.Packages`). A package's own manifest, in its unpacked archive,
+//! says what the package needs, which its line on the Packages page shows
+//! (`Site.Document`).
 
 /// A release site/package.conf names: its entry's name, version, url and
 /// digest; the repository on GitHub its url names, by its owner, `joagre`,
@@ -25,9 +23,13 @@ export type Release =
             tag : String)
 
 /// What a package's own manifest says the package needs: the least release
-/// of Ernest it is written for, and each package it names, by its name and
-/// its least version, in the manifest's order.
-export type Needs = Needs(ernest : String, packages : List(#(String, String)))
+/// of Ernest it is written for, and each package it names, in the
+/// manifest's order.
+export type Needs = Needs(ernest : String, packages : List(Need))
+
+/// A package a package's own manifest names: its name and its least
+/// version.
+export type Need = Need(name : String, version : String)
 
 /// The manifest's path from the repository's root.
 export let manifestPath : String = "site/package.conf"
@@ -73,7 +75,7 @@ export fn needs(root : Path, release : Release) : Either(String, Needs) = {
     let packages <- List.tryMap(manifest.entries, fn(entry) = {
         let name <- textField(manifest.path, entry, "name", "an entry");
         let version <- textField(manifest.path, entry, "version", "the entry for \{name}");
-        Right(#(name, version))
+        Right(Need(=name, =version))
     });
     Right(Needs(=ernest, =packages))
 }

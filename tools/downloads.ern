@@ -1,16 +1,17 @@
-//
-// The archives `make site` downloads before `ern unpack`, which reads no
-// network (report §11.9): a line for each release site/package.conf names,
-// in its order, its archive's url, the file it is downloaded to under the
-// manifest's `lib`, its entry's name, which names its package there, and
-// its project, the name of its repository on GitHub, which names the
-// directory of its pages under the build, build/projects/<project>/, as
-// docs/design/site.md's *The generation* says. A part holds no space, the
-// url being of the form `Site.Manifest` reads.
-//
-// `ern run downloads.erc root`: `root` holds the repository's files, the
-// tag's export that `make site` builds the site from.
-//
+//! The archives `make site` downloads before `ern unpack`, which reads no
+//! network (report §11.9): a line for each release site/package.conf names,
+//! in its order, its archive's url, the file it is downloaded to under the
+//! manifest's `lib`, its entry's name, which names its package there, and
+//! its project, the name of its repository on GitHub, which names the
+//! directory of its pages under the build, build/projects/<project>/, as
+//! docs/design/site.md's *The generation* says. A part holds no space, the
+//! url being of the form `Site.Manifest` reads.
+//!
+//! `ern run downloads.erc root`, which `make site` runs, reads the manifest
+//! under `root`, a tag's export, and writes the lines on standard output.
+//!
+//! `ern run downloads.erc root`: `root` holds the repository's files, the
+//! tag's export that `make site` builds the site from.
 
 use Site.Manifest
 

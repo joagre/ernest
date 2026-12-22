@@ -2,15 +2,15 @@
 %% Ernest read them: Ernest's by the toolchain's own lexer (report §2), for
 %% tools/site/code_block.ern, which colors code as `ern` reads it, and for
 %% tools/clones.ern; a module's doc block as the lexer reads it, for
-%% tools/site/examples.ern; and Erlang's by the host's erl_scan, for
-%% tools/clones.ern. A token is a host term no Ernest type describes, a
-%% tuple of two or of three by the token, so each is given as an Ernest
-%% value (report §12.2), `Some` of the tokens, or `None` where the lexer
-%% refuses the text. A name is read with `no_new_names`, since no tool reads
-%% a token's name.
+%% tools/site/examples.ern, and a source's doc blocks, for tools/words.ern;
+%% and Erlang's by the host's erl_scan, for tools/clones.ern. A token is a
+%% host term no Ernest type describes, a tuple of two or of three by the
+%% token, so each is given as an Ernest value (report §12.2), `Some` of the
+%% tokens, or `None` where the lexer refuses the text. A name is read with
+%% `no_new_names`, since no tool reads a token's name.
 -module(ern_lexemes).
 
--export([lexed/1, module_doc/1, ernest_tokens/1, erlang_tokens/1]).
+-export([lexed/1, module_doc/1, doc_blocks/1, ernest_tokens/1, erlang_tokens/1]).
 
 %% A lexeme as tools/site/code_block.ern declares it: Lexeme(kind, at, end),
 %% at and end each Position(line, column), the end the column after the
@@ -76,6 +76,22 @@ module_doc(Code) ->
         {ok, [{module_doc, {_, _, {Following, _}, _}, DocLines} | _]} ->
             {'Some', {'ModuleDoc', ern_lexer:doc_text(DocLines), Following}};
         _ -> 'None'
+    end.
+
+%% A source's doc blocks as tools/words.ern declares them, its `///`
+%% blocks and its `//!` block in the order they stand, each its lines as
+%% report §2.2 reads them, whatever blank lines and comments stand among
+%% them: each line's number in the source and its text, without its `///`
+%% or its `//!` and the one space after it. `None` where the lexer refuses
+%% the code.
+-spec doc_blocks(unicode:unicode_binary()) ->
+          {'Some', [[{pos_integer(), unicode:unicode_binary()}]]} | 'None'.
+doc_blocks(Code) ->
+    case ern_lexer:tokenize(Code, [no_new_names]) of
+        {ok, Tokens} -> {'Some', [[{Line, Text} || {Line, _, Text} <- DocLines]
+                                  || {Kind, _, DocLines} <- Tokens,
+                                     Kind =:= doc orelse Kind =:= module_doc]};
+        {error, _} -> 'None'
     end.
 
 %% Ernest's tokens, a doc block's among them and no comment's.

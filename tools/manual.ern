@@ -1,16 +1,16 @@
-//
-// ern(1), the toolchain's manual page (report §11): §11 of the report,
-// rendered by libs/markdown as `ern doc --man` renders a module's page
-// (report §11.4). §11 stands in two of the report's files, toolchain.md and
-// shell.md, which holds parts of §11.2, and the page reads it whole, each
-// part among its section's in its number's order. Its SYNOPSIS is each
-// job's usage line, its DESCRIPTION §11 with §11.1 to §11.6 and every
-// section after §11.8, its OPTIONS and EXIT STATUS §11.7 and §11.8, and its
-// SEE ALSO names the manual pages in a directory, the ones `ern doc --man`
-// wrote for the standard library. `make manual` runs it with the two
-// files, the version text, and that directory, and it writes the page to
-// standard output.
-//
+//! ern(1), the toolchain's manual page (report §11): §11 of the report,
+//! rendered by libs/markdown as `ern doc --man` renders a module's page
+//! (report §11.4). §11 stands in two of the report's files, toolchain.md and
+//! shell.md, which holds parts of §11.2, and the page reads it whole, each
+//! part among its section's in its number's order. Its SYNOPSIS is each
+//! job's usage line, its DESCRIPTION §11 with §11.1 to §11.6 and every
+//! section after §11.8, its OPTIONS and EXIT STATUS §11.7 and §11.8, and its
+//! SEE ALSO names the manual pages in a directory, the ones `ern doc --man`
+//! wrote for the standard library.
+//!
+//! `ern run manual.erc toolchain.md shell.md version pages-dir`, which `make
+//! manual` runs, reads the two files and lists `pages-dir`, and writes the
+//! page to standard output, `version` the version text it names.
 
 export fn main() : Unit =
     match Os.arguments {

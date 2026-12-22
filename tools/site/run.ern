@@ -1,12 +1,10 @@
-//
-// What every page of the site is written with: the run, the repository's
-// files and the templates; a page put together through base.html, with the
-// header's room marked and the footer naming its source; a page's sidebar,
-// its previous and next, its title and its description; and the files read
-// and written. Each kind of page is a module of its own, Site.Book,
-// Site.Report, Site.Library and Site.Document, which writes its pages
-// through this one.
-//
+//! What every page of the site is written with: the run, the repository's
+//! files and the templates; a page put together through base.html, with the
+//! header's room marked and the footer naming its source; a page's sidebar,
+//! its previous and next, its title and its description; and the files read
+//! and written. Each kind of page is a module of its own, Site.Book,
+//! Site.Report, Site.Library and Site.Document, which writes its pages
+//! through this one.
 
 /// What every page is written with: the repository's files, where the site
 /// goes, the release and the tag it is built from, the templates by their
@@ -45,11 +43,9 @@ export type Output =
            source : Option(Source))
 
 /// The source a page's footer names: a file of this repository, by its
-/// path, or a file of a package's release, by its repository on GitHub, the
-/// repository's name, the release's tag and the file's path in the package.
-export type Source =
-    Own(String)
-  | Released(repository : String, project : String, tag : String, path : String)
+/// path, or a file of a package's release, by the release, which names its
+/// repository on GitHub and its tag, and the file's path in the package.
+export type Source = Own(String) | Released(release : Manifest.Release, path : String)
 
 /// A heading of a page's sidebar: its anchor, its level, and its text.
 export type Entry = Entry(anchor : String, level : Int, text : List(Markdown.Inline))
@@ -85,12 +81,12 @@ export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
                     #("path", Template.Plain(path)),
                     #("date", Template.Plain(date))])
         }
-      | Some(Released(=repository, =project, =tag, =path)) ->
+      | Some(Released(=release, =path)) ->
             filled(run,
                    "fragments/package-source.html",
-                   [#("repository", Template.Plain(repository)),
-                    #("project", Template.Plain(project)),
-                    #("tag", Template.Plain(tag)),
+                   [#("repository", Template.Plain(Manifest.repository(release))),
+                    #("project", Template.Plain(release.project)),
+                    #("tag", Template.Plain(release.tag)),
                     #("path", Template.Plain(path))])
       | None ->
             Right([])
@@ -153,6 +149,13 @@ export fn headingHtml(text : List(Markdown.Inline),
                       anchor : Option(CodeBlock.Anchor)) : Template.Value = {
     let headed = CodeBlock.Headed(=anchor, kind = CodeBlock.SectionHeading);
     Template.Markup([Template.Line(Html.heading(1, text, headed))])
+}
+
+/// A module's page's `h1`, its name, which a line may break after each of
+/// its dots, as `Html.breakableName` breaks it.
+export fn nameHeadingHtml(name : String) : Template.Value = {
+    let nameHtml = Html.breakableName(name);
+    Template.Markup([Template.Line("<h1>\{nameHtml}</h1>")])
 }
 
 /// A page's layout: its sidebar beside its text, or, where it has no
@@ -447,9 +450,9 @@ export fn isHeadingOf(wanted : Int, block : Markdown.Block) : Bool =
 export fn labeled(text : List(Markdown.Inline)) : Template.Value =
     Template.Markup([Template.Line(Html.label(text))])
 
-/// A module's name as a value, breaking as `Html.qualified` says.
-export fn qualified(name : String) : Template.Value =
-    Template.Markup([Template.Line(Html.qualified(name))])
+/// A module's name as a value, breaking as `Html.breakableName` breaks it.
+export fn breakableName(name : String) : Template.Value =
+    Template.Markup([Template.Line(Html.breakableName(name))])
 
 /// The inlines' HTML, one line, as a value.
 export fn inlined(inlines : List(Markdown.Inline)) : Template.Value =

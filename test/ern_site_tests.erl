@@ -399,15 +399,20 @@ unread() ->
 
 %% docs/design/site.md *The other pages*: a line of site/packages.md of
 %% another form than `[project](its repository), license: purpose` or
-%% `..., license, platform: purpose` is refused with the two forms: one with
-%% no license, one whose license or platform is empty, one with a third
-%% term, one that names another project than its link does and one whose
-%% link is no repository on GitHub. A document with no heading *The
-%% packages*, or with something else than a list right under it, is refused,
-%% though it holds other lists.
+%% `..., license, platform: purpose` is refused with the two forms, named by
+%% the project its link names, or by its text where it begins with no link:
+%% one with no license, one whose license or platform is empty, one with a
+%% third term, one that names another project than its link does, one whose
+%% link is no repository on GitHub and one with no link. A document with no
+%% heading *The packages*, or with something else than a list right under
+%% it, is refused, though it holds other lists.
 misformed() ->
-    Form = <<"site/packages.md: a package's line is `[project](https://github.com/<owner>/"
-             "<project>), license: purpose` or `..., license, platform: purpose`">>,
+    Form = fun(Named) ->
+               iolist_to_binary(["site/packages.md: ", Named, " is not a package's; a package's"
+                                 " line is `[project](https://github.com/<owner>/<project>),"
+                                 " license: purpose` or `..., license, platform: purpose`"])
+           end,
+    Epx = Form("the line of ernest-epx"),
     None = <<"site/packages.md holds no list under The packages">>,
     [begin
          Changed = fun(Bytes) -> replaced(Bytes, Old, New) end,
@@ -415,13 +420,18 @@ misformed() ->
          ?assertEqual(1, Status),
          ?assertMatch({_, _}, binary:match(Output, Said))
      end || {Old, New, Said}
-                <- [{<<"/ernest-httpd), 0BSD: ">>, <<"/ernest-httpd): ">>, Form},
-                    {<<"0BSD, Linux on x86-64: ">>, <<", Linux on x86-64: ">>, Form},
-                    {<<"0BSD, Linux on x86-64: ">>, <<"0BSD, : ">>, Form},
-                    {<<"0BSD, Linux on x86-64: ">>, <<"0BSD, Linux on x86-64, macOS: ">>, Form},
-                    {<<"[ernest-epx]">>, <<"[epx]">>, Form},
+                <- [{<<"/ernest-httpd), 0BSD: ">>, <<"/ernest-httpd): ">>,
+                     Form("the line of ernest-httpd")},
+                    {<<"0BSD, Linux on x86-64: ">>, <<", Linux on x86-64: ">>, Epx},
+                    {<<"0BSD, Linux on x86-64: ">>, <<"0BSD, : ">>, Epx},
+                    {<<"0BSD, Linux on x86-64: ">>, <<"0BSD, Linux on x86-64, macOS: ">>, Epx},
+                    {<<"[ernest-epx]">>, <<"[epx]">>, Form("the line of epx")},
                     {<<"https://github.com/joagre/ernest-epx">>,
-                     <<"https://example.org/joagre/ernest-epx">>, Form},
+                     <<"https://example.org/joagre/ernest-epx">>, Epx},
+                    {<<"[ernest-httpd](https://github.com/joagre/ernest-httpd)">>,
+                     <<"ernest-httpd">>,
+                     Form("the line \"ernest-httpd, 0BSD: A program the fixture names, its"
+                          " purpose holding a code span.\"")},
                     {<<"## The packages">>, <<"## Packages">>, None},
                     {<<"## The packages">>, <<"## The packages\n\nThese are they.">>, None}]].
 
@@ -852,8 +862,9 @@ manifest_test() ->
     ?assertEqual([], [Name || {Name, Version, Found, Sha256} <- Read,
                               not is_release(Name, Version, Found)
                                   orelse re:run(Sha256, "^[0-9a-f]{64}$") =:= nomatch]),
-    ?assertEqual(lists:sort(Listed),
-                 lists:sort([Repository || {_, _, {match, [Repository, _]}, _} <- Read])).
+    Repositories = [Repository || {_, _, {match, [Repository, _]}, _} <- Read],
+    ?assertEqual(lists:usort(Listed), lists:sort(Listed)),
+    ?assertEqual(lists:usort(Listed), lists:sort(Repositories)).
 
 %% Whether an entry's url, as read, is a release's asset whose file is the
 %% entry's archive.

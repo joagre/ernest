@@ -1,30 +1,28 @@
-//
-// The code repeated, for a review's readers to start from
-// (docs/reviews/full.md, docs/reviews/release.md): each stretch of the
-// Ernest under src/, tools/, examples/ and tour/ that stands twice by its
-// tokens, and each of the Erlang under src/ and test/, Ernest compared with
-// Ernest and Erlang with Erlang, the longest first. A listing, not a limit.
-//
-// `ern run clones.erc` writes a line a clone on standard output, its
-// tokens and the two stretches' paths and lines, under its language's
-// heading, then each language's count. It reads the files git tracks in
-// the working directory, the repository's root, each by its lexer's tokens
-// through the tools' helper, tools/ern_lexemes.erl: Ernest's the
-// toolchain's own, Erlang's the host's scanner's, each comment left out and
-// Erlang's attributes too, an export list or a spec repeating no code.
-//
-// A token stands by its category alone, a name of any name, a literal of
-// any literal, so a stretch renamed is a clone still. A clone is at least
-// `size` tokens long, for its language: two windows of that size alike, by
-// a hash of their tokens, are a clone, and windows alike side by side are
-// one, as long as they run. A clone whose two stretches each overlap a
-// longer one's is left out, as is a window found in more places than
-// `crowded`, which is a pattern, not a stretch copied, and so is a clone
-// whose stretches stand in two chapters of tour/, each the program as it
-// stands at its chapter's end (tour/README.md). The files THIRD_PARTY_LICENSES
-// says were copied from upstream and the Erlang the compiler wrote under
-// test/fixtures/emitted/ are left out.
-//
+//! The code repeated, for a review's readers to start from
+//! (docs/reviews/full.md, docs/reviews/release.md): each stretch of the
+//! Ernest under src/, tools/, examples/ and tour/ that stands twice by its
+//! tokens, and each of the Erlang under src/ and test/, Ernest compared with
+//! Ernest and Erlang with Erlang, the longest first. A listing, not a limit.
+//!
+//! `ern run clones.erc` writes a line a clone on standard output, its
+//! tokens and the two stretches' paths and lines, under its language's
+//! heading, then each language's count. It reads the files git tracks in
+//! the working directory, the repository's root, each by its lexer's tokens
+//! through the tools' helper, tools/ern_lexemes.erl: Ernest's the
+//! toolchain's own, Erlang's the host's scanner's, each comment left out and
+//! Erlang's attributes too, an export list or a spec repeating no code.
+//!
+//! A token stands by its category alone, a name of any name, a literal of
+//! any literal, so a stretch renamed is a clone still. A clone is at least
+//! `size` tokens long, for its language: two windows of that size alike, by
+//! a hash of their tokens, are a clone, and windows alike side by side are
+//! one, as long as they run. A clone whose two stretches each overlap a
+//! longer one's is left out, as is a window found in more places than
+//! `crowded`, which is a pattern, not a stretch copied, and so is a clone
+//! whose stretches stand in two chapters of tour/, each the program as it
+//! stands at its chapter's end (tour/README.md). The files THIRD_PARTY_LICENSES
+//! says were copied from upstream and the Erlang the compiler wrote under
+//! test/fixtures/emitted/ are left out.
 
 // A token as the helper gives it: its lexer's category and its line.
 type Token = Token(category : String, line : Int)

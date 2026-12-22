@@ -1,26 +1,24 @@
-//
-// The flake hunt, which `make flakes` runs (docs/development.md,
-// *Building*): the split suites' parts side by side, each in a host of its
-// own that runs its tests round after round until the hunt's time is up
-// (src/runtime/test/ern_flakes.erl), beside busy loops that stand in for
-// the jobs make test-full runs beside them. It relays each whole line a
-// host writes on standard output, keeps what a host writes on standard
-// error in a file of the part's own, and once every host has ended, ends
-// the loops and says what the hunt found.
-//
-// `ern run flakes.erc minutes loops records -- part program argument...`,
-// a `--` and the part's name before each host's command: `minutes` the
-// time after which no round begins, `loops` how many busy loops, and
-// `records` the directory the hosts write their records in, made where it
-// is missing. Of what stands there, only the files of the parts given are
-// removed first, each a `PartFile`. Each host is told the hunt in its
-// environment, as ern_flakes reads it.
-//
-// A termination ends the hosts and removes the rounds' directory before
-// the program ends (report §8.6). The host's interrupt ends the program at
-// once, and with it every program it started (Appendix E.23), but the
-// rounds' directory stays.
-//
+//! The flake hunt, which `make flakes` runs (docs/development.md,
+//! *Building*): the split suites' parts side by side, each in a host of its
+//! own that runs its tests round after round until the hunt's time is up
+//! (src/runtime/test/ern_flakes.erl), beside busy loops that stand in for
+//! the jobs make test-full runs beside them. It relays each whole line a
+//! host writes on standard output, keeps what a host writes on standard
+//! error in a file of the part's own, and once every host has ended, ends
+//! the loops and says what the hunt found.
+//!
+//! `ern run flakes.erc minutes loops records -- part program argument...`,
+//! a `--` and the part's name before each host's command: `minutes` the
+//! time after which no round begins, `loops` how many busy loops, and
+//! `records` the directory the hosts write their records in, made where it
+//! is missing. Of what stands there, only the files of the parts given are
+//! removed first, each a `PartFile`. Each host is told the hunt in its
+//! environment, as ern_flakes reads it.
+//!
+//! A termination ends the hosts and removes the rounds' directory before
+//! the program ends (report §8.6). The host's interrupt ends the program at
+//! once, and with it every program it started (Appendix E.23), but the
+//! rounds' directory stays.
 
 // What the command line gives.
 type Hunt = Hunt(minutes : Int, loops : Int, records : Path, parts : List(Part))

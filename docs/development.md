@@ -131,8 +131,8 @@ tools/             the programs of the build: manual.ern writes ern(1) from the
                    repository.ern, the tools' shared module, holds the time a file's
                    request is given, the report's files, git's output, a file's text,
                    the borrowed files and a tool's end; ern_lexemes.erl, the tools' one
-                   Erlang helper, gives the site and the clones' listing the tokens of
-                   the toolchain's lexer and of the host's scanner;
+                   Erlang helper, gives the site and the clones' and the words' listings
+                   the tokens of the toolchain's lexer and of the host's scanner;
                    unicode_width.ern, for make unicode;
                    install.sh, with strip.escript, stages,
                    installs and archives, for make install, uninstall and release;

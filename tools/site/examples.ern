@@ -1,23 +1,21 @@
-//
-// The examples' programs, each `.ern` file under examples/ a page at its
-// path with `.html` for `.ern`, `/examples/wc.html` for examples/wc.ern and
-// `/examples/upgrade/v1/counter.html` for a build of upgrade/, as
-// docs/design/site.md's *The root* says. The list, examples/README.md at
-// /examples/, is a document of one page, which Site.Document writes.
-//
-// A program's page is its module's doc block and then its code. The doc
-// block's first line is the page's heading, and the rest is its text, each
-// indented block of it a run, shown as a console. The code runs from the
-// first line after the doc block that is not blank to the file's end, one
-// `ernest` block. Every block has Copy alone, since a program takes
-// arguments, input, a terminal or a node, which the panel's shell does not
-// give. The book line above the heading leads to the list, and there is no
-// previous and next, the list being the way between programs.
-//
-// The doc block is read by the toolchain's own lexer, through the tools'
-// helper, so that the site reads it by report §2.2's rule and has no
-// reading of its own.
-//
+//! The examples' programs, each `.ern` file under examples/ a page at its
+//! path with `.html` for `.ern`, `/examples/wc.html` for examples/wc.ern and
+//! `/examples/upgrade/v1/counter.html` for a build of upgrade/, as
+//! docs/design/site.md's *The root* says. The list, examples/README.md at
+//! /examples/, is a document of one page, which Site.Document writes.
+//!
+//! A program's page is its module's doc block and then its code. The doc
+//! block's first line is the page's heading, and the rest is its text, each
+//! indented block of it a run, shown as a console. The code runs from the
+//! first line after the doc block that is not blank to the file's end, one
+//! `ernest` block. Every block has Copy alone, since a program takes
+//! arguments, input, a terminal or a node, which the panel's shell does not
+//! give. The book line above the heading leads to the list, and there is no
+//! previous and next, the list being the way between programs.
+//!
+//! The doc block is read by the toolchain's own lexer, through the tools'
+//! helper, so that the site reads it by report §2.2's rule and has no
+//! reading of its own.
 
 // A module's doc block as the lexer reads it (report §2.2): its text, its
 // lines joined by line feeds, and the file's line after its last.
