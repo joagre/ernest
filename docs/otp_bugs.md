@@ -176,7 +176,7 @@ Found by a generator of random well-typed programs in a compiler that emits Erla
 
 ### 4. `string`'s searches match from inside a grapheme cluster
 
-Filed 2026-11-15 as [erlang/otp#12206](https://github.com/erlang/otp/issues/12206). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03 and approved by OTP on 2026-12-16, and names this report and 21: `string`'s searches match on a grapheme cluster's boundaries alone, and by its own word `"\n"` no longer matches the `"\n"` of `"\r\n"`. Found on 2026-10-05; the log's *String Stands on the Host*.
+Filed 2026-11-15 as [erlang/otp#12206](https://github.com/erlang/otp/issues/12206). Closed on 2026-12-21 as fixed in OTP's `master` by [#12312](https://github.com/erlang/otp/pull/12312), for OTP 30, in no release yet; the report stays until Ernest requires a release that holds the fix. The fix names this report and 21: `string`'s searches match on a grapheme cluster's boundaries alone, and by its own word `"\n"` no longer matches the `"\n"` of `"\r\n"`. Found on 2026-10-05; the log's *String Stands on the Host*.
 
 **Title:** string:find/split/replace/trim can match inside a grapheme cluster
 
@@ -1022,7 +1022,7 @@ OTP 29, erts 17.1.1, on Linux x86_64.
 
 ### 21. `string:prefix/2` disagrees with `string:to_graphemes/1` on where a prefix may end
 
-Filed 2026-11-15 as [erlang/otp#12223](https://github.com/erlang/otp/issues/12223). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03 and approved on 2026-12-16, with report 4's. Found on 2026-11-10 by the release review's bench (the log's *The Release Review Before 0.10.0*); Ernest keeps `String.stripPrefix` in Ernest over its own graphemes (E.5).
+Filed 2026-11-15 as [erlang/otp#12223](https://github.com/erlang/otp/issues/12223). Closed on 2026-12-21 as fixed in OTP's `master` by [#12312](https://github.com/erlang/otp/pull/12312), with report 4, for OTP 30, in no release yet; the report stays until Ernest requires a release that holds the fix. Found on 2026-11-10 by the release review's bench (the log's *The Release Review Before 0.10.0*); Ernest keeps `String.stripPrefix` in Ernest over its own graphemes (E.5).
 
 **Title:** string:prefix/2 answers nomatch for a prefix that is a whole grapheme cluster, and matches a prefix that ends inside one
 
