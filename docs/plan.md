@@ -121,14 +121,11 @@ on it.
 
 - **348. A fresh utilization is held**, built (the log's *A Fresh Utilization Is Held*).
 
-- **349. Standard input handed to a mailbox** (the log's *Standard Input Handed to a Mailbox,
-  Planned*; language feedback 370). A `main` that waits on its mailbox and reads standard
-  input spawns a reader of its own, as `services` and `sharded_store` do. To decide with the
-  user, the report first: a function of `Io`'s that hands each line of standard input, and
-  then its end, to an address, and its name and shape by Appendix E.0's rules. The design
-  also decides whether a line waits for its taker, as `services`' reader waits by
-  `Address.callForever`. Once built, the two examples call it, and the feedback's entry
-  leaves.
+- **349. A reader hands each read by a call** (the log's *Standard Input Stays a Pull*;
+  language feedback 370). `Io` gains no read that delivers. The reader of standard input in
+  the guide's §5.5 and the reader of a socket in the guide's §8.8 hand each read by
+  `Address.callForever`, and the guide's §5.5 says why; `sharded_store`'s reader does the
+  same. Once built, the feedback's entry leaves.
 
 ---
 
