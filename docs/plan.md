@@ -36,7 +36,7 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Once items 330 to 348 close, the release review's effort is decided with the user, and
+Once items 330 to 349 close, the release review's effort is decided with the user, and
 0.16.0 is released. The session then writes a message for each project's session, which the
 user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
 on it.
@@ -118,10 +118,10 @@ on it.
   `examples/`. With item 348 built, `ern_nodes_tests` holds
   `mandelbrot`'s `peers computed 24 of 24 rows`. `make test-full` closes it.
 
-  The examples are built (the log's *The Examples, Built*), and the site's pages are left.
-  **Decision for the user:** `snake`'s frame at 40 columns, whose status line of 53
-  characters a real terminal of that width wraps; recommended, the frame at 60 columns and
-  the status line cut to the board's width.
+  The examples and their pages are built (the log's *The Examples, Built* and *The Examples
+  on the Site, Built*).
+  `snake`'s frame moves to 12 rows and 60 columns, and the game cuts its status line to its
+  board's width (the log's *`snake`'s Frame at 60 Columns*).
 
 - **341. `ern install` given a URL says to download**, built (the log's *`ern install`
   Given a URL Says to Download, Built*).
@@ -144,6 +144,15 @@ on it.
   Text Reads as Words*).
 
 - **348. A fresh utilization is held**, built (the log's *A Fresh Utilization Is Held*).
+
+- **349. Standard input handed to a mailbox** (the log's *Standard Input Handed to a Mailbox,
+  Planned*; language feedback 370). A `main` that waits on its mailbox and reads standard
+  input spawns a reader of its own, as `services` and `sharded_store` do. To decide with the
+  user, the report first: a function of `Io`'s that hands each line of standard input, and
+  then its end, to an address, and its name and shape by Appendix E.0's rules. The design
+  also decides whether a line waits for its taker, as `services`' reader waits by
+  `Address.callForever`. Once built, the two examples call it, and the feedback's entry
+  leaves.
 
 ---
 
