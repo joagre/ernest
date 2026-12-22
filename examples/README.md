@@ -22,7 +22,7 @@ Complete Ernest programs, each read in one sitting. *Bread and butter* is work y
 | [`mandelbrot.ern`](mandelbrot.ern) | the Mandelbrot set as text, its rows computed on peers | a compute on a peer that never saw the program, its code crossing by hash; a process for each row | 53 |
 | [`philosophers.ern`](philosophers.ern) | the dining philosophers, who end in a deadlock on every run | the deadlock found, and the processes left waiting listed by spawn site, frame and callee | 76 |
 | [`upgrade/`](upgrade/v1/counter.ern) | a counter's two builds, the second moving the first's running counters to new code, here and on every peer, or at a node's prompt from a shell attached to it | one module built twice, its unchanged definitions one hash in both; the processes that run a function, listed by `Code.running`, each sent its `Upgrade`; a spawn that carries the code a peer lacks | 95 |
-| [`sharded_store.ern`](sharded_store.ern) | a store of keys and their values, a shard on each peer, told what to do on standard input | a spawn on a peer that never saw the program, a process that keeps state there, a peer's loss said as it comes | 123 |
+| [`sharded_store.ern`](sharded_store.ern) | a store of keys and their values, a shard on each peer, told what to do on standard input | a spawn on a peer that never saw the program, a process that keeps state there, a peer's loss said as it comes | 130 |
 | [`services.ern`](services.ern) | a stock kept by three services under one supervisor, told what to do on standard input | services reached by name, a fault the input causes, a restart that keeps the address and loses the state, a restart monitor | 208 |
 
 ## Run one

@@ -121,11 +121,8 @@ on it.
 
 - **348. A fresh utilization is held**, built (the log's *A Fresh Utilization Is Held*).
 
-- **349. A reader hands each read by a call** (the log's *Standard Input Stays a Pull*;
-  language feedback 370). `Io` gains no read that delivers. The reader of standard input in
-  the guide's §5.5 and the reader of a socket in the guide's §8.8 hand each read by
-  `Address.callForever`, and the guide's §5.5 says why; `sharded_store`'s reader does the
-  same. Once built, the feedback's entry leaves.
+- **349. A reader hands each read by a call**, built (the log's *Standard Input Stays a
+  Pull* and *A Reader Hands Each Read by a Call, Built*).
 
 ---
 

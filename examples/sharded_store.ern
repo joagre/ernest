@@ -23,9 +23,10 @@
 //!   the peer as any call does (report §6.6).
 //! - `main`'s mailbox takes both the lines, which a process of their own reads,
 //!   and each shard's `Down`, so a loss is said while `main` waits for a line
-//!   (report §6.9). A peer killed, by `C-c` among other ways, is lost, and the
-//!   `Down`'s reason is `Unreachable`; one that `ern stop` ends in order gives
-//!   `ProgramEnd` (report §8.7).
+//!   (report §6.9). The reader waits for each line to be taken, so a loss
+//!   waits behind one line at most. A peer killed, by `C-c` among other ways,
+//!   is lost, and the `Down`'s reason is `Unreachable`; one that `ern stop`
+//!   ends in order gives `ProgramEnd` (report §8.7).
 //! - A process spawned on a peer belongs to no one, and would outlive the
 //!   store: each shard monitors the store, and ends with it (report §6.9).
 //!
@@ -92,8 +93,12 @@ type ShardMsg =
 // A shard's answer: that it kept the value, the key's value, or that it has none.
 type Answer = Kept | Found(String) | Missing
 
-// What `main` takes: a line of input, the end of input, and a shard's loss.
-type StoreMsg = Line(String) | InputEnded | ShardLost(peer : String, down : Down)
+// What `main` takes: a line of input, which its reader waits for `main` to
+// obey, the end of input, and a shard's loss.
+type StoreMsg =
+    Line(line : String, reply : Reply(Unit))
+  | InputEnded
+  | ShardLost(peer : String, down : Down)
 
 // A shard, by the peer it lives on, and its address, None once the shard is lost.
 type Shard = Shard(peer : String, address : Option(Address(ShardMsg)))
@@ -150,11 +155,13 @@ fn storing(entries : Map(String, String)) : Unit receiving ShardMsg =
             Unit
     }
 
-// Each line of standard input, sent to the store, and then the end of input.
+// Each line of standard input, handed to the store, which answers once it
+// has obeyed it, and then the end of input. A line waits in the input until
+// then and not in `main`'s mailbox, where a shard's loss would wait behind it.
 fn readLines(store : Address(StoreMsg)) : Unit =
     match Io.readLine() {
         Some(line) -> {
-            send(store, Line(line));
+            Address.callForever(store, fn(reply) = Line(=line, =reply));
             readLines(store)
         }
       | None ->
@@ -163,8 +170,9 @@ fn readLines(store : Address(StoreMsg)) : Unit =
 
 fn routing(shards : List(Shard)) : Unit receiving StoreMsg =
     receive {
-        Line(line) -> {
+        Line(=line, =reply) -> {
             obey(shards, line);
+            answer(reply, Unit);
             routing(shards)
         }
       | InputEnded ->

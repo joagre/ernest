@@ -1576,33 +1576,35 @@ fn waitForTick(state : World) : Unit receiving GameMsg =
 
 A time is the milliseconds since the epoch, which `Clock.now()` answers, and elapsed time is measured by `Clock.monotonic()`, a reading that never goes back (report Appendix E.15). A program that wants a fresh seed takes the time, `Random.seed(Clock.now())`.
 
-**What does not deliver.** `Io.readLine`, `Os.read` (§8.9), `Tcp.read` and `Tcp.readLine` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come gives the reading to a process of its own, which reads and sends what it read to an address it was given:
+**What does not deliver.** `Io.readLine`, `Os.read` (§8.9), `Tcp.read` and `Tcp.readLine` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come gives the reading to a process of its own. The reader hands each line by `Address.callForever` to an address it was given, and the process answers once it has taken the line:
 
 ```ernest
-type ChatMsg = Line(Option(String)) | Said(String)
+type ChatMsg = Line(line : String, reply : Reply(Unit)) | InputEnded | Said(String)
 
-fn reader(listener : Address(Option(String))) : Unit = {
-    let line = Io.readLine();
-    send(listener, line);
-    match line {
-        Some(_) -> reader(listener)
-      | None -> Unit
+fn reader(listener : Address(ChatMsg)) : Unit =
+    match Io.readLine() {
+        Some(line) -> {
+            Address.callForever(listener, fn(reply) = Line(=line, =reply));
+            reader(listener)
+        }
+      | None ->
+            send(listener, InputEnded)
     }
-}
 
 fn chat() : Unit receiving ChatMsg = {
     let me = self();
-    let _ = spawn(fn() = reader(adapted(me, Line)));
+    let _ = spawn(fn() = reader(me));
     talk()
 }
 
 fn talk() : Unit receiving ChatMsg =
     receive {
-        Line(Some(text)) -> {
-            Io.println("you: \{text}");
+        Line(=line, =reply) -> {
+            Io.println("you: \{line}");
+            answer(reply, Unit);
             talk()
         }
-      | Line(None) ->
+      | InputEnded ->
             Unit
       | Said(text) -> {
             Io.println("them: \{text}");
@@ -1610,6 +1612,8 @@ fn talk() : Unit receiving ChatMsg =
         }
     }
 ```
+
+A line sent with `send` would stand in the mailbox, so input that comes faster than `talk` takes it would wait there whole, every `Said` behind it. Handed by a call, the input waits in its stream, and a `Said` waits behind one line at most. `talk` answers after it prints, so a `Said` that arrives meanwhile is taken before the next line.
 
 ### 5.6 The word counter at once
 
@@ -3293,7 +3297,7 @@ A line is bytes, and `String.fromUtf8` makes it text. A part that the limit cut 
 A server that sends each line back, and says it is still there every ten seconds:
 
 ```ernest
-type Session = Arrived(Option(Bytes)) | Ticked(Int)
+type Session = Arrived(line : Bytes, reply : Reply(Unit)) | Ended | Ticked(Int)
 
 export fn main() : Unit =
     match Tcp.listen("127.0.0.1", 7000) {
@@ -3315,45 +3319,48 @@ fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =
 // The session waits on its mailbox, and its reader on the socket.
 fn session(socket : Address(Tcp.SocketMsg)) : Unit receiving Session = {
     let me = self();
-    let _ = spawn(fn() = reader(socket, adapted(me, Arrived)));
+    let _ = spawn(fn() = reader(socket, me));
     let _ = Clock.alarm(10000, Ticked);
     talk(socket)
 }
 
-// Each line the socket gives, and None once the connection has gone, sent to
-// an address that knows nothing of the session's mailbox.
-fn reader(socket : Address(Tcp.SocketMsg), recipient : Address(Option(Bytes))) : Unit =
+// Each line the socket gives, handed to the session, which answers once it
+// has written the line back, and then the connection's end. A line waits in
+// the socket until then, and not in the session's mailbox.
+fn reader(socket : Address(Tcp.SocketMsg), talker : Address(Session)) : Unit =
     match Tcp.readLineForever(socket, 65536) {
         Right(line) -> {
-            send(recipient, Some(line));
-            reader(socket, recipient)
+            Address.callForever(talker, fn(reply) = Arrived(=line, =reply));
+            reader(socket, talker)
         }
       | Left(_) ->
-            send(recipient, None)
+            send(talker, Ended)
     }
 
 fn talk(socket : Address(Tcp.SocketMsg)) : Unit receiving Session =
     receive {
-        Arrived(Some(line)) ->
-            match Tcp.write(socket, line, 5000) {
-                Right(_) -> talk(socket)
-              | Left(_) -> Tcp.close(socket)
-            }
-      | Ticked(_) ->
-            match Tcp.write(socket, String.toUtf8("still here\n"), 5000) {
-                Right(_) -> {
-                    let _ = Clock.alarm(10000, Ticked);
-                    talk(socket)
-                }
-              | Left(_) ->
-                    Tcp.close(socket)
-            }
-      | Arrived(None) ->
+        Arrived(=line, =reply) -> {
+            writeOrClose(socket, line);
+            answer(reply, Unit);
+            talk(socket)
+        }
+      | Ticked(_) -> {
+            writeOrClose(socket, String.toUtf8("still here\n"));
+            let _ = Clock.alarm(10000, Ticked);
+            talk(socket)
+        }
+      | Ended ->
             Tcp.close(socket)
+    }
+
+fn writeOrClose(socket : Address(Tcp.SocketMsg), bytes : Bytes) : Unit =
+    match Tcp.write(socket, bytes, 5000) {
+        Right(_) -> Unit
+      | Left(_) -> Tcp.close(socket)
     }
 ```
 
-A socket lives until `Tcp.close`, unless a kill, a fault or its owner's death ends it. The session therefore closes the socket when its reader finds the connection gone, and when a write answers a `Left`, which ends the session. A socket is owned by the process that accepted it and is killed when its owner dies. So the loop that accepts gives each socket to its session, `Tcp.give`, and a session that faults takes its connection with it. The processes of the socket and of the listener belong to the program. `Process.live` lists them, and a fault in one is reported under the function that opened it, `Tcp.listen` for the listener and `Tcp.acceptForever` for a socket (report Appendix E.18).
+A socket lives until `Tcp.close`, unless a kill, a fault or its owner's death ends it. The session therefore closes the socket when a write answers a `Left`, and when its reader finds the connection gone. A close ends the reader's read too, so the session ends at its reader's `Ended`, and never while its reader waits in `Address.callForever`, which would fault the reader (§4.5). A socket is owned by the process that accepted it and is killed when its owner dies. So the loop that accepts gives each socket to its session, `Tcp.give`, and a session that faults takes its connection with it. The processes of the socket and of the listener belong to the program. `Process.live` lists them, and a fault in one is reported under the function that opened it, `Tcp.listen` for the listener and `Tcp.acceptForever` for a socket (report Appendix E.18).
 
 A socket `Tcp.connect` opens is owned the same way, by the process that connected. So where a function connects and may give up before it closes, as a block's `<-` gives up at a `Left`, it runs under `Process.run` (§5.2). Its process then ends as the function returns, and closes what the function opened.
 
