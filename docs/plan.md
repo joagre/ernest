@@ -110,10 +110,16 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   `use` reach the type.
 
 - **364. A load path's module that a library hides** (issue 131, the log's *The Issues of
-  ernest-libsodium's 0.2.0 Review, Planned*). A program's `crypto.ern` that names a module on
-  the load path, which names Ernest's `Crypto`, is refused as `module cycle: Crypto, Leaf`,
-  where §11.1 words its refusal only for a library or a named package that depends on the
-  hidden library. To decide with the user the refusal's words for a module the load path gives.
+  ernest-libsodium's 0.2.0 Review, Planned* and *Issue 131's Further Cases*). A program's
+  `crypto.ern` that names a module on the load path, which names Ernest's `Crypto`, is refused
+  as `module cycle: Crypto, Leaf`, where §11.1 words its refusal only for a library or a named
+  package that depends on the hidden library. Where the program's `crypto.ern` names nothing
+  of the library, the build passes, and the run refuses with §11.3's `Libsodium.Sha256 was
+  compiled against another Crypto; build Libsodium.Sha256 again`, which no build mends. In
+  §11.1's own refusal, `give crypto another name` can be read as the module's name or the
+  file's stem. To decide with the user the refusal's words for a module the load path gives,
+  at the build and at the run, and whether the refusal names the file, `give crypto.ern
+  another name`.
 
 - **365. The installed packages, listed** (issue 132, the log's *The Issues of
   ernest-libsodium's 0.2.0 Review, Planned*). No job or help says which packages are installed,
