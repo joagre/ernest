@@ -24,12 +24,10 @@ entry that decided it; how it came to be is the log's.
 
 **Ernest 0.16.0 is the last release**, of 2026-12-23, and the checkout works toward 0.16.1, a
 patch, and then 0.17.0. The tag is `v0.16.0` at `c90eab05`, published on GitHub with its
-archive (the log's *Ernest 0.16.0*). ernest-lang.org runs on 0.15.0 with ernest-httpd 0.6.0
-(the log's *The Site on Ernest 0.15.0*). ernest-httpd 0.7.0 is out on 0.16.0, and the site is
-deployed on it once ernest-matrix has released on 0.16.0. By the user's word, ernest-matrix is
-asked to start its release only once ernest-epx's is ready. Each project releases on 0.16.0
-from the message the session wrote for it, which the user carries. Ernest stays at 0.x, with
-no promise of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
+archive (the log's *Ernest 0.16.0*). ernest-lang.org runs on 0.16.0 with ernest-httpd 0.7.0,
+its packages' pages those of each project's release on 0.16.0 (the log's *The Site on Ernest
+0.16.0*). Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
+*Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
