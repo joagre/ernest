@@ -66,3 +66,11 @@ before 0.16.0 as it stood at `dd77f6de`.
   holds; E.1 and E.17 lose the long name. The shell drops its own words for `Invalid` and
   `Timeout` and writes `Io.errorText`, as every job writes one cause one way (E2.1, language
   feedback 371). The report's and the error's words are the user's, in the item.
+
+- **353. An unknown `X.toT` names `T.fromX`** (the log's *A Conversion's Help Both Ways,
+  Planned*). §11.5 helps an unknown `T.fromX` toward `X.toT`, and not the mirror, where shape
+  rule 3 puts the conversion in the type built: `Option.toEither` is refused with no help,
+  where the conversion is `Either.fromOption` (issue 120, ernest-http's). An unknown `X.toT`,
+  where `T` exports `fromX`, gets the help in the nearest name's place,
+  ``help: the conversion from Option to Either is `Either.fromOption` ``. §11.5's sentence
+  is written first.
