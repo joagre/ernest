@@ -22,13 +22,13 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.16.0 is the last release**, of 2026-12-23, and the checkout works toward 0.17.0.
-The tag is `v0.16.0` at `c90eab05`, published on GitHub with its archive (the log's *Ernest
-0.16.0*). ernest-lang.org runs on 0.15.0 with ernest-httpd 0.6.0 until ernest-httpd releases
-on 0.16.0 and the site is deployed on it (the log's *The Site on Ernest 0.15.0*). Each
-project releases on 0.16.0 from the message the session wrote for it, which the user
-carries. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
-*Ernest Stays at 0.x*).
+**Ernest 0.16.0 is the last release**, of 2026-12-23, and the checkout works toward 0.16.1, a
+patch, and then 0.17.0. The tag is `v0.16.0` at `c90eab05`, published on GitHub with its
+archive (the log's *Ernest 0.16.0*). ernest-lang.org runs on 0.15.0 with ernest-httpd 0.6.0
+until ernest-httpd releases on 0.16.0 and the site is deployed on it (the log's *The Site on
+Ernest 0.15.0*). Each project releases on 0.16.0 from the message the session wrote for it,
+which the user carries. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date
+(the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
@@ -37,22 +37,11 @@ before 0.16.0 as it stood at `dd77f6de`.
 
 ---
 
-## Milestone 0.17.0 (the map's square)
+## Milestone 0.16.1 (a patch of what the first programs on 0.16.0 met)
 
-- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
-  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
-  (`docs/otp_bugs.md`, report 28, not filed), so `List.map` over 80,000 texts that `String.toInt`
-  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
-  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
-  log line.
-
-  To decide with the user otherwise, between two mechanisms and neither. The primitives
-  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
-  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
-  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
-  become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
-  against keeping no code only for speed.
+A patch changes no library's listing, no type of the standard library's, the form's version
+or the protocol's, since two patches of one minor connect (§12.5; the log's *A Patch
+Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1's tag.
 
 - **351. A fault line names its process** (the log's *The Review's Asks, Answered*). §11.2's
   fault line names the process as `Io.show` writes it, `the process <process.84> of
@@ -82,18 +71,37 @@ before 0.16.0 as it stood at `dd77f6de`.
   type in the session's names. To decide with the user: a narrower E.1, or the prompt writing
   a value in the session's names as D3 has it write a type.
 
-- **355. An exported example and its own module** (issue 122, the same entry). 25 of
-  ernest-httpd's 35 examples write a `use` of the module they document, since an exported
-  declaration's example is a module of its own at the root (§11.2). To decide with the user
-  whether such an example names its module by its last segment with no `use`, against an
-  example that pastes as it stands into a reader's module.
+- **357. The prompt's help that offers a refused `use`** (issue 124, the log's *The Issues of
+  ernest-httpd's 0.7.0 Review, Planned*). Where no `:load` is answered, §11.5's help writes the
+  `use` all the same, and the prompt refuses it with the module's `:load`. To decide with the
+  user whether the help names the `:load` first.
 
-- **356. A TLS listener's own file, told apart** (issue 123, the same entry). A refused key
-  or certificate reaches each socket's first read as `Other` with the file's words, as a
-  stranger's failed handshake does (item 346). To decide with the user whether the
-  listener's owner gets a value of its own for it.
+---
 
-- **357. The prompt's help that offers a refused `use`** (issue 124, the same entry). Where
-  no `:load` is answered, §11.5's help writes the `use` all the same, and the prompt refuses
-  it with the module's `:load`. To decide with the user whether the help names the `:load`
-  first.
+## Milestone 0.17.0 (the map's square)
+
+- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
+  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
+  (`docs/otp_bugs.md`, report 28, not filed), so `List.map` over 80,000 texts that `String.toInt`
+  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
+  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
+  log line.
+
+  To decide with the user otherwise, between two mechanisms and neither. The primitives
+  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
+  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
+  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
+  become loops, which covers every raise in a function `List` calls and leaves a program's
+  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
+  against keeping no code only for speed.
+
+- **355. An exported example and its own module** (issue 122, the log's *The Issues of
+  ernest-httpd's 0.7.0 Review, Planned*). 25 of ernest-httpd's 35 examples write a `use` of the
+  module they document, since an exported declaration's example is a module of its own at the
+  root (§11.2). To decide with the user whether such an example names its module by its last
+  segment with no `use`, against an example that pastes as it stands into a reader's module.
+
+- **356. A TLS listener's own file, told apart** (issue 123, the log's *The Issues of
+  ernest-httpd's 0.7.0 Review, Planned*). A refused key or certificate reaches each socket's
+  first read as `Other` with the file's words, as a stranger's failed handshake does (item
+  346). To decide with the user whether the listener's owner gets a value of its own for it.
