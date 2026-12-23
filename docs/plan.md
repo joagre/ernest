@@ -74,3 +74,26 @@ before 0.16.0 as it stood at `dd77f6de`.
   where `T` exports `fromX`, gets the help in the nearest name's place,
   ``help: the conversion from Option to Either is `Either.fromOption` ``. §11.5's sentence
   is written first.
+
+- **354. A shown constructor the module cannot write back** (issue 121, the log's *The Issues
+  of ernest-httpd's 0.7.0 Review, Planned*). E.1 says `Io.show` writes a constructor in the
+  one form that reads back from any module, and §4.2 refuses that form under a `use` of its
+  module or in a module nested under its namespace. The prompt prints such a value with its
+  type in the session's names. To decide with the user: a narrower E.1, or the prompt writing
+  a value in the session's names as D3 has it write a type.
+
+- **355. An exported example and its own module** (issue 122, the same entry). 25 of
+  ernest-httpd's 35 examples write a `use` of the module they document, since an exported
+  declaration's example is a module of its own at the root (§11.2). To decide with the user
+  whether such an example names its module by its last segment with no `use`, against an
+  example that pastes as it stands into a reader's module.
+
+- **356. A TLS listener's own file, told apart** (issue 123, the same entry). A refused key
+  or certificate reaches each socket's first read as `Other` with the file's words, as a
+  stranger's failed handshake does (item 346). To decide with the user whether the
+  listener's owner gets a value of its own for it.
+
+- **357. The prompt's help that offers a refused `use`** (issue 124, the same entry). Where
+  no `:load` is answered, §11.5's help writes the `use` all the same, and the prompt refuses
+  it with the module's `:load`. To decide with the user whether the help names the `:load`
+  first.
