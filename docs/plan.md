@@ -137,6 +137,24 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   `ssl:listen` answers in `undecoded/1`'s words. Each kind of such block is tested, at the
   listen and reread at a handshake.
 
+- **370. A list of lists joined, helped** (issue 137, the log's *The Issues of ernest-matrix's
+  0.4.0 Review, Planned*). `List.flatten` and `List.concat` are refused as unknown names with
+  no help, where §11.5 helps other languages' habits, and `List`'s page does not say that
+  `List.flatMap(xs, fn(x) = x)` joins a list of lists. To decide with the user between the
+  help and a sentence on `List`'s page.
+
+- **371. A manifest earlier than a package it names** (issue 138, the log's *The Issues of
+  ernest-matrix's 0.4.0 Review, Planned*). A root manifest whose `ernest` is 0.15.0 and that
+  names matrix 0.4.0, written for 0.16.0, passes `ern unpack` and `ern build` under 0.16.0 with
+  no word. To decide with the user whether §11.9 refuses it, naming both releases, as it refuses
+  a running `ern` too early.
+
+- **372. An installed package a root package does not read, said** (issue 139, the log's *The
+  Issues of ernest-matrix's 0.4.0 Review, Planned*). With matrix installed, a project whose
+  manifest names no package refuses `Matrix` as `no module Matrix under the source root or on
+  the load path`, and the same module builds where no manifest stands. §11.2 says what the job
+  read only where it read no root package. To decide with the user the refusal's words.
+
 ---
 
 ## Milestone 0.17.0 (the map's square)
