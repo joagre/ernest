@@ -108,6 +108,22 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   name, ``write `Epx.Window`; the `use` names the module``. Item 363 of 0.17.0 then makes the
   `use` reach the type.
 
+- **364. A load path's module that a library hides** (issue 131, the log's *The Issues of
+  ernest-libsodium's 0.2.0 Review, Planned*). A program's `crypto.ern` that names a module on
+  the load path, which names Ernest's `Crypto`, is refused as `module cycle: Crypto, Leaf`,
+  where §11.1 words its refusal only for a library or a named package that depends on the
+  hidden library. To decide with the user the refusal's words for a module the load path gives.
+
+- **365. The installed packages, listed** (issue 132, the log's *The Issues of
+  ernest-libsodium's 0.2.0 Review, Planned*). No job or help says which packages are installed,
+  or at which version, which the installation's manifest holds (§11.9). To decide with the user
+  between an option of `ern install` that lists them and a help that names the manifest.
+
+- **368. `Bytes.slice` and the load path's options in the guide** (issue 135, the log's *The
+  Issues of ernest-libsodium's 0.2.0 Review, Planned*). The guide's §8.7 names `Bytes.slice`
+  without its arguments, whose second is an end index, and §9.2 lists `--load-path` and
+  `--libs-dir` under `ern run` alone, where `ern test` and `ern shell` take them too.
+
 ---
 
 ## Milestone 0.17.0 (the map's square)
@@ -145,3 +161,14 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   type reaches that type in a type's place, so `use Epx.Window` lets `Window` name `Epx.Window`
   there. §4.2's sentence is written first, with where a type of that name already in scope
   stands, and read cold once. It waits for 0.16.1's tag.
+
+- **366. A fault's cause tested, not matched whole** (issue 133, the log's *The Issues of
+  ernest-libsodium's 0.2.0 Review, Planned*). `Test.faults` compares the whole cause, and a
+  foreign function's fault carries the host's term, a C file and line the binding's next pin
+  moves. To decide with the user whether `Test` gains a form that takes a test of the cause.
+
+- **367. A test vector in hexadecimal** (issue 134, the log's *The Issues of ernest-libsodium's
+  0.2.0 Review, Planned*). A vector printed in hexadecimal goes through `Bytes.fromHex` and a
+  helper that faults on `None`, since no literal of bytes is written so and `Option.expect`
+  stays out. To decide with the user between a literal of bytes in hexadecimal, a change of the
+  grammar, and a guide's word on the form a vector takes, which 0.16.1 could hold.
