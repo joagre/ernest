@@ -22,10 +22,14 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.15.0 is the last release**, of 2026-12-20, and the checkout works toward 0.16.0.
-The tag is `v0.15.0` at `0871f5c1`, published on GitHub with its archive (the log's *Ernest
-0.15.0*). ernest-lang.org runs on it, with ernest-httpd 0.6.0 (the log's *The Site on Ernest
-0.15.0*). Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
+**Ernest 0.15.0 is the last release published**, of 2026-12-20. The tag is `v0.15.0` at
+`0871f5c1`, published on GitHub with its archive (the log's *Ernest 0.15.0*). ernest-lang.org
+runs on it, with ernest-httpd 0.6.0 (the log's *The Site on Ernest 0.15.0*).
+
+Ernest 0.16.0 is tagged, `v0.16.0` at `c90eab05`, its archive written and tried (the log's
+*Ernest 0.16.0 Tagged*), and the checkout works toward 0.17.0. Once it is published, the
+milestone's items leave the plan, `history.md` gains its rows, and `docs/findings.md` is
+removed. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
 *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
@@ -36,10 +40,10 @@ before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10f
 
 ## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
 
-Every item is built. The release review runs whole, `docs/reviews/release.md`'s steps 1 to 6
-(the log's *The Review of 0.16.0, Whole*), and 0.16.0 is released. The session then writes a message for each project's session, which the
-user carries to it, and ernest-lang.org is deployed on 0.16.0 once every project has released
-on it.
+Every item is built. The release review ran whole, `docs/reviews/release.md`'s steps 1 to 6
+(the log's *The Review of 0.16.0, Whole*), and 0.16.0 is tagged. The session has written a
+message for each project's session, which the user carries to it once 0.16.0 is published,
+and ernest-lang.org is deployed on 0.16.0 once every project has released on it.
 
 - **325. A module named by its last segment**, built (the log's *A Module Named by Its Last
   Segment* and its builds' entries after it, the last *`use` in the Editor, the Site and the
