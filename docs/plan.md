@@ -101,6 +101,13 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   configuration's top level is line 1, column 1 wherever the repeat stands. To decide with the
   user whether `at` is the repeated name's own place, or the error names both.
 
+- **362. The help for a type its module's `use` does not reach** (issue 126, the log's *A `use`
+  Reaches the Type of Its Target's Name, Decided*). Under `use Epx.Window`, `Window` in a
+  type's place is refused as `unknown type Window` with no help, and under `use Shop.Order`
+  with `the nearest name is Ordering`. The refusal names the type whole in place of the nearest
+  name, ``write `Epx.Window`; the `use` names the module``. Item 363 of 0.17.0 then makes the
+  `use` reach the type.
+
 ---
 
 ## Milestone 0.17.0 (the map's square)
@@ -132,3 +139,9 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   ernest-httpd's 0.7.0 Review, Planned*). A refused key or certificate reaches each socket's
   first read as `Other` with the file's words, as a stranger's failed handshake does (item
   346). To decide with the user whether the listener's owner gets a value of its own for it.
+
+- **363. A `use` reaches the type of its target's name** (issue 126, the log's *A `use` Reaches
+  the Type of Its Target's Name, Decided*). A `use` whose target shares its namespace with a
+  type reaches that type in a type's place, so `use Epx.Window` lets `Window` name `Epx.Window`
+  there. §4.2's sentence is written first, with where a type of that name already in scope
+  stands, and read cold once. It waits for 0.16.1's tag.
