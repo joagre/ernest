@@ -2120,7 +2120,7 @@ A build of one file, `ern build main.ern`, compiles that module alone, so a prog
 
 `--source-root dir` names the source root. Without that option, the source root is the directory `ern build` is given, or for a single file the working directory. No segment of a module's namespace, at any depth, may be a namespace the prelude or the standard library has, nor `Ernest`, the toolchain's own: `io.ern`, `fs/entry.ern`, `shop/io.ern`, `ernest.ern` and `ernest/shell.ern` are refused (report §4.2).
 
-The namespace of a library that ships with the toolchain, such as `Json` (report Appendix G), is not reserved: a program's module of that name hides the library, which stands last on the load path. A module that hides a library is refused where the program uses another library that uses the hidden one. `ansi.ern` is refused beside a module that uses `Markdown`, since `Markdown` uses `Ansi`. A node and the shell's `:load` refuse such a module whether or not the program uses that other library. The refusal ends with what to do: `ansi.ern: Ansi hides the library Ansi, which the library Markdown names; give ansi another name` (report §11.1).
+The namespace of a library that ships with the toolchain, such as `Json` (report Appendix G), is not reserved: a program's module of that name hides the library, which stands last on the load path. A module that hides a library is refused where the program depends on another library that depends on the hidden one. `ansi.ern` is refused beside a module that names `Markdown`, since `Markdown` depends on `Ansi`. A node and the shell's `:load` refuse such a module whether or not the program uses that other library. The refusal ends with what to do: `ansi.ern: Ansi hides the library Ansi, which the library Markdown names; give ansi another name` (report §11.1).
 
 **Declarations use local names.** In `shop/order.ern`, `export fn parse(...)` declares `parse`, which the code outside reaches as `Shop.Order.parse`, and the code inside by its plain name.
 
@@ -2184,7 +2184,8 @@ An example may hold declarations of the kinds a module holds. Its body begins at
 
 ```ernest-fragment
 /// ```ernest
-/// fn twice(n) = Checks.add(n, n)
+/// fn twice(n) =
+///     Checks.add(n, n)
 /// let three = 3;
 /// twice(three)
 /// // => 6

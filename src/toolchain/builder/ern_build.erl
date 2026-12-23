@@ -2602,19 +2602,25 @@ dependency_interfaces(Namespace, Dependencies, Interfaces, DependencyRoots, Sour
                true -> [Namespace];
                false -> [Namespace | [[Name] || Name <- stdlib_namespaces()]]
            end,
-    Found = fun(Dependency) ->
-                dependency_interface(Namespace, Dependency, Interfaces, DependencyRoots,
+    Found = fun(User, Dependency) ->
+                dependency_interface(User, Dependency, Interfaces, DependencyRoots,
                                      SourceRoot, Reader)
             end,
-    reached([Found(Dependency) || Dependency <- lists:usort(Dependencies)], Skip, Found).
+    reached([Found(Namespace, Dependency) || Dependency <- lists:usort(Dependencies)], Skip,
+            Found).
 
+%% A module reached through an interface is looked up as one that
+%% interface's module names, the first such in the walk's order, so that a
+%% refusal names a module that names it: of the pairs that share a module
+%% named, ukeysort keeps the first.
 reached(Have, Skip, Found) ->
-    Named = lists:usort([Namespace || {_, Interface} <- Have, Namespace <- type_modules(Interface),
-                                      not lists:member(Namespace, Skip),
-                                      not lists:keymember(Namespace, 1, Have)]),
+    Named = lists:ukeysort(1, [{Namespace, User} || {User, Interface} <- Have,
+                                                    Namespace <- type_modules(Interface),
+                                                    not lists:member(Namespace, Skip),
+                                                    not lists:keymember(Namespace, 1, Have)]),
     case Named of
         [] -> Have;
-        _ -> reached(Have ++ [Found(Namespace) || Namespace <- Named], Skip, Found)
+        _ -> reached(Have ++ [Found(User, Namespace) || {Namespace, User} <- Named], Skip, Found)
     end.
 
 %% The modules whose types an interface names, in its values' schemes and
@@ -2641,8 +2647,8 @@ type_names(_, Acc) ->
 %% alone, and report §11.9: a named package's under its build, one found
 %% under any other root refused as a .erc of another module is, with the
 %% same effect (found_by/4), but a stale one, which a build removes.
-%% A stale .erc is no module. User is the module that uses it, which a
-%% refusal names.
+%% A stale .erc is no module. User is the module that names it, by its
+%% source or by its interface, which a refusal names.
 %%
 %% Reader is the job that reads it: a build's, `{build, IsRootGiven}`,
 %% refuses a .erc whose source the source root holds and has changed since
@@ -2669,7 +2675,7 @@ dependency_interface(User, Dependency, Interfaces,
             Name = ern_namespace:text(Dependency),
             Missing = ["no module ", Name, ", which ", ern_namespace:text(User), " names: "],
             %% report §11.5: the refusal of a .erc not read, the path from
-            %% the working directory, and the module that uses the one not
+            %% the working directory, and the module that names the one not
             %% compiled, with the build's advice alone, since the shell
             %% compiles a source itself (§11.1, §11.2); report §4.1: or the
             %% cycle compiling it first would meet

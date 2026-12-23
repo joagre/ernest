@@ -21,8 +21,8 @@ every_module_documented_alone() ->
     Libraries = modules(filename:join([Tree, "src", "libs", "*", "*.ern"])),
     ?assertNotEqual([], Stdlib),
     ?assertNotEqual([], Libraries),
-    Documented = [documented(["doc", File]) || File <- Stdlib]
-        ++ [documented(["doc", "--source-root", filename:dirname(File), File])
+    Documented = [ran(["doc", File]) || File <- Stdlib]
+        ++ [ran(["doc", "--source-root", filename:dirname(File), File])
             || File <- Libraries],
     ?assertEqual([], [Failed || {_, Status, _} = Failed <- Documented, Status =/= 0]).
 
@@ -34,7 +34,7 @@ modules(Wildcard) ->
 
 %% A job's words, its status and what it wrote on standard error, the code
 %% path as it was before the job.
-documented(Words) ->
+ran(Words) ->
     Path = code:get_path(),
     Device = ern_helpers:device(),
     try ern_cli:ern(Words, Device) of
@@ -42,6 +42,26 @@ documented(Words) ->
     after
         [code:del_path(Added) || Added <- code:get_path() -- Path]
     end.
+
+%% report §11.1: a module depends on each module that declares a type the
+%% interface of a module it depends on names, and the refusal of one whose
+%% .erc is missing names the module that names it, by its source or, here,
+%% by its interface: `Top` names `A` alone, whose interface names `B`. A
+%% regression test: the refusal named `Top`
+missing_interface_dependency_names_its_namer_test() ->
+    ern_helpers:tmp("ern_build_", fun(Dir) ->
+        ern_helpers:write(Dir, "b.ern", "export type T = T(Int)\n"),
+        ern_helpers:write(Dir, "a.ern", "export fn f() : B.T = B.T(1)\n"),
+        Top = ern_helpers:write(Dir, "top.ern", ["export fn main() : Unit =",
+                                                 " { let x = A.f(); Io.println(\"ok\") }\n"]),
+        ?assertMatch({_, 0, <<>>}, ran(["build", Dir])),
+        ok = file:delete(filename:join(Dir, "b.erc")),
+        {_, Status, Said} = ran(["build", "--source-root", Dir, Top]),
+        ?assertEqual(1, Status),
+        ?assertMatch(<<"ern build: no module B, which A names: ", _/binary>>, Said),
+        ?assertMatch({_, _}, binary:match(Said, <<"b.erc: no such file or directory;"
+                                                  " compile B first\n">>))
+    end).
 
 %% report §11.1: a directory's build holds one module's parse at a time,
 %% and not the tree's: it parses every module to find what it uses, keeps

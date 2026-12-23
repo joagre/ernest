@@ -590,7 +590,7 @@ fn isHexDigit(byte : Int) : Bool =
 /// line 1, column 1`. A member named twice is followed by the position of its
 /// object: `the member "port" named twice in the object at line 1, column 1`.
 /// The name is written as `Io.show` writes a `String`, in its double quotes.
-/// A sequence or a name longer than 40 characters is cut to its first 40 and
+/// A sequence or a name longer than 40 code points is cut to its first 40 and
 /// `…` before it is written.
 ///
 /// ### Examples

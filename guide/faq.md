@@ -46,7 +46,7 @@ A table is the library `Ets`, the host's table with Ernest types on it, owned by
 
 There is no cluster-wide name in place of `global`: a service has one holder on each node that offers it. `Peer.find` answers the address of the holder on the first peer that offers the service, in the order `services` lists the peers under the service's name (the guide's §8.2). In place of `pg`, a program keeps its own group of processes across nodes, in a process that holds the members' addresses.
 
-A mailbox is unbounded, as Erlang's is. Back pressure is left to the program: a credit the receiver grants, or a call. A process may wait in a `receive` for one message, a credit say, while others fill its mailbox. If a full mailbox held back a sender, it would hold back the sender of that message too, and both would wait for good. A release of a program is its `.erc` files beside `ern`. `ern build` writes those files, and the deployment guide runs them in its §1 and §6.
+A mailbox is unbounded, as Erlang's is. Back pressure is left to the program: a credit the receiver grants, or a call. A process may wait in a `receive` for one message, a credit say, while others fill its mailbox. If a full mailbox held back a sender, it would hold back the sender of the credit too, and both would wait for good. A release of a program is its `.erc` files beside `ern`. `ern build` writes those files, and the deployment guide runs them in its §1 and §6.
 
 ### How does Ernest talk to Erlang, and to the other languages on the runtime?
 
