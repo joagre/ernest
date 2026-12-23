@@ -1900,17 +1900,17 @@ no_main_file(run) ->
     "--main names the entry point of the file run, and no file is given: a bare node has none".
 
 %% Report §11.2: every fault on standard error as it happens, a line each:
-%% the process of its spawn site and the cause, the entry process's by its
-%% site alone, an initializer's binding's among them (§8.5); after the
-%% cause, where a call carried the fault from its callee or the cause says
-%% how the callee ended, the callee's site (§6.6), where a compute or a call
-%% carried it from a peer, the peer's name (§6.6, §8.7), and for a process
-%% a peer spawned, the peer, named as a node's line names it (§12.5), since
-%% the site is the spawner's; then Suffix, `ern test`'s case
-%% (cases_launch/6); and beneath it the fault's trace (§7.3,
-%% ern_show:indented_trace/1). It goes through standard error's
-%% process, so that it keeps its place among what the program wrote there,
-%% and is flushed with it when the program ends.
+%% the process as `Io.show` writes it (ern_show:show/2), its spawn site and
+%% the cause, the entry process's by its site alone, an initializer's
+%% binding's among them (§8.5); after the cause, where a call carried the
+%% fault from its callee or the cause says how the callee ended, the
+%% callee's site (§6.6), where a compute or a call carried it from a peer,
+%% the peer's name (§6.6, §8.7), and for a process a peer spawned, the
+%% peer, named as a node's line names it (§12.5), since the site is the
+%% spawner's; then Suffix, `ern test`'s case (cases_launch/6); and beneath
+%% it the fault's trace (§7.3, ern_show:indented_trace/1). It goes through
+%% standard error's process, so that it keeps its place among what the
+%% program wrote there, and is flushed with it when the program ends.
 %%
 %% The runtime's own subscriber of Process.subscribeFaults (Appendix E.21),
 %% given the peer's node or none, by which a peer a reload has removed since
@@ -1933,7 +1933,7 @@ report_fault({'FaultReport', Process, Site, Cause, Restarted, Trace, _, Callee, 
                 end,
     Of = case ern_rt:entry_process() of
              Process -> [];
-             _ -> "the process of "
+             _ -> ["the process ", ern_show:show(process, Process), " of "]
          end,
     ern_rt:send(ern_rt:system_process(stderr),
                 iolist_to_binary([ern_job_line:stamp(Stamped, Time), Of,

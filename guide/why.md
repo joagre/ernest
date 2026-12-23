@@ -346,7 +346,7 @@ fn count(total : Int) : Unit receiving CounterMsg =
 ```console
 $ ern run shares.erc
 Some(3)
-the process of Shares.main:4 faulted, restarted: division by zero
+the process <process.84> of Shares.main:4 faulted, restarted: division by zero
     erlang:'div'/2
     Shares.count:19
 None

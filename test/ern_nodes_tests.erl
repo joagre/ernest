@@ -1010,7 +1010,7 @@ export fn main() : Unit receiving Down = {
     {Out, Err} = ern_harness:said(Node),
     ?assertEqual(["reader: Fault(\"error:system_limit\")", "read: Some(\"first\")", ""],
                  string:split(Out, "\n", all)),
-    ern_harness:has(Err, "the process of Input.main:22 faulted: error:system_limit").
+    ern_harness:has(Err, "the process <process.N> of Input.main:22 faulted: error:system_limit").
 
 %% report §7.4, §12.5, §7.3: at a full table of processes, which a node's
 %% `limits` makes small, the process that took a request lives on: the
@@ -1193,12 +1193,14 @@ export fn main() : Unit = {
     ?assertEqual(lists:duplicate(4, "Full.main:19 faulted, restarted: error:system_limit"),
                  [string:find(Line, "Full.") || Line <- Faults]),
     ?assertEqual(nomatch, string:find(Err, "Too many processes")),
+    {Ended, Ending} = finished([?ERN, " run --config-dir ", Node, " ",
+                                filename:join([Base, "build", "ending.erc"]), " 2>&1"]),
     ?assertEqual({1, ["Ending.main faulted: error:system_limit",
                       "the end waits for 1 subscriber: Ending.main:19",
-                      "the process of Ending.main:19 faulted: error:system_limit",
+                      "the process <process.N> of Ending.main:19 faulted:"
+                      " error:system_limit",
                       "the subscriber Ending.main:19 ended without answering"]},
-                 lines_said(finished([?ERN, " run --config-dir ", Node, " ",
-                                      filename:join([Base, "build", "ending.erc"]), " 2>&1"]))),
+                 lines_said({Ended, binary_to_list(ern_helpers:unnumbered(Ending))})),
     ?assertEqual({1, ["Checker.main faulted: error:system_limit"]},
                  lines_said(finished([?ERN, " run --config-dir ", Node, " ",
                                       filename:join([Base, "build", "checker.erc"]), " 2>&1"]))).
@@ -2609,14 +2611,15 @@ peer_fault(Base) ->
     ern_harness:prints(B, "waiting"),
     WaitA = ern_harness:start(A, Program, ["fault", "b"]),
     ern_harness:prints(A, "faulting there: true"),
-    ern_harness:says(B, "the process of Squares.main:20 faulted: division by zero, spawned by the"
-                        " peer a"),
-    ern_harness:says(B, "the process of Squares.spawning:46 faulted: division by zero\n"),
+    ern_harness:says(B, "the process <process.N> of Squares.main:20 faulted: division by zero,"
+                        " spawned by the peer a"),
+    ern_harness:says(B, "the process <process.N> of Squares.spawning:46 faulted: division by"
+                        " zero\n"),
     ern_harness:stop(A, WaitA),
     ern_harness:stop(B, WaitB),
     {_, ErrB} = ern_harness:said(B),
-    ern_harness:has(ErrB, "the process of Squares.main:20 faulted, restarted: division by zero,"
-                          " spawned by the peer a\n"),
+    ern_harness:has(ErrB, "the process <process.N> of Squares.main:20 faulted, restarted:"
+                          " division by zero, spawned by the peer a\n"),
     ?assertEqual(nomatch, string:find(ErrB, "Squares.spawning:46 faulted: division by zero,")),
     %% the line as the deployment guide quotes it
     ern_deployment_tests:cataloged(ErrB, "7", "spawned by the peer",
@@ -2670,8 +2673,8 @@ fn held() : Unit receiving Unit = receive { _ -> held() }
     {OutA, ErrA} = ern_harness:said(A),
     {_, ErrB} = ern_harness:said(B),
     ern_harness:has(OutA, "computed: Right(42)"),
-    ern_harness:has(ErrB, "the process of Standing.main:7 faulted: standing, spawned by the"
-                          " peer a\n    Standing.standing:15\n"),
+    ern_harness:has(ErrB, "the process <process.N> of Standing.main:7 faulted: standing, spawned"
+                          " by the peer a\n    Standing.standing:15\n"),
     ?assertEqual(nomatch, string:find(ErrA, "standing")).
 
 %% The program of two nodes, a and b, each listing the other, a dialing b:
@@ -2851,8 +2854,10 @@ compute_on_peer(Base) ->
                  "killed: Left(Io.Other(\"Killed\"))", "its caller killed from the store: Killed",
                  "timed out: Left(Io.Timeout)",
                  "with the store's end: Left(Io.Other(\"ProgramEnd\"))"]],
-    Divided = "the process of " ++ Faulted ++ " faulted: division by zero, on the peer store\n",
-    ?assertEqual(2, length(string:split(Err, Divided, all)) - 1),
+    Divided = "the process <process.N> of " ++ Faulted
+              ++ " faulted: division by zero, on the peer store\n",
+    ?assertEqual(2, length(binary:matches(ern_helpers:unnumbered(Err),
+                                          list_to_binary(Divided)))),
     %% Appendix E.21: the function's frame on the store and the caller's,
     %% which stand at one line here, are one line; a function that faults
     %% on a line of its own has its line, then the compute's
@@ -2864,7 +2869,7 @@ compute_on_peer(Base) ->
                          ++ desk_site("computes", "compute(\"store\", shareOfNone") ++ "\n"),
     %% Appendix E.21: what the host says of the raise crosses with the
     %% trace, on its first line
-    ern_harness:has(Err, "the process of " ++ Faulted ++ " faulted:" ++ Raised
+    ern_harness:has(Err, "the process <process.N> of " ++ Faulted ++ " faulted:" ++ Raised
                          ++ "\n    erlang:binary_to_integer/1, argument 1: not a textual"
                             " representation of an integer\n"),
     Computed = desk_site("computes", "compute(\"store\", Lonely.speak"),
@@ -4901,15 +4906,15 @@ exchange(Base) ->
              "the peer sender's spawn at Sender.main:15 was not loaded: the module"
              " ern_sender_host, which Lacked.only calls, is not here",
              Served,
-             "the process of Sender.received:26 faulted: foreign function"
+             "the process <process.N> of Sender.received:26 faulted: foreign function"
              " erlang:binary_to_integer/1 raised error:badarg, spawned by the peer sender",
              "\n    Lacked.raises:19\n",
-             "the process of Lacked.spawner:22 faulted: the child",
-             "the process of Sender.received:29 faulted: the return of foreign function"
+             "the process <process.N> of Lacked.spawner:22 faulted: the child",
+             "the process <process.N> of Sender.received:29 faulted: the return of foreign function"
              " erlang:yield/0 does not match Unit: is true, spawned by the peer sender",
              "the peer sender's spawn at Sender.received:33 was not loaded: the module"
              " ern_sender_host, which Lacked.only calls, is not here",
-             "the process of Sender.received:35 faulted: the return of foreign function"
+             "the process <process.N> of Sender.received:35 faulted: the return of foreign function"
              " erlang:yield/0 does not match Lacked.Count: is true, spawned by the peer sender",
              "the peer sender's spawn at Sender.received:36 was not loaded: the module lists,"
              " which Lacked.absent calls, has no function ern_absent_function/0 here"],
@@ -5145,7 +5150,7 @@ bare_node(Base) ->
     {_, WaitA} = ern_harness:launched(A, Placing),
     ?assertEqual(0, WaitA()),
     Site = fun(Part) -> "Bare.placed:" ++ integer_to_list(line_of(Source, Part)) end,
-    Process = fun(Part) -> "the process of " ++ Site(Part) end,
+    Process = fun(Part) -> "the process <process.N> of " ++ Site(Part) end,
     Raised = " faulted: foreign function erlang:binary_to_integer/1 raised error:badarg, spawned"
              " by the peer a\n",
     [ern_harness:says(B, Line)
@@ -6324,7 +6329,7 @@ attached_sessions(Base) ->
     %% process its ninth spawned
     true = port_command(First, ["let w : Address(Int) = spawn(fn() = receive { n -> ",
                                 "Io.println(Int.toString(10 / n)) })\n", "send(w, 0)\n"]),
-    Faulted = "the process of $Session1.input 9:1 faulted: division by zero\n",
+    Faulted = "the process <process.N> of $Session1.input 9:1 faulted: division by zero\n",
     [ern_harness:fault_line(Input, Ops, Faulted) || {Input, Ops} <- [{First, One}, {Second, Two}]],
     ern_harness:says(Node, Faulted),
     %% report Appendix E.21: no session's own process is live at a prompt
@@ -6570,7 +6575,8 @@ attached_functions(Base) ->
     {NodeOut, NodeErr} = ern_harness:said(Node),
     ?assertEqual("ready\nserving squares\n", NodeOut),
     ern_harness:has(NodeErr,
-                    "the process of $Session1.input 7:1 faulted, restarted: asked to crash"),
+                    "the process <process.N> of $Session1.input 7:1 faulted, restarted: asked"
+                    " to crash"),
     ?assertEqual(nomatch, string:find(NodeErr, "undef")),
     %% report §11.2: the first session's units, before its detach and after
     Before = session_units(Out),
@@ -7086,10 +7092,10 @@ attached_terminal(Base) ->
                                       {send, hex("2\r")}, {expect, "3 : Int"},
                                       {send, hex(":quit\r")}],
                               [screen]),
-    Fault = "the process of Faulter.main:5 faulted: division by zero",
+    Fault = "the process <process.N> of Faulter.main:5 faulted: division by zero",
     ern_harness:says(Node, Fault),
     Rows = [string:trim(Row, trailing)
-            || Row <- string:split(binary_to_list(Screen), "\n", all)],
+            || Row <- string:split(binary_to_list(ern_helpers:unnumbered(Screen)), "\n", all)],
     ?assertEqual([Fault], [Row || Row <- Rows, string:find(Row, "faulted") =/= nomatch]),
     [Fault | Under] = lists:dropwhile(fun(Row) -> Row =/= Fault end, Rows),
     Trace = lists:takewhile(fun(Row) -> lists:prefix("    ", Row) end, Under),
@@ -7995,7 +8001,7 @@ broken_exchange(Base) ->
     true = port_command(InputA, "dropped\n"),
     ?assertEqual(0, WaitA()),
     Site = "Lost.late:" ++ integer_to_list(line_of(Source, "let again")),
-    ern_harness:says(B, "the process of " ++ Site ++ " faulted: foreign function"
+    ern_harness:says(B, "the process <process.N> of " ++ Site ++ " faulted: foreign function"
                         " erlang:binary_to_integer/1 raised error:badarg, spawned by the peer a"),
     ern_harness:stop(B, WaitB),
     {Out, _} = ern_harness:said(A),
@@ -8190,9 +8196,9 @@ shell_compute(Base) ->
     ern_harness:prints(Desk, ?SPAWNED),
     ern_harness:prints(Worker, "counting"),
     ern_harness:fault_line(InputWorker, Worker,
-                           "the process of $Session1.input 9:1 faulted: the return of foreign"
-                           " function erlang:yield/0 does not match $Session1.Count: is true,"
-                           " spawned by the peer desk\n    $Session1.counts:3\n"),
+                           "the process <process.N> of $Session1.input 9:1 faulted: the return"
+                           " of foreign function erlang:yield/0 does not match $Session1.Count:"
+                           " is true, spawned by the peer desk\n    $Session1.counts:3\n"),
     true = port_command(InputDesk, ":quit\n"),
     ?assertEqual(0, WaitDesk()),
     true = port_command(InputWorker, ":quit\n"),
@@ -8785,8 +8791,8 @@ kept_wrap_fault_test_() ->
 kept_wrap_fault(Base) ->
     target_faulted(Base, kept_wrap(filename:join(Base, "build")),
                    "the target ended: Fault(\"the wrap faulted\")\n",
-                   "the process of KeptWrap.main:12 faulted: the wrap faulted, spawned by"
-                   " the peer a\n    KeptWrap.watching:30\n").
+                   "the process <process.N> of KeptWrap.main:12 faulted: the wrap faulted,"
+                   " spawned by the peer a\n    KeptWrap.watching:30\n").
 
 %% Program run to its end on a beside a bare b (beside_bare/2): a prints
 %% Printed and ends with status 0, b says Said, the line of the fault of
@@ -8885,8 +8891,8 @@ kept_wrap_fault_after_return_test_() ->
 kept_wrap_fault_after_return(Base) ->
     target_faulted(Base, kept_returned(filename:join(Base, "build")),
                    "the target ended: Fault(\"the wrap faulted\")\n",
-                   "the process of KeptReturned.main:18 faulted: the wrap faulted, spawned"
-                   " by the peer a\n    KeptReturned.watching:41\n").
+                   "the process <process.N> of KeptReturned.main:18 faulted: the wrap faulted,"
+                   " spawned by the peer a\n    KeptReturned.watching:41\n").
 
 %% Report §6.9, §6.5: a program that spawns a target on the peer b, which
 %% tells the program each number it takes, and a sender there that sends 1
@@ -9006,7 +9012,8 @@ listener_fault_across_nodes(Base) ->
     ern_harness:prints(A, "the listener ended: Fault(\"boom 1\") at Tcp.listen\n"),
     ?assertEqual(0, WaitA()),
     {_, ErrA} = ern_harness:said(A),
-    ern_harness:has(ErrA, "the process of Tcp.listen faulted: boom 1\n    FarFault.boom:30\n"),
+    ern_harness:has(ErrA, "the process <process.N> of Tcp.listen faulted: boom 1\n"
+                          "    FarFault.boom:30\n"),
     ern_harness:stop(B, WaitB),
     {_, ErrB} = ern_harness:said(B),
     ?assertEqual(nomatch, string:find(ErrB, "faulted")).
@@ -9089,7 +9096,7 @@ capture_gone(Base) ->
     %% frame in the trace
     [Target, Function] = ["Capture.holdingAlone:" ++ integer_to_list(line_of(Source, Part))
                           || Part <- ["spawn(fn() = seeing())", "answer(reply, adapted("]],
-    ern_harness:says(Maker, "the process of " ++ Target
+    ern_harness:says(Maker, "the process <process.N> of " ++ Target
                             ++ " faulted: foreign function atomics:get/2 raised error:badarg"),
     true = port_command(SenderInput, "shared\n"),
     ern_harness:prints(Maker, "the shared target saw 47 beside 42"),
@@ -9848,8 +9855,9 @@ pair_program(Base) ->
     ern_harness:has(binary_to_list(Output),
                     "a proxy for a service offered at another type faults, and is"
                     " dead: passed"),
-    ?assertMatch({match, _}, re:run(Output, "the process of Proxy\\.start:[0-9]+ faulted: the"
-                                            " service pair is offered at another type")),
+    ?assertMatch({match, _}, re:run(Output, "the process <process\\.[0-9]+> of Proxy\\.start:[0-9]+"
+                                            " faulted: the service pair is offered at another"
+                                            " type")),
     ?assertNot(filelib:is_regular(filename:join(B, "ernest.pid"))).
 
 %% Report §8.7: a second build of test/fixtures/peers/pair.ern, its `Msg` given

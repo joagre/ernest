@@ -4596,10 +4596,11 @@ deadlock_line_on_a_test_test() ->
           "})\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     {1, Said, Errors} = streams_of(["test", Dir ++ "/build/asks.erc"]),
-    Client = <<"the process of Asks.stuck:8 faulted: deadlock, the fault of the callee stuck, "
-               "started by the case \"stuck\"">>,
+    Client = <<"the process <process.N> of Asks.stuck:8 faulted: deadlock, the fault of the"
+               " callee stuck, started by the case \"stuck\"">>,
     Faulted = <<Client/binary, "\n    Asks.client:3\n">>,
-    ?assertMatch(Fault when Fault =:= <<>>; Fault =:= Faulted, Errors),
+    ?assertMatch(Fault when Fault =:= <<>>; Fault =:= Faulted,
+                            ern_helpers:unnumbered(Errors)),
     {_, Listed} = deadlock_listed(<<"stuck: faulted: deadlock\n">>, "Asks.stuck", Said),
     ?assertEqual(<<"    1 process of Asks.stuck:8 waits in Asks.client:3 on stuck\n"
                    "1 case, 1 failed\n">>,
@@ -4635,10 +4636,10 @@ fault_after_its_case_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     {0, Said, Errors} = streams_of(["test", Dir ++ "/build/waits.erc"]),
     ?assertMatch(Fault when Fault =:= <<>>;
-                            Fault =:= <<"the process of Waits.keeper:8 faulted: callee returned"
-                                        " without answering, the callee waited, started by the"
-                                        " case \"waited\"\n">>,
-                 untraced(Errors)),
+                            Fault =:= <<"the process <process.N> of Waits.keeper:8 faulted:"
+                                        " callee returned without answering, the callee"
+                                        " waited, started by the case \"waited\"\n">>,
+                 ern_helpers:unnumbered(untraced(Errors))),
     ?assertEqual(<<"waited: passed\n1 case, 0 failed\n">>, Said).
 
 %% report §11.2: no process the case's end kills faults with `callee was
@@ -4894,8 +4895,9 @@ service_fault_fails_the_run_test() ->
     ?assertEqual(1, Status),
     ?assertEqual(<<"asks: passed\nbooms: passed\n2 cases, 0 failed, 1 fault outside a case\n">>,
                  captured()),
-    ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Errors),
-                                      <<"the process of Svc.house:8 faulted, restarted: boom">>)).
+    ?assertMatch({_, _}, binary:match(ern_helpers:unnumbered(Errors),
+                                      <<"the process <process.N> of Svc.house:8 faulted,"
+                                        " restarted: boom">>)).
 
 %% report §11.2, §11.8, Appendix E.24: a fault a process `Test.faults`
 %% started meets, or one a case started, directly or through a process it
@@ -6974,14 +6976,14 @@ test_faults_test() ->
                   <<"worker: passed">>, <<"5 cases, 3 failed">>, <<>>],
                  lists:dropwhile(fun(Line) -> not is_returns(Line) end,
                                  binary:split(Output, <<"\n">>, [global]))),
-    %% report §11.2: a spawned process's line names it the process of its site
-    ?assertEqual(<<"the process of Faults.worker:11 faulted: division by zero, started by the"
-                   " case \"worker\"\n">>,
-                 untraced(Errors)),
-    ?assertMatch([<<"the process of Faults.worker:11 faulted: division by zero, started by the"
-                    " case \"worker\"">>,
+    %% report §11.2: a spawned process's line names the process and its site
+    ?assertEqual(<<"the process <process.N> of Faults.worker:11 faulted: division by zero,"
+                   " started by the case \"worker\"\n">>,
+                 ern_helpers:unnumbered(untraced(Errors))),
+    ?assertMatch([<<"the process <process.N> of Faults.worker:11 faulted: division by zero,"
+                    " started by the case \"worker\"">>,
                   <<"    ", _/binary>> | _],
-                 binary:split(unicode:characters_to_binary(Errors), <<"\n">>, [global])),
+                 binary:split(ern_helpers:unnumbered(Errors), <<"\n">>, [global])),
     ?assertEqual(nomatch, binary:match(unicode:characters_to_binary(Errors), <<"Test.faults">>)).
 
 %% report Appendix E.24, E.21, §6.9, §8.6: where the caller of `Test.faults`
@@ -7232,16 +7234,14 @@ test_ends_answers_test() ->
     ?assertEqual(<<"texts: passed\nzero: passed\ndropped: passed\nrestarted: passed\n"
                    "faulted: passed\nlate: passed\nrestart: passed\n7 cases, 0 failed\n">>,
                  captured()),
-    ?assertMatch([_, _, _], [Line || Line <- string:split(Errors, "\n", all),
-                                     lists:member(Line, ["the process of Ends.restarted:87 "
-                                                         "faulted, restarted: boom, started by "
-                                                         "the case \"restarted\"",
-                                                         "the process of Ends.faulted:98 faulted: "
-                                                         "division by zero, started by the case "
-                                                         "\"faulted\"",
-                                                         "the process of Ends.restart:122 "
-                                                         "faulted, restarted: boom, started by "
-                                                         "the case \"restart\""])]).
+    Started = [<<"the process <process.N> of Ends.restarted:87 faulted, restarted: boom,"
+                 " started by the case \"restarted\"">>,
+               <<"the process <process.N> of Ends.faulted:98 faulted: division by zero,"
+                 " started by the case \"faulted\"">>,
+               <<"the process <process.N> of Ends.restart:122 faulted, restarted: boom,"
+                 " started by the case \"restart\"">>],
+    Lines = binary:split(ern_helpers:unnumbered(Errors), <<"\n">>, [global]),
+    ?assertMatch([_, _, _], [Line || Line <- Lines, lists:member(Line, Started)]).
 
 %% report Appendix E.24: before it asks `check`, `Test.reaches` answers
 %% `Failed("the caller's own process")` where one of the processes is the
@@ -8269,8 +8269,8 @@ test_count_and_case_test() ->
                  streams_of(["test", Dir ++ "/build/leaves.erc"])),
     {1, Initialized, InitErrors} = streams_of(["test", Dir ++ "/build/init.erc"]),
     ?assertEqual(<<"waits: passed\n1 case, 0 failed, 1 fault outside a case\n">>, Initialized),
-    ?assertEqual(<<"the process of Init.started:3 faulted: division by zero\n">>,
-                 untraced(InitErrors)).
+    ?assertEqual(<<"the process <process.N> of Init.started:3 faulted: division by zero\n">>,
+                 ern_helpers:unnumbered(untraced(InitErrors))).
 
 %% report §11.2, §8.6: a server a case left accepting on a listener is
 %% killed with the listener as the case's process ends, so that its
@@ -8409,8 +8409,8 @@ test_count_of_a_directory_test() ->
         ?assertEqual(<<"A\nsame: passed\nB\nC\nwaits: passed\n"
                        "2 cases, 0 failed, 2 faults outside a case\n">>, Faulted),
         ?assertEqual(<<"B.broken:2 faulted: division by zero\n"
-                       "the process of C.started:3 faulted: division by zero\n">>,
-                     untraced(Errors)),
+                       "the process <process.N> of C.started:3 faulted: division by zero\n">>,
+                     ern_helpers:unnumbered(untraced(Errors))),
         {1, <<>>, Broken} = streams_of(["test", "faults/b.erc"]),
         ?assertEqual(<<"B.broken:2 faulted: division by zero\n">>, untraced(Broken)),
         ?assertEqual({0, <<"no tests\n">>}, said(["test", "none/empty.erc"])),
@@ -9616,19 +9616,19 @@ callee_fault_line_test() ->
                  "export fn main() : Unit = Io.println(Int.toString(ask()))\n"),
     ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
     {Run, 1} = standard_error_of(["run", filename:join(Dir, "calls.erc")]),
-    ?assertEqual(<<"the process of Calls.ask:4 faulted: division by zero\n"
+    ?assertEqual(<<"the process <process.N> of Calls.ask:4 faulted: division by zero\n"
                    "Calls.main faulted: division by zero, the fault of the callee Calls.ask:4\n">>,
-                 untraced(Run)),
+                 ern_helpers:unnumbered(untraced(Run))),
     {Tests, 1} = standard_error_of(["test", filename:join(Dir, "calls.erc")]),
     ?assertEqual(<<"asks: passed\n"
                    "calls: faulted: division by zero, the fault of the callee Calls.ask:4\n"
                    "2 cases, 1 failed\n">>,
                  untraced(captured())),
-    ?assertEqual(<<"the process of Calls.ask:4 faulted: division by zero, started by the case"
-                   " \"asks\"\n"
-                   "the process of Calls.ask:4 faulted: division by zero, started by the case"
-                   " \"calls\"\n">>,
-                 untraced(Tests)).
+    ?assertEqual(<<"the process <process.N> of Calls.ask:4 faulted: division by zero, started by"
+                   " the case \"asks\"\n"
+                   "the process <process.N> of Calls.ask:4 faulted: division by zero, started by"
+                   " the case \"calls\"\n">>,
+                 ern_helpers:unnumbered(untraced(Tests))).
 
 %% report §6.6, §11.2, Appendix E.21: a caller's fault whose cause says how
 %% its callee ended names the callee's site after it, as a Down gives it,
@@ -9652,11 +9652,11 @@ callee_ended_line_test() ->
                  " Io.println(Int.toString(Address.callForever(spawn(relay), Ask)))\n"),
     ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
     {Run, 1} = standard_error_of(["run", filename:join(Dir, "chain.erc")]),
-    ?assertEqual(<<"the process of Chain.main:10 faulted: callee was killed, the callee"
-                   " Chain.relay:4\n"
+    ?assertEqual(<<"the process <process.N> of Chain.main:10 faulted: callee was killed, the"
+                   " callee Chain.relay:4\n"
                    "Chain.main faulted: callee was killed, the fault of the callee"
                    " Chain.main:10\n">>,
-                 untraced(Run)),
+                 ern_helpers:unnumbered(untraced(Run))),
     {_, 1} = standard_error_of(["test", filename:join(Dir, "chain.erc")]),
     ?assertEqual(<<"returned: faulted: callee returned without answering, the callee"
                    " Chain.returned:7\n"
@@ -9696,12 +9696,64 @@ worker_faults_test() ->
     ?assertEqual(0, ern_err(["run", filename:join(Dir, "workers.erc")])),
     %% standard error's lines and standard output's are two processes'
     %% writes, which nothing orders between them
-    ?assertEqual(lists:sort([<<"the process of Workers.main:4 faulted, restarted:"
+    ?assertEqual(lists:sort([<<"the process <process.N> of Workers.main:4 faulted, restarted:"
                                " division by zero">>,
-                             <<"the process of Workers.main:4 faulted: division by zero">>,
+                             <<"the process <process.N> of Workers.main:4 faulted: division by"
+                               " zero">>,
                              <<"done">>]),
-                 lists:sort(binary:split(untraced(captured()), <<"\n">>,
-                                         [global, trim]))).
+                 lists:sort(binary:split(ern_helpers:unnumbered(untraced(captured())),
+                                         <<"\n">>, [global, trim]))).
+
+%% report §11.2, Appendix E.1: a spawned process's fault line names the
+%% process as `Io.show` writes it, the text the process wrote on standard
+%% output before it faulted; two processes spawned at one site show two
+%% numbers, and a process under `restarting` that faults twice shows one
+%% number in both its lines. `main` waits on each worker's `Down`. Written
+%% with the code
+fault_line_names_its_process_test() ->
+    Dir = tmp(),
+    File = write(Dir, "names.ern",
+                 "type Msg = Died(Down)\n"
+                 "fn worker() : Unit = {\n"
+                 "    Io.println(Io.show(Process.current()));\n"
+                 "    Io.println(Int.toString(1 / List.size([])))\n"
+                 "}\n"
+                 "fn started() : Unit receiving Msg = {\n"
+                 "    let _ = spawnMonitored(worker, Died);\n"
+                 "    Unit\n"
+                 "}\n"
+                 "export fn main() : Unit receiving Msg = {\n"
+                 "    started();\n"
+                 "    started();\n"
+                 "    let limit = RestartLimit(restarts = 1, within = 60000);\n"
+                 "    let _ = spawnMonitored(restarting(limit, worker), Died);\n"
+                 "    receive { Died(_) -> Unit };\n"
+                 "    receive { Died(_) -> Unit };\n"
+                 "    receive { Died(_) -> Unit }\n"
+                 "}\n"),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    {0, Out, Errors} = streams_of(["run", filename:join(Dir, "names.erc")]),
+    Lines = binary:split(untraced(Errors), <<"\n">>, [global, trim]),
+    Line = "^the process (<process\\.[0-9]+>) of (\\S+) (faulted(?:, restarted)?): division by"
+           " zero$",
+    Faults = [{Site, Faulted, Process}
+              || Fault <- Lines,
+                 {match, [Process, Site, Faulted]}
+                     <- [re:run(Fault, Line, [{capture, all_but_first, binary}])]],
+    ?assertEqual(4, length(Faults)),
+    ?assertEqual(length(Lines), length(Faults)),
+    %% the two processes of one site
+    [First, Second] = [Process || {<<"Names.started:7">>, <<"faulted">>, Process} <- Faults],
+    ?assertNotEqual(First, Second),
+    %% the restarting process, which faulted and restarted, then faulted
+    ?assertMatch([{<<"faulted, restarted">>, _}, {<<"faulted">>, _}],
+                 [{Faulted, Process} || {<<"Names.main:14">>, Faulted, Process} <- Faults]),
+    [Restarting, Again] = [Process || {<<"Names.main:14">>, _, Process} <- Faults],
+    ?assertEqual(Restarting, Again),
+    %% each line names what `Io.show` wrote, the restarting process's once
+    %% for each of its runs
+    ?assertEqual(lists:sort([First, Second, Restarting, Restarting]),
+                 lists:sort(binary:split(Out, <<"\n">>, [global, trim]))).
 
 %% report §6.9, §11.2: a restarting function called in a monitor's wrap,
 %% which the runtime applies for the process the wrap delivers to, faults

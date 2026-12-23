@@ -17,9 +17,9 @@
          program/1, built/1, waits_beside/1, wait_ms_declaration/0, wait_ms_text/0, client/0,
          client/7, client/8, key_files/1, start/3, started/3, shell_started/2, shell_started/3,
          bare_started/2, bound_port/1, launched/2, ended/2, says/2, says/3, prints/2, prints/3,
-         prints/4, seen/5, stop/2, terminated/1, fault_line/3, written/2, said/1, wait_ms/0,
-         detector_ms/0, has/2, connected/2, accepted/1, received/2, unread_writer/1,
-         read_to_its_end/1, run_signaled/2, collected/2, closed/1]).
+         prints/4, seen/5, prompted/3, prompts/1, stop/2, terminated/1, fault_line/3, written/2,
+         said/1, wait_ms/0, detector_ms/0, has/2, connected/2, accepted/1, received/2,
+         unread_writer/1, read_to_its_end/1, run_signaled/2, collected/2, closed/1]).
 
 %% What waits for a node's end: its status, or `timeout` where it has not
 %% ended within the harness's time for one wait.
@@ -579,7 +579,7 @@ told(Streams, Waiting) ->
 answered(Streams, {waiting, Stream, Part, Count, From}) ->
     case maps:get(Stream, Streams) of
         {Text, State} ->
-            Held = length(binary:matches(Text, Part)) >= Count,
+            Held = held(Text, Part) >= Count,
             case {Held, State} of
                 {false, open} -> false;
                 {_, _} -> From ! {seen, Stream, Part, Held}, true
@@ -591,8 +591,9 @@ answered(#{out := {Out, ended}, err := {Err, ended}}, {said, From}) ->
 answered(_, {said, _}) ->
     false.
 
-%% Until the node's standard error holds Part; the harness's time for one
-%% wait, or Ms where a wait outlasts it, bounds a failure.
+%% Until the node's standard error holds Part, a process's number masked
+%% as numbered_as/2 says; the harness's time for one wait, or Ms where a
+%% wait outlasts it, bounds a failure.
 -spec says(file:filename(), string()) -> ok.
 says(Dir, Part) ->
     says(Dir, Part, ?WAIT_MS).
@@ -620,8 +621,35 @@ seen(Dir, Stream, Part, Count, Ms) ->
     step({seen, Dir, Stream, Part}),
     waited(Dir, Stream, Part, Count, Ms).
 
+%% Until a shell's standard output holds Count prompts, as prompts/1 counts
+%% them: one step.
+-spec prompted(file:filename(), pos_integer(), timeout()) -> ok.
+prompted(Dir, Count, Ms) ->
+    step({prompted, Dir, Count}),
+    waited(Dir, out, prompts, Count, Ms).
+
+%% Report §11.2: the prompts a shell's text holds, each the shell's `> `,
+%% but for the `> ` after a process the text names, as a fault's line
+%% names one, `the process <process.84> of`.
+-spec prompts(unicode:chardata()) -> non_neg_integer().
+prompts(Text) ->
+    Bytes = unicode:characters_to_binary(Text),
+    Named = case re:run(Bytes, "<process\\.[^>\\n]*> ", [global]) of
+                {match, Matches} -> length(Matches);
+                nomatch -> 0
+            end,
+    length(binary:matches(Bytes, <<"> ">>)) - Named.
+
+%% How many times Text holds Part: the prompts where Part is `prompts`,
+%% and otherwise Part, a process's number masked as numbered_as/2 says.
+held(Text, prompts) -> prompts(Text);
+held(Text, Part) -> length(binary:matches(numbered_as(Text, Part), Part)).
+
 waited(Dir, Stream, Part, Count, Ms) ->
-    Bytes = unicode:characters_to_binary(Part),
+    Bytes = case Part of
+                prompts -> prompts;
+                _ -> unicode:characters_to_binary(Part)
+            end,
     watcher_name(Dir) ! {waiting, Stream, Bytes, Count, self()},
     receive
         {seen, Stream, Bytes, true} -> ok;
@@ -654,11 +682,12 @@ terminated(Dir) ->
 %% reached it, which under load is not always the first typed after the
 %% test saw what the process printed before it faulted. An input that
 %% prints nothing is typed and the prompt it brings waited for, then
-%% standard output read for Part, until it holds Part or the harness's
+%% standard output read for Part, a process's number masked as
+%% numbered_as/2 says, until it holds Part or the harness's
 %% time for one wait is out, one step; each round waits on its prompt and
 %% none on a time, and no round begins once the time is out, the failure
-%% naming Part. A prompt is counted as the shell's `> `, which what the
-%% inputs here print holds nowhere else.
+%% naming Part. A prompt is counted as prompts/1 counts it, the shell's
+%% `> `, which what the inputs here print holds nowhere else.
 -spec fault_line(port(), file:filename(), string()) -> ok.
 fault_line(Input, Dir, Part) ->
     step({fault_line, Dir, Part}),
@@ -667,10 +696,12 @@ fault_line(Input, Dir, Part) ->
 fault_line(Input, Dir, Part, Deadline) ->
     Left = Deadline - erlang:monotonic_time(millisecond),
     Left > 0 orelse erlang:error({not_said, Dir, Part}),
-    Prompts = length(string:split(written(Dir, out), "> ", all)) - 1,
+    Prompts = prompts(written(Dir, out)),
     true = port_command(Input, "Unit\n"),
-    waited(Dir, out, "> ", Prompts + 1, Left),
-    case string:find(written(Dir, out), Part) of
+    waited(Dir, out, prompts, Prompts + 1, Left),
+    Written = unicode:characters_to_binary(written(Dir, out)),
+    Bytes = unicode:characters_to_binary(Part),
+    case binary:match(numbered_as(Written, Bytes), Bytes) of
         nomatch -> fault_line(Input, Dir, Part, Deadline);
         _ -> ok
     end.
@@ -712,13 +743,23 @@ wait_ms() ->
 detector_ms() ->
     ?DETECTOR_MS.
 
-%% Whether Text holds Part; a failure names the part it missed and the
-%% text it read.
+%% Whether Text holds Part, a process's number masked as numbered_as/2
+%% says; a failure names the part it missed and the text it read.
 -spec has(string(), string()) -> ok.
 has(Text, Part) ->
-    case string:find(Text, Part) of
+    Bytes = unicode:characters_to_binary(Part),
+    case binary:match(numbered_as(unicode:characters_to_binary(Text), Bytes), Bytes) of
         nomatch -> erlang:error({not_held, Part, Text});
         _ -> ok
+    end.
+
+%% Text as a wait for Part reads it: each process's number masked where
+%% Part writes a process as `<process.N>` (ern_helpers:unnumbered/1), and
+%% as it is otherwise.
+numbered_as(Text, Part) ->
+    case binary:match(Part, <<"<process.">>) of
+        nomatch -> Text;
+        _ -> ern_helpers:unnumbered(Text)
     end.
 
 %% A connection to what listens at Port of the loopback interface, in

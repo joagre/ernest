@@ -6,17 +6,18 @@
 %% reports, sent the test and taken; the side of an Either; the options of
 %% a run whose standard output is let go; a child of a supervisor's group
 %% beside a sibling that faults; what EUnit has captured; the words a call
-%% allocates; an I/O server that keeps what it is given; a process of
-%% another node; a node's certificate forged; a document's fenced blocks,
-%% with the record of those a test checks; and an installation of Ernest
-%% made in a moment, with its installation's package.
+%% allocates; an I/O server that keeps what it is given; process numbers
+%% masked; a process of another node; a node's certificate forged; a
+%% document's fenced blocks, with the record of those a test checks; and an
+%% installation of Ernest made in a moment, with its installation's
+%% package.
 -module(ern_helpers).
 
 -export([run_dir/0, tmp/1, tmp/2, write/3, bound/1, loaded/2, unloaded/1, forge/2, taken/1,
          reporter/0, reported/0, side/1, quiet/0, quiet/1, silent/0, supervised/1,
          captured_output/0, allocated/1, applied/1,
-         device/0, device_bytes/1, far_process/0, forged_certificate/2, record_checked/3,
-         blocks/1, record_of/1, installation/2]).
+         device/0, device_bytes/1, unnumbered/1, far_process/0, forged_certificate/2,
+         record_checked/3, blocks/1, record_of/1, installation/2]).
 
 -include_lib("public_key/include/public_key.hrl").
 
@@ -223,6 +224,15 @@ kept(Owner, Acc) ->
 
 bytes(Chars, latin1) -> iolist_to_binary(Chars);
 bytes(Chars, unicode) -> unicode:characters_to_binary(Chars).
+
+%% Report §11.2, Appendix E.1: Text with the number the host gives each
+%% process it writes masked, `<process.N>` for `<process.84>` and
+%% `<process.store.N>` for `<process.store.84>`, since the number is the
+%% host's count and varies from run to run.
+-spec unnumbered(unicode:chardata()) -> binary().
+unnumbered(Text) ->
+    re:replace(Text, "<process\\.([^>\\n]*?)[0-9]+>", "<process.\\1N>",
+               [global, unicode, {return, binary}]).
 
 %% Report §8.7: a process of another node, `other@node.er`, which no
 %% connection names, read from its external term.

@@ -226,13 +226,13 @@ Counter, compiled again
 counter : Address(Counter.CounterMsg)
 > Counter.apply(counter, "inc -1")
 "ok" : String
-the process of $Session1.input 11:1 faulted: a negative amount
+the process <process.204> of $Session1.input 11:1 faulted: a negative amount
     Counter$3.count:8
 > Counter.apply(counter, "get")
 "no answer" : String
 ```
 
-`fault` ends the process with its cause, and nothing catches it: there is no handler to write (the guide's §6.3). Below, a process that must outlive a fault is restarted. The `inc -1` answers `"ok"`, since a send does not wait. The fault is reported as the counter meets it, with the input that spawned the process and the place it faulted. The input is `$Session1.input 11:1`, in the session numbered on the shell's first line, and the place is `Counter$3.count:8`. The report and the answer are written as each happens, in no fixed order. The next `get` has no one to answer it.
+`fault` ends the process with its cause, and nothing catches it: there is no handler to write (the guide's §6.3). Below, a process that must outlive a fault is restarted. The `inc -1` answers `"ok"`, since a send does not wait. The fault is reported as the counter meets it, with the process, the input that spawned it and the place it faulted. The input is `$Session1.input 11:1`, in the session numbered on the shell's first line, and the place is `Counter$3.count:8`. The report and the answer are written as each happens, in no fixed order. The next `get` has no one to answer it.
 
 The `$3` is the third version of the module in this session. The reload of this chapter compiled that version, and the frame runs its code.
 
@@ -247,7 +247,7 @@ watcher : Address(Counter.WatchMsg)
 "ok" : String
 > Counter.apply(counter, "inc -1")
 "ok" : String
-the process of $Session1.input 14:1 faulted, restarted: a negative amount
+the process <process.209> of $Session1.input 14:1 faulted, restarted: a negative amount
     Counter$3.count:8
 > Counter.apply(counter, "get")
 "0" : String
@@ -258,10 +258,12 @@ After a fault, a process started under `restarting` runs its function again from
 ```console
 > Counter.apply(counter, "inc -1")
 "ok" : String
-the process of $Session1.input 14:1 faulted: a negative amount
+the process <process.209> of $Session1.input 14:1 faulted: a negative amount
     Counter$3.count:8
 the counter ended: Fault("a negative amount")
 ```
+
+The line names `<process.209>` again, since the restart ran the function in the same process.
 
 `watch` gives `monitor` the constructor that wraps the end in the watcher's own type, so the end arrives as `Ended(Down(...))`. The reason in the `Down` is the fault: `Fault` with its cause (the guide's §5.2). The pattern `Down(=reason)` binds the field `reason` to a variable of the same name, a *pun* (the guide's §2.6).
 

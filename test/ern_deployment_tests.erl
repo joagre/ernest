@@ -272,10 +272,10 @@ statuses(Base) ->
     ?assertEqual({0, ""}, Run("")),
     ?assertEqual({3, ""}, Run(" exit")),
     {1, Faulted} = Run(" fault"),
-    %% the line as the guide's `the process of Counter.main:75 faulted:
-    %% division by zero`, the entry process's by its site alone (report
-    %% §11.2), its time first as `2026-10-13T14:22:11.836Z the peer a
-    %% connected`
+    %% the line of the guide's `the process <process.84> of Counter.main:75
+    %% faulted: division by zero`, here the entry process's, by its site
+    %% alone (report §11.2), its time first as `2026-10-13T14:22:11.836Z the
+    %% peer a connected`
     Stamped = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z \\QStatuses.main"
               " faulted: division by zero\\E$",
     ?assertMatch({match, _}, re:run(Faulted, Stamped, [multiline])).
@@ -636,14 +636,17 @@ cataloged(Err, Section, Fragment, Names) ->
 
 %% A line the guide quotes as a pattern of the line written, whole or its
 %% end, its time before it where the stream is neither a terminal nor a
-%% journal (report §11.2).
+%% journal (report §11.2), and a process's number any, since it is the
+%% host's count (Appendix E.1).
 pattern(Line, Whole, Names) ->
-    Words = ["\\.\\.\\." | ["\\b\\Q" ++ Word ++ "\\E\\b" || {Word, _} <- Names]],
+    Words = ["\\.\\.\\.", "<process\\.[0-9]+>"
+             | ["\\b\\Q" ++ Word ++ "\\E\\b" || {Word, _} <- Names]],
     Parts = re:split(Line, ["(", lists:join("|", Words), ")"], [{return, list}]),
     ["^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z )?",
      [".*" || not Whole], [part(Part, Names) || Part <- Parts], "$"].
 
 part("...", _) -> ".*";
+part("<process." ++ _, _) -> "<process\\.[0-9]+>";
 part(Part, Names) -> ["\\Q", proplists:get_value(Part, Names, Part), "\\E"].
 
 %% The lines sections 7 and 5 quote, {Section, Line, Whole}: each code

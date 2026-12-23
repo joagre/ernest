@@ -864,12 +864,14 @@ program() ->
                      {send, hex(":browse Counter\r")},
                      {expect, "Counter.start() : Address(Counter.Msg)"},
                      {send, hex("spawn(fn() = Counter.boom())\r")},
-                     {expect, "the process of $Session1.input 5:1 faulted: division by zero"},
+                     %% the line from after the process's number, which is
+                     %% the host's count
+                     {expect, "> of $Session1.input 5:1 faulted: division by zero"},
                      {send, hex(":processes\r")},
                      {expect, "Counter.start:11"},
                      {send, hex(":faults\r")},
                      {expect, "Counter.main faulted: division by zero"},
-                     {expect, "the process of $Session1.input 5:1 faulted: division by zero"},
+                     {expect, "> of $Session1.input 5:1 faulted: division by zero"},
                      {send, "04"}],
                     {60, 100}),
     %% what the program printed reached the screen
@@ -883,8 +885,9 @@ program() ->
     ?assertEqual(1, ern_pty:count(Screen, <<"Z Counter.main faulted: division by zero">>)),
     %% (report §11.2: a site in an input's own expression is the input,
     %% named by its count, `$Session1.input 5:1`, the fifth thing entered)
-    ?assertEqual(2, ern_pty:count(Screen, <<"the process of $Session1.input 5:1 faulted:"
-                                            " division by zero">>)),
+    ?assertEqual(2, ern_pty:count(ern_helpers:unnumbered(Screen),
+                                  <<"the process <process.N> of $Session1.input 5:1 faulted:"
+                                    " division by zero">>)),
     %% `:processes` leaves the shell's own out
     lacks(Screen, <<"Ernest.Shell.main">>).
 
@@ -1905,7 +1908,7 @@ fault_line_escaped() ->
                                "\\nforged\")); monitor(Process.fromAddress(p),"
                                " fn(d : Down) = d); receive { _ -> Unit } }\n:faults\n"
                                "fault(\"c\\u{1b}d\")\n"),
-    has(Output, <<"the process of $Session1.input 1:1 faulted:"
+    has(Output, <<"the process <process.N> of $Session1.input 1:1 faulted:"
                   " a\\u{1B}b\\nforged">>),
     has(Output, <<"fault: c\\u{1B}d">>),
     lacks(Output, <<27>>).
@@ -1953,7 +1956,7 @@ fault_before_the_end_written() ->
                                "    monitor(Process.fromAddress(p), fn(d : Down) = d);\n"
                                "    receive { _ -> Unit }\n"
                                "}\n"),
-    has(Output, <<"the process of $Session1.input 1:2 faulted: late">>).
+    has(Output, <<"the process <process.N> of $Session1.input 1:2 faulted: late">>).
 
 %% report §11.2, §6.3: an input whose function returns with a fault standing
 %% answers as it returned, and the fault is said as any process's is, as
@@ -1978,14 +1981,15 @@ input_standing_fault() ->
                                "let q = p\n"
                                ":forget p\n"
                                "{ monitor(q, fn(d : Down) = d); receive { _ -> Unit } }\n"),
-    Expression = <<"the process of $Session1.input 1:1 faulted: expression\n"
+    Expression = <<"the process <process.N> of $Session1.input 1:1 faulted: expression\n"
                    "    $Session1.input 1:1\n">>,
-    Binding = <<"the process of $Session1.input 3:1 faulted: binding\n    $Session1.input 3:1\n">>,
+    Binding = <<"the process <process.N> of $Session1.input 3:1 faulted: binding\n"
+                "    $Session1.input 3:1\n">>,
     has(Output, Expression),
     has(Output, Binding),
     Before = fun(First, Second) ->
-                 {At, _} = binary:match(Output, First),
-                 {Later, _} = binary:match(Output, Second),
+                 {At, _} = binary:match(ern_helpers:unnumbered(Output), First),
+                 {Later, _} = binary:match(ern_helpers:unnumbered(Output), Second),
                  ?assert(At < Later)
              end,
     Before(<<"> <process.">>, Expression),
@@ -2013,8 +2017,9 @@ end_fault_on_a_line_of_its_own() ->
     %% the end of the input
     port_close(Shell),
     {Out, _} = ern_harness:said(Dir),
-    ?assert(lists:suffix("> > \nthe process of $Session1.input 1:1 faulted: late\n"
-                         "    $Session1.input 1:1\n", Out)).
+    ?assert(lists:suffix("> > \nthe process <process.N> of $Session1.input 1:1 faulted: late\n"
+                         "    $Session1.input 1:1\n",
+                         binary_to_list(ern_helpers:unnumbered(Out)))).
 
 %% A shell in line mode, its port and its directory, whose input has
 %% spawned a process that faults once the test sends it a byte and one that
@@ -2049,7 +2054,7 @@ faulted_at_a_prompt() ->
     Watch = ern_harness:accepted(Watching),
     %% the input has run, printing nothing, and the shell waits for a line
     %% at its next prompt
-    ern_harness:prints(Dir, "> ", 2, ern_harness:wait_ms()),
+    ern_harness:prompted(Dir, 2, ern_harness:wait_ms()),
     ok = gen_tcp:send(Fault, <<"go">>),
     {ok, <<"down">>} = ern_harness:received(Watch, 4),
     {Shell, Dir}.
@@ -2081,16 +2086,18 @@ faults_while_reading_listed() ->
     %% later than it: a wait for the clock, which nothing else shows
     timer:sleep(max(0, Learned + 1 - erlang:system_time(millisecond))),
     true = port_command(Shell, ":faults\n"),
-    %% the prompt after `:faults`'s answer
-    ern_harness:prints(Dir, "> ", 3, ern_harness:wait_ms()),
+    %% the prompt after `:faults`'s answer, which the fault's lines do not
+    %% count among the prompts
+    ern_harness:prompted(Dir, 3, ern_harness:wait_ms()),
     port_close(Shell),
     {Out, _} = ern_harness:said(Dir),
     ?assertEqual(nomatch, string:find(Out, "no process has faulted")),
-    {match, [Stamp]} = re:run(Out, "> > the process of \\$Session1\\.input 1:1 faulted: late\n"
-                                   "    \\$Session1\\.input 1:1\n"
-                                   "([-0-9T:.]+Z) the process of \\$Session1\\.input 1:1"
-                                   " faulted: late\n> ",
-                              [{capture, all_but_first, list}]),
+    {match, [_, Stamp]} = re:run(Out, "> > the process (<process\\.[0-9]+>) of"
+                                      " \\$Session1\\.input 1:1 faulted: late\n"
+                                      "    \\$Session1\\.input 1:1\n"
+                                      "([-0-9T:.]+Z) the process \\1 of"
+                                      " \\$Session1\\.input 1:1 faulted: late\n> ",
+                                 [{capture, all_but_first, list}]),
     ?assert(calendar:rfc3339_to_system_time(Stamp, [{unit, millisecond}]) =< Learned).
 
 %% report §3.10, §9.6, §11.2: the prelude's `compare` prints with its
@@ -7216,14 +7223,18 @@ fault_subscriber() ->
     ?assertMatch({match, _}, re:run(Output, "> fault: division by zero\n(    [^\n]*\n)*> 2 : Int")),
     %% the process is spawned by the fourth input; each fault is reported
     %% with its trace beneath it and listed by `:faults` without it
-    [?assertEqual({2, 1}, {ern_pty:count(Output, <<Line/binary, "\n">>),
-                           ern_pty:count(Output, <<Line/binary, "\n    ">>)})
-     || Line <- [<<"the process of $Session1.input 4:1 faulted, restarted: division by zero">>,
-                 <<"the process of $Session1.input 4:1 faulted: division by zero">>]],
+    Unnumbered = ern_helpers:unnumbered(Output),
+    [?assertEqual({2, 1}, {ern_pty:count(Unnumbered, <<Line/binary, "\n">>),
+                           ern_pty:count(Unnumbered, <<Line/binary, "\n    ">>)})
+     || Line <- [<<"the process <process.N> of $Session1.input 4:1 faulted, restarted: division"
+                   " by zero">>,
+                 <<"the process <process.N> of $Session1.input 4:1 faulted: division by zero">>]],
     Stamp = "^(?:> )?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z ",
-    [?assertMatch({match, _}, re:run(Output, Stamp ++ Line ++ "$", [multiline]))
-     || Line <- ["the process of \\$Session1\\.input 4:1 faulted, restarted: division by zero",
-                 "the process of \\$Session1\\.input 4:1 faulted: division by zero"]],
+    [?assertMatch({match, _}, re:run(Unnumbered, Stamp ++ Line ++ "$", [multiline]))
+     || Line <- ["the process <process\\.N> of \\$Session1\\.input 4:1 faulted, restarted:"
+                 " division by zero",
+                 "the process <process\\.N> of \\$Session1\\.input 4:1 faulted: division by"
+                 " zero"]],
     has(Output, <<"Bad.boom:2 faulted">>),
     lacks(Output, <<"Ernest.Shell.load">>).
 
@@ -8975,7 +8986,7 @@ compiled_beside_another() ->
     has(Output, <<"Greet, from ",
                   (shown(Dir, "one/greet.erc"))/binary, "\n"
                   "> \"two\" : String">>),
-    has(Output, <<"the process of Greet.crash:4 faulted: crashed">>),
+    has(Output, <<"the process <process.N> of Greet.crash:4 faulted: crashed">>),
     %% the crash's line may come after the next prompt, written as it
     %% arrives while the next input runs (report §11.2)
     has(Output, <<"true : Bool\n">>),
@@ -10526,11 +10537,12 @@ raw(Command, Steps, Options) ->
 node_dir(Dir) ->
     _ = ern_node:create(Dir, none, fun(_) -> ok end).
 
-%% Whether Output holds Text, as binary:match/2 finds it, and whether it
-%% lacks it: a failure carries Output whole, so that a red that comes under
-%% the full run's load alone is diagnosed.
+%% Whether Output holds Text, as binary:match/2 finds it, each process's
+%% number masked (ern_helpers:unnumbered/1), and whether it lacks it: a
+%% failure carries Output whole, so that a red that comes under the full
+%% run's load alone is diagnosed.
 has(Output, Text) ->
-    case binary:match(Output, Text) of
+    case binary:match(ern_helpers:unnumbered(Output), Text) of
         nomatch -> erlang:error({not_held, Text, Output});
         _ -> ok
     end.

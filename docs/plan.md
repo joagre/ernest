@@ -42,12 +42,8 @@ A patch changes no library's listing, no type of the standard library's, the for
 or the protocol's, since two patches of one minor connect (§12.5; the log's *A Patch
 Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1's tag.
 
-- **351. A fault line names its process** (the log's *The Review's Asks, Answered* and *A
-  Fault Line Names Its Process, Decided*). §11.2's fault line names the process as `Io.show`
-  writes it, `the process <process.84> of League.play:18 faulted, restarted: …`, so the
-  processes of one spawn site are told apart and two faults of one restarting process show one
-  number (N21). §11.2 is written; the code is left, and about 50 lines quoted in the tests, the
-  guides and an example change with it.
+- **351. A fault line names its process**, built (the log's *A Fault Line Names Its Process,
+  Built*).
 
 - **352. A name too long reads in the host's words** (the log's *The Review's Asks,
   Answered*). `enametoolong` leaves `Invalid` and answers `Other` with the host's words

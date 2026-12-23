@@ -36,8 +36,8 @@
 //!   made around the restart. At each restart `main` asks the new run what
 //!   that run holds of each key `main` knew, and takes the answers in place
 //!   of what `main` knew.
-//! - The line the fault writes on standard error names the service and the
-//!   line of its declaration.
+//! - The line the fault writes on standard error names the store's process,
+//!   then the service and the line of its declaration.
 //!
 //! Run it from `examples/`, its commands in a file:
 //!
@@ -45,7 +45,7 @@
 //!     $ ern build services.ern
 //!     $ ern run services.erc < stock.txt
 //!     apples: 3
-//!     the process of Services.store:92 faulted, restarted: apples: cannot take 5 of 3
+//!     the process <process.84> of Services.store:92 faulted, restarted: apples: cannot take 5 of 3
 //!         Services.storing:102
 //!     take apples 5: no answer
 //!     the store restarted, and holds apples 0

@@ -2,6 +2,14 @@
 
 Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
+## 0.16.1, unreleased
+
+What changed:
+
+### The toolchain and the shell
+
+- A fault's line, `ern run`'s and the shell's, naming the process as `Io.show` writes it before its spawn site, `the process <process.84> of Counter.worker:23 faulted: division by zero`, so that the processes of one spawn site are told apart and the faults of one restarting process show one number, where it read `the process of Counter.worker:23 faulted: division by zero`: §11.2.
+
 ## 0.16.0, 2026-12-23
 
 Ernest 0.16.0 is the release of `use`. `use Libsodium.SecretBox` before a module's first declaration lets `SecretBox.seal` name `Libsodium.SecretBox.seal` throughout the module, and a `use` at the prompt does the same for the session. `type`, `export`, `abstract` and `foreign` are reserved again, seventeen words in all, and no line break in a module decides what code means. A module's documentation is written `//!`. A `foreign fn` names a host function as Erlang writes it, `'Elixir.String':'valid?'/1` among them.

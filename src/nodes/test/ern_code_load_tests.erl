@@ -356,9 +356,9 @@ load_caller_restarts_test() ->
                  binary:split(Output, <<"\n">>, [global, trim])),
     %% report §6.9: the other child's fault is reported, and the restart
     %% asked for is not
-    ?assertEqual(<<"the process of Main.main:28 faulted, restarted: asked to fault\n"
-                   "    Main.faulting:19\n">>,
-                 Said).
+    ?assertEqual(<<"the process <process.N> of Main.main:28 faulted, restarted: asked to"
+                   " fault\n    Main.faulting:19\n">>,
+                 ern_helpers:unnumbered(Said)).
 
 %% Appendix E.28, report §8.5, §8.6, §6.8: a load evaluates in an evaluator
 %% of its own while the caller waits, so a binding that calls a function
@@ -602,8 +602,9 @@ load_fault_after_the_answer_test() ->
     ?assertEqual(0, ern_cli:ern(["build", "--source-root", Dir, "--load-path", Lib, Main])),
     {Output, Said} = ran_said(filename:rootname(Main) ++ ".erc", ["--load-path", Lib]),
     ?assertEqual({<<"Right(Unit)\nFault(\"late\")\n">>,
-                  <<"the process of Plug.Late.told:1 faulted: late\n    Plug.Late.told:4\n">>},
-                 {Output, Said}).
+                  <<"the process <process.N> of Plug.Late.told:1 faulted: late\n"
+                    "    Plug.Late.told:4\n">>},
+                 {Output, ern_helpers:unnumbered(Said)}).
 
 %% Appendix E.28, report §3.1, §7.4, §8.5: a binding that meets the float
 %% fault in a load's evaluation answers it as §8.5 reports it, with the

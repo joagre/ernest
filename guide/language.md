@@ -1803,7 +1803,7 @@ export fn main() : Unit receiving MainMsg = {
 
 ```console
 $ ern run faults.erc
-the process of Faults.main:10 faulted: division by zero
+the process <process.84> of Faults.main:10 faulted: division by zero
     erlang:'div'/2
     Faults.average:4
     Faults.worker:7
@@ -1812,7 +1812,7 @@ the worker spawned at Faults.main:10 faulted: division by zero
 
 `average` receives nothing and still faults. Whether or not a function receives, it can fault or run forever: `a / b` with `b = 0` faults although its type is `(Int, Int) -> Int`. `fault("...")` has every type and faults when it is reached. A function of your own that never returns has a type variable for its result, as `fault` has: `fn stop(text : String) : a = fault(text)`. But a call known never to return, such as a call of `fault`, is refused as an argument (report §5.2). `receiving` says only that a function receives, not whether it can fault.
 
-The first four lines are `ern run`'s own: it writes every fault to standard error as it happens, whatever the program does about it. A fault's line names the process by its spawn site, as a `Down`'s `site` does, and gives the cause.
+The first four lines are `ern run`'s own: it writes every fault to standard error as it happens, whatever the program does about it. A fault's line names the process as `Io.show` writes it, then its spawn site, as a `Down`'s `site` gives it, and then the cause.
 
 A fault in one process does not affect another, except in the cases below. A fault in the entry process ends the program, and `ern run` exits with status 1, as a fault in an initializer does. A fault in a function applied while a message is on its way is the fault of the process the message is for. Such functions include the function of an adapted address (§5.5) and the wrap given to `monitor`, `Clock.alarm`, `Terminal.subscribe` or `Process.subscribeFaults`. That process meets the fault at a `receive`, or when the function it runs returns (report §6.3). The loss of a peer faults no process, except a process waiting in `Address.callForever` on a process of that peer (§8.2).
 
@@ -1857,7 +1857,7 @@ export fn main() : Unit =
 ```console
 $ ern run tasks.erc
 4: 25
-the process of Tasks.supervise:6 faulted: division by zero
+the process <process.86> of Tasks.supervise:6 faulted: division by zero
     erlang:'div'/2
     Tasks.supervise:6
     Process.run:391
@@ -1908,7 +1908,7 @@ export fn main() : Unit = {
 ```console
 $ ern run counter.erc
 Some(2)
-the process of Counter.start:9 faulted, restarted: a negative amount
+the process <process.84> of Counter.start:9 faulted, restarted: a negative amount
     Counter.count:16
 None
 Some(3)
@@ -1962,7 +1962,7 @@ export fn main() : Unit receiving MainMsg = {
 
 ```console
 $ ern run lease.erc
-the process of Lease.main:21 faulted, restarted: no such lease
+the process <process.84> of Lease.main:21 faulted, restarted: no such lease
     Lease.hold:10
 Restarted, taken back: [1, 2]
 Killed, taken back: []
@@ -2013,13 +2013,13 @@ export fn main() : Unit = {
 ```console
 $ ern run pair.erc
 Some(2) Some(5)
-the process of Pair.visits:7 faulted, restarted: a negative amount
+the process <process.85> of Pair.visits:7 faulted, restarted: a negative amount
     Pair.count:15
 None
 Some(1) Some(1)
 ```
 
-`Supervisor.group(strategy, limit)` is the function the supervisor runs, with the mailbox type `Supervisor.GroupMsg`, which the module keeps abstract. `Supervisor.child(group, f)` is the function a child runs. The program spawns the supervisor and each child itself, as it spawns the function that `restarting` gives, so the fault line names the spawn's site. Several children spawned at one site share the site. A child joins the group before `f` runs, and waits until the supervisor has it. After a fault it runs `f` again in place, as under `restarting`.
+`Supervisor.group(strategy, limit)` is the function the supervisor runs, with the mailbox type `Supervisor.GroupMsg`, which the module keeps abstract. `Supervisor.child(group, f)` is the function a child runs. The program spawns the supervisor and each child itself, as it spawns the function that `restarting` gives, so the fault line names the spawn's site. Several children spawned at one site share the site, and the process the line names tells them apart. A child joins the group before `f` runs, and waits until the supervisor has it. After a fault it runs `f` again in place, as under `restarting`.
 
 **Which siblings restart.** The strategy says which siblings restart with the child that faulted:
 

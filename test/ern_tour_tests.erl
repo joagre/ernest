@@ -593,8 +593,9 @@ typed_console(Shell, Lines) ->
 %% which it prints. A line that begins `the ` is said beside the answer, a
 %% node's connection or end, a fault's report or a process's line, and
 %% nothing orders it against the answer: it is a part of its own, with the
-%% lines indented by four spaces after it, a trace's frames. The rest is
-%% the answer, in order, a refusal's lines among it (shown/2).
+%% lines indented by four spaces after it, a trace's frames, a process it
+%% names any (said/1). The rest is the answer, in order, a refusal's lines
+%% among it (shown/2).
 inputs([]) ->
     [];
 inputs([<<"> ", Input/binary>> | Rest]) ->
@@ -608,7 +609,7 @@ parted([]) ->
 parted([<<"the ", _/binary>> = Line | Rest]) ->
     {Frames, After} = lists:splitwith(fun(Next) -> is_prefix(<<"    ">>, Next) end, Rest),
     {Answer, Said} = parted(After),
-    {Answer, [[Line | Frames] | Said]};
+    {Answer, [[said(Line) | Frames] | Said]};
 parted([Line | Rest]) ->
     {Answer, Said} = parted(Rest),
     {[Line | Answer], Said}.
@@ -633,23 +634,34 @@ shown(Input, Line) ->
             re:replace(Line, "^Right\\([0-9]+\\)", ["Right(", Count, ")"], [{return, binary}])
     end.
 
+%% A line said beside the answer as this host says it: a process it names,
+%% `<process.204>` of a fault's line (report §11.2), is any, the same where
+%% the page's are the same (addressed/1).
+said(Line) ->
+    case re:run(Line, "<process\\.[0-9]+>", [{capture, none}]) of
+        match -> {re, pattern(Line, "<process\\.[0-9]+>", "<process\\.[0-9]+>")};
+        nomatch -> Line
+    end.
+
 %% The line as a regular expression that matches it whole, each part that
 %% Page matches standing for any text Any matches.
 pattern(Line, Page, Any) ->
     Parts = re:split(Line, Page, [{return, binary}]),
     iolist_to_binary(lists:join(Any, [["\\Q", Part, "\\E"] || Part <- Parts])).
 
-%% The numbers of the addresses a text shows, `221` of `<address.221>`, in
-%% order.
+%% The numbers of the addresses and the processes a text shows, `221` of
+%% `<address.221>` and `204` of `<process.204>`, in order, a process's
+%% number being the number of its address (report Appendix E.1).
 addresses(Text) ->
-    case re:run(Text, "<address\\.([0-9]+)>", [global, {capture, all_but_first, binary}]) of
+    case re:run(Text, "<(?:address|process)\\.([0-9]+)>",
+                [global, {capture, all_but_first, binary}]) of
         {match, Numbers} -> [Number || [Number] <- Numbers];
         nomatch -> []
     end.
 
-%% Report Appendix E.1: the addresses a shell printed are the same where
-%% the page's are the same, and differ where they differ, the host's
-%% numbers being its own.
+%% Report Appendix E.1, §11.2: the addresses and processes a shell printed
+%% are the same where the page's are the same, and differ where they
+%% differ, the host's numbers being its own.
 addressed(#shell{read = Read, addresses = Shown}) ->
     Same = fun(Numbers) -> [[Each =:= Other || Other <- Numbers] || Each <- Numbers] end,
     ?assertEqual(Same(Shown), Same(addresses(Read))).
@@ -695,23 +707,26 @@ session(Shell, Inputs) ->
     lists:foldl(fun typed/2, Shell, Inputs).
 
 %% Report §11.2: an input typed at the shell, in line mode, which echoes
-%% none, once the prompt after it has come, counted beside the `> ` that
-%% the lines it prints before the prompt hold, a function type's arrow
-%% among them. What it printed is held to Shown, those lines in order, to
-%% the parts the input before it carried, and to Unordered, each a line or
-%% lines that nothing orders against its answer and its prompt, which hold
-%% no `> `; those of Unordered it has not printed it carries to the next.
+%% none, once the prompt after it has come, counted as
+%% ern_harness:prompts/1 counts prompts, beside the `> ` that the lines it
+%% prints before the prompt hold, a function type's arrow among them. What
+%% it printed is held to Shown, those lines in order, to the parts the
+%% input before it carried, and to Unordered, each a line or lines that
+%% nothing orders against its answer and its prompt, which hold no `> ` but
+%% a process's; those of Unordered it has not printed it carries to the
+%% next.
 %% A line of Shown is a line, or {re, Pattern} for a line Pattern matches
 %% whole.
 typed({Input, Shown}, Shell) ->
     typed({Input, Shown, []}, Shell);
 typed({Input, Shown, Unordered},
       #shell{dir = Dir, port = Port, read = Read, carried = Carried} = Shell) ->
-    ?assertEqual([], [Line || Line <- lists:append(Unordered), count(Line, "> ") > 0]),
+    ?assertEqual([], [Line || Line <- lists:append(Unordered), not is_tuple(Line),
+                              ern_harness:prompts(Line) > 0]),
     true = port_command(Port, [Input, "\n"]),
-    Prompts = count(Read, "> ") + 1
-        + lists:sum([count(Line, "> ") || Line <- Shown, not is_tuple(Line)]),
-    ern_harness:prints(Dir, "> ", Prompts, ern_harness:wait_ms()),
+    Prompts = ern_harness:prompts(Read) + 1
+        + lists:sum([ern_harness:prompts(Line) || Line <- Shown, not is_tuple(Line)]),
+    ern_harness:prompted(Dir, Prompts, ern_harness:wait_ms()),
     {Lines, Text} = since(Shell, 1),
     Shell#shell{read = Text, carried = held(Lines, [Shown | Carried], Unordered)}.
 
@@ -722,7 +737,7 @@ typed({Input, Shown, Unordered},
 %% does not read.
 faulted(#shell{dir = Dir, port = Port, read = Read, carried = []} = Shell, Input, Line) ->
     true = port_command(Port, [Input, "\n"]),
-    ern_harness:prints(Dir, "> ", count(Read, "> ") + 1, ern_harness:wait_ms()),
+    ern_harness:prompted(Dir, ern_harness:prompts(Read) + 1, ern_harness:wait_ms()),
     {[Fault | Frames], Text} = since(Shell, 1),
     ?assertMatch({match, _}, re:run(Fault, Line, [unicode])),
     ?assertEqual([], [Frame || Frame <- Frames, string:prefix(Frame, "    ") =:= nomatch]),

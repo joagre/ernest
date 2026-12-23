@@ -677,8 +677,8 @@ export fn main() : Unit receiving Down =
                  string:split(unicode:characters_to_list(Output), "\n", all)),
     {ok, Said} = file:read_file(Dir ++ "/stderr.txt"),
     ?assertMatch({match, _},
-                 re:run(Said, "\\A[0-9T:.-]+Z the process of Limit\\.knocked:[0-9]+ faulted:"
-                              " division by zero\n"
+                 re:run(Said, "\\A[0-9T:.-]+Z the process <process\\.[0-9]+> of"
+                              " Limit\\.knocked:[0-9]+ faulted: division by zero\n"
                               "    erlang:'div'/2\n    Limit\\.knocked:[0-9]+\n\\z")).
 
 %% report Appendix E.18, §12: at the operating system's limit of open files,
@@ -2565,9 +2565,10 @@ fault_before_its_end() ->
       fun(_) ->
           {0, Output} = sh("../bin/ern run " ++ Dir ++ "/faulty.erc"),
           ?assertEqual([<<"the end waits for 1 subscriber: Faulty.main:14">>,
-                        <<"the process of Faulty.main:14 faulted: division by zero">>,
+                        <<"the process <process.N> of Faulty.main:14 faulted: division by"
+                          " zero">>,
                         <<"the subscriber Faulty.main:14 ended without answering">>],
-                       untraced(unstamped_lines(Output)))
+                       untraced(unstamped_lines(ern_helpers:unnumbered(Output))))
       end, lists:seq(1, 5)).
 
 %% report §8.6, §6.9, §11.2, Appendix E.23: a subscriber that faults when
@@ -2630,9 +2631,11 @@ restarted_subscriber() ->
     ?assertEqual({0, <<"told again\n">>},
                  sh("../bin/ern run " ++ Dir ++ "/restarted.erc 2> " ++ ErrorFile)),
     {ok, Said} = file:read_file(ErrorFile),
-    [Waits, Faulted, Restarted, Too | Answers] = untraced(unstamped_lines(Said)),
+    [Waits, Faulted, Restarted, Too | Answers] =
+        untraced(unstamped_lines(ern_helpers:unnumbered(Said))),
     ?assertEqual({<<"the end waits for 2 subscribers: Restarted.main:27, Restarted.main:29">>,
-                  <<"the process of Restarted.main:29 faulted, restarted: division by zero">>,
+                  <<"the process <process.N> of Restarted.main:29 faulted, restarted: division"
+                    " by zero">>,
                   <<"the subscriber Restarted.main:29 restarted without answering">>,
                   <<"the end waits for Restarted.main:29 too">>},
                  {Waits, Faulted, Restarted, Too}),
@@ -2659,9 +2662,9 @@ fault_while_the_end_waits() ->
                  sh("../bin/ern run " ++ Dir ++ "/waited.erc return 2> " ++ ErrorFile)),
     {ok, Said} = file:read_file(ErrorFile),
     ?assertEqual([<<"the end waits for 1 subscriber: Waited.started:16">>,
-                  <<"the process of Waited.started:15 faulted: division by zero">>,
+                  <<"the process <process.N> of Waited.started:15 faulted: division by zero">>,
                   <<"the subscriber Waited.started:16 answered">>],
-                 untraced(unstamped_lines(Said))).
+                 untraced(unstamped_lines(ern_helpers:unnumbered(Said)))).
 
 %% report §8.6, §11.2: as above where a termination began the end, main a
 %% subscriber too, which answers and returns; the keeper has the worker
@@ -2694,9 +2697,9 @@ fault_while_a_termination_waits() ->
     ?assertEqual({0, <<"running\nFault(\"division by zero\")\n-15\n">>},
                  scripted("python3 " ++ Dir ++ "/terminated.py", 2)),
     {ok, Said} = file:read_file(ErrorFile),
-    Faulted = <<"the process of Waited.started:15 faulted: division by zero">>,
+    Faulted = <<"the process <process.N> of Waited.started:15 faulted: division by zero">>,
     KeeperAnswered = <<"the subscriber Waited.started:16 answered">>,
-    [Waits | Lines] = untraced(unstamped_lines(Said)),
+    [Waits | Lines] = untraced(unstamped_lines(ern_helpers:unnumbered(Said))),
     ?assertEqual(<<"the end waits for 2 subscribers: Waited.main, Waited.started:16">>, Waits),
     ?assertEqual(lists:sort([<<"the subscriber Waited.main answered">>, Faulted, KeeperAnswered]),
                  lists:sort(Lines)),
@@ -2883,10 +2886,10 @@ private_mailbox_exposed_test_() ->
 private_mailbox_exposed() ->
     {0, Output} = private_mailbox_printed("exposed"),
     ?assertEqual(lists:sort([<<"added 5">>,
-                             <<"the process of Exposed.main:12 faulted:"
+                             <<"the process <process.N> of Exposed.main:12 faulted:"
                                " message does not match Plain.Msg">>,
                              <<"Fault(\"message does not match Plain.Msg\")">>]),
-                 untraced(unstamped(sorted_lines(Output)))).
+                 untraced(unstamped(sorted_lines(ern_helpers:unnumbered(Output))))).
 
 %% report §3.11, §4.2, §8.7: `Peer.spawn` of a function whose mailbox type
 %% another module keeps private compiles, the type known whole; the program
@@ -3083,8 +3086,9 @@ is_quoted(Lines, Text) ->
 %% copy of the example at its path under examples/, `ern` this checkout's
 %% launcher. What each command printed, standard error's lines without
 %% the time each begins with, is compared with the lines below it, Normal
-%% applied to both; the statuses are answered in order. One step for each
-%% command.
+%% applied to both and each process's number masked in both, since it is
+%% the host's count (ern_helpers:unnumbered/1); the statuses are answered
+%% in order. One step for each command.
 as_shown(Example) ->
     as_shown(Example, fun(Lines) -> Lines end).
 
@@ -3092,8 +3096,8 @@ as_shown(Example, Normal) ->
     Dir = shown_copy(Example),
     [begin
          {Status, Output} = sh(launched(Command), [{cd, Dir}]),
-         ?assertEqual({Command, Normal(Printed)},
-                      {Command, Normal(unstamped_lines(Output))}),
+         ?assertEqual({Command, Normal([ern_helpers:unnumbered(Line) || Line <- Printed])},
+                      {Command, Normal(unstamped_lines(ern_helpers:unnumbered(Output)))}),
          Status
      end || {Command, Printed} <- runs(Example)].
 
