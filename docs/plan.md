@@ -71,10 +71,30 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   type in the session's names. To decide with the user: a narrower E.1, or the prompt writing
   a value in the session's names as D3 has it write a type.
 
-- **357. The prompt's help that offers a refused `use`** (issue 124, the log's *The Issues of
-  ernest-httpd's 0.7.0 Review, Planned*). Where no `:load` is answered, §11.5's help writes the
-  `use` all the same, and the prompt refuses it with the module's `:load`. To decide with the
-  user whether the help names the `:load` first.
+- **357. A help that names a `use` that does not hold** (issues 124 and 125, the log's *The
+  Issues of ernest-httpd's 0.7.0 Review, Planned* and *The Issues of ernest-epx's 0.7.0 Review,
+  Planned*). At the prompt, where no `:load` is answered, §11.5's help writes the `use` all the
+  same, and the prompt refuses it with the module's `:load`. In a build, `Order.None` gets
+  ``write `use Shop.Order` `` where `Shop.Order` exports no `None`, and under that `use` the
+  name is refused again. To decide with the user whether the help names a `use` only where the
+  name stands under its target, and names the `:load` first at the prompt.
+
+- **358. A doc example's sites for a `use`** (issue 127, the log's *The Issues of ernest-epx's
+  0.7.0 Review, Planned*). `guide/style.md` has a file write a `use` for a nested module it
+  names at more than one site, and does not say that an exported declaration's example, a
+  module of its own (§11.2), counts its own sites, as epx and libsodium read it. To decide with
+  the user, after item 355's verdict, which bears on it.
+
+- **359. A package written for an earlier `ern`, said first** (issue 128, the log's *The Issues
+  of ernest-epx's 0.7.0 Review, Planned*). The line that names the release a failing package is
+  written for stands after the package's errors (§11.9), which only the package's writer can
+  mend, and names no remedy. To decide with the user whether it comes first, with what the
+  program can do, and the package's errors after it or not at all.
+
+- **360. A package's pages name the package** (issue 129, the log's *The Issues of ernest-epx's
+  0.7.0 Review, Planned*). `ern doc` heads a package's manual page `"Ernest 0.16.0" "Ernest
+  Manual"` and its listing `# Modules`, where §11.4 says nothing of either. To decide with the
+  user how a package's pages name the package and its release.
 
 ---
 
