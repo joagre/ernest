@@ -98,7 +98,7 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
 - **355. An exported example and its own module** (issue 122, the log's *The Issues of
   ernest-httpd's 0.7.0 Review, Planned*). 25 of ernest-httpd's 35 examples write a `use` of the
   module they document, since an exported declaration's example is a module of its own at the
-  root (§11.2). In ernest-libsodium at `ebc1b0c`, 386 of the 404 `use` lines its doc blocks
+  root (§11.2). In ernest-libsodium at `ebc1b0c`, 386 of the 402 `use` lines its doc blocks
   hold name the module they document. To decide with the user whether such an example names its
   module by its last segment with no `use`, against an example that pastes as it stands into a
   reader's module.
