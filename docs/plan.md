@@ -124,6 +124,14 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   without its arguments, whose second is an end index, and §9.2 lists `--load-path` and
   `--libs-dir` under `ern run` alone, where `ern test` and `ern shell` take them too.
 
+- **369. An encrypted key's block that does not decode, in E.18's words** (issue 136, the
+  log's *An Encrypted Key's Block That Does Not Decode, Planned*). `listenTls` given a key's
+  file whose `ENCRYPTED PRIVATE KEY` block holds no encrypted key answers the host's raise,
+  which a crafted block makes hold the key, where E.18 answers `key.pem: not a key`. Only the
+  full table's two raises go to `failed/2` (`docs/otp_bugs.md`, 15), and every other raise of
+  `ssl:listen` answers in `undecoded/1`'s words. Each kind of such block is tested, at the
+  listen and reread at a handshake.
+
 ---
 
 ## Milestone 0.17.0 (the map's square)
