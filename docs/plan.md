@@ -96,6 +96,11 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   Manual"` and its listing `# Modules`, where §11.4 says nothing of either. To decide with the
   user how a package's pages name the package and its release.
 
+- **361. A repeated member's own place** (issue 130, the log's *A Repeated Member's Own Place,
+  Planned*). `Json.RepeatedMember`'s `at` is its object's `{` (G.6), which for a member of a
+  configuration's top level is line 1, column 1 wherever the repeat stands. To decide with the
+  user whether `at` is the repeated name's own place, or the error names both.
+
 ---
 
 ## Milestone 0.17.0 (the map's square)
