@@ -22,111 +22,18 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.15.0 is the last release published**, of 2026-12-20. The tag is `v0.15.0` at
-`0871f5c1`, published on GitHub with its archive (the log's *Ernest 0.15.0*). ernest-lang.org
-runs on it, with ernest-httpd 0.6.0 (the log's *The Site on Ernest 0.15.0*).
-
-Ernest 0.16.0 is tagged, `v0.16.0` at `c90eab05`, its archive written and tried (the log's
-*Ernest 0.16.0 Tagged*), and the checkout works toward 0.17.0. Once it is published, the
-milestone's items leave the plan, `history.md` gains its rows, and `docs/findings.md` is
-removed. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
+**Ernest 0.16.0 is the last release**, of 2026-12-23, and the checkout works toward 0.17.0.
+The tag is `v0.16.0` at `c90eab05`, published on GitHub with its archive (the log's *Ernest
+0.16.0*). ernest-lang.org runs on 0.15.0 with ernest-httpd 0.6.0 until ernest-httpd releases
+on 0.16.0 and the site is deployed on it (the log's *The Site on Ernest 0.15.0*). Each
+project releases on 0.16.0 from the message the session wrote for it, which the user
+carries. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
 *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
-before 0.14.2 as it stood at `06517cf9`, and before 0.15.0 as it stood at `4c10fbde`.
-
----
-
-## Milestone 0.16.0 (`use`, no line break in code, and the tracker's open issues)
-
-Every item is built. The release review ran whole, `docs/reviews/release.md`'s steps 1 to 6
-(the log's *The Review of 0.16.0, Whole*), and 0.16.0 is tagged. The session has written a
-message for each project's session, which the user carries to it once 0.16.0 is published,
-and ernest-lang.org is deployed on 0.16.0 once every project has released on it.
-
-- **325. A module named by its last segment**, built (the log's *A Module Named by Its Last
-  Segment* and its builds' entries after it, the last *`use` in the Editor, the Site and the
-  Guide, Built*); the sweep that gives the repository's Ernest its `use`s is item 328.
-
-- **326. No line break decides what code means**, built (the log's *No Line Break Decides
-  What Code Means* and its builds' entries after it, the last *No Line Break's Examples,
-  Built*). The projects adopt `//!` in their own sessions once 0.16.0 is out.
-
-- **327. The tracker's open issues, 106 to 117**, read and decided (the log's *`ern format`
-  Holds Its Floor, and Its Check Says Why* and the five entries after it). The verdicts
-  that build are items 330 to 335. Every issue open on the tracker is answered in 0.16.0,
-  the user's word of 2026-12-20.
-
-- **328. The repository's Ernest writes its `use`s**, built (the log's *The Repository's
-  `use`s, Built*). The projects adopt it in their own sessions once 0.16.0 is out.
-
-- **329. The known issues' report sentences and texts**, built (the log's *The Known
-  Issues' Batch, Built*).
-
-- **330. `ern format` holds its floor, and its check says why**, built (the log's *`ern
-  format` Holds Its Floor, and Its Check Says Why, Built*). The projects' `make test` drop
-  the line they add after `--check`'s once 0.16.0 is out.
-
-- **331. `Json`'s errors name what the text holds**, built (the log's *`Json`'s Errors
-  Name What the Text Holds, Built*). ernest-httpd's tests of its configuration build
-  `Json.RepeatedMember` without its position, and change once 0.16.0 is out.
-
-- **332. A linked checkout, and an option kept from before an install**, built (the log's
-  *A Linked Checkout, and an Option Kept From Before an Install, Built*).
-
-- **333. A failed `on_load` is reported once**, built (the log's *A Failed `on_load` Is
-  Reported Once, Built*).
-
-- **334. The shell names the floor among its causes**, built (the log's *The Shell Names the
-  Floor Among Its Causes, Built*).
-
-- **335. `NotFound` reads `no such file or directory`**, built (the log's *`NotFound` Reads
-  `no such file or directory`*).
-
-- **336. An application both an option and a named package hold is refused**, built (the
-  log's *An Application Both an Option and a Named Package Hold*).
-
-- **337. A `foreign fn` names a module Erlang quotes**, built (the log's *A `foreign fn`
-  Names a Module Erlang Quotes, Built* and *`NotLoaded` Writes a Host Name as the Host Does,
-  Built*).
-
-- **338. A session's cost counted in reductions**, built (the log's *A Session's Cost Counted
-  in Reductions, Built*).
-
-- **339. Projects becomes Packages**, built (the log's *Projects Becomes Packages, Built*
-  and *The Packages Page Says the Steps*).
-  The packages' READMEs name their pages at `/packages/<project>/`, and ernest-template's
-  `docs/release.md` gives that address, once ernest-lang.org is deployed on 0.16.0, since
-  the old addresses then lead nowhere.
-
-- **340. The examples on the site**, built (the log's *The Examples, Built*, *The Examples
-  on the Site, Built* and *`snake`'s Frame at 60 Columns*).
-
-- **341. `ern install` given a URL says to download**, built (the log's *`ern install`
-  Given a URL Says to Download, Built*).
-
-- **342. A program in a directory named as a package**, built (the log's *A Program in a
-  Directory Named as a Package*).
-
-- **343. The homepage shows a refused send**, built (the log's *The Homepage Shows a Refused
-  Send*).
-
-- **344. What the front pages leave out**, built (the log's *What the Front Pages Leave Out*).
-
-- **345. The claims, consistent and strong**, built (the log's *The Claims, Consistent and
-  Strong, Built* and *Three Claims Read Again*).
-
-- **346. A TLS listener's refused file is said**, built (the log's *A TLS Listener's Refused
-  File Is Said*).
-
-- **347. A file's error in a text reads as words**, built (the log's *A File's Error in a
-  Text Reads as Words*).
-
-- **348. A fresh utilization is held**, built (the log's *A Fresh Utilization Is Held*).
-
-- **349. A reader hands each read by a call**, built (the log's *Standard Input Stays a
-  Pull* and *A Reader Hands Each Read by a Call, Built*).
+before 0.14.2 as it stood at `06517cf9`, before 0.15.0 as it stood at `4c10fbde`, and
+before 0.16.0 as it stood at `dd77f6de`.
 
 ---
 
