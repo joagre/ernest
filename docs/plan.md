@@ -46,11 +46,13 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   Built*).
 
 - **352. A name too long reads in the host's words** (the log's *The Review's Asks,
-  Answered*). `enametoolong` leaves `Invalid` and answers `Other` with the host's words
-  (`ern_io.erl`), so `Io.errorText(Invalid)`, `invalid argument`, is true of every case it
-  holds; E.1 and E.17 lose the long name. The shell drops its own words for `Invalid` and
-  `Timeout` and writes `Io.errorText`, as every job writes one cause one way (E2.1, language
-  feedback 371). The report's and the error's words are the user's, in the item.
+  Answered* and *A Name Too Long Reads in the Host's Words, Decided*). E.1 and E.17 are
+  written: a name longer than the host holds answers `Other("file name too long")`, where
+  `ern_io.erl` answers `Invalid`. The shell's `Refusal.trouble` drops its own words for
+  `Invalid` and `Timeout`, so the shell, `ern unpack`, `ern install` and `ern uninstall` write
+  `Io.errorText`, `file name too long`, `timed out` and `invalid argument`, as every job does
+  (§11); `trouble` goes, and its callers write `Io.errorText`. Left is the code: `ern_io.erl`,
+  `fs.ern`'s page, `refusal.ern` and its callers, their tests and CHANGES.md.
 
 - **353. An unknown `X.toT` names `T.fromX`** (the log's *A Conversion's Help Both Ways,
   Planned*). §11.5 helps an unknown `T.fromX` toward `X.toT`, and not the mirror, where shape
