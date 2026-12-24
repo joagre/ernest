@@ -345,19 +345,23 @@ listened(Tcp, {ok, IpAddress}, Port, Kind, Owner) ->
 
 %% Report Appendix E.18: the host's listen. Over TLS the host's ssl decodes
 %% the certificate's file and then the key's with no try around either, and
-%% raises where one does not decode, `{badmatch, [Line]}` for a block that
+%% raises where one does not decode: `{badmatch, [Line]}` for a block that
 %% says it is encrypted and holds none of an encrypted block's lines, the
-%% next line its base64: such a raise is answered for the file it concerns
-%% in Ernest's words (undecoded/1), and never with the host's term, which
-%% may hold the key. A raise at a full table of processes is a failed match
-%% of a start's answer, `{badmatch, {error, _}}` (failed/2).
+%% next line its base64, and `{badmatch, {error, {asn1, _}}}` for a block
+%% that says it holds a key encrypted in PKCS #8 and holds none, its bytes
+%% in the raise. Every raise but the full table's (is_limited/1) is
+%% answered for the file it concerns in Ernest's words (undecoded/1), and
+%% never with the host's term, which may hold the key.
 listened_socket(gen_tcp, Port, Options) ->
     guarded(fun() -> gen_tcp:listen(Port, Options) end);
 listened_socket(ssl, Port, Options) ->
     try ssl:listen(Port, Options)
     catch
-        _:{badmatch, {error, _}} = Error -> {error, Error};
-        _:_ -> {undecoded, undecoded(tls_files(Options))}
+        _:Error ->
+            case is_limited(Error) of
+                true -> {error, Error};
+                false -> {undecoded, undecoded(tls_files(Options))}
+            end
     end.
 
 %% The files of a listener's certificate and key a kind's options name,
@@ -807,17 +811,27 @@ attempt(Transport, Try, Open, Deadline) ->
 
 %% Report §7.4, §12.5: a request's failure, its `Io.Error`, which is the
 %% full table's (ern_io:limited/0) where the host's TLS could not start a
-%% process of its own for the full table of processes: a listener's
-%% trackers, or a connection's supervisor or one of its two children. The
-%% host raises a failed match of the start's answer for it, which
-%% guarded/1 gives as the error (docs/otp_bugs.md, 15).
-failed(ssl, {badmatch, {error, {'EXIT', {system_limit, _}}}}) ->
-    {'Left', ern_io:limited()};
-failed(ssl, {badmatch, {error, {shutdown, {failed_to_start_child, _,
-                                           {'EXIT', {system_limit, _}}}}}}) ->
-    {'Left', ern_io:limited()};
+%% process of its own for the full table of processes (is_limited/1).
+failed(ssl, Error) ->
+    case is_limited(Error) of
+        true -> {'Left', ern_io:limited()};
+        false -> {'Left', io_error(ssl, Error)}
+    end;
 failed(Transport, Error) ->
     {'Left', io_error(Transport, Error)}.
+
+%% Report §7.4, §12.5: whether the host's TLS raised Error where it could
+%% not start a process of its own for the full table of processes: a
+%% listener's trackers, or a connection's supervisor or one of its two
+%% children. The host raises a failed match of the start's answer for it,
+%% which guarded/1 gives as the error (docs/otp_bugs.md, 15).
+is_limited({badmatch, {error, {'EXIT', {system_limit, _}}}}) ->
+    true;
+is_limited({badmatch, {error, {shutdown, {failed_to_start_child, _,
+                                          {'EXIT', {system_limit, _}}}}}}) ->
+    true;
+is_limited(_) ->
+    false.
 
 %% A listener answers each Accept by a worker of its own, so that a slow
 %% accept does not hold up the next request, and watches the worker until

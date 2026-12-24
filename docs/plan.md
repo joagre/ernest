@@ -80,13 +80,8 @@ later one.
 - **368. `Bytes.slice` and the load path's options in the guide**, built (the log's
   *`Bytes.slice` and the Load Path's Options in the Guide, Built*).
 
-- **369. An encrypted key's block that does not decode, in E.18's words** (issue 136, the
-  log's *An Encrypted Key's Block That Does Not Decode, Planned*). `listenTls` given a key's
-  file whose `ENCRYPTED PRIVATE KEY` block holds no encrypted key answers the host's raise,
-  which a crafted block makes hold the key, where E.18 answers `key.pem: not a key`. Only the
-  full table's two raises go to `failed/2` (`docs/otp_bugs.md`, 15), and every other raise of
-  `ssl:listen` answers in `undecoded/1`'s words. Each kind of such block is tested, at the
-  listen and reread at a handshake.
+- **369. An encrypted key's block that does not decode, in E.18's words**, built (the log's
+  *An Encrypted Key's Block That Does Not Decode, Built*).
 
 - **370. A list of lists joined, helped** (issue 137, the log's *The Issues of ernest-matrix's
   0.4.0 Review, Planned* and *A List of Lists Joined, Helped, Decided*). §11.5 is written: an

@@ -4262,12 +4262,21 @@ tls_fails_each_handshake_over_a_file_it_refuses_test() ->
 %% holds the key: a key encrypted with a password, which the host answers
 %% naming no file, and a key's block that says it is encrypted and is not,
 %% each `key.pem: not a key`. Written with the fix, without which the first
-%% answered the host's term and the second `not one key`
+%% answered the host's term and the second `not one key`.
+%%
+%% So does a key's block that says it holds a key encrypted in PKCS #8 and
+%% holds none, each kind of it (encrypted_blocks/1), the answer the file's
+%% name and E.18's words alone, so that the wrapped key's holds no part of
+%% it. Written with the listen's fix, without which each handshake answered
+%% so, a regression test, and `listenTls` over the file answered the host's
+%% raise, the wrapped key whole in it
 tls_fails_each_handshake_over_a_key_it_cannot_decode_test() ->
     #{dir := Dir, self_signed := Pair} = pki(),
     Read = fun(Socket) -> read(Socket, 5000) end,
     Breaks = [{"key_encrypted", key, rewritten(fun encrypted/1), Read},
-              {"key_stray_line", key, rewritten(fun stray_line/1), Read}],
+              {"key_stray_line", key, rewritten(fun stray_line/1), Read}]
+        ++ [{"key_" ++ Name, key, rewritten(encrypted_block(Name)), Read}
+            || Name <- ["relabeled", "zeros", "wrapped"]],
     Self = self(),
     ok = quietly(fun() ->
                      Self ! {refused, [refused_at_the_handshake(Dir, Pair, Break)
@@ -4298,7 +4307,15 @@ tls_fails_each_handshake_over_a_key_it_cannot_decode_test() ->
 %% error is the run's.
 %%
 %% Written with the fix, without which the accept never answered and the
-%% reports were written
+%% reports were written.
+%%
+%% A key's block that says it holds a key encrypted in PKCS #8 and holds
+%% none, each kind of it (encrypted_blocks/1), which the host's process
+%% refuses as it starts, answers `key.pem: not a key` too, and a
+%% certificate's file that holds one after its certificate, which ends the
+%% process, `cert.pem: no certificate`, nothing reaching standard error.
+%% Written with the listen's fix, without which each answered so, a
+%% regression test
 tls_fails_a_handshake_the_host_cannot_begin_test_() ->
     {timeout, 60, fun tls_fails_a_handshake_the_host_cannot_begin/0}.
 
@@ -4338,8 +4355,14 @@ tls_fails_a_handshake_the_host_cannot_begin() ->
         "}\n"),
     ?assertEqual(0, ern_cli:ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     {ok, CertificatePem} = file:read_file(element(1, Pair)),
+    {ok, KeyPem} = file:read_file(element(2, Pair)),
     Unusable = ern_helpers:write(Dir, "x25519.key", unusable_key()),
     StrayLine = ern_helpers:write(Dir, "stray_line.pem", stray_line(CertificatePem)),
+    EncryptedBlocks = encrypted_blocks(KeyPem),
+    Blocks = [{Name, ern_helpers:write(Dir, Name ++ ".key", Block)}
+              || {Name, Block} <- EncryptedBlocks],
+    {_, Wrapped} = lists:keyfind("wrapped", 1, EncryptedBlocks),
+    CombinedBlock = ern_helpers:write(Dir, "combined_block.pem", [CertificatePem, Wrapped]),
     Ran = fun(Name, Broken, Which, Word) ->
               {Certificate, Key} = copied(Dir, Name ++ "_served", Pair),
               Over = case Which of
@@ -4358,7 +4381,9 @@ tls_fails_a_handshake_the_host_cannot_begin() ->
           end,
     [?assertEqual(Expected, Got)
      || {Expected, Got} <- [Ran("unusable", Unusable, key, "not a key"),
-                            Ran("stray_line", StrayLine, certificate, "no certificate")]].
+                            Ran("stray_line", StrayLine, certificate, "no certificate")]
+            ++ [Ran(Name, Block, key, "not a key") || {Name, Block} <- Blocks]
+            ++ [Ran("combined_block", CombinedBlock, certificate, "no certificate")]].
 
 %% A listener over copies of Pair's files in Dir, named Name, which serves a
 %% client before Break breaks its certificate's file or its key's, as Which
@@ -4418,6 +4443,31 @@ encrypted(Pem) ->
 stray_line(Pem) ->
     [First, Rest] = binary:split(Pem, <<"\n">>),
     iolist_to_binary([First, <<"\nProc-Type: 4,ENCRYPTED\n">>, Rest]).
+
+%% Of a key's file in PEM, files whose one block says it holds a key
+%% encrypted in PKCS #8, `ENCRYPTED PRIVATE KEY`, and holds none, at which
+%% the host's decoder raises, by name: the key in PKCS #8, whose first
+%% element, its version, the raise holds; three bytes of zeros, the base64
+%% `AAAA`; and the key in an OCTET STRING, which the raise holds whole. The
+%% key in PKCS #8, a P-256 key's, is 138 bytes, whose length DER writes in
+%% one byte after 16#81.
+encrypted_blocks(Pem) ->
+    [Entry] = public_key:pem_decode(Pem),
+    {'PrivateKeyInfo', Der, not_encrypted} =
+        public_key:pem_entry_encode('PrivateKeyInfo', public_key:pem_entry_decode(Entry)),
+    Block = fun(Bytes) ->
+                public_key:pem_encode([{'EncryptedPrivateKeyInfo', Bytes, not_encrypted}])
+            end,
+    [{"relabeled", Block(Der)}, {"zeros", Block(<<0, 0, 0>>)},
+     {"wrapped", Block(<<4, 16#81, (byte_size(Der)), Der/binary>>)}].
+
+%% The change of a key's file in PEM to the block encrypted_blocks/1 names
+%% Name.
+encrypted_block(Name) ->
+    fun(Pem) ->
+        {_, Block} = lists:keyfind(Name, 1, encrypted_blocks(Pem)),
+        Block
+    end.
 
 %% A key's file in PEM whose key is an X25519 key in PKCS #8, of a kind the
 %% host does not take for a server: it refuses the key as a listener
@@ -4524,7 +4574,14 @@ listen_tls_refuses_a_garbled_key_test() ->
 %% base64, `key.pem: not a key`; a certificate's file whose block says so,
 %% and one that holds such a key's block after its certificate,
 %% `cert.pem: no certificate`. Written with the fix, without which the
-%% answers were the raises, the key's base64 among them, naming no file
+%% answers were the raises, the key's base64 among them, naming no file.
+%%
+%% So are a key's block that says it holds a key encrypted in PKCS #8 and
+%% holds none, each kind of it (encrypted_blocks/1), and a certificate's
+%% file that holds such a block after its certificate. Each answer is the
+%% file's name and E.18's words alone, so the wrapped key's answers hold
+%% no part of it. Written with the fix, without which each answered the
+%% host's raise, which named no file and held the wrapped key whole
 listen_tls_refuses_a_file_it_cannot_decode_test() ->
     #{dir := Dir, self_signed := {Certificate, Key}} = pki(),
     {ok, KeyPem} = file:read_file(Key),
@@ -4535,17 +4592,25 @@ listen_tls_refuses_a_file_it_cannot_decode_test() ->
                                  [Begin, <<"\nnot base64\n">>, lists:last(Lines), <<"\n">>]),
     StrayCertificate = ern_helpers:write(Dir, "stray_line.pem", stray_line(CertificatePem)),
     Combined = ern_helpers:write(Dir, "combined.pem", [CertificatePem, stray_line(KeyPem)]),
+    EncryptedBlocks = encrypted_blocks(KeyPem),
+    Blocks = [ern_helpers:write(Dir, Name ++ ".key", Block) || {Name, Block} <- EncryptedBlocks],
+    {_, Wrapped} = lists:keyfind("wrapped", 1, EncryptedBlocks),
+    CombinedBlock = ern_helpers:write(Dir, "combined_block.pem", [CertificatePem, Wrapped]),
     Self = self(),
     ok = quietly(fun() ->
                      Self ! {listened, [listen_tls(0, Pair)
                                         || Pair <- [{Certificate, StrayKey},
                                                     {Certificate, NoBase64},
-                                                    {StrayCertificate, Key}, {Combined, Key}]]}
+                                                    {StrayCertificate, Key}, {Combined, Key}]
+                                               ++ [{Certificate, Block} || Block <- Blocks]
+                                               ++ [{CombinedBlock, Key}]]}
                  end),
     Refused = fun(File, What) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
     ?assertEqual([Refused(StrayKey, "not a key"), Refused(NoBase64, "not a key"),
                   Refused(StrayCertificate, "no certificate"),
-                  Refused(Combined, "no certificate")],
+                  Refused(Combined, "no certificate")]
+                 ++ [Refused(Block, "not a key") || Block <- Blocks]
+                 ++ [Refused(CombinedBlock, "no certificate")],
                  ern_waits:wait(listened)).
 
 %% report Appendix E.18: a certificate's file holds its chain after it, and
