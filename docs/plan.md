@@ -86,12 +86,8 @@ later one.
 - **370. A list of lists joined, helped**, built (the log's *A List of Lists Joined, Helped,
   Built*).
 
-- **371. A manifest earlier than a package it names** (issue 138, the log's *The Issues of
-  ernest-matrix's 0.4.0 Review, Planned* and *A Manifest Earlier Than a Package It Names,
-  Decided*). §11.9 is written: `ern build` holds the root package's `ernest` to each named
-  package's, `ern build: package.conf: written for ern from 0.15.0, and matrix 0.4.0 from
-  0.16.0; write "ernest": "0.16.0"`, where the running `ern` passes the package's own test.
-  Left is the code, its tests and CHANGES.md.
+- **371. A manifest earlier than a package it names**, built (the log's *A Manifest Earlier
+  Than a Package It Names, Built*).
 
 - **372. An installed package a root package does not read, said** (issue 139, the log's *The
   Issues of ernest-matrix's 0.4.0 Review, Planned* and *An Installed Package a Package Does Not

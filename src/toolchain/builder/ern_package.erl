@@ -684,8 +684,10 @@ given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
 %% named package under `lib`, Manifests, each with its manifest as read, in
 %% the order of the root package's entries, then each cycle's, in the Words
 %% rule_words/3 gives. The root package's manifest is read as RootForm,
-%% whose `ernest` is none of the rules: the job held it before, where the
-%% root package is not the installation's (held_to_release/3).
+%% whose `ernest` the job held the running `ern` to before, where the root
+%% package is not the installation's (held_to_release/3), and which the
+%% rules hold to each named package's in `ern build`'s words alone
+%% (root_release_rule/5).
 rules(Words, RootForm, Manifests) ->
     Running = running(),
     lists:append([package_rules(Words, RootForm, PlacedPackage, Running)
@@ -735,20 +737,37 @@ earlier_remedy(true, Name) -> "; install a later release of " ++ Name;
 earlier_remedy(false, Name) -> "; name a later release of " ++ Name.
 
 %% Report §11.9: a named package's lines: its manifest's form first, then
-%% the rules in the report's order, its `VERSION`, its `ernest`, its entries
-%% in its manifest's order, and its modules, each by its path.
+%% the rules in the report's order, its `VERSION`, its `ernest` held to the
+%% running `ern`'s release and then the root package's `ernest` to it, its
+%% entries in its manifest's order, and its modules, each by its path.
 package_rules(Words, RootForm, #placed_package{name = Name, version = Version, directory = Package,
                                                form_lines = FormLines, form = Form},
               Running) ->
     Said = lists:flatten([said_by(Words), Name, " ", Version]),
+    Later = written_for(Said ++ " is written for ern from ", Form#form.ernest, Running),
     FormLines
         ++ version_rule(Words, Name, Version, Package)
-        ++ [Line ++ removed_by(Words, Name)
-            || Line <- written_for(Said ++ " is written for ern from ", Form#form.ernest,
-                                   Running)]
+        ++ [Line ++ removed_by(Words, Name) || Line <- Later]
+        ++ root_release_rule(Words, RootForm#form.ernest, Name ++ " " ++ Version,
+                             Form#form.ernest, Later)
         ++ [lists:flatten([Said, " needs ", Needed, " from ", Least, ", and ", Unmet])
             || {Needed, Least} <- Form#form.named, Unmet <- unmet(Words, Needed, Least, RootForm)]
         ++ modules_outside(Name, Package).
+
+%% Report §11.9: the line of a root package whose `ernest`, RootErnest,
+%% names an earlier release than the named package Said's, Ernest, both
+%% written as their manifests write them, where both are of their form and
+%% the running `ern` is of the package's release or a later one, no line of
+%% a later release, Later, said of it. `ern build` alone holds the rule:
+%% the installation's package, which `ern install` and `ern uninstall` hold
+%% the rules of in their own words, is held to none.
+root_release_rule({manifest, Shown}, RootErnest, Said, Ernest, [])
+  when RootErnest =/= none, Ernest =/= none ->
+    [lists:flatten([Shown, ": written for ern from ", RootErnest, ", and ", Said, " from ",
+                    Ernest, "; write \"ernest\": \"", Ernest, "\""])
+     || ern_release:release(RootErnest) < ern_release:release(Ernest)];
+root_release_rule(_Words, _RootErnest, _Said, _Ernest, _Later) ->
+    [].
 
 %% Report §11.9: the way out a line of a later release ends with in the
 %% two jobs' words, the command that removes the installed package Name,

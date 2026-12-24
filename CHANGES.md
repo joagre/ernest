@@ -18,6 +18,7 @@ What changed:
 - A program's module that hides a library refused where a module from `--load-path` depends on the library's, where `ern build` passed or said `module cycle: Crypto, Leaf`. The refusal names that module, `crypto.ern: Crypto hides the library Crypto, which the module Leaf names; give crypto another name`. `ern run`, `ern test` and the shell refuse such a module so, where they said `build Leaf again`, which no build mends: §11.1, §11.2.
 - `ern install` with no argument naming each installed package and its version in its last line, `ern install: epx 0.7.0 and libsodium 0.2.0 are installed`, where no job named them: §11.9.
 - An unknown `List.flatten` or `List.concat` helped with ``help: `List.flatMap(xss, fn(xs) = xs)` joins a list of lists, and `xs <> ys` two lists``, where a job had no help and the shell named `:browse List`: §11.5.
+- `ern build` refusing a root package's `ernest` earlier than a named package's, `ern build: package.conf: written for ern from 0.15.0, and matrix 0.4.0 from 0.16.0; write "ernest": "0.16.0"`, where it built with no word: §11.9.
 
 ### The library
 

@@ -13831,11 +13831,12 @@ package_manifest_form() ->
                                    said(["build", "given.ern"]))
                   end, Cases),
     ?assertNot(filelib:is_file("given.erc")),
-    %% a manifest of its form, a url and a digest among it
+    %% a manifest of its form, a url and a digest among it, written for the
+    %% running release, which the named package's names
     write(".", "package.conf",
           "{\"packages\": [{\"sha256\": \"" ++ Digest ++ "\", \"name\": \"epx\","
           " \"url\": \"https://example.org/epx/epx-0.2.1.tar.gz\", \"version\": \"0.2.1\"}],"
-          " \"ernest\": \"0.11.0\"}\n"),
+          " \"ernest\": \"" ++ element(1, running_release()) ++ "\"}\n"),
     ?assertEqual({0, <<>>}, said(["build", "given.ern"])).
 
 %% report §11.9: a `url` is an `https` URL, so that a tag archive's
@@ -15268,17 +15269,21 @@ package_build_trial_later_release_test() ->
 %% root package's entries, its manifest's form first, then the rules in the
 %% report's order, a module's by its path, and one entry's in the order of
 %% its manifest's list, and each cycle's last. A manifest with a fault of
-%% its form is held to the rules in what is of its form. Nothing is
-%% compiled and no file is written
+%% its form is held to the rules in what is of its form. The root package's
+%% `ernest`, of a release earlier than the running `ern`'s, is held to each
+%% named package's after its `VERSION`, and before its entries, where the
+%% package is not written for a later `ern`. Nothing is compiled and no file
+%% is written
 package_build_rules_said_test() ->
     in_directory(tmp(), fun package_build_rules_said/0).
 
 package_build_rules_said() ->
-    {_, Running} = running_release(),
+    {Release, Running} = running_release(),
     Later = later_release(),
+    Earlier = earlier_release(),
     write(".", "package.conf",
-          manifest_of([{"ra", "1.0.0"}, {"rb", "2.0.0"}, {"rc", "1.0.0"}, {"rd", "1.0.0"},
-                       {"re", "1.0.0"}])),
+          manifest_for(Earlier, [{"ra", "1.0.0"}, {"rb", "2.0.0"}, {"rc", "1.0.0"},
+                                 {"rd", "1.0.0"}, {"re", "1.0.0"}])),
     whole_package("ra", "1.1.0", []),
     write(".", "lib/ra/package.conf",
           ["{\"ernest\": \"", Later, "\", \"packages\": [{\"name\": \"zz\", \"version\":"
@@ -15287,12 +15292,16 @@ package_build_rules_said() ->
     [write(".", "lib/ra/src/" ++ File, Module)
      || File <- ["stray.ern", "ra/inner.ern", "other/deep.ern"]],
     ok = filelib:ensure_path("lib/rb"),
-    whole_package("rc", "1.0.0", [{"rd", "1.0.0"}]),
-    whole_package("rd", "1.0.0", [{"rc", "1.0.0"}]),
+    whole_package("rc", "1.0.0", [{"rd", "1.0.0"}, {"zz", "1.0.0"}]),
+    whole_package("rd", "1.1.0", [{"rc", "1.0.0"}]),
     whole_package("re", "1.0.0", [{"re", "1.0.0"}]),
     write(".", "src/main.ern", hello()),
     Before = held(),
     Provides = ": the package ra provides Ra and what stands under it",
+    Root = fun(Package) ->
+               "package.conf: written for ern from " ++ Earlier ++ ", and " ++ Package ++ " from "
+                   ++ Release ++ "; write \"ernest\": \"" ++ Release ++ "\""
+           end,
     ?assertEqual(refused_lines("build",
                                ["lib/ra/package.conf: the file has the unknown field x",
                                 "package.conf: the entry for ra says 1.0.0, and lib/ra holds 1.1.0;"
@@ -15306,10 +15315,116 @@ package_build_rules_said() ->
                                 "lib/ra/src/stray.ern" ++ Provides,
                                 "package.conf: lib/rb holds no package.conf",
                                 "package.conf: lib/rb holds no VERSION",
+                                Root("rc 1.0.0"),
+                                "package.conf: rc 1.0.0 needs zz from 1.0.0, and no entry names zz",
+                                "package.conf: the entry for rd says 1.0.0, and lib/rd holds 1.1.0;"
+                                " remove it, and ern unpack puts 1.0.0 there",
+                                Root("rd 1.0.0"),
+                                Root("re 1.0.0"),
                                 "package.conf: a cycle among the packages: rc, rd",
                                 "package.conf: a cycle among the packages: re"]),
                  said(["build", "src"])),
     ?assertEqual(Before, held()).
+
+%% report §11.9: a root package's `ernest` of a release earlier than a
+%% named package's, both at or before the running `ern`'s, refuses the
+%% build with a line that writes both versions as their manifests write
+%% them and the `ernest` to write. Nothing is compiled and no file is
+%% written
+package_build_root_earlier_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     {Release, _} = running_release(),
+                     Earlier = earlier_release(),
+                     whole_package("leaf", "1.2.0", []),
+                     write(".", "package.conf", manifest_for(Earlier, [{"leaf", "1.2.0"}])),
+                     write(".", "main.ern", hello()),
+                     Before = held(),
+                     ?assertEqual(refusal("build", "package.conf: written for ern from " ++ Earlier
+                                                   ++ ", and leaf 1.2.0 from " ++ Release
+                                                   ++ "; write \"ernest\": \"" ++ Release
+                                                   ++ "\""),
+                                  said(["build", "main.ern"])),
+                     ?assertEqual(Before, held())
+                 end).
+
+%% report §11.9: a root package's `ernest` that names a named package's
+%% release, or a later one, breaks no rule, and the build passes: equal
+%% releases earlier than the running `ern`'s and at it, and a root package
+%% of the running release over a package of an earlier one
+package_build_root_not_earlier_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     {Release, _} = running_release(),
+                     Earlier = earlier_release(),
+                     whole_package("leaf", "1.2.0", []),
+                     write(".", "main.ern", hello()),
+                     [begin
+                          write(".", "lib/leaf/package.conf", manifest_for(Ernest, [])),
+                          write(".", "package.conf", manifest_for(Root, [{"leaf", "1.2.0"}])),
+                          ?assertEqual({Root, Ernest, {0, <<>>}},
+                                       {Root, Ernest, said(["build", "main.ern"])})
+                      end
+                      || {Root, Ernest} <- [{Earlier, Earlier}, {Release, Release},
+                                            {Release, Earlier}]]
+                 end).
+
+%% report §11.9: a named package written for a later `ern` than the running
+%% one has that line alone under a root package's `ernest` of an earlier
+%% release: the root package's is held to it only where that rule passes
+package_build_root_earlier_later_package_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     {_, Running} = running_release(),
+                     Later = later_release(),
+                     whole_package("leaf", "1.2.0", []),
+                     write(".", "lib/leaf/package.conf", manifest_for(Later, [])),
+                     write(".", "package.conf",
+                           manifest_for(earlier_release(), [{"leaf", "1.2.0"}])),
+                     write(".", "main.ern", hello()),
+                     ?assertEqual(refusal("build", "package.conf: leaf 1.2.0 is written for ern"
+                                                   " from " ++ Later ++ ", and this is ern "
+                                                   ++ Running),
+                                  said(["build", "main.ern"]))
+                 end).
+
+%% report §11.9: a root package's `ernest` not of its form has its fault of
+%% form, and is held to no named package's
+package_build_root_ernest_not_of_form_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     whole_package("leaf", "1.2.0", []),
+                     write(".", "package.conf", "{\"ernest\": \"0.x\", \"packages\":"
+                                                " [{\"name\": \"leaf\", \"version\":"
+                                                " \"1.2.0\"}]}\n"),
+                     write(".", "main.ern", hello()),
+                     ?assertEqual(refusal("build", "package.conf: ernest is not three numbers"
+                                                   " joined by `.`, none written with a leading"
+                                                   " zero: \"0.x\""),
+                                  said(["build", "main.ern"]))
+                 end).
+
+%% report §11.9: each named package of a later release than the root
+%% package's `ernest` has a line of its own, in the order of the root
+%% package's entries
+package_build_root_earlier_each_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     {Release, _} = running_release(),
+                     Earlier = earlier_release(),
+                     whole_package("zeta", "1.0.0", []),
+                     whole_package("alpha", "2.0.0", []),
+                     write(".", "package.conf",
+                           manifest_for(Earlier, [{"zeta", "1.0.0"}, {"alpha", "2.0.0"}])),
+                     write(".", "main.ern", hello()),
+                     Line = fun(Package) ->
+                                "package.conf: written for ern from " ++ Earlier ++ ", and "
+                                    ++ Package ++ " from " ++ Release ++ "; write \"ernest\": \""
+                                    ++ Release ++ "\""
+                            end,
+                     ?assertEqual(refused_lines("build", [Line("zeta 1.0.0"), Line("alpha 2.0.0")]),
+                                  said(["build", "main.ern"]))
+                 end).
 
 %% report §11.9: where a named package's directory is a link, the version
 %% line ends `; change the entry to 1.3.0 to build the link`, its words

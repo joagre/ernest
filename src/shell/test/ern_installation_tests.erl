@@ -959,6 +959,26 @@ later_installation() ->
     ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall mid")),
     ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
 
+%% report §11.9: the installation's package is held to no named package's
+%% `ernest`: where the installation's manifest names a release earlier than
+%% its installed packages', `ern install` with no argument builds them and
+%% `ern uninstall` takes one out
+earlier_installation_test_() ->
+    {timeout, 120, fun earlier_installation/0}.
+
+earlier_installation() ->
+    {Tree, Work} = leaf_and_mid(),
+    Manifest = manifest(Tree),
+    ok = file:write_file(Manifest, binary:replace(read(Manifest), list_to_binary(release()),
+                                                  list_to_binary(earlier()))),
+    ?assertNotEqual(nomatch, binary:match(read(Manifest), list_to_binary(earlier()))),
+    ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
+    ?assertEqual({0, "", lines(["leaf 1.0.0 and mid 0.1.0 are installed"])},
+                 ern(Tree, Work, "install")),
+    ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall mid")),
+    ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
+
 %%
 %% Uninstalling
 %%
