@@ -13,8 +13,8 @@
 -export([compile/4, compile_in_memory/5, no_source_said/3, started_said/4, packages_built/4,
          held_another/4, verbose/2, saying/1, package_said/2, modules_of/4,
          hiding/6, hidden_library/3, taken_from/2, form_hiding/5, hiding_found/6,
-         outside_package/3, form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
-         compiled_in_order/3, module_of/2, module_of/3,
+         outside_package/3, form_out_of_place/3, found_out_of_place/4, installed_ending/2,
+         library_name/1, compiled_in_order/3, module_of/2, module_of/3,
          shape/2, parse_all/3, source_module/4, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
@@ -854,13 +854,16 @@ package_at(Path, Named) ->
 
 %% Report §11.9: the ending of a refusal of a module found nowhere, §11.5's,
 %% the shell's or a run's (§11.2), at the path Path, `epx` or `epx/window`,
-%% where it stands at the namespace of a named package of the
-%% installation's package whose build is not there, `; epx 0.3.0 is
-%% installed and not built; ern install builds it`, the version its entry
-%% gives; none, the empty text, for any other, a project's package among
-%% them.
--spec not_built(file:filename(), load_path()) -> string().
-not_built(Path, #load_path{named = Named}) ->
+%% that says what the installation's package holds at its namespace: where
+%% it stands at the namespace of a named package of the installation's
+%% package whose build is not there, `; epx 0.3.0 is installed and not
+%% built; ern install builds it`; where the root package is a project's and
+%% it stands at the namespace of no package the project's manifest names,
+%% that of a package the installation's package holds (unnamed_installed/2);
+%% none, the empty text, for any other, a package the project names among
+%% them, built or not. The version is the one its entry gives.
+-spec installed_ending(file:filename(), load_path()) -> string().
+installed_ending(Path, #load_path{named = Named, installed_version = InstalledVersion}) ->
     case package_at(Path, Named) of
         #named_package{installation = true, name = Name, version = Version, build = Build} ->
             case filelib:is_dir(Build) of
@@ -868,8 +871,28 @@ not_built(Path, #load_path{named = Named}) ->
                 false -> lists:flatten(["; ", Name, " ", Version, " is installed and not built;"
                                         " ern install builds it"])
             end;
+        none when InstalledVersion =/= none ->
+            unnamed_installed(Path, InstalledVersion);
         _ ->
             ""
+    end.
+
+%% Report §11.9: the ending of a refusal of a module found nowhere at the
+%% path Path under a project's root package, where Path stands at the
+%% namespace of a package the installation's package holds, `; matrix 0.4.0
+%% is installed, and a package reads only what package.conf names`, the
+%% version the one InstalledVersion gives by the package's name and the
+%% manifest's name written as the rule writes it, whatever the project's
+%% manifest is reached by; none otherwise. The function is the job's
+%% (ern_cli:packaged/5), since the reader of a manifest shapes no `.erc`
+%% and stands outside the compiler's hash (compiler_modules/0), and it
+%% reads the installation's manifest for the refusal alone.
+unnamed_installed(Path, InstalledVersion) ->
+    [First | _] = string:split(Path, "/"),
+    case InstalledVersion(First) of
+        none -> "";
+        Version -> lists:flatten(["; ", First, " ", Version, " is installed, and a package"
+                                  " reads only what package.conf names"])
     end.
 
 %% Report §11.9: whether the build of the named package at whose namespace
@@ -2459,9 +2482,10 @@ library_hidden(Diagnostic, _Took) ->
 %% namespace whose first segment is found nowhere, neither the prelude's
 %% or the standard library's nor a module's at the root, which IsFound
 %% answers, refused by naming the module, a `use`'s target whole
-%% (ern_resolve:refused_use/4), and §11.9: with the ending of an installed
-%% package not built, where the load path LoadPath names one at its
-%% namespace (not_built/2); any other as it is. A namespace the climb found
+%% (ern_resolve:refused_use/4), and §11.9: with the ending that says what
+%% the installation's package holds at its namespace, an installed package
+%% not built or one the project's manifest does not name
+%% (installed_ending/2); any other as it is. A namespace the climb found
 %% nearer than the root begins with the writer's own first segment, which
 %% is found, and a target found nowhere is refused first, alone, so the
 %% first segment of the namespace a name resolved to is the one written
@@ -2503,11 +2527,11 @@ found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespa
                           true -> Namespace;
                           false -> [First]
                       end,
+            Installed = installed_ending(ern_namespace:module_path([First]), LoadPath),
             Diagnostic#diagnostic{code = 'unknown-module',
                                   message = "no module " ++ ern_namespace:text(Missing)
                                             ++ " under the source root or on the load path"
-                                            ++ not_built(ern_namespace:module_path([First]),
-                                                         LoadPath),
+                                            ++ Installed,
                                   help = Nearest, written_use = Written,
                                   found_nowhere = case Nearest of
                                                       undefined -> First;
@@ -3059,6 +3083,11 @@ changed(_, _, _, _) ->
 %%
 %% An application that an option and a named package both hold is refused
 %% (one_holder/3).
+%%
+%% Where the root package the job read is a project's, the options carry
+%% `{installed_version, Function}`, kept, since a refusal of a module found
+%% nowhere says what the installation's package holds that the project does
+%% not name (installed_ending/2).
 -spec load_path([term()]) -> load_path().
 load_path(Options) ->
     Added = [{Key, Dir} || {Key, _} = Option <- Options, Dir <- added(Option)],
@@ -3074,7 +3103,8 @@ load_path(Options) ->
     Others = [Dir || {libs_dir, Dir} <- Added] ++ Packaged ++ Libraries,
     #load_path{roots = Roots, named = Named,
                given_alone = [Dir || {load_path, Dir} <- Added, not lists:member(Dir, Others)],
-               root_ebin = RootEbin}.
+               root_ebin = RootEbin,
+               installed_version = proplists:get_value(installed_version, Options, none)}.
 
 %% Report §11.9: an application that an option's directory, one of Added,
 %% and a named package both hold is refused, where the host would load the

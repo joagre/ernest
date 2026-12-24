@@ -16802,7 +16802,8 @@ named_package_advice() ->
 %% path that does not lie under the working directory reads no manifest of
 %% the working directory, and takes the installation's package; given
 %% `--package-dir`, it takes the directory that option names in place of
-%% either
+%% either, whose manifest names no package, and its refusal of the
+%% installed package's module names the rule
 installation_package_outside_test_() ->
     {timeout, 120, fun installation_package_outside/0}.
 
@@ -16824,7 +16825,9 @@ installation_package_outside() ->
     {1, "", Given} = installed_ern(Tree, Elsewhere, "run --verbose --package-dir " ++ Project
                                    ++ " ip_main.erc"),
     ?assertEqual(lines(["manifest " ++ Project ++ "/package.conf", "read IpMain from ip_main.erc",
-                        "ern run: no module IpEpx, which IpMain names, on the load path"]),
+                        "ern run: no module IpEpx, which IpMain names, on the load path;"
+                        " ip_epx 0.3.0 is installed, and a package reads only what package.conf"
+                        " names"]),
                  Given).
 
 %% report §11.9: an installation that holds no installation's package gives
@@ -17089,6 +17092,53 @@ installation_package_not_built() ->
      || {Job, Given, User} <- [{"run", "ip_main.erc", "IpMain"},
                                {"test", "ip_checked.erc", "IpChecked"},
                                {"shell", "ip_main.erc", "IpMain"}]].
+
+%% report §11.9, §11.5, §11.2: where the root package is a project's whose
+%% manifest names no package, a refusal of a module found nowhere at the
+%% namespace of a package the installation's package holds gains the
+%% ending that names the rule, with the version the installation's entry
+%% gives: §11.5's in `ern build` and `ern doc`, the shell's at its prompt
+%% and of `:load`, and a run's in `ern run`, `ern test` and `ern shell`
+%% given a file, after the module that uses it, the project read from the
+%% working directory or named by `--package-dir`; a project whose manifest
+%% names the package refuses it with no ending, its build there or not
+installation_package_unnamed_test_() ->
+    {timeout, 120, fun installation_package_unnamed/0}.
+
+installation_package_unnamed() ->
+    Tree = installed_epx(),
+    Work = tmp(),
+    installation_programs(Work),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_main.ern")),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_checked.ern")),
+    write(Work, "package.conf", manifest_of([])),
+    Ending = "; ip_epx 0.3.0 is installed, and a package reads only what package.conf names\n",
+    [begin
+         {1, _, Said} = installed_ern(Tree, Work, Job ++ " ip_main.ern"),
+         ?assert(lists:prefix("ip_main.ern:2:16: [unknown-module] no module IpEpx under the"
+                              " source root or on the load path" ++ Ending, Said))
+     end || Job <- ["build", "doc"]],
+    [?assertEqual({1, "", "ern " ++ Job ++ ": no module IpEpx, which " ++ User ++ " names, on the"
+                   " load path" ++ Ending},
+                  installed_ern(Tree, Work, Job ++ " " ++ Given))
+     || {Job, Given, User} <- [{"run", "ip_main.erc", "IpMain"},
+                               {"test", "ip_checked.erc", "IpChecked"},
+                               {"shell", "ip_main.erc", "IpMain"}]],
+    ?assertEqual({1, "", "ern run: no module IpEpx, which IpMain names, on the load path"
+                         ++ Ending},
+                 installed_ern(Tree, tmp(), "run --package-dir '" ++ Work ++ "' '" ++ Work
+                                            ++ "/ip_main.erc'")),
+    {0, Session, ""} = installed_ern(Tree, Work, "shell", "IpEpx.hello()\n:load IpEpx\n"),
+    ?assertNotEqual(nomatch, string:find(Session, "no module IpEpx under the source root or on"
+                                                  " the load path" ++ Ending)),
+    ?assertNotEqual(nomatch, string:find(Session, "no module IpEpx under the source root . or on"
+                                                  " the load path" ++ Ending)),
+    write(Work, "package.conf", manifest_of([{"ip_epx", "0.3.0"}])),
+    named_package(Work, "ip_epx", "0.3.0", "epx"),
+    ?assertEqual({0, "epx\n", ""}, installed_ern(Tree, Work, "run ip_main.erc")),
+    ok = file:del_dir_r(filename:join(Work, "lib/ip_epx/build")),
+    ?assertEqual({1, "", "ern run: no module IpEpx, which IpMain names, on the load path\n"},
+                 installed_ern(Tree, Work, "run ip_main.erc")).
 
 %%
 %% A package the job did not read, report §11.2

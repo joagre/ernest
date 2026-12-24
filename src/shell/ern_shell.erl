@@ -4148,8 +4148,9 @@ form_loaded(Session, Name, _Namespace, none) ->
 
 %% Report §11.2, §11.5: the refusal of a module `:load` names that is found
 %% nowhere, the source root written as a path is, as `:reload` names it,
-%% and report §11.9: with the ending of an installed package not built,
-%% where the load path names one at its namespace (ern_build:not_built/2).
+%% and report §11.9: with the ending that says what the installation's
+%% package holds at its namespace, an installed package not built or one
+%% the project's manifest does not name (ern_build:installed_ending/2).
 %% Report §11.2's **Loading and reloading**: a name whose first segment is
 %% the last of a session's `use`, and which names with that `use`'s target
 %% in its place a module the load would find, ends with that name whole.
@@ -4162,7 +4163,8 @@ found_nowhere_text(#session{source_root = SourceRoot} = Session, Name) ->
             end,
     unicode:characters_to_binary(["no module ", Name, " under the source root ",
                                   ern_job:path_text(SourceRoot), " or on the load path",
-                                  ern_build:not_built(Path, load_path(Session)), Whole, "\n"]).
+                                  ern_build:installed_ending(Path, load_path(Session)), Whole,
+                                  "\n"]).
 
 %% Whether a module's name, as text, names one `:load` finds: its source
 %% under the source root, or its compiled form on the load path
@@ -4601,13 +4603,14 @@ used_placed(Namespace, Dependencies,
 %% nowhere, Dependency, is not loaded: who uses it, and then where it was
 %% looked for, the source root written as §11.5 writes a path, as the
 %% refusal of a module `:load` names (found_nowhere_text/2), with its
-%% ending of an installed package not built (§11.9).
+%% ending of what the installation's package holds (§11.9).
 found_nowhere(#session{source_root = SourceRoot} = Session, Namespace, Dependency) ->
+    Installed = ern_build:installed_ending(ern_namespace:module_path(Dependency),
+                                           load_path(Session)),
     unicode:characters_to_binary(["no module ", ern_namespace:text(Dependency), ", which ",
                                   ern_namespace:text(Namespace), " names, under the source root ",
                                   ern_job:path_text(SourceRoot), " or on the load path",
-                                  ern_build:not_built(ern_namespace:module_path(Dependency),
-                                                      load_path(Session)), "\n"]).
+                                  Installed, "\n"]).
 
 %% A compiled form the load takes, made its unit, or failed where the host
 %% cannot place it (compiled_unit/5).

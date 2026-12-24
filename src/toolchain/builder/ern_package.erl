@@ -28,8 +28,8 @@
 -module(ern_package).
 
 -export([read/4, release_held/1, is_sticky_open/1, written_earlier/1, packages/1, entries/1,
-         entries_read/1, named_in/1, built_order/1, said/1, version_held/1, version_of/1,
-         is_name/1, taken_by/1, running_release/0]).
+         entries_read/1, installed_version/1, named_in/1, built_order/1, said/1, version_held/1,
+         version_of/1, is_name/1, taken_by/1, running_release/0]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
@@ -334,6 +334,23 @@ entries_read(Manifest) ->
         #form{faults = Faults} ->
             {faults, [ern_job:control_free(ern_job:shown(Manifest) ++ ": " ++ Fault)
                       || Fault <- Faults]}
+    end.
+
+%% Report §11.9: the version at which the installation's package holds the
+%% package named Name, as its manifest's entry gives it; none where it holds
+%% none of that name, and where its manifest is not there or is not of its
+%% form, since a refusal of a module found nowhere, which alone asks, says
+%% nothing more for it (ern_build:installed_ending/2).
+-spec installed_version(string()) -> string() | none.
+installed_version(Name) ->
+    case entries_read(filename:join(ern_tree:build("package"), "package.conf")) of
+        {ok, Entries} ->
+            case lists:keyfind(Name, #package_entry.name, Entries) of
+                #package_entry{version = Version} -> Version;
+                false -> none
+            end;
+        {faults, _} ->
+            none
     end.
 
 %% Report §11.9: the names the entries of the package Package's manifest

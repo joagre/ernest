@@ -20,7 +20,7 @@
 %% `ern build`, which makes it, the manifest that names it, which a refusal
 %% names, and whether that manifest is the installation's package's, whose
 %% refusals name the way out of it (ern_build:packages_namespace/3,
-%% not_built/2). Under `ern build`, beside them: the named packages its own
+%% installed_ending/2). Under `ern build`, beside them: the named packages its own
 %% manifest names, `uses`, by their names, whose builds its build's load
 %% path holds; and the namespaces of its modules that the job's build of it
 %% failed or left uncompiled, `failed`, which a module that uses one is not
@@ -50,9 +50,16 @@
 %% `own`, a build's build root, a loaded module's root and a session's
 %% source root (ern_build:with_root/2), whose modules are the program's own
 %% and none that §11.1's test of a module that hides a library's names
-%% (ern_build:dependents/3). ern_build makes and reads it (load_path/1,
+%% (ern_build:dependents/3); and, where the root package the job read is a
+%% project's, `installed_version`, the function that gives the version at
+%% which the installation's package holds a package, by its name, or none,
+%% with which a module found nowhere is refused naming a package the
+%% installation holds and the project does not
+%% (ern_package:installed_version/1, ern_build:installed_ending/2), none
+%% for any other job. ern_build makes and reads it (load_path/1,
 %% looked_in/3); no other module looks inside it.
--record(load_path, {roots = [], named = [], given_alone = [], root_ebin = none, own = []}).
+-record(load_path, {roots = [], named = [], given_alone = [], root_ebin = none, own = [],
+                    installed_version = none}).
 
 %% A compiled module a job takes (report §11.1, §11.2): its namespace, its
 %% file and the modules its compiled form records that it depends on, which

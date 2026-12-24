@@ -19,6 +19,7 @@ What changed:
 - `ern install` with no argument naming each installed package and its version in its last line, `ern install: epx 0.7.0 and libsodium 0.2.0 are installed`, where no job named them: §11.9.
 - An unknown `List.flatten` or `List.concat` helped with ``help: `List.flatMap(xss, fn(xs) = xs)` joins a list of lists, and `xs <> ys` two lists``, where a job had no help and the shell named `:browse List`: §11.5.
 - `ern build` refusing a root package's `ernest` earlier than a named package's, `ern build: package.conf: written for ern from 0.15.0, and matrix 0.4.0 from 0.16.0; write "ernest": "0.16.0"`, where it built with no word: §11.9.
+- A module found nowhere at the namespace of an installed package that the project does not name refused with its cause, where the refusal ended `on the load path`. It ends `; matrix 0.4.0 is installed, and a package reads only what package.conf names`, in `ern build`, `ern doc`, `ern run`, `ern test` and the shell: §11.9, §11.5, §11.2.
 
 ### The library
 

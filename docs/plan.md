@@ -89,12 +89,8 @@ later one.
 - **371. A manifest earlier than a package it names**, built (the log's *A Manifest Earlier
   Than a Package It Names, Built*).
 
-- **372. An installed package a root package does not read, said** (issue 139, the log's *The
-  Issues of ernest-matrix's 0.4.0 Review, Planned* and *An Installed Package a Package Does Not
-  Read, Decided*). §11.9 is written: where the root package is not the installation's, a
-  refusal of a module found nowhere at an installed package's namespace the manifest does not
-  name ends `; matrix 0.4.0 is installed, and a package reads only what package.conf names`.
-  Left is the code, its tests and CHANGES.md.
+- **372. An installed package a root package does not read, said**, built (the log's *An
+  Installed Package a Package Does Not Read, Built*).
 
 ---
 

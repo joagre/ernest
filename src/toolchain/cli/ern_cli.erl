@@ -481,6 +481,12 @@ reads_manifest(Job) ->
 %% which is in the compiler's hash, calls no module of the package's
 %% (ern_build:load_path/1).
 %%
+%% Where the package is a project's, the options carry too the reader of
+%% the version at which the installation's package holds a package, a
+%% function, which a refusal of a module found nowhere alone calls, since
+%% it reads a manifest only then; what it gives shapes no `.erc`
+%% (ern_build:installed_ending/2).
+%%
 %% A working directory that holds none gives the installation's package in
 %% its place, and an installation that holds none no root package; a Dir
 %% `--package-dir` names that holds none is refused, and so is one whose
@@ -495,6 +501,8 @@ packaged(Options, Dir, Place, Job, Arguments) ->
             Package = ern_package:read(Dir, Place, Job, Given),
             Root = ern_job:absolute(Dir),
             Options ++ [{root_package, Root} || Place =/= installation]
+                ++ [{installed_version, fun ern_package:installed_version/1}
+                    || Place =/= installation]
                 ++ [{root_ebin, Ebin} || Place =/= installation,
                                          lists:member(Job, ["run", "test", "shell"]),
                                          Ebin <- [filename:join(Root, "ebin")],
@@ -3126,9 +3134,9 @@ placed(Root, File, Beam, Namespace) ->
 %% with the module that depends on it, `no module Util, which Main names, on the
 %% load path`; report §8.7: and, for a node started with `--config-dir`,
 %% with the rule that makes a module the program does not use its need,
-%% after a semicolon; report §11.9: and last, where the module stands at the
-%% namespace of an installed package not built, the ending that names `ern
-%% install` (ern_build:not_built/2). The program's own load comes first, so
+%% after a semicolon; report §11.9: and last, the ending that says what
+%% the installation's package holds at its namespace
+%% (ern_build:installed_ending/2). The program's own load comes first, so
 %% a module its reach lacks is refused with the program's text.
 compiled_file(Namespace, Waiting, LoadPath, Reader, Unread) ->
     Path = ern_namespace:module_path(Namespace),
@@ -3151,17 +3159,18 @@ used_by([User | _]) -> [", which ", ern_namespace:text(User), " names,"].
 
 %% Report §11.2: the ending of the refusal of the module Namespace found
 %% nowhere: for a node started with `--config-dir`, its rule; for either
-%% reader, the ending that names `ern install` where the module stands at
-%% the namespace of an installed package not built; else, for a program
-%% whose job read no package the file it was given stands in, the ending
-%% that names what the job read and what finds the module (unread_package/2).
+%% reader, report §11.9: the ending that says what the installation's
+%% package holds at the module's namespace, an installed package not built
+%% or one the project's manifest does not name; else, for a program whose
+%% job read no package the file it was given stands in, the ending that
+%% names what the job read and what finds the module (unread_package/2).
 nowhere_ending(config_dir, _Unread, Namespace, LoadPath) ->
     ["; a node started with --config-dir reads every module of its load path",
-     ern_build:not_built(ern_namespace:module_path(Namespace), LoadPath)];
+     ern_build:installed_ending(ern_namespace:module_path(Namespace), LoadPath)];
 nowhere_ending(program, Unread, Namespace, LoadPath) ->
-    case ern_build:not_built(ern_namespace:module_path(Namespace), LoadPath) of
+    case ern_build:installed_ending(ern_namespace:module_path(Namespace), LoadPath) of
         "" -> unread_package(Unread, Namespace);
-        NotBuilt -> NotBuilt
+        Installed -> Installed
     end.
 
 %% Report §11.2, §11.9: the job Job and the file File it runs, one a
