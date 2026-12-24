@@ -91,9 +91,10 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
 - **362. The help for a type its module's `use` does not reach** (issue 126, the log's *A `use`
   Reaches the Type of Its Target's Name, Decided*). Under `use Epx.Window`, `Window` in a
   type's place is refused as `unknown type Window` with no help, and under `use Shop.Order`
-  with `the nearest name is Ordering`. The refusal names the type whole in place of the nearest
-  name, ``write `Epx.Window`; the `use` names the module``. Item 363 of 0.17.0 then makes the
-  `use` reach the type.
+  with `the nearest name is Ordering`. §11.5 is written: the refusal names the type in its
+  shortest form in place of the nearest name, ``write `Epx.Window`; the `use` names the
+  module``. Left is the checker's code, its tests and CHANGES.md. Item 363 of 0.17.0 then makes
+  the `use` reach the type.
 
 - **364. A load path's module that a library hides** (issue 131, the log's *The Issues of
   ernest-libsodium's 0.2.0 Review, Planned* and *Issue 131's Further Cases*). A program's
