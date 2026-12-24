@@ -48,7 +48,7 @@ A type alias (report §3.12) names a compound type that a module writes whole at
 
 A module reads top-down: its types, then its service bindings, the top-level `let`s that hold a process's address (the language guide's §6.5), then `main` or the exported functions, each followed directly by its helpers; a helper several share goes with its first user or in a section at the bottom. A module has one job, which its doc block, the `//!` lines at the head of the file (report §2.2), or its first comment states. A function reads on one screen; a longer one is split into steps whose names say what they do, and a construct that no longer reads within the line becomes a function.
 
-A `use` (report §4.2) names a nested module that the file names at more than one site, and one named once is written whole.
+A `use` (report §4.2) names a nested module that the file names at more than one site, and one named once is written whole. An exported declaration's doc example is a module of its own (report §11.2), so it counts only its own sites.
 
 A block holds more than one statement; one expression is written bare. A blank line groups, where the writer chooses, and a comment or doc block stands directly above its declaration. A part of a long expression is named where the formatter's split reads worse than a name. A section's banner is a line `//`, lines `// text`, and a line `//`, with a blank line before and after; a module with a doc block has no banner for the file, since its `//!` lines are its header (report §2.2). A comment that would take its line past 100 columns stands on the line above, since `ern format` moves no comment (report §11.6). A comment says why; the names say what.
 

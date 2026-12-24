@@ -56,11 +56,8 @@ later one.
 - **357. A help that names a `use` that does not hold**, built (the log's *A Help Writes a
   `use` That Holds, Built*).
 
-- **358. A doc example's sites for a `use`** (issue 127, the log's *The Issues of ernest-epx's
-  0.7.0 Review, Planned*). `guide/style.md` has a file write a `use` for a nested module it
-  names at more than one site, and does not say that an exported declaration's example, a
-  module of its own (§11.2), counts its own sites, as epx and libsodium read it. To decide with
-  the user, after item 355's verdict, which bears on it.
+- **358. A doc example's sites for a `use`**, built (the log's *A Doc Example Counts Its Own
+  Sites, Built*).
 
 - **359. A package written for an earlier `ern` names its remedy**, built (the log's *A
   Package Written for an Earlier `ern` Names Its Remedy, Built*).
@@ -163,14 +160,6 @@ later one.
   sentence is written: the rule accepts a module's own names whole, `Geo.Vec` in `geo.ern`,
   and the prelude's, `Prelude.Some`, refused now, and the guide's style then settles which form
   a file writes. The sentence is read cold once, after 0.16.1's tag.
-
-- **355. An exported example and its own module** (issue 122, the log's *The Issues of
-  ernest-httpd's 0.7.0 Review, Planned*). 25 of ernest-httpd's 35 examples write a `use` of the
-  module they document, since an exported declaration's example is a module of its own at the
-  root (§11.2). In ernest-libsodium at `ebc1b0c`, 386 of the 402 `use` lines its doc blocks
-  hold name the module they document. To decide with the user whether such an example names its
-  module by its last segment with no `use`, against an example that pastes as it stands into a
-  reader's module.
 
 - **356. A TLS listener's own file, told apart** (issue 123, the log's *The Issues of
   ernest-httpd's 0.7.0 Review, Planned*). A refused key or certificate reaches each socket's

@@ -19,6 +19,10 @@ What changed:
 
 - A path with a name longer than the host holds, or longer as a whole, answered by `Fs`, `Code.load` and `Os.start` with `Left(Other("file name too long"))`, the host's words, where it was `Left(Invalid)`, and the text `Os.start` and `Tcp.listenTls` answer for such a directory or file ending `file name too long`, where it ended `invalid argument`: Appendix E.1, E.17, E.18, E.23, E.28.
 
+### The guides
+
+- The style guide saying that an exported declaration's doc example counts only its own sites for a `use`, since it is a module of its own: `guide/style.md`.
+
 ## 0.16.0, 2026-12-23
 
 Ernest 0.16.0 is the release of `use`. `use Libsodium.SecretBox` before a module's first declaration lets `SecretBox.seal` name `Libsodium.SecretBox.seal` throughout the module, and a `use` at the prompt does the same for the session. `type`, `export`, `abstract` and `foreign` are reserved again, seventeen words in all, and no line break in a module decides what code means. A module's documentation is written `//!`. A `foreign fn` names a host function as Erlang writes it, `'Elixir.String':'valid?'/1` among them.
