@@ -1455,13 +1455,13 @@ An error says what the host found and where:
 - `UnexpectedEnd` is a text that ends inside its value or holds none;
 - `UnexpectedCharacter` is a character that cannot stand where it is, the one after a `\` that begins no escape, `x` in `"\x"`, or the first that differs from the `true`, `false` or `null` the text breaks off, with its position;
 - `UnexpectedSequence` is an escape that writes no character, a surrogate's escape without its pair's and one broken off before its digits end among them, as the text writes it up to the character that breaks it, or a number the host cannot hold, an integer too long or a real larger than a `Float` can hold, as the text writes it, with its position;
-- `RepeatedMember` is an object that names a member twice, with the member's name and the position of the object's `{`.
+- `RepeatedMember` is an object that names a member twice, with the member's name and the position of the `"` that opens its second appearance.
 
 A position is the line and the column the character, the sequence or the object begins at, counted as a diagnostic's are (§11.5).
 
 A repeat is found where its object ends: an error the text holds before that end is answered in its place, and of two repeats the one whose object ends first, by the first name that object names a second time.
 
-`errorText(error)` is the error in words, which stand after a program's own. `UnexpectedEnd` is `unexpected end of the text`. A character is written as `Io.show` writes a `Char` (E.1), `unexpected '<' at line 1, column 1`, and a sequence between backticks, ``unexpected `1e400` at line 1, column 2``. A repeat is `the member "port" named twice in the object at line 1, column 1`, the name written as `Io.show` writes a `String`. A sequence or a name longer than 40 code points is cut to its first 40 and `…` before it is written.
+`errorText(error)` is the error in words, which stand after a program's own. `UnexpectedEnd` is `unexpected end of the text`. A character is written as `Io.show` writes a `Char` (E.1), `unexpected '<' at line 1, column 1`, and a sequence between backticks, ``unexpected `1e400` at line 1, column 2``. A repeat is `the member "port" named again at line 4, column 3`, the name written as `Io.show` writes a `String`. A sequence or a name longer than 40 code points is cut to its first 40 and `…` before it is written.
 
 `format` lays a value out over lines as the host's `json:format` does, two spaces to a level, and ends it with a line feed; it writes an object's members in the order of their names' code points, an order of the library's own, which the host's leaves to its caller. `encode` writes a value on one line as the host's `json:encode` does, with no white space between its parts and no line feed after it, an object's members in `format`'s order. `parse` reads what `format` and `encode` write as the value it was written from.
 

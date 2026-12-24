@@ -74,35 +74,33 @@ later one.
   a named package's ends `; name a later release of epx`, an installed package's `; install a
   later release of http`. Left is the code, its tests and CHANGES.md.
 
-- **360. A package's pages name the package** (issue 129, the log's *The Issues of ernest-epx's
-  0.7.0 Review, Planned*). `ern doc` heads a package's manual page `"Ernest 0.16.0" "Ernest
-  Manual"` and its listing `# Modules`, where §11.4 says nothing of either. To decide with the
-  user how a package's pages name the package and its release.
+- **360. A package's manual page names the package** (issue 129, the log's *The Issues of
+  ernest-epx's 0.7.0 Review, Planned* and *A Package's Manual Page Names the Package,
+  Decided*). §11.4 is written: a module's page in a package that holds a `VERSION` names the
+  package and that version in its footer, `epx 0.7.0`, and the listing's heading and the
+  document's last line are stated as they stand. Left is the code, its tests and CHANGES.md.
 
 - **361. A repeated member's own place** (issue 130, the log's *A Repeated Member's Own Place,
-  Planned*). `Json.RepeatedMember`'s `at` is its object's `{` (G.6), which for a member of a
-  configuration's top level is line 1, column 1 wherever the repeat stands. To decide with the
-  user whether `at` is the repeated name's own place, or the error names both.
+  Planned* and *A Repeated Member's Own Place, Decided*). G.6 is written: `RepeatedMember`'s
+  `at` is the position of the `"` that opens the name's second appearance, and `errorText`
+  reads `the member "root" named again at line 4, column 3`. Left is `ern_json`'s pass,
+  `Json`'s page and tests, and CHANGES.md.
 
 - **362. The help for a type its module's `use` does not reach**, built (the log's *The Help
   for a Type a `use`'s Module Shares, Built*).
 
 - **364. A load path's module that a library hides** (issue 131, the log's *The Issues of
-  ernest-libsodium's 0.2.0 Review, Planned* and *Issue 131's Further Cases*). A program's
-  `crypto.ern` that names a module on the load path, which names Ernest's `Crypto`, is refused
-  as `module cycle: Crypto, Leaf`, where §11.1 words its refusal only for a library or a named
-  package that depends on the hidden library. Where the program's `crypto.ern` names nothing
-  of the library, the build passes, and the run refuses with §11.3's `Libsodium.Sha256 was
-  compiled against another Crypto; build Libsodium.Sha256 again`, which no build mends. In
-  §11.1's own refusal, `give crypto another name` can be read as the module's name or the
-  file's stem. To decide with the user the refusal's words for a module the load path gives,
-  at the build and at the run, and whether the refusal names the file, `give crypto.ern
-  another name`.
+  ernest-libsodium's 0.2.0 Review, Planned*, *Issue 131's Further Cases* and *A Load Path's
+  Module That a Library Hides, Decided*). §11.1 and §11.3 are written: the test covers every
+  compiled module the job takes from the load path, the refusal names one with no library or
+  package by itself, `which the module Leaf names`, and the run gives that refusal for a module
+  under another root than the loaded module's. Left is the code, its tests and CHANGES.md.
 
-- **365. The installed packages, listed** (issue 132, the log's *The Issues of
-  ernest-libsodium's 0.2.0 Review, Planned*). No job or help says which packages are installed,
-  or at which version, which the installation's manifest holds (§11.9). To decide with the user
-  between an option of `ern install` that lists them and a help that names the manifest.
+- **365. The installed packages, named** (issue 132, the log's *The Issues of
+  ernest-libsodium's 0.2.0 Review, Planned* and *The Installed Packages, Named, Decided*).
+  §11.9 is written: `ern install` with no argument names each installed package and its
+  version once its build has ended, `ern install: epx 0.7.0 and libsodium 0.2.0 are
+  installed`. Left is the code, `ern --help`'s line for the job, its tests and CHANGES.md.
 
 - **368. `Bytes.slice` and the load path's options in the guide** (issue 135, the log's *The
   Issues of ernest-libsodium's 0.2.0 Review, Planned*). The guide's §8.7 names `Bytes.slice`
@@ -118,10 +116,10 @@ later one.
   listen and reread at a handshake.
 
 - **370. A list of lists joined, helped** (issue 137, the log's *The Issues of ernest-matrix's
-  0.4.0 Review, Planned*). `List.flatten` and `List.concat` are refused as unknown names with
-  no help, where §11.5 helps other languages' habits, and `List`'s page does not say that
-  `List.flatMap(xs, fn(x) = x)` joins a list of lists. To decide with the user between the
-  help and a sentence on `List`'s page.
+  0.4.0 Review, Planned* and *A List of Lists Joined, Helped, Decided*). §11.5 is written: an
+  unknown `List.flatten` or `List.concat` has ``help: `List.flatMap(xss, fn(xs) = xs)` joins
+  a list of lists, and `xs <> ys` two lists``. Left is the checker's code, `flatMap`'s example
+  on `List`'s page, the tests and CHANGES.md.
 
 - **371. A manifest earlier than a package it names** (issue 138, the log's *The Issues of
   ernest-matrix's 0.4.0 Review, Planned*). A root manifest whose `ernest` is 0.15.0 and that
