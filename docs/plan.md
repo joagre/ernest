@@ -116,16 +116,18 @@ later one.
   on `List`'s page, the tests and CHANGES.md.
 
 - **371. A manifest earlier than a package it names** (issue 138, the log's *The Issues of
-  ernest-matrix's 0.4.0 Review, Planned*). A root manifest whose `ernest` is 0.15.0 and that
-  names matrix 0.4.0, written for 0.16.0, passes `ern unpack` and `ern build` under 0.16.0 with
-  no word. To decide with the user whether §11.9 refuses it, naming both releases, as it refuses
-  a running `ern` too early.
+  ernest-matrix's 0.4.0 Review, Planned* and *A Manifest Earlier Than a Package It Names,
+  Decided*). §11.9 is written: `ern build` holds the root package's `ernest` to each named
+  package's, `ern build: package.conf: written for ern from 0.15.0, and matrix 0.4.0 from
+  0.16.0; write "ernest": "0.16.0"`, where the running `ern` passes the package's own test.
+  Left is the code, its tests and CHANGES.md.
 
 - **372. An installed package a root package does not read, said** (issue 139, the log's *The
-  Issues of ernest-matrix's 0.4.0 Review, Planned*). With matrix installed, a project whose
-  manifest names no package refuses `Matrix` as `no module Matrix under the source root or on
-  the load path`, and the same module builds where no manifest stands. §11.2 says what the job
-  read only where it read no root package. To decide with the user the refusal's words.
+  Issues of ernest-matrix's 0.4.0 Review, Planned* and *An Installed Package a Package Does Not
+  Read, Decided*). §11.9 is written: where the root package is not the installation's, a
+  refusal of a module found nowhere at an installed package's namespace the manifest does not
+  name ends `; matrix 0.4.0 is installed, and a package reads only what package.conf names`.
+  Left is the code, its tests and CHANGES.md.
 
 ---
 
