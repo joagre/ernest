@@ -8186,6 +8186,21 @@ take_while_at_the_prompt() ->
                  " prefix and the rest\n> ">>),
     lacks(Output, <<":browse">>).
 
+%% report §11.5, §11.2: at the prompt an unknown name `List.flatten` has
+%% the help that writes `List.flatMap` in place of any other, the
+%% `:browse` that lists List's names among them
+flatten_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun flatten_at_the_prompt/0).
+
+flatten_at_the_prompt() ->
+    {0, Output} = line_session("List.flatten([[1], [2]])\n"),
+    has(Output, <<"unknown name List.flatten\n"
+                 "1 | List.flatten([[1], [2]])\n"
+                 "  | ^^^^^^^^^^^^\n"
+                 "  | = help: `List.flatMap(xss, fn(xs) = xs)` joins a list of lists,"
+                 " and `xs <> ys` two lists\n> ">>),
+    lacks(Output, <<":browse">>).
+
 %% report §11.5, §11.2: at the prompt an unknown name that with its first
 %% letter in uppercase is a constructor has the help that writes the
 %% constructor in place of any other, the `:browse` that lists its

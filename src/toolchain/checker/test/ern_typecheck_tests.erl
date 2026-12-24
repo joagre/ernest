@@ -10191,6 +10191,22 @@ list_drop_while_test() ->
                  refusal_and_help("fn f(list : List(Int)) : List(Int) ="
                                   " List.dropWhile(list, fn(x) = x < 2)\n")).
 
+%% report §11.5, Appendix E.0: an unknown name `List.flatten` or
+%% `List.concat` has the help that writes `List.flatMap` and `<>`, in place
+%% of any other; an unqualified `flatten` or `concat` has none
+list_flatten_and_concat_test() ->
+    Joined = "`List.flatMap(xss, fn(xs) = xs)` joins a list of lists, and `xs <> ys` two lists",
+    ?assertEqual({"unknown name List.flatten", Joined},
+                 refusal_and_help("fn f(xss : List(List(Int))) : List(Int) ="
+                                  " List.flatten(xss)\n")),
+    ?assertEqual({"unknown name List.concat", Joined},
+                 refusal_and_help("fn f(xss : List(List(Int))) : List(Int) ="
+                                  " List.concat(xss)\n")),
+    ?assertEqual({"unknown name flatten", undefined},
+                 refusal_and_help("fn f(xss : List(List(Int))) : List(Int) = flatten(xss)\n")),
+    ?assertEqual({"unknown name concat", undefined},
+                 refusal_and_help("fn f(xss : List(List(Int))) : List(Int) = concat(xss)\n")).
+
 %% report §11.5, Appendix E.1: an unknown name `show`, unqualified, has the
 %% help that names `Io.show`, in place of any other, a type variable's of
 %% the signature among them

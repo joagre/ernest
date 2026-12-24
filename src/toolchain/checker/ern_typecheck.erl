@@ -10962,11 +10962,13 @@ alias_constructor_help(_, _, _) ->
 %% other. `Ok` and `Error` are a result's constructors there (§9.3),
 %% `True` and `False` a Bool's values (§3.1), `Nil` `Unit` or an empty list
 %% (§3.1, §3.2), `take` a text's or the bytes' first part (Appendix E.5,
-%% E.20), `takeWhile` and `dropWhile` a list's prefix or the rest (E.2), a
-%% bare `show` a value as the language writes it (E.1), a bare `todo` or
-%% `panic` a fault (§7.3), and `Process.send` a send (§6.2). No program's
-%% module is `String`, `Bytes`, `List` or `Process`, each a taken namespace
-%% (§4.2), so a name qualified by one is the standard library's.
+%% E.20), `takeWhile` and `dropWhile` a list's prefix or the rest (E.2),
+%% `flatten` and `concat` a list of lists joined, a composition the
+%% library leaves out (E.0), a bare `show` a value as the language writes
+%% it (E.1), a bare `todo` or `panic` a fault (§7.3), and `Process.send` a
+%% send (§6.2). No program's module is `String`, `Bytes`, `List` or
+%% `Process`, each a taken namespace (§4.2), so a name qualified by one is
+%% the standard library's.
 -spec named_help(string(), [atom()]) -> string() | undefined.
 named_help("constructor", [Either]) when Either =:= 'Ok'; Either =:= 'Error' ->
     "Either's constructors are `Right` for a result and `Left` for an error";
@@ -10981,6 +10983,8 @@ named_help("name", ['Bytes', take]) ->
 named_help("name", ['List', Name]) when Name =:= takeWhile; Name =:= dropWhile ->
     "List has no " ++ atom_to_list(Name)
         ++ ": `List.splitWhile(list, test)` answers the prefix and the rest";
+named_help("name", ['List', Name]) when Name =:= flatten; Name =:= concat ->
+    "`List.flatMap(xss, fn(xs) = xs)` joins a list of lists, and `xs <> ys` two lists";
 named_help("name", [show]) ->
     "a value as Ernest writes it is `Io.show`";
 named_help("name", [Fault]) when Fault =:= todo; Fault =:= panic ->

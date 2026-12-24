@@ -83,11 +83,8 @@ later one.
 - **369. An encrypted key's block that does not decode, in E.18's words**, built (the log's
   *An Encrypted Key's Block That Does Not Decode, Built*).
 
-- **370. A list of lists joined, helped** (issue 137, the log's *The Issues of ernest-matrix's
-  0.4.0 Review, Planned* and *A List of Lists Joined, Helped, Decided*). §11.5 is written: an
-  unknown `List.flatten` or `List.concat` has ``help: `List.flatMap(xss, fn(xs) = xs)` joins
-  a list of lists, and `xs <> ys` two lists``. Left is the checker's code, `flatMap`'s example
-  on `List`'s page, the tests and CHANGES.md.
+- **370. A list of lists joined, helped**, built (the log's *A List of Lists Joined, Helped,
+  Built*).
 
 - **371. A manifest earlier than a package it names** (issue 138, the log's *The Issues of
   ernest-matrix's 0.4.0 Review, Planned* and *A Manifest Earlier Than a Package It Names,

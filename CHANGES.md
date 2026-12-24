@@ -17,12 +17,14 @@ What changed:
 - A package's manual page naming the package and its version in its footer, `epx 0.7.0`, where it named Ernest's release, `Ernest 0.16.0`. `ern doc --man` reads the root package's `VERSION` for it, writing a page older than that file again, and `ern install` names the version installed: §11.4, §11.9.
 - A program's module that hides a library refused where a module from `--load-path` depends on the library's, where `ern build` passed or said `module cycle: Crypto, Leaf`. The refusal names that module, `crypto.ern: Crypto hides the library Crypto, which the module Leaf names; give crypto another name`. `ern run`, `ern test` and the shell refuse such a module so, where they said `build Leaf again`, which no build mends: §11.1, §11.2.
 - `ern install` with no argument naming each installed package and its version in its last line, `ern install: epx 0.7.0 and libsodium 0.2.0 are installed`, where no job named them: §11.9.
+- An unknown `List.flatten` or `List.concat` helped with ``help: `List.flatMap(xss, fn(xs) = xs)` joins a list of lists, and `xs <> ys` two lists``, where a job had no help and the shell named `:browse List`: §11.5.
 
 ### The library
 
 - A path with a name longer than the host holds, or longer as a whole, answered by `Fs`, `Code.load` and `Os.start` with `Left(Other("file name too long"))`, the host's words, where it was `Left(Invalid)`, and the text `Os.start` and `Tcp.listenTls` answer for such a directory or file ending `file name too long`, where it ended `invalid argument`: Appendix E.1, E.17, E.18, E.23, E.28.
 - `Tcp.listenTls` given a key's file whose `ENCRYPTED PRIVATE KEY` block holds no encrypted key answering `Left(Other("key.pem: not a key"))`, where it answered the host's raise, which named no file and could hold the key. A certificate's file holding such a block after its certificate answers `cert.pem: no certificate`: Appendix E.18.
 - `Json.RepeatedMember`'s `at` placed at the `"` that opens the name's second appearance, and `errorText` writing `the member "port" named again at line 4, column 3`, where both named the object's `{`. A repeat at a text's top level read `named twice in the object at line 1, column 1`: Appendix G.6.
+- `List.flatMap`'s page joining a list of lists, `List.flatMap([[1], [2, 3]], fn(xs) = xs)`: Appendix E.2.
 
 ### The guides
 

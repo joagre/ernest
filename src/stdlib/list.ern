@@ -725,6 +725,13 @@ export foreign fn unzip(pairs : List(#(a, b))) : #(List(a), List(b)) =
 /// List.flatMap([1, 2], fn(n) = [n, n * 10])
 /// // => [1, 10, 2, 20]
 /// ```
+///
+/// A list of lists is joined so:
+///
+/// ```ernest
+/// List.flatMap([[1], [2, 3]], fn(xs) = xs)
+/// // => [1, 2, 3]
+/// ```
 export fn flatMap(list : List(a), f : (a) -> List(b) receiving e) : List(b) receiving e =
     match list {
         [] -> []
