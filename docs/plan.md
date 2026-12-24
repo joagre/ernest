@@ -100,12 +100,11 @@ later one.
   the answer is a refusal at the `foreign fn`'s line and §8.4's sentence, read cold before the
   code. Its words are decided with the user among the release review's findings.
 
-- **376. A format character that `Io.show` writes bare** (issue 142, the log's *The Projects'
-  Issues 140 to 145, Planned*). `Io.show` escapes what §2.1 refuses in source, so U+FEFF and
-  U+200B stand bare, and `Json.errorText` of a text that opens with two byte-order marks reads
-  `unexpected '' at line 1, column 1`. *`Json`'s Errors Name What the Text Holds, Built* kept it
-  so on principle 2. To decide with the user whether that verdict stands, the report then saying
-  that `show` writes a format character as itself, or `show` escapes each.
+- **376. A format character that `Io.show` writes bare** (issue 142, the log's *A Format
+  Character Is Escaped, Decided*). `show` writes each format character, Unicode's category Cf, as
+  its escape, and so do the three notations a job writes; the report says so (§2.1, E.1, §11). To
+  build: the shared escape and the jobs' notations, the known issue's line narrowed to the
+  no-break space, and the tests.
 
 - **377. A root package's application named by its checkout** (issue 143, the log's *The
   Projects' Issues 140 to 145, Planned*). The host names the root package's `ebin`'s application
