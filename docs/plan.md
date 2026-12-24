@@ -162,7 +162,10 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   refuses that form under a `use` of its module or in a module nested under its namespace, at
   the prompt too. §4.2 accepts a qualified name in its shortest resolving form or whole from the
   root, and refuses a form between, and E.1 names where a `use` or a namespace gives the whole
-  name's first segment to another module. §4.2's sentence is written first and read cold once.
+  name's first segment to another module. To discuss with the user again before §4.2's
+  sentence is written: the rule without exception accepts a module's own names whole,
+  `Geo.Vec` in `geo.ern`, and the prelude's, `Prelude.Some`, which are refused now; and the
+  guide's style then settles which form a file writes. The sentence is then read cold once.
   It waits for 0.16.1's tag.
 
 - **355. An exported example and its own module** (issue 122, the log's *The Issues of
