@@ -10,6 +10,7 @@ What changed:
 
 - A fault's line, `ern run`'s and the shell's, naming the process as `Io.show` writes it before its spawn site, `the process <process.84> of Counter.worker:23 faulted: division by zero`, so that the processes of one spawn site are told apart and the faults of one restarting process show one number, where it read `the process of Counter.worker:23 faulted: division by zero`: §11.2.
 - The shell, `ern unpack`, `ern install` and `ern uninstall` writing the host's reason for a file as `Io.errorText` writes it, as every other job does, `file name too long` for a name longer than the host holds, `invalid argument` for a path the host cannot take and `timed out` for a file call past its time, where they wrote `the path is not one the host can take` for the first two and `the file system did not answer` for the third: §11.2, Appendix E.1.
+- An unknown `X.toT`, where the namespace `T` exports `fromX`, helped with that conversion, ``help: the conversion from Option to Either is `Either.fromOption` ``, as an unknown `T.fromX` is helped toward `X.toT`, where it had no help or the nearest name's: §11.5.
 
 ### The library
 

@@ -11511,11 +11511,15 @@ names_that_begin_test() ->
 %% `T.ofX`, where the namespace X exports `toT`, and `T.parse`, where
 %% `String` does, is helped with that conversion in place of the nearest
 %% name, `String.fromList` at 0.869 for `String.fromInt`, and of the names
-%% that begin with it; X is looked for among the standard library's
-%% namespaces and those the module names, the module's own not among them,
-%% X and T are written as the name writes them, `App.Main` written so
-%% though it is longer than its shortest form, and `toT` takes T's last
-%% segment. Where X exports no `toT`, Float no `toInt`, there is none
+%% that begin with it; an unknown `X.toT`, where T exports `fromX`, with
+%% that one, `Either.fromOption` for `Option.toEither`. The namespace is
+%% looked for among the standard library's and those the module names, the
+%% module's own not among them, X and T are written as the name writes
+%% them, `App.Main` written so though it is longer than its shortest form,
+%% and `toT` takes T's last segment, `fromX` X's. Where the namespace
+%% exports none, Float no `toInt` and Int no `fromFloat`, there is none. A
+%% regression test: `Option.toEither(Some(1), "none")` was refused with no
+%% help
 conversion_help_test() ->
     NearestHelp = fun(Text) ->
                       {error, [#diagnostic{help = undefined, nearest_help = Help} | _]} =
@@ -11531,6 +11535,12 @@ conversion_help_test() ->
     ?assertEqual("the conversion from String to Float is `String.toFloat`",
                  NearestHelp("fn f(text : String) : Option(Float) = Float.fromString(text)\n")),
     ?assertEqual(undefined, NearestHelp("fn f() : Int = Int.fromFloat(1.0)\n")),
+    ?assertEqual("the conversion from Option to Either is `Either.fromOption`",
+                 NearestHelp("fn f() : Either(String, Int) ="
+                             " Option.toEither(Some(1), \"none\")\n")),
+    ?assertEqual("the conversion from List to Map is `Map.fromList`",
+                 NearestHelp("fn f() : Map(Int, Int) = List.toMap([#(1, 2)])\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Int = Float.toInt(1.0)\n")),
     ?assertEqual([{"unknown name App.Util.fromMain", undefined},
                   {"unknown name App.Main.fromUtil",
                    "the conversion from Util to Main is `Util.toMain`"},
@@ -11543,6 +11553,19 @@ conversion_help_test() ->
                                               "fn f() : Int = Util.fromMain(1)\n"
                                               "fn g() : Int = Main.fromUtil(1)\n"
                                               "fn h() : Int = App.Main.fromUtil(1)\n"),
+                                     lists:prefix("unknown", Message)]),
+    ?assertEqual([{"unknown name App.Util.toMain", undefined},
+                  {"unknown name App.Main.toUtil",
+                   "the conversion from Main to Util is `Util.fromMain`"},
+                  {"unknown name App.Main.toUtil",
+                   "the conversion from App.Main to Util is `Util.fromMain`"}],
+                 [{Message, Help} || #diagnostic{message = Message, nearest_help = Help}
+                                         <- nested_diagnostics(
+                                              "export fn fromMain(n : Int) : Int = n\n",
+                                              "export fn fromUtil(n : Int) : Int = n\n"
+                                              "fn f() : Int = Util.toMain(1)\n"
+                                              "fn g() : Int = Main.toUtil(1)\n"
+                                              "fn h() : Int = App.Main.toUtil(1)\n"),
                                      lists:prefix("unknown", Message)]).
 
 %% report §11.5, §4.2: a member another module keeps private is refused

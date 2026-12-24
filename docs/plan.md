@@ -48,13 +48,8 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
 - **352. A name too long reads in the host's words**, built (the log's *A Name Too Long
   Reads in the Host's Words, Built*).
 
-- **353. An unknown `X.toT` names `T.fromX`** (the log's *A Conversion's Help Both Ways,
-  Planned*). §11.5 helps an unknown `T.fromX` toward `X.toT`, and not the mirror, where shape
-  rule 3 puts the conversion in the type built: `Option.toEither` is refused with no help,
-  where the conversion is `Either.fromOption` (issue 120, ernest-http's). An unknown `X.toT`,
-  where `T` exports `fromX`, gets the help in the nearest name's place,
-  ``help: the conversion from Option to Either is `Either.fromOption` ``. §11.5's sentence
-  is written; left is the checker's code, its tests and CHANGES.md.
+- **353. An unknown `X.toT` names `T.fromX`**, built (the log's *A Conversion's Help Both
+  Ways, Built*).
 
 - **354. A shown constructor the module cannot write back** (issue 121, the log's *The Issues
   of ernest-httpd's 0.7.0 Review, Planned*). E.1 says `Io.show` writes a constructor in the
