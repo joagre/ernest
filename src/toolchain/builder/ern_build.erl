@@ -12,7 +12,8 @@
 
 -export([compile/4, compile_in_memory/5, no_source_said/3, started_said/4, packages_built/4,
          held_another/4, verbose/2, saying/1, package_said/2, modules_of/4,
-         hiding/6, hidden_library/3, taken_from/2, form_hiding/5, hiding_found/6,
+         hiding/6, hidden_library/3, library_modules/1, taken_from/2, form_hiding/5,
+         taken_hiding/5,
          outside_package/3, form_out_of_place/3, found_out_of_place/4, installed_ending/2,
          library_name/1, compiled_in_order/3, module_of/2, module_of/3,
          shape/2, parse_all/3, source_module/4, order/1,
@@ -544,15 +545,28 @@ hidden_library(Namespace, Source, Libraries) ->
             end
     end.
 
+%% Report §4.2, Appendix G: the namespace of each module of the libraries
+%% whose builds are Libraries, beside the build that holds it, the first
+%% where two do, so that a job that asks of every module it takes whether
+%% it stands at a library module's namespace lists the builds once
+%% (ern_cli).
+-spec library_modules([file:filename()]) -> #{[atom()] => file:filename()}.
+library_modules(Libraries) ->
+    maps:from_list(lists:reverse(
+                     [{ern_namespace:namespace(
+                         filename:split(filename:rootname(ern_job:relative(Erc, Library)))),
+                       Library}
+                      || Library <- Libraries, Erc <- ern_job:compiled_under(Library)])).
+
 %% Report §4.2, §11.1: the modules parsed, Parsed, and those that failed,
 %% Failed, with each module of the build's that hides a library's module
-%% refused where a compiled module in the job's reach depends on the hidden
+%% refused where a compiled module the job takes depends on the hidden
 %% module, naming the first such in the load path's order, by its build
-%% where a library's or a named package's holds it (reached_dependents/3);
+%% where a library's or a named package's holds it (taken_dependents/3);
 %% its refusal is its only error, and it fails by its namespace, so that a
-%% module that uses it is named as one left uncompiled. The job's reach is
-%% the modules it is given, Modules, and each module they depend on
-%% (reach/3), and it is found only where a module of the build hides one.
+%% module that uses it is named as one left uncompiled. The compiled
+%% modules the job takes are those the modules it is given, Modules,
+%% depend on (reach/3), found only where a module of the build hides one.
 %% The modules parsed, those refused so, and the rest that failed.
 refused_hiding(Modules, {Parsed, Failed}, SourceRoot, DependencyRoots) ->
     Libraries = ern_tree:libraries(),
@@ -562,11 +576,11 @@ refused_hiding(Modules, {Parsed, Failed}, SourceRoot, DependencyRoots) ->
         [] ->
             {Parsed, [], Failed};
         Hiding ->
-            Reached = reached_dependents(Libraries, DependencyRoots,
-                                         reach(Parsed, SourceRoot, DependencyRoots)),
+            Dependents = taken_dependents(Libraries, DependencyRoots,
+                                          reach(Parsed, SourceRoot, DependencyRoots)),
             Refused = [{Namespace, {refused, Refusal}, []}
                        || {Namespace, File, Library} <- Hiding,
-                          Refusal <- [hides_reached(File, Namespace, Library, Reached)],
+                          Refusal <- [hides_taken(File, Namespace, Library, Dependents)],
                           Refusal =/= none],
             IsRefused = fun(Namespace) -> lists:keymember(Namespace, 1, Refused) end,
             {[Module || #build_module{namespace = Namespace} = Module <- Parsed,
@@ -582,27 +596,28 @@ reach(Parsed, SourceRoot, DependencyRoots) ->
     Own = maps:from_list([{Namespace, Dependencies}
                           || #build_module{namespace = Namespace,
                                            dependencies = Dependencies} <- Parsed]),
-    taken_reached(lists:append(maps:values(Own)), Own, {SourceRoot, DependencyRoots}, #{}).
+    taken_forms(lists:append(maps:values(Own)), Own, {SourceRoot, DependencyRoots}, #{}).
 
 %% Report §11.2, §4.2: the compiled modules a run takes for the modules of
 %% Namespaces, those and each they depend on, directly or through another,
 %% found on the load path LoadPath as a run finds them, with no source
-%% root; read again where a run refuses a module that hides a library's.
+%% root; read again where a run refuses a module compiled against another
+%% interface of one that may hide a library's (ern_cli).
 -spec taken_from([[atom()]], load_path()) -> [#taken_form{}].
 taken_from(Namespaces, LoadPath) ->
-    taken_reached(Namespaces, #{}, {none, LoadPath}, #{}).
+    taken_forms(Namespaces, #{}, {none, LoadPath}, #{}).
 
 %% The compiled modules found for Namespaces and each they depend on, each
 %% once, with the modules its compiled form records that it depends on; a
 %% module of Own, the build's own, or one met before, Seen, is passed
 %% over, and one found nowhere is none.
-taken_reached([], _Own, _Roots, Seen) ->
+taken_forms([], _Own, _Roots, Seen) ->
     [#taken_form{namespace = Namespace, file = Erc, uses = Uses}
      || Namespace := {Erc, Uses} <- Seen, Erc =/= none];
-taken_reached([Namespace | Rest], Own, Roots, Seen)
+taken_forms([Namespace | Rest], Own, Roots, Seen)
   when is_map_key(Namespace, Own); is_map_key(Namespace, Seen) ->
-    taken_reached(Rest, Own, Roots, Seen);
-taken_reached([Namespace | Rest], Own, {SourceRoot, LoadPath} = Roots, Seen) ->
+    taken_forms(Rest, Own, Roots, Seen);
+taken_forms([Namespace | Rest], Own, {SourceRoot, LoadPath} = Roots, Seen) ->
     case compiled_found(Namespace, LoadPath, SourceRoot) of
         {_, Erc} ->
             Uses = case read_erc(Erc) of
@@ -611,54 +626,53 @@ taken_reached([Namespace | Rest], Own, {SourceRoot, LoadPath} = Roots, Seen) ->
                        _ ->
                            []
                    end,
-            taken_reached(Uses ++ Rest, Own, Roots, Seen#{Namespace => {Erc, Uses}});
+            taken_forms(Uses ++ Rest, Own, Roots, Seen#{Namespace => {Erc, Uses}});
         none ->
-            taken_reached(Rest, Own, Roots, Seen#{Namespace => {none, []}})
+            taken_forms(Rest, Own, Roots, Seen#{Namespace => {none, []}})
     end.
 
 build_root({library, Root}) -> Root;
 build_root({package, #named_package{build = Build}}) -> Build.
 
-%% Report §11.1, Appendix E.28: the same of a compiled form, File, by its
-%% interface chunk, its source the one the chunk records, from the root its
-%% namespace descends from; none recorded is outside every library's.
+%% Report §11.1, Appendix E.28: the refusal of a compiled form, File, that
+%% hides a library's module, as hiding/6 gives a module's, by its interface
+%% chunk, Chunk: a library's and a named package's build counted whole
+%% beside the compiled modules Taking gives (dependents/3).
 -spec form_hiding(file:filename(), ern_interface:chunk(), [file:filename()], load_path(),
                   fun(() -> [#taken_form{}])) -> none | string().
 form_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Libraries,
             LoadPath, Taking) ->
-    Source = case Chunk of
-                 #{source_path := Recorded} ->
-                     ern_job:absolute(
-                       filename:join(ern_job:root_of(ern_job:absolute(File), Namespace),
-                                     unicode:characters_to_list(Recorded)));
-                 #{} ->
-                     none
-             end,
-    hiding(File, Namespace, Source, Libraries, LoadPath, Taking).
+    hiding(File, Namespace, form_source(File, Chunk, Namespace), Libraries, LoadPath, Taking).
 
-%% Report §11.2: the refusal of a run whose module User, a compiled module
-%% it takes, was compiled against another interface of Dependency, a
-%% library's module, than that of the form it found, Found, where User is
-%% a library's or a named package's, or stands under another root of the
-%% load path than the job's own (with_root/2), and Found is not the one
-%% that library's build holds: Found named as §11.1 names a module that
-%% hides the library's (hides/4), User and the compiled modules the job
-%% takes, which Taking gives, among the dependents; none where the refusal
-%% is §11.2's of a module compiled against another interface, which a
-%% build of the program mends.
--spec hiding_found(#taken_form{}, [atom()], file:filename(), [file:filename()], load_path(),
+%% Report §11.2, §11.1, §4.2: the refusal of a run, a test or a node's start
+%% that takes the compiled form File, of Chunk, which hides a library's
+%% module, where one of the compiled modules the job takes, which Taking
+%% gives, depends on the library's module: File named as §11.1 names a
+%% module that hides the library's, whatever its interface, with the first
+%% such dependent in the load path's order (taken_dependents/3), a
+%% library's or a named package's counted only where the job takes it;
+%% none otherwise. What the job takes is asked only where File hides one.
+-spec taken_hiding(file:filename(), ern_interface:chunk(), [file:filename()], load_path(),
                    fun(() -> [#taken_form{}])) -> none | string().
-hiding_found(User, Dependency, Found, Libraries, LoadPath, Taking) ->
-    IsDependent = standing(User, build_roots(Libraries, LoadPath), LoadPath) =/= none,
-    case IsDependent
-         andalso first_holding(ern_namespace:module_path(Dependency) ++ ".erc", Libraries) of
-        {Library, Held} ->
-            case ern_job:absolute(Held) =:= ern_job:absolute(Found) of
-                true -> none;
-                false -> hides(Found, Dependency, Library,
-                               dependents(Libraries, LoadPath, [User | Taking()]))
-            end;
-        _ ->
+taken_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Libraries,
+             LoadPath, Taking) ->
+    case hidden_library(Namespace, form_source(File, Chunk, Namespace), Libraries) of
+        none ->
+            none;
+        Library ->
+            hides_taken(File, Namespace, Library,
+                        taken_dependents(Libraries, LoadPath, Taking()))
+    end.
+
+%% The source a compiled form, File, records in its interface chunk, Chunk,
+%% from the root its namespace descends from; none recorded is outside
+%% every library's (hidden_library/3).
+form_source(File, Chunk, Namespace) ->
+    case Chunk of
+        #{source_path := Recorded} ->
+            ern_job:absolute(filename:join(ern_job:root_of(ern_job:absolute(File), Namespace),
+                                           unicode:characters_to_list(Recorded)));
+        #{} ->
             none
     end.
 
@@ -672,20 +686,20 @@ dependents(Libraries, LoadPath, Taken) ->
     BuildRoots = build_roots(Libraries, LoadPath),
     in_order([{Root, [], Build} || {Root, Build} <- BuildRoots]
              ++ [{Root, Namespace, Module}
-                 || Each <- Taken,
-                    {Root, {module, Namespace, _} = Module} <- [standing(Each, BuildRoots,
+                 || Form <- Taken,
+                    {Root, {module, Namespace, _} = Module} <- [standing(Form, BuildRoots,
                                                                          LoadPath)]],
              LoadPath).
 
-%% Report §11.1: the modules of Taken, the compiled modules a build takes,
-%% each by the dependent it stands for (standing/3), with the modules it
-%% depends on, in the load path's order (in_order/2); a module of the
-%% job's own is none.
-reached_dependents(Libraries, LoadPath, Taken) ->
+%% Report §11.1, §11.2: the modules of Taken, the compiled modules a build
+%% or a run takes, each by the dependent it stands for (standing/3), with
+%% the modules it depends on, in the load path's order (in_order/2); a
+%% module of the job's own is left out.
+taken_dependents(Libraries, LoadPath, Taken) ->
     BuildRoots = build_roots(Libraries, LoadPath),
     in_order([{Root, dependent_key(Dependent), {Dependent, Uses}}
-              || #taken_form{uses = Uses} = Each <- Taken,
-                 {Root, Dependent} <- [standing(Each, BuildRoots, LoadPath)]],
+              || #taken_form{uses = Uses} = Form <- Taken,
+                 {Root, Dependent} <- [standing(Form, BuildRoots, LoadPath)]],
              LoadPath).
 
 dependent_key({module, Namespace, _}) -> Namespace;
@@ -916,12 +930,13 @@ hides(File, Namespace, Library, Dependents) ->
     hides_by(File, Namespace, Library,
              lists:search(fun(Dependent) -> is_dependent(Dependent, Namespace) end, Dependents)).
 
-%% The same, where Reached holds the dependent each module in the job's
-%% reach stands for, with what that module depends on
-%% (reached_dependents/3).
-hides_reached(File, Namespace, Library, Reached) ->
+%% The same, where Dependents holds the dependent each compiled module the
+%% job takes stands for, with what that module depends on
+%% (taken_dependents/3).
+hides_taken(File, Namespace, Library, Dependents) ->
     hides_by(File, Namespace, Library,
-             case lists:search(fun({_, Uses}) -> lists:member(Namespace, Uses) end, Reached) of
+             case lists:search(fun({_, Uses}) -> lists:member(Namespace, Uses) end,
+                               Dependents) of
                  {value, {Dependent, _}} -> {value, Dependent};
                  false -> false
              end).

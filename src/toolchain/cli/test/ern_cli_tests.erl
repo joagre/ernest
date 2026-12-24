@@ -1986,8 +1986,13 @@ own_shim_before_a_program_beam_test() ->
 %% root, is found before the toolchain's library, whose build ends the load
 %% path: `Json.parse` is the program's, which answers an `Int`, and not
 %% the library's, which answers an `Either`. Written after the code, so a
-%% regression test
+%% regression test. The program's `Json`, which the run loads into this
+%% host, is taken out after, so that a later test's job here loads the
+%% library's
 own_module_before_library_test() ->
+    try own_module_before_library() after ern_helpers:unloaded('ern@json') end.
+
+own_module_before_library() ->
     Dir = tmp(),
     write(Dir, "src/json.ern", "export fn parse(text : String) : Int = String.size(text)\n"),
     write(Dir, "src/main.ern",
@@ -2255,6 +2260,39 @@ load_path_module_hiding_run() ->
                      said(["run", "--load-path", "../leaf", "user.erc"]))
     end).
 
+%% report §11.2, §4.2: the same program, built a file at a time, whose
+%% `crypto.ern` exports the library Crypto's signatures, so that `Leaf` was
+%% compiled against its interface, is refused by `ern run` and `ern test`
+%% before anything runs all the same, naming the file found. Written before
+%% the code, where the run printed 3, `Leaf.digest` calling the program's
+%% `sha256`, and the test's case failed. The program's `Crypto` is taken out
+%% after, as above
+load_path_module_hiding_whatever_its_interface_test() ->
+    try load_path_module_hiding_whatever_its_interface()
+    after ern_helpers:unloaded('ern@crypto')
+    end.
+
+load_path_module_hiding_whatever_its_interface() ->
+    App = leaf_beside_app(),
+    write(App, "crypto.ern",
+          "export fn sha1(bytes : Bytes) : Bytes = bytes\n"
+          "export fn sha256(bytes : Bytes) : Bytes = bytes\n"
+          "export fn randomBytes(count : Int) : Bytes = <<>>\n"
+          "export fn bitXor(left : Bytes, right : Bytes) : Bytes = left\n"),
+    write(App, "main.ern",
+          "export fn main() : Unit = Io.println(Io.show(Bytes.size(Leaf.digest(\"abc\"))))\n"),
+    write(App, "check.ern",
+          "let digested : Test.Case(Never) =\n"
+          "    Test.Case(name = \"digested\",\n"
+          "              run = fn() = Test.equal(Bytes.size(Leaf.digest(\"a\")), 32))\n"),
+    in_directory(App, fun() ->
+        [?assertEqual({0, <<>>}, said(["build", "--load-path", "../leaf", File]))
+         || File <- ["crypto.ern", "main.ern", "check.ern"]],
+        [?assertEqual(refusal(Job, hides_crypto("crypto.erc", "Leaf")),
+                      said([Job, "--load-path", "../leaf", File]))
+         || {Job, File} <- [{"run", "main.erc"}, {"test", "check.erc"}]]
+    end).
+
 %% report §11.1, §4.2: a module that hides a library's module no library
 %% depends on, `Json`, is built and documented, and so is one under the
 %% namespace of a library another library depends on, `ansi/palette.ern`
@@ -2333,11 +2371,14 @@ zed_libraries(Dir) ->
 %% by its root's place, before the libraries, and under one root by its
 %% namespace; one under the job's own root, and one that does not depend on
 %% the hidden module, is not named. The run's refusal names the form found
-%% so where the module it met stands under such a root, and is none where
-%% it stands under the job's own. Written with the code
+%% so among the modules the run takes, a library's module counted only
+%% where the run takes it, and is none where only the job's own depend on
+%% it. Written with the code, and the run's part changed with the code that
+%% counts what the run takes
 load_path_module_named_first_test() ->
     Dir = tmp(),
     Libraries = zed_libraries(Dir),
+    [Alpha | _] = Libraries,
     [Own, First, Second] = [filename:join(Dir, Root) || Root <- ["own", "first", "second"]],
     LoadPath = ern_build:with_root(Own, ern_build:load_path_of([First, Second | Libraries])),
     Form = fun(Root, Namespace, Uses) ->
@@ -2362,10 +2403,15 @@ load_path_module_named_first_test() ->
     ?assertEqual(Refusal(Program, "the module Leaf"), Hiding([Mine, Leaf])),
     ?assertEqual(Refusal(Program, "the library Alpha"), Hiding([Mine])),
     Found = Own ++ "/zed.erc",
-    Taking = fun() -> [Mine | Middle] end,
-    ?assertEqual(Refusal(Found, "the module Mid.A"),
-                 ern_build:hiding_found(Leaf, ['Zed'], Found, Libraries, LoadPath, Taking)),
-    ?assertEqual(none, ern_build:hiding_found(Mine, ['Zed'], Found, Libraries, LoadPath, Taking)).
+    Taken = fun(Forms) ->
+                    ern_build:taken_hiding(Found, #{interface => #interface{namespace = ['Zed']}},
+                                           Libraries, LoadPath, fun() -> Forms end)
+            end,
+    AlphaForm = Form(Alpha, ['Alpha'], [['Zed']]),
+    ?assertEqual(Refusal(Found, "the module Mid.A"), Taken([AlphaForm, Leaf, Mine | Middle])),
+    ?assertEqual(Refusal(Found, "the module Leaf"), Taken([AlphaForm, Mine, Leaf])),
+    ?assertEqual(Refusal(Found, "the library Alpha"), Taken([Mine, AlphaForm])),
+    ?assertEqual(none, Taken([Mine])).
 
 %% report §4.2: the root is one namespace, which the source root's modules
 %% and a load path root's stand in together: the program's `geo/a.ern`
@@ -16355,6 +16401,43 @@ package_hiding_dependent_run() ->
                                " package hr_server names; give base64 another name"),
                   said([Job, File]))
      || {Job, File} <- [{"run", "build/hr_main.erc"}, {"test", "build/hr_checked.erc"}]].
+
+%% report §11.2, §11.1, §4.2: the run's refusal names the first dependent
+%% among the modules the run takes, as the build's does: a root package
+%% that names `ht_alpha` and then `ht_fancy`, each of whose modules uses
+%% the library Base64, whose `ht_main` uses `HtFancy` alone, and whose
+%% `base64.ern` is built alone, is refused by `ern build` and `ern run`
+%% naming `ht_fancy`, whatever the program's `Base64` exports. Written
+%% before the code, where the run named `ht_alpha`, a package it does not
+%% take. The program's `Base64`, which the run loads into this host, is
+%% taken out after
+package_hiding_taken_dependent_test_() ->
+    {timeout, 60, fun() ->
+                      try in_directory(tmp(), fun package_hiding_taken_dependent/0)
+                      after ern_helpers:unloaded('ern@base64')
+                      end
+                  end}.
+
+package_hiding_taken_dependent() ->
+    Decoding = "(text : String) : Option(Bytes) =\n    Base64.decode(text)\n",
+    source_package("ht_alpha", [], [{"ht_alpha.ern", "export fn alpha" ++ Decoding}]),
+    source_package("ht_fancy", [], [{"ht_fancy.ern", "export fn fancy" ++ Decoding}]),
+    root_manifest(["ht_alpha", "ht_fancy"]),
+    write(".", "src/ht_main.ern",
+          "export fn main() : Unit =\n    Io.println(Io.show(HtFancy.fancy(\"aGk=\")))\n"),
+    Refused = fun(Job, File) ->
+                  refusal(Job, File ++ ": Base64 hides the library Base64, which the package"
+                                      " ht_fancy names; give base64 another name")
+              end,
+    [begin
+         write(".", "src/base64.ern", Mine),
+         ?assertEqual(Refused("build", "src/base64.ern"), said(["build", "src"])),
+         ?assertEqual({0, <<>>}, said(["build", "src/ht_main.ern"])),
+         ?assertEqual({0, <<>>}, said(["build", "src/base64.ern"])),
+         ?assertEqual(Refused("run", "build/base64.erc"), said(["run", "build/ht_main.erc"]))
+     end || Mine <- ["export fn mine() : String =\n    \"mine\"\n",
+                     "export fn decode(text : String) : Option(Bytes) =\n    None\n"
+                     "\nexport fn encode(bytes : Bytes) : String =\n    \"\"\n"]].
 
 %% report §11.9: where the root package's entry of a name is not of its
 %% form, the rule that holds a named package's entry of that name to the

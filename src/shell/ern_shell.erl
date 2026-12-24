@@ -72,7 +72,7 @@
                   last_input = 0, moved = [],
                   last_holder = 0, free = [], interfaces = [],
                   scope = #{}, beams = #{}, source_hashes = #{}, source_expected = #{},
-                  units = #{}, versions = #{}, previous = [],
+                  form_files = #{}, units = #{}, versions = #{}, previous = [],
                   local, working_directory = ".", attached = false, synced = none,
                   env = none, input_names = #{}, interrupt = none}).
 %% number: the session's number on its node, given once in the node's life,
@@ -102,6 +102,9 @@
 %% for under the source root, to true: one it compiled from its source,
 %% and one of the program the runner loaded for the file the shell was
 %% started with; never a library's, whose source is elsewhere
+%% form_files: the namespace of each module a load took from its compiled
+%% form, to that form's file, which the host does not give for a unit the
+%% session loaded under its own name (held_file/2)
 %% beams: the namespace of an input that declared, and of a module `:load`
 %% or `:reload` compiled, to its compiled module, its latest version's,
 %% which `:doc` reads the documentation of (report §11.2, §11.4) and a
@@ -132,7 +135,7 @@
 %% session's fields of these names, the parts of the modules the node holds,
 %% none of an input's or a holder's (synced/1, published/1).
 -record(modules, {interfaces = [], beams = #{}, source_hashes = #{}, source_expected = #{},
-                  units = #{}, versions = #{}}).
+                  form_files = #{}, units = #{}, versions = #{}}).
 %%
 %% A checked input: the namespace of the module it became, its typed tree,
 %% the declarations it was checked as, the module's interface, the
@@ -549,7 +552,8 @@ synced(#session{synced = Synced} = Session) ->
 
 synced_with(#session{versions = Versions} = Session,
             #modules{interfaces = Interfaces, beams = Beams, source_hashes = SourceHashes,
-                     source_expected = Expected, units = Units, versions = NodeVersions}) ->
+                     source_expected = Expected, form_files = FormFiles, units = Units,
+                     versions = NodeVersions}) ->
     Own = fun(Namespace, _) -> is_session_namespace(Namespace) end,
     Viewed = Session#session{
                interfaces = Interfaces
@@ -557,7 +561,7 @@ synced_with(#session{versions = Versions} = Session,
                                         <- Session#session.interfaces,
                                     is_session_namespace(Namespace)],
                beams = maps:merge(maps:filter(Own, Session#session.beams), Beams),
-               source_hashes = SourceHashes, source_expected = Expected,
+               source_hashes = SourceHashes, source_expected = Expected, form_files = FormFiles,
                units = maps:merge(maps:filter(Own, Session#session.units), Units),
                versions = maps:merge(maps:filter(Own, Versions), NodeVersions)},
     Reloaded = [Namespace || Namespace := Version <- NodeVersions,
@@ -581,7 +585,8 @@ synced_with(#session{versions = Versions} = Session,
 %% them, which every session's next input is checked against, and their
 %% version moved, which tells each session to read them (synced/1).
 published(#session{interfaces = Interfaces, beams = Beams, source_hashes = SourceHashes,
-                   source_expected = Expected, units = Units, versions = Versions} = Session) ->
+                   source_expected = Expected, form_files = FormFiles, units = Units,
+                   versions = Versions} = Session) ->
     Node = fun(Namespace, _) -> not is_session_namespace(Namespace) end,
     node_keep(modules,
               #modules{interfaces = [Interface
@@ -589,7 +594,8 @@ published(#session{interfaces = Interfaces, beams = Beams, source_hashes = Sourc
                                             <- Interfaces,
                                         not is_session_namespace(Namespace)],
                        beams = maps:filter(Node, Beams), source_hashes = SourceHashes,
-                       source_expected = Expected, units = maps:filter(Node, Units),
+                       source_expected = Expected, form_files = FormFiles,
+                       units = maps:filter(Node, Units),
                        versions = maps:filter(Node, Versions)}),
     _ = ets:update_counter(?MODULE, modules_version, 1, {modules_version, 0}),
     Session.
@@ -896,7 +902,7 @@ checked_as(Session, Namespace, Origin, Input) ->
             check_module(Session, Namespace, InputOrigin, Input, Declarations, declarations);
         {error, Diagnostic} ->
             {'Left', diagnostic(Session, InputOrigin, Input,
-                                [quit_hinted(Session, Input, load_first(Session, Diagnostic))])}
+                                [quit_hinted(Session, Input, load_hinted(Session, Diagnostic))])}
     end.
 
 %% Report §11.2, §11.5: an input that is `quit`, `exit`, `q` or `halt`,
@@ -3730,7 +3736,7 @@ read_beam(File) ->
 %% (browse_hinted/2). The input refuses a module found nowhere with none
 %% near once, at its first use (ern_build:refused_once/1), and a help that
 %% writes a module's `use` has the `:load` first where it is not loaded
-%% (load_first/2).
+%% (load_hinted/2).
 %%
 %% Report §11.5: any other diagnostic has the build's help that gives
 %% another module's type a compare, where the session compiled the
@@ -3757,7 +3763,7 @@ session_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
                     IsFound = fun(Segment) -> is_found(Session, Segment) end,
                     Near = {fun() -> beginnings(Session) end,
                             fun(Segment) -> ending(Session, Segment) end},
-                    load_first(Session,
+                    load_hinted(Session,
                                browse_hinted(Session,
                                              ern_build:unknown_hinted(Diagnostic, Took, IsFound,
                                                                       Near,
@@ -3802,16 +3808,19 @@ lowercase_hinted(_Session, Diagnostic) ->
 %% Report §11.5, §11.2: a help that writes the `use` of a module the
 %% session has not loaded, where `:load` would load it, has that `:load`
 %% first (ern_diagnostic:load_first/1), a parser's help among them; any
-%% other diagnostic as it is. A module whose last `:load` was refused is
-%% one `:load` would load, since it tries the module anew; one that §11.1
-%% refuses is not (hidden/2).
-load_first(Session, #diagnostic{written_use = [_ | _] = Target} = Diagnostic) ->
+%% other diagnostic as it is. A module whose last `:load` was refused, and
+%% one that §11.1 refuses (hidden/2), is not one `:load` would load, and
+%% its help writes the `use` alone, the `:load` help naming the refusal
+%% (load_help/2).
+load_hinted(Session, #diagnostic{written_use = [_ | _] = Target} = Diagnostic) ->
     Segments = [atom_to_list(Segment) || Segment <- Target],
-    case is_unloaded_module(Session, Segments) andalso hidden(Session, Segments) =:= none of
+    Name = unicode:characters_to_binary(lists:join(".", Segments)),
+    case is_unloaded_module(Session, Segments) andalso kept({refused, Name}, none) =:= none
+        andalso hidden(Session, Segments) =:= none of
         true -> ern_diagnostic:load_first(Diagnostic);
         false -> Diagnostic
     end;
-load_first(_Session, Diagnostic) ->
+load_hinted(_Session, Diagnostic) ->
     Diagnostic.
 
 %% Report §11.5, §11.2: an unknown qualified name with no help, no name
@@ -4079,11 +4088,25 @@ refusal_kept(Name, Loaded) ->
 %% since the shell prints both alike. What is loaded is kept, since
 %% completion and `Shift-Tab` read the session from where it is kept.
 module_loaded(Session, Name, Namespace) ->
+    case load_found(Session, Name, Namespace) of
+        {ok, Given, Forms, Roots} -> found_loaded(Session, found(Session, Given, Forms), Roots);
+        {refused, Refusal} -> {'Left', Refusal}
+    end.
+
+%% Report §11.2: the module of Namespace that Name names as `:load` finds
+%% it, which module_loaded/3 loads and hidden/2 tests: its source, Given,
+%% or its compiled form, in Forms, from which the load's walk starts
+%% (found/3), and the modules the load names; or its refusal of the
+%% module, ending in a line feed, where its source declares another
+%% module, its compiled form is refused (compiled_of/2) or it is found
+%% nowhere. A source at a taken namespace is found, and refused with the
+%% load's other refusals (load_refusals/2).
+load_found(Session, Name, Namespace) ->
     case package_form(Session, Namespace) of
         Form when Form =:= not_package; Form =:= none ->
-            source_loaded(Session, Name, Namespace, Form);
-        Taken ->
-            form_loaded(Session, Name, Namespace, Taken)
+            source_load_found(Session, Name, Namespace, Form);
+        Form ->
+            form_load_found(Session, Name, Namespace, Form)
     end.
 
 %% Report §11.9: the compiled form of a named package's module, its build's
@@ -4111,40 +4134,38 @@ is_package_module(#session{source_root = SourceRoot} = Session, Namespace) ->
 %% Report §11.2: a module `:load` names, compiled from its source under the
 %% source root, or else loaded from the compiled form Form, which
 %% package_form/2 found, or which is looked for here where the module is
-%% not_package.
-source_loaded(#session{source_root = SourceRoot} = Session, Name, Namespace, Form) ->
+%% not_package. Report §4.2, §11.2: a file one of whose namespace's
+%% segments is taken is refused as the build refuses it, and the session
+%% goes on.
+source_load_found(#session{source_root = SourceRoot} = Session, Name, Namespace, Form) ->
     case source_of(Session, Namespace) of
         {ok, File} ->
             try ern_build:module_of(ern_job:absolute(File), SourceRoot) of
                 #build_module{namespace = Namespace} ->
-                    found_loaded(Session, found(Session, [{Namespace, File}], #{}), []);
+                    {ok, [{Namespace, File}], #{}, []};
                 #build_module{namespace = Declared} ->
-                    {'Left', <<(unicode:characters_to_binary(ern_namespace:text(Declared)))/binary,
-                               " is declared in ",
-                               (unicode:characters_to_binary(ern_job:path_text(File)))/binary,
-                               ", which is not where ", Name/binary, " belongs\n">>}
+                    {refused, <<(unicode:characters_to_binary(ern_namespace:text(Declared)))/binary,
+                                " is declared in ",
+                                (unicode:characters_to_binary(ern_job:path_text(File)))/binary,
+                                ", which is not where ", Name/binary, " belongs\n">>}
             catch
-                %% report §4.2, §11.2: a file one of whose namespace's
-                %% segments is taken is refused as the build refuses it,
-                %% and the session goes on
-                throw:{cli_error, Refusal} ->
-                    {'Left', unicode:characters_to_binary([Refusal, "\n"])}
+                throw:{cli_error, _} -> {ok, [{Namespace, File}], #{}, []}
             end;
         none when Form =:= not_package ->
-            form_loaded(Session, Name, Namespace, compiled_of(Session, Namespace));
+            form_load_found(Session, Name, Namespace, compiled_of(Session, Namespace));
         none ->
-            form_loaded(Session, Name, Namespace, Form)
+            form_load_found(Session, Name, Namespace, Form)
     end.
 
 %% Report §11.2: a module loaded from its compiled form, as compiled_of/2
 %% finds it: what it uses that the session has not loaded is placed before
 %% it, and it last.
-form_loaded(Session, _Name, Namespace, {ok, _, _, _} = Taken) ->
-    found_loaded(Session, found(Session, [], #{Namespace => Taken}), [Namespace]);
-form_loaded(_Session, _Name, _Namespace, {error, Refusal}) ->
-    {'Left', <<Refusal/binary, "\n">>};
-form_loaded(Session, Name, _Namespace, none) ->
-    {'Left', found_nowhere_text(Session, Name)}.
+form_load_found(_Session, _Name, Namespace, {ok, _, _, _} = Form) ->
+    {ok, [], #{Namespace => Form}, [Namespace]};
+form_load_found(_Session, _Name, _Namespace, {error, Refusal}) ->
+    {refused, <<Refusal/binary, "\n">>};
+form_load_found(Session, Name, _Namespace, none) ->
+    {refused, found_nowhere_text(Session, Name)}.
 
 %% Report §11.2, §11.5: the refusal of a module `:load` names that is found
 %% nowhere, the source root written as a path is, as `:reload` names it,
@@ -4206,7 +4227,7 @@ found(Session, Given, Forms) ->
                                                  source_found(Session, Namespace, File, Acc)
                                          end, #{}, Given),
     with_found(Session, [Used || Source <- Sources, Used <- source_uses(Source)]
-                            ++ [Used || _ := Taken <- Forms, Used <- taken_uses(Taken)],
+                            ++ [Used || _ := Form <- Forms, Used <- form_uses(Form)],
                {Sources, Forms, Declared}).
 
 with_found(_Session, [], {Sources, Forms, _}) ->
@@ -4224,9 +4245,9 @@ with_found(#session{source_hashes = Loaded} = Session, [Namespace | Rest],
                     with_found(Session, Rest ++ source_uses(Source),
                                {Sources ++ [Source], Forms, Declared1});
                 none ->
-                    Taken = compiled_of(Session, Namespace),
-                    with_found(Session, Rest ++ taken_uses(Taken),
-                               {Sources, Forms#{Namespace => Taken}, Declared})
+                    Form = compiled_of(Session, Namespace),
+                    with_found(Session, Rest ++ form_uses(Form),
+                               {Sources, Forms#{Namespace => Form}, Declared})
             end
     end.
 
@@ -4254,8 +4275,8 @@ source_uses(_) -> [].
 
 %% The modules a compiled form taken uses, as its interface chunk records
 %% them, none where none was taken.
-taken_uses({ok, _, _, Chunk}) -> chunk_uses(Chunk);
-taken_uses(_) -> [].
+form_uses({ok, _, _, Chunk}) -> chunk_uses(Chunk);
+form_uses(_) -> [].
 
 chunk_uses(#{deps := DependencyHashes}) ->
     [Dependency || {Dependency, _} <- DependencyHashes].
@@ -4275,69 +4296,42 @@ dependency_source(Session, Dependency) ->
 %% standard library, than the session holds or the load placed before it;
 %% none, or the refusal. A file that holds another module than its path
 %% names is refused as it is found (compiled_of/2).
-refused_form(Session, Compiled, #placing{interfaces = Interfaces, placed = Placed} = Placing) ->
+refused_form(Session, Compiled, #placing{interfaces = Interfaces, placed = Placed}) ->
     Held = [Interface || Namespace := Interface <- Interfaces, is_map_key(Namespace, Placed)]
         ++ Session#session.interfaces ++ ern_prelude:stdlib_interfaces(),
-    case compiled_refusals(Session, Compiled, placed_modules(Placing), Held,
-                           ern_prelude:stdlib_hash()) of
+    case compiled_refusals(Compiled, Held, ern_prelude:stdlib_hash()) of
         [] -> none;
         [First | _] -> unicode:characters_to_binary([First, "\n"])
     end.
 
-%% The modules a load has placed, its compiled forms and its sources.
-placed_modules(#placing{compiled = Compiled, needed = Needed}) ->
-    Needed ++ [Module || {_, {ok, Module}} <- Compiled].
-
-compiled_refusals(Session, #compiled{namespace = Namespace, erc = File,
-                                     chunk = #{deps := DependencyHashes} = Chunk},
-                  All, Interfaces, StdlibHash) ->
+%% Report §11.2: a module compiled against another interface of a module
+%% it uses than the session holds is told to build it again. Where that
+%% module hides a library's, the load has refused it before it placed any
+%% module (load_refusals/2), as `ern run` refuses it in place of this.
+compiled_refusals(#compiled{namespace = Namespace, chunk = #{deps := DependencyHashes} = Chunk},
+                  Interfaces, StdlibHash) ->
     Name = ern_namespace:text(Namespace),
-    User = #taken_form{namespace = Namespace, file = File, uses = chunk_uses(Chunk)},
     [Name ++ " was compiled against another standard library; build " ++ Name ++ " again"
      || not lists:member(maps:get(stdlib, Chunk, none), [none, StdlibHash])]
-        ++ [another_interface(Session, Name, User, Dependency,
-                              held_form(Session, Dependency, All), All)
+        ++ [Name ++ " was compiled against another " ++ ern_namespace:text(Dependency)
+                ++ "; build " ++ Name ++ " again"
             || {Dependency, Hash} <- DependencyHashes,
                [Interface | _] <- [held_interfaces(Dependency, Interfaces)],
                ern_interface:hash(Interface) =/= Hash].
 
-%% Report §11.2: the refusal of the module Name, User, taken from its
-%% compiled form, compiled against another interface of Dependency than the
-%% session holds, the form at Held; where the module is a library's, a
-%% named package's or one under another root of the load path than the
-%% session's own, and the form held of a library's module is not that
-%% library's build's, the form held is named as §11.1 names a module that
-%% hides the library's (ern_build:hiding_found/6), as `ern run` names it,
-%% among the compiled modules the load placed, All, and those the session
-%% holds.
-another_interface(Session, Name, #taken_form{file = File} = User, Dependency, Held, All) ->
-    Hiding = File =/= none andalso Held =/= none
-        andalso ern_build:hiding_found(User, Dependency, Held, ern_tree:libraries(),
-                                       load_path(Session),
-                                       fun() -> placed_taken(All) ++ held_taken(Session) end),
-    case Hiding of
-        Refusal when is_list(Refusal) ->
-            ern_job:control_free(Refusal);
-        _ ->
-            Name ++ " was compiled against another " ++ ern_namespace:text(Dependency)
-                ++ "; build " ++ Name ++ " again"
-    end.
-
-%% The compiled form the session holds of the module of Namespace, or the
-%% load placed before the one it tests, All, by its file; none where the
-%% load compiled the module from its source. A unit the shell installed is
-%% loaded under its own name, and one the runner loaded, of the program
-%% or of the node's load path, under its file's (ern_code:load/3). Report
-%% §11.2: one an earlier load compiled is held by its source under the
-%% source root, which the refusal of a module that hides a library's names
-%% as the file found; one an earlier load took as a compiled form is held
-%% by none, its file not kept.
-held_form(#session{source_root = SourceRoot, source_expected = Expected} = Session, Namespace,
-          All) ->
-    case lists:keyfind(Namespace, #compiled.namespace, All) of
-        #compiled{erc = Erc} ->
+%% The file of the module of Namespace the session holds: a form an
+%% earlier load took, by the file the session kept of it; one the runner
+%% loaded, of the program or of the node's load path, which the host holds
+%% under its file's name (ern_code:load/3); and report §11.2: one an
+%% earlier load compiled, by its source under the source root, which the
+%% refusal of a module that hides a library's names as the file found.
+%% None for any other, a unit the session loaded under its own name.
+held_file(#session{source_root = SourceRoot, source_expected = Expected,
+                   form_files = FormFiles} = Session, Namespace) ->
+    case FormFiles of
+        #{Namespace := Erc} ->
             Erc;
-        false ->
+        #{} ->
             case code:which(unit_of(Session, Namespace)) of
                 File when is_list(File) ->
                     case {filename:extension(File), Expected} of
@@ -4874,7 +4868,7 @@ changed_at_start(#session{source_hashes = SourceHashes, source_expected = Expect
            || Namespace <- lists:sort(maps:keys(Expected)),
               {changed, File} <- [loaded_source(Session, Namespace,
                                                 maps:get(Namespace, SourceHashes, none))],
-              Erc <- [held_form(Session, Namespace, [])],
+              Erc <- [held_file(Session, Namespace)],
               Erc =/= none]
       end).
 
@@ -5034,23 +5028,35 @@ compile_all(Session, ChangedSources) ->
 %% placed last, each after what it uses. What the modules use from the
 %% load path, Roots among it, and the modules, in the order placed, or why
 %% they cannot all be loaded.
-compile_in_order(Session, {Sources, Forms} = Set, Roots) ->
-    %% report §11.1: a module that hides a library's module on which a
-    %% module the session takes depends, a library's, a named package's, or
-    %% a compiled module the load or the session takes from another root,
-    %% is refused before any is compiled, its refusal its only error, a
-    %% compiled form with the sources, and report §11.9: so is a source
-    %% outside the named packages at a named package's namespace
-    Taking = fun() -> load_taken(Session, Forms) end,
-    case [<<Refusal/binary, "\n">> || {Namespace, File, _} <- Sources,
-                                      Refusal <- [source_refusal(Session, Namespace, File, Taking)],
-                                      Refusal =/= none]
-         ++ [<<Refusal/binary, "\n">> || _ := {ok, File, _, Chunk} <- maps:iterator(Forms, ordered),
-                                         Refusal <- [form_refusal(Session, File, Chunk, Taking)],
-                                         Refusal =/= none] of
+compile_in_order(Session, Set, Roots) ->
+    case load_refusals(Session, Set) of
         [] -> compiled_set(Session, Set, Roots);
-        Refusals -> {error, Refusals}
+        Refusals -> {error, [<<Refusal/binary, "\n">> || Refusal <- Refusals]}
     end.
+
+%% Report §11.1, §11.2: the refusals of a load's set, Sources and Forms,
+%% before any module is compiled, each its module's only error: a source
+%% or a compiled form of the set that hides a
+%% library's module on which a module the session takes depends, a
+%% library's, a named package's, or a compiled module the load or the
+%% session takes from another root; report §4.2, §11.9: a source at a taken
+%% namespace or outside the named packages at a named package's namespace;
+%% and report §11.2: a module the session holds that a module of the set
+%% uses, which hides a library's module so, whatever its interface, by its
+%% file (held_file/2), once.
+load_refusals(Session, {Sources, Forms}) ->
+    Taking = fun() -> load_taken(Session, Forms) end,
+    Used = lists:uniq([Used || Source <- Sources, Used <- source_uses(Source)]
+                      ++ [Used || _ := Form <- maps:iterator(Forms, ordered),
+                                  Used <- form_uses(Form)]),
+    [Refusal || Refusal <- [source_refusal(Session, Namespace, File, Taking)
+                            || {Namespace, File, _} <- Sources]
+                    ++ [form_refusal(Session, File, Chunk, Taking)
+                        || _ := {ok, File, _, Chunk} <- maps:iterator(Forms, ordered)]
+                    ++ [held_refusal(Session, Namespace, Taking)
+                        || Namespace <- Used,
+                           is_map_key(Namespace, Session#session.source_hashes)],
+                Refusal =/= none].
 
 %% Report §11.2, §11.1: a module that fails does not stop the others, its
 %% parse among the ways it fails, as in `ern build`: each source that does
@@ -5321,10 +5327,11 @@ install(Session, CompiledModules) ->
     lists:foldl(fun install_one/2, Session, in_dependency_order(CompiledModules)).
 
 install_one(#compiled{namespace = Namespace, unit = Unit, beam = Compiled,
-                      from_source = FromSource, made = Made,
+                      from_source = FromSource, made = Made, erc = Erc,
                       chunk = #{interface := Interface, source_hash := Hash} = Chunk},
             #session{interfaces = Interfaces, source_hashes = SourceHashes, beams = Beams,
-                     units = Units, source_expected = Expected} = Session) ->
+                     units = Units, source_expected = Expected,
+                     form_files = FormFiles} = Session) ->
     %% report §11.2: a compiled module that is not loaded as it is made a
     %% unit from its forms, linked to the units the session holds of the
     %% modules it uses, which are installed before it; the unit holds the
@@ -5352,6 +5359,10 @@ install_one(#compiled{namespace = Namespace, unit = Unit, beam = Compiled,
                                           true -> Expected#{Namespace => true};
                                           false -> Expected
                                       end,
+                    form_files = case FromSource of
+                                     true -> maps:remove(Namespace, FormFiles);
+                                     false -> FormFiles#{Namespace => Erc}
+                                 end,
                     beams = Beams#{Namespace => Beam},
                     units = with_unit(Namespace, Unit, Units)}.
 
@@ -6055,18 +6066,34 @@ source_of(#session{source_root = SourceRoot} = Session, Namespace) ->
 %% other than the package's build is refused as `ern run` refuses it,
 %% before it is read (ern_build:found_out_of_place/4).
 compiled_of(Session, Namespace) ->
+    case form_found(Session, Namespace) of
+        {Dir, File} ->
+            case ern_build:found_out_of_place(Dir, File, Namespace, load_path(Session)) of
+                none -> compiled_read(Namespace, File);
+                Refusal -> {error, unicode:characters_to_binary(ern_job:control_free(Refusal))}
+            end;
+        none ->
+            none
+    end.
+
+%% The first compiled form of the module of Namespace on the session's
+%% load path, beside the root it stands under, as compiled_of/2 looks for
+%% it, unread; none.
+form_found(Session, Namespace) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
     case [{Dir, Candidate} || Dir <- form_roots(Session, Path),
                               Candidate <- [filename:join(Dir, Relative)],
                               filelib:is_regular(Candidate)] of
-        [{Dir, File} | _] ->
-            case ern_build:found_out_of_place(Dir, File, Namespace, load_path(Session)) of
-                none -> compiled_read(Namespace, File);
-                Refusal -> {error, unicode:characters_to_binary(ern_job:control_free(Refusal))}
-            end;
-        [] ->
-            none
+        [Found | _] -> Found;
+        [] -> none
+    end.
+
+%% The file of that form; none.
+form_file(Session, Namespace) ->
+    case form_found(Session, Namespace) of
+        {_, File} -> File;
+        none -> none
     end.
 
 %% The compiled form of Namespace at File, read as compiled_of/2 says.
@@ -6137,6 +6164,25 @@ form_refusal(Session, File, Chunk, Taking) ->
     refusal_text(ern_build:form_hiding(File, Chunk, ern_tree:libraries(), load_path(Session),
                                        Taking)).
 
+%% Report §11.2, §11.1: the refusal of a module the session holds, of
+%% Namespace, that hides a library's module on which a module the session
+%% takes depends, which Taking gives, whatever its interface, named by its
+%% file as §11.1 names it: a source an earlier load compiled, or a compiled
+%% form; none, and none where its file is not known (held_file/2).
+held_refusal(Session, Namespace, Taking) ->
+    case held_file(Session, Namespace) of
+        none ->
+            none;
+        File ->
+            case filename:extension(File) of
+                ".ern" ->
+                    refusal_text(ern_build:hiding(File, Namespace, File, ern_tree:libraries(),
+                                                  load_path(Session), Taking));
+                _ ->
+                    form_refusal(Session, File, recorded(Session, Namespace), Taking)
+            end
+    end.
+
 refusal_text(none) -> none;
 refusal_text(Refusal) -> unicode:characters_to_binary(ern_job:control_free(Refusal)).
 
@@ -6150,64 +6196,70 @@ load_taken(Session, Forms) ->
      || Namespace := {ok, File, _, Chunk} <- Forms]
         ++ held_taken(Session).
 
-%% The same of the modules a load placed, All, each placed from its
-%% compiled form, a module compiled from its source being the session's
-%% own.
-placed_taken(All) ->
-    [#taken_form{namespace = Namespace, file = File, uses = chunk_uses(Chunk)}
-     || #compiled{namespace = Namespace, erc = File, chunk = Chunk} <- All, File =/= none].
-
-%% The compiled modules the session holds that a runner loaded from their
-%% compiled forms, the program the shell was given and a node's load path,
-%% each by its file and with what its interface chunk records, as it was
-%% loaded (ern_code:chunk/1). A unit the session made of a form `:load`
-%% took is loaded under its own name, so its file is not known, and is none
-%% of them.
-held_taken(#session{interfaces = Interfaces} = Session) ->
+%% The compiled modules the session holds, each by its file and with what
+%% its interface chunk records: those a runner loaded from their compiled
+%% forms, the program the shell was given and a node's load path, as each
+%% was loaded (ern_code:chunk/1), and those an earlier load took, which have
+%% no row there, by the file the session kept (held_file/2) and the chunk
+%% it holds (recorded/2). A module an earlier load compiled from its source
+%% is the session's own, and none of them.
+held_taken(#session{interfaces = Interfaces, form_files = FormFiles} = Session) ->
     [#taken_form{namespace = Namespace, file = File, uses = chunk_uses(Chunk)}
      || #interface{namespace = Namespace} <- Interfaces,
         Unit <- [unit_of(Session, Namespace)],
         {ok, Chunk} <- [ern_code:chunk(Unit)],
-        File <- [code:which(Unit)], is_list(File)].
+        File <- [code:which(Unit)], is_list(File)]
+        ++ [#taken_form{namespace = Namespace, file = File,
+                        uses = chunk_uses(recorded(Session, Namespace))}
+            || Namespace := File <- FormFiles].
 
 %% Report §11.2: the refusal `:load` would give the module of these
-%% segments, whose source or compiled form the session finds, as §11.1
-%% refuses one, at a taken namespace or at the namespace of a library's
-%% module, the file named from the session's working directory; none. The
-%% module is found as `:load` finds it, a named package's in its build
-%% (module_loaded/3), and what the load would take is found only where the
-%% module hides a library's (taking/3).
+%% segments, whose source or compiled form the session finds
+%% (load_found/3), as §11.1 refuses one, at a taken namespace, or outside
+%% the named packages at a named package's: the first of the load's
+%% refusals before any module is compiled (load_refusals/2), the file named
+%% from the session's working directory; none. The load's walk, which
+%% parses each source it takes (found/3), is taken only where the session
+%% finds a module that may hide a library's (may_hide/1), and the module
+%% named is tested alone otherwise, as a build reads its reach only where
+%% one of its modules hides a library's.
 hidden(Session, Segments) ->
     Namespace = ern_namespace:namespace(Segments),
-    ern_job:read_through(source_access(Session),
-                         fun() ->
-                             case package_form(Session, Namespace) of
-                                 not_package -> found_refusal(Session, Namespace);
-                                 none -> found_refusal(Session, Namespace);
-                                 Taken -> taken_refusal(Session, Namespace, Taken)
-                             end
-                         end).
+    Name = unicode:characters_to_binary(lists:join(".", Segments)),
+    ern_job:read_through(
+      source_access(Session),
+      fun() ->
+          case load_found(Session, Name, Namespace) of
+              {ok, Given, Forms, _} ->
+                  Set = case may_hide(Session) of
+                            true -> found(Session, Given, Forms);
+                            false -> {[{Source, File, unread} || {Source, File} <- Given], Forms}
+                        end,
+                  case load_refusals(Session, Set) of
+                      [First | _] -> First;
+                      [] -> none
+                  end;
+              {refused, _} ->
+                  none
+          end
+      end).
 
-found_refusal(Session, Namespace) ->
-    case source_of(Session, Namespace) of
-        {ok, File} ->
-            source_refusal(Session, Namespace, File, taking(Session, [{Namespace, File}], #{}));
-        none ->
-            taken_refusal(Session, Namespace, compiled_of(Session, Namespace))
-    end.
-
-taken_refusal(Session, Namespace, {ok, File, _, Chunk} = Taken) ->
-    form_refusal(Session, File, Chunk, taking(Session, [], #{Namespace => Taken}));
-taken_refusal(_Session, _Namespace, _) ->
-    none.
-
-%% The compiled modules a load of the sources Given and the compiled forms
-%% Forms would take, found as the load finds them (found/3), when asked.
-taking(Session, Given, Forms) ->
-    fun() ->
-        {_, Found} = found(Session, Given, Forms),
-        load_taken(Session, Found)
-    end.
+%% Report §11.1: whether the session finds a module at the namespace of a
+%% library's module outside that library's build: one it holds (held_file/2),
+%% or one a load would take, a source under the source root or else the
+%% first compiled form on the load path (form_file/2).
+may_hide(#session{source_hashes = Held} = Session) ->
+    lists:any(fun({Namespace, Library}) ->
+                      Found = case is_map_key(Namespace, Held) of
+                                  true -> held_file(Session, Namespace);
+                                  false -> case source_of(Session, Namespace) of
+                                               {ok, File} -> File;
+                                               none -> form_file(Session, Namespace)
+                                           end
+                              end,
+                      Found =/= none
+                          andalso ern_job:relative(ern_job:absolute(Found), Library) =:= outside
+              end, maps:to_list(ern_build:library_modules(ern_tree:libraries()))).
 
 source_hash(Session, File) ->
     case source_read(Session, File) of

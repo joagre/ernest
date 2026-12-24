@@ -733,6 +733,41 @@ hiding_a_library(Base) ->
     ?assertNot(filelib:is_regular(filename:join(Lone, "ernest.pid"))),
     ?assertNot(filelib:is_regular(filename:join(Bare, "ernest.pid"))).
 
+%% report §11.2, §4.2, §8.7: a node started with `--config-dir` takes its
+%% whole load path: a program whose root holds its own `crypto.erc`, which
+%% exports the library Crypto's signatures, is refused before anything
+%% runs, whatever its interface, since the module `Leaf` of a `--load-path`
+%% root depends on the library's Crypto, though the program uses neither;
+%% the same program run without `--config-dir` takes neither, and runs.
+%% Written before the code, where the node started and the program ran
+hiding_a_library_whatever_its_interface_test_() ->
+    ern_harness:nodes_test({waits, 4}, fun hiding_a_library_whatever_its_interface/1).
+
+hiding_a_library_whatever_its_interface(Base) ->
+    Lone = ern_harness:made(Base, "lone", none),
+    [Source, Build, Leaf] = [filename:join(Base, Name) || Name <- ["src", "build", "leaf"]],
+    [ok = filelib:ensure_path(Dir) || Dir <- [Source, Leaf]],
+    ok = file:write_file(filename:join(Leaf, "leaf.ern"),
+                         "export fn digest(text : String) : Bytes ="
+                         " Crypto.sha256(String.toUtf8(text))\n"),
+    ok = file:write_file(filename:join(Source, "main.ern"),
+                         "export fn main() : Unit = Io.println(\"ran\")\n"),
+    ok = file:write_file(filename:join(Source, "crypto.ern"),
+                         "export fn sha1(bytes : Bytes) : Bytes = bytes\n"
+                         "export fn sha256(bytes : Bytes) : Bytes = bytes\n"
+                         "export fn randomBytes(count : Int) : Bytes = <<>>\n"
+                         "export fn bitXor(left : Bytes, right : Bytes) : Bytes = left\n"),
+    0 = ern_harness:built([Leaf]),
+    0 = ern_harness:built(["--build-root", Build, Source]),
+    Main = filename:join(Build, "main.erc"),
+    Run = fun(Words) -> finished([?ERN, " run --load-path ", Leaf, " ", Words, " 2>&1"]) end,
+    ?assertEqual({0, "ran\n"}, Run(Main)),
+    ?assertEqual({1, "ern run: " ++ ern_job:shown(filename:join(Build, "crypto.erc"))
+                      ++ ": Crypto hides the library Crypto, which the module Leaf names;"
+                         " give crypto another name\n"},
+                 Run(["--config-dir ", Lone, " ", Main])),
+    ?assertNot(filelib:is_regular(filename:join(Lone, "ernest.pid"))).
+
 %% A program's compiled form of Ansi under Root, beside its source, written
 %% as a build of the toolchain that held no module to the refusal of one
 %% that hides a library's would have left it, and found current: compiled

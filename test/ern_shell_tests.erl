@@ -6723,6 +6723,107 @@ load_load_path_module_beside_hiding() ->
     has(Compiled, <<"> Crypto, compiled from ", (shown(App, "crypto.ern"))/binary, "\n> ",
                     (hides_crypto(App, "crypto.ern"))/binary, "\n">>).
 
+%% A program's `crypto.ern` that exports the library Crypto's signatures
+%% (Appendix G.9), so that a module compiled against the library's
+%% interface finds it the same.
+crypto_signatures() ->
+    "export fn sha1(bytes : Bytes) : Bytes = bytes\n"
+    "export fn sha256(bytes : Bytes) : Bytes = bytes\n"
+    "export fn randomBytes(count : Int) : Bytes = <<>>\n"
+    "export fn bitXor(left : Bytes, right : Bytes) : Bytes = left\n".
+
+%% report §11.2, §11.1: a program's Crypto that exports the library
+%% Crypto's signatures is refused all the same, whatever its interface:
+%% `ern shell` given a program built a file at a time whose `main.ern` uses
+%% `Leaf`, before the prompt, and `:load Leaf` in a session that holds the
+%% program's Crypto, its compiled form, which the file given to `ern shell`
+%% uses, and its source, which an earlier `:load` compiled. Written before
+%% the code, where the shell started and each `:load` took `Leaf`
+load_beside_a_module_hiding_whatever_its_interface_test_() ->
+    ern_harness:counted_test({waits, 7},
+                             fun load_beside_a_module_hiding_whatever_its_interface/0).
+
+load_beside_a_module_hiding_whatever_its_interface() ->
+    {Leaf, App} = crypto_leaf(ern_helpers:tmp("ern_load_leaf_signatures_")),
+    ok = file:write_file(filename:join(App, "crypto.ern"), crypto_signatures()),
+    ok = file:write_file(filename:join(App, "main.ern"),
+                         "export fn digested() : Int =\n"
+                         "    Bytes.size(Leaf.digest(\"abc\"))\n"),
+    ok = file:write_file(filename:join(App, "sized.ern"),
+                         "export fn sized() : Int = Bytes.size(Crypto.sha1(<<1>>))\n"),
+    [{0, _} = ern_pty:sh("../bin/ern build --source-root " ++ App ++ " --load-path " ++ Leaf
+                         ++ " " ++ filename:join(App, File))
+     || File <- ["crypto.ern", "main.ern", "sized.ern"]],
+    Given = fun(File, Inputs) ->
+                    line_session(" --load-path " ++ Leaf ++ " " ++ filename:join(App, File), Inputs)
+            end,
+    ?assertEqual({1, <<"ern shell: ", (hides_crypto(App, "crypto.erc"))/binary, "\n">>},
+                 Given("main.erc", "1\n")),
+    {0, Sized} = Given("sized.erc", "Sized.sized()\n:load Leaf\n"),
+    has(Sized, <<"> 1 : Int\n> ", (hides_crypto(App, "crypto.erc"))/binary, "\n">>),
+    [ok = file:delete(filename:join(App, Erc)) || Erc <- ["crypto.erc", "main.erc", "sized.erc"]],
+    {0, Compiled} = source_root_session(App, [Leaf], ":load Crypto\n:load Leaf\n"),
+    has(Compiled, <<"> Crypto, compiled from ", (shown(App, "crypto.ern"))/binary, "\n> ",
+                    (hides_crypto(App, "crypto.ern"))/binary, "\n">>).
+
+%% report §11.2, §11.1: `:load` of `Leaf` in a session that holds a
+%% program's Crypto that an earlier `:load` took from its compiled form on
+%% the load path refuses it by the form's file, as `ern run` refuses it.
+%% Written before the code, where the load said Leaf was compiled against
+%% another Crypto, which no build mends
+load_beside_a_form_hiding_a_library_test_() ->
+    ern_harness:counted_test({waits, 3}, fun load_beside_a_form_hiding_a_library/0).
+
+load_beside_a_form_hiding_a_library() ->
+    Base = ern_helpers:tmp("ern_load_beside_form_"),
+    {Leaf, App} = crypto_leaf(Base),
+    Other = filename:join(Base, "other"),
+    ok = filelib:ensure_path(Other),
+    ok = file:write_file(filename:join(Other, "crypto.ern"),
+                         "export fn rot13(text : String) : String = text\n"),
+    {0, _} = ern_pty:sh("../bin/ern build " ++ Other),
+    {0, Output} = source_root_session(App, [Other, Leaf],
+                                      ":load Crypto\nCrypto.rot13(\"x\")\n:load Leaf\n"),
+    has(Output, <<"> Crypto, from ", (shown(Other, "crypto.erc"))/binary, "\n> \"x\" : String\n> ",
+                  (hides_crypto(Other, "crypto.erc"))/binary, "\n">>),
+    lacks(Output, <<"build Leaf again">>).
+
+%% report §11.1, §11.2: in a session that holds a program's
+%% Crypto, `:load` of `Top`, which uses `Zz` and `Bb` from two `--load-path`
+%% roots, each compiled against the library Crypto, refuses Crypto once,
+%% naming `Zz`, the first in the load path's order; and the help for `Zz`,
+%% not loaded, is that refusal, since `:load Zz` would give it. Written
+%% before the code, where the load said the refusal once for each form,
+%% `Bb` first, and the help said `:load Zz puts it in scope`
+load_hiding_named_once_test_() ->
+    ern_harness:counted_test({waits, 3}, fun load_hiding_named_once/0).
+
+load_hiding_named_once() ->
+    Base = ern_helpers:tmp("ern_load_hiding_once_"),
+    [R1, R2, App] = [filename:join(Base, Name) || Name <- ["r1", "r2", "app"]],
+    [begin
+         ok = filelib:ensure_path(Root),
+         ok = file:write_file(filename:join(Root, File),
+                              "export fn z(text : String) : Bytes ="
+                              " Crypto.sha256(String.toUtf8(text))\n"),
+         {0, _} = ern_pty:sh("../bin/ern build " ++ Root)
+     end || {Root, File} <- [{R1, "zz.ern"}, {R2, "bb.ern"}]],
+    ok = filelib:ensure_path(App),
+    ok = file:write_file(filename:join(App, "crypto.ern"),
+                         "export fn rot13(text : String) : String = text\n"),
+    ok = file:write_file(filename:join(App, "top.ern"),
+                         "export fn top() : Int =\n"
+                         "    Bytes.size(Zz.z(\"a\")) + Bytes.size(Bb.z(\"b\"))\n"),
+    {0, Output} = source_root_session(App, [R1, R2],
+                                      ":load Crypto\nZz.z(\"y\")\n:load Top\n"),
+    Refusal = <<(shown(App, "crypto.ern"))/binary, ": Crypto hides the library Crypto, which the"
+                " module Zz names; give crypto another name\n">>,
+    has(Output, <<"  | = help: ", Refusal/binary>>),
+    has(Output, <<"> ", Refusal/binary, "> ">>),
+    ?assertEqual(2, ern_pty:count(Output, Refusal)),
+    lacks(Output, <<"module Bb names">>),
+    lacks(Output, <<":load Zz puts it in scope">>).
+
 %% Under Dir, the compiled forms of the sources Sources, each a file and its
 %% text, compiled together (forms/2); the sources of Kept are then written
 %% again beside them, and their compiled forms removed, so that a module of
@@ -7902,6 +8003,26 @@ use_help_loads_first_at_the_prompt() ->
                    Use/binary>>]],
     ?assertEqual([3, 2], [ern_pty:count(Output, Loaded),
                           ern_pty:count(Output, <<"= help: ", Use/binary>>)]).
+
+%% report §11.5, §11.2: after a refused `:load`, the help that writes a
+%% module's `use` writes it alone, since `:load` would not load the module,
+%% and the `:load` help names the refusal. Written before the code, where
+%% the help still wrote the `:load` first
+use_help_after_a_refused_load_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_help_after_a_refused_load/0).
+
+use_help_after_a_refused_load() ->
+    Dir = ern_helpers:tmp("ern_use_help_refused_"),
+    ok = file:make_dir(filename:join(Dir, "shop")),
+    ok = file:write_file(filename:join([Dir, "shop", "order.ern"]),
+                         "export fn parse(text : String) : Int = nope\n"),
+    {0, Output} =
+        source_root_session(Dir, ":load Shop.Order\nOrder.parse(\"x\")\nuse Shop.Order.parse\n"
+                                 "Shop.Order.parse(\"x\")\n"),
+    Use = <<"write `use Shop.Order`, and `Order` then names it\n">>,
+    ?assertEqual(2, ern_pty:count(Output, <<"= help: ", Use/binary>>)),
+    has(Output, <<"= help: :load Shop.Order was refused: ">>),
+    lacks(Output, <<":load Shop.Order, then">>).
 
 %% report §11.5, §5.6, §11.2: at the prompt a fill's namespace that a field
 %% is filled from is refused as a qualified name's is: one whose first

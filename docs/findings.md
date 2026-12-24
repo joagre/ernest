@@ -12,13 +12,15 @@ The readers' briefs, their scratch directories and the checklist are kept outsid
 | C, part 1 | the command line, the builder, the nodes and the shared code | 3 defects, 9 of clarity |
 | C, part 2 | the shell's Erlang and the installation | 6 defects, 9 of clarity |
 | S | security, over what the patch changed where untrusted input reaches | 4 real exposures, 1 hardening, 1 of clarity, 3 of the language |
-| W | the peak and the time against the input, over each changed job and function, 0.16.0 beside it | to come |
+| W | the peak and the time against the input, over each changed job and function, 0.16.0 beside it | 1 cost the release made, 1 older that it adds to; the rest equal to 0.16.0 or faster |
 
 ## The checks
 
 On nike, OTP 29.1.3, in a fresh clone at `19118709`. `make` passed in 11 seconds, and `make test-full` in 468 seconds with no test run again. The listings were made in the clone and handed to the readers. Step 6: no OTP release since 29.2.1 and 28.5.0.11, both of 2026-12-21 and read in 0.16.0's review, and no followed issue changed since.
 
-Of step 2, `make sanitize` is not run, since the helper's C is unchanged, nor `make test-browser` and the panel, since the site's client and the shell's reader are unchanged. `make sections`, `make load`, `make service` and three runs of `make bench` run over the review's fixes, on the idle machine after W.
+Of step 2, `make sanitize` is not run, since the helper's C is unchanged, nor `make test-browser` and the panel, since the site's client and the shell's reader are unchanged. `make sections`, `make load`, `make service` and three runs of `make bench` run over the review's fixes, on the idle machine.
+
+W ran alone, on cores 0 to 3, against 0.16.0 built from its tag beside the clone.
 
 ## The lines
 
@@ -53,11 +55,13 @@ Made by the session with D1 to D8.
 
 Agents, one area at a time, each with a test that fails before.
 
-- **The hiding refusal**: D1; C1, the run names its first dependent among the modules it takes, as the build does; C13, `:load` names one module, once; C14, a form an earlier `:load` took is refused by its file; C15, the load help gives the refusal where `:load` would give it; C16, the shell counts what the load and the session take, as §11.1 says since item 364; C8, C9, C19, C21 to C24, names and comments; C10 and C26, the design documents and the glossary.
+- **The hiding refusal**: D1; C1, the run names its first dependent among the modules it takes, as the build does; C13, `:load` names one module, once; C14, a form an earlier `:load` took is refused by its file; C15, the load help gives the refusal where `:load` would give it; C8, C9, C19, C21 to C24, names and comments; C10 and C26, the design documents and the glossary.
 - **Packages and pages**: D2; D3; C2, a named package's `.erc` names its own version; D4's manifest and `VERSION` bounds in the Erlang that reads them; C4, the usage line in the glossary's words; C6, C7, C11, C25, names and shapes.
 - **The shell's Ernest and startup**: D4 in `ern unpack`; D5 and D6 in `ern install dir`; D7.
 - **The checker**: K2, the help for a type a `use` names, wherever an unknown type is refused; D8, with item 374.
 - **The runtime**: S2, `Tcp.connectTls`'s file of certificates answers in Ernest's words, `no certificate`, where the host raises, as E.18 says.
+- **W1**: `Json.parse`'s refusal of a repeated member takes 2 to 2.6 times 0.16.0's, a foreign call to decode each name. The scan compares a name's bytes, and the host decodes only a name that holds a `\`, so two names are equal exactly where the host's are (*A Repeated Member's Own Place, Built*).
+- **W2**: a first segment found nowhere lists the source root and the load path again for each refusal, older than 0.16.0, and item 372 reads the installation's manifest at each. The listing is taken once a module, and the manifest read once a job. `ern doc --man` lists the toolchain's libraries once a page for the footer, once a job.
 - **C18**: after a refused `:load`, the help writes the `use` alone, since §11.5 writes `:load` first only where it would load the module.
 
 ### Known
@@ -77,6 +81,7 @@ Agents, one area at a time, each with a test that fails before.
 - **S6**: E.1 promises a refused file's text in the host's words; once S2 is fixed no path is known to write a file's bytes, and a promise past the host's would need a mechanism.
 - **C5**: an application's module names its first segment in its footer, `main 0.7.0`, as its `since` line does (the log's *A Package's Manual Page Names the Package, Decided*); a root package of two namespaces is no package `ern install` takes, so its pages are its author's alone.
 - **S's second**: `monitor` takes a `Process` and `spawn` answers an `Address`; `spawnMonitored` spawns and monitors in one call (§6.2), which the probes did not use.
+- **C16**: the shell counts every library's and named package's build for §11.1's test, where `ern build` counts what it takes, so a lone `ansi.ern` is refused by `:load` alone. §4.2 says a session takes every library and every named package on its load path, so the shell keeps the report's rule; the fix's build found the sentence.
 - **C12**: three copies of one program in `ern_cli_tests`, older than the patch, which the next full review reads.
 
 ## The readers' lists
@@ -640,3 +645,114 @@ None found. I checked the `listened_socket` and `failed`/`is_limited` reshuffle,
 - **Not read:** `ern_os.erl` and the Fs server in full, the rest of `ern_shell.erl` beyond the diff, `ern_unpack.erl` whole, the libraries other than json beyond the report's text, and the site's shell client.
 
 My `make install` prefix, the secret and the large probe files are removed, no process of mine is left running, and the clone is clean.
+
+### W, the costs
+
+**What ran.** E is the review's clone at 19118709 (`ern 0.16.1-dev`). O is 0.16.0 at old016. Each job ran alone on cores 0-3 (`taskset`), or on core 2 alone where a figure says "one core". The peak is `wait4`'s ru_maxrss of the node, and the time is the wall clock.
+
+**Resting node, E/O:**
+- `ern build` of a one-function module: 0.24-0.27 s, 87-92 MB.
+- `ern run`: 0.20 s, 89 MB.
+- The shell: 0.31-0.33 s, 105-109 MB.
+- The Json job on a tiny text: 0.22-0.26 s, 86-90 MB.
+
+**What is kept.** Probes and logs are under `probes/release_0161/scratch/W/`: `measure.py`, `m.sh`, `j/genjson.py`, `j/host/jh.erl`, `lp/gen.py`, `h/genbad.py`, `p/pk.py`, `d/gen016.py`, `f/faults.ern`, `q/make.py` and `q/tt.erl`, each series' `*.log` beside them. Every input is removed. My cleanup also removed the two small generators `p/proj.py` and `p/unnamed.py`; `q/make.py` stands in for `unnamed.py`. No process of mine runs, and the clones and the checkout have clean `git status`.
+
+#### Findings
+
+**W1. `Json.parse` now refuses a repeated member by decoding every member name of the object again, one foreign call per name.** It is linear, so this is not a growth finding. But the change does not hold its cost: a refusal now takes 2-2.6 times 0.16.0's time and 5-7 times a valid parse of the same text. The release made it (item 361).
+- **Place:** `src/libs/json/json.ern:220` (the `NamedTwice` branch of `parse`) and `:428-465` (`secondName`, `secondNameFrom`, `memberName`). From the object's start, each depth-0 member name is decoded through `ern_json:decode/1` and compared, about 1.7 µs per name.
+- **Input:** a flat object of short members whose first name is repeated as its last member, at 1, 10 and 100 MB (4.4M members at 100 MB). The same with escaped names. An object of small records with the repeat last.
+- **Parse time, E vs O, with a valid text of the same shape in parentheses:**
+  - Flat object: 1 MB 156 vs 60 ms (30); 10 MB 1,605 vs 763 ms (279); 100 MB 15,961 vs 8,381 ms (2,332).
+  - Escaped names: 119 vs 60, 1,922 vs 788, 21,825 vs 16,048 ms.
+  - Object of records: 67 vs 43, 731 vs 517 (438), 7,290 vs 4,962 (4,160) ms.
+  - Repeat at the outer level after a deep value, 100 MB: 7,278 vs 4,694 ms.
+  - Equal in E and O: a repeat at an object's start, one inside a small object of an array, and the valid texts. `errorText` takes 0 ms everywhere.
+- **Peaks** are equal: 100 MB flat object 4,286 vs 4,265 MB, against a rest of 87-90 MB. This is known issue 64's host peak.
+- **Plain Erlang on the 100 MB flat text:**
+  - `json:decode` alone: 2,066 ms.
+  - The second name found by an Erlang scan that decodes each name: 1,500 ms.
+  - The same scan comparing raw bytes: 850 ms.
+  - Ernest's scan adds 7,600 ms.
+- **Promise:** Appendix G.6, "`RepeatedMember` ... the position of the `"` that opens its second appearance". No cost is promised.
+- **First user:** a server that parses untrusted bodies. A 1 MB body with a repeated member took 60 ms to refuse in 0.16.0. It now takes 156 ms, and a valid body takes 30 ms.
+- **Fix:** find the second name in `ern_json`, beside `repeated_object/1`. Compare raw name bytes, and decode only a name that holds `\`. That costs 0.85 s where this costs 7.6 s at 100 MB.
+- **Older costs beside it, both in 0.16.0 too:** `ern_json:decode`'s throw path (`repeated/2`) costs 3.4 times the host's decode (6,964 vs 2,066 ms). `position/2` counting code points over a 58 MB line takes about 2 s (a deep text, equal in E and O).
+
+**W2. A first segment found nowhere walks the whole source root and every load-path root again for each refusal.** A module with K such refusals in a tree of N modules therefore takes time K×N. This predates 0.16.0. Item 372 adds one read and parse of the installation's manifest to each such refusal.
+- **Place:** `src/toolchain/builder/ern_build.erl`.
+  - `:2224-2228`: the `Beginnings` and `Ending` funs are built once per module and evaluated once per diagnostic.
+  - `:2518-2530`: `found_nowhere/4`.
+  - `:2422`: `ending_in/3`, which runs `modules_under` over every base.
+  - `:2403`: `beginnings/3`.
+  - For item 372: `installed_ending/2` (`:866`) calls `unnamed_installed/2` (`:890`), which calls `ern_package:installed_version/1` (`ern_package.erl:345`). That reads and parses `build/package/package.conf` at every call.
+- **Input:** a module of K functions, each naming `Nowhere.f` (the nearest-name help) or `Order.count` where `Shop.Order` exists (the help that writes a `use`). Each was built with `ern build FILE` and with the shell's `:load`, in two settings:
+  - (a) a tree of 215 source modules with a `--load-path` of 1,000 compiled modules;
+  - (b) a project of 20 modules, inside an installation whose manifest lists 160 packages.
+- **Times in (a):**
+  - Nearest-name help at K = 100/250/1000: build E 4.63/11.26/44.24 s vs O 4.38/10.81/44.54 s; shell `:load` E 4.46/11.13/43.52 s vs O 4.47/10.52/41.74 s. About 42 ms per refusal.
+  - `use` help at K = 100/250/1000: E 2.62/5.87/22.83 s vs O 2.53/5.63/22.50 s. About 22 ms per refusal.
+  - For scale, a clean module of 250/1000/4000 functions builds in 0.38/0.78/2.69 s.
+  - Peaks are 93-146 MB.
+- **Times in (b), K = 100/1000:**
+  - Nearest-name help: E 0.64-0.82/4.87-5.06 s vs O 0.49-0.52/3.27-3.68 s.
+  - K uses of an installed package the project does not name: E 0.64/5.04-5.68 s vs O 0.51-0.52/3.28-3.44 s.
+- **Traced per refusal in (b)**, trace cost included: E `beginnings` 3.3 ms, `ending_in` 2.6 ms, `installed_version` 0.5 ms; O `beginnings` 2.0 ms, `ending_in` 1.4 ms.
+  - The manifest read alone, in a warm node: 0.40 ms at 160 entries, 0.07 ms at 10.
+  - Most of the remaining E/O gap in (b) comes from the clone's own build, not the release. Its `build/libs` holds test and page files (82 entries against 51), and the walk lists them too.
+- **Promise:** §11.5, which gives the nearest-name help and the help that writes a `use`. No cost is promised.
+- **First user:** someone who renames a module, or forgets a `use`, in a module that names it at many sites. Each site is a refusal, and each refusal walks the tree again. At 100 sites that is 0.3 s in a small project and 4.4 s beside a load path of 1,000 modules, again at each `:load`. The prompt reports only the first name: one input of 1,000 refused names takes 0.30 s in E and 0.32 s in O.
+- **Fix:** take the listing once per module check. `Beginnings()` takes no argument, and `Ending`'s listing is the same for every segment, so the funs built in `checked/5` can hold the listing and filter it per segment. The fun that `ern_cli:packaged` gives should read the installation's manifest once per job.
+
+#### Checked and sound (E vs O)
+
+- **Item 364, a module that hides a library, refused through the load path.** The setting is 200 program modules with a load path of 250/1000/4000 compiled modules.
+  - Program, E vs O:
+
+    | Job | 250 | 1000 | 4000 |
+    |---|---|---|---|
+    | `ern build` | 0.77 / 0.77 s | 1.21 / 1.20 s | 2.88 / 2.84 s |
+    | No-op build | 0.35 / 0.36 s | 0.66 / 0.66 s | 1.99 / 2.15 s |
+    | `ern run` | 0.34 / 0.34 s | 0.67 / 0.66 s | 2.32 / 2.32 s |
+    | `ern test` | 0.42 / 0.44 s | 0.73 / 0.85 s | 3.03 / 3.00 s |
+    | Shell `:load` | 1.20 / 1.15 s | 2.55 / 2.44 s | 8.05 / 8.35 s |
+
+    Peaks are equal, up to 285 MB for the shell at 4000.
+  - A program that hides `Json`:
+    - `ern build`: E refuses in 0.82/1.31/3.34-3.42 s. O builds in 0.82/1.31/3.18-3.39 s.
+    - E's build peaks 144-149 MB against O's 114-122 MB. The extra 30 MB comes from reading the dependencies recorded in 4,000 `.erc` files (17 MB on disk), within the floor.
+    - `ern run`: E refuses in 0.21/0.30/0.68 s (89/106/157 MB). O gives a different refusal in 0.18-0.19 s.
+    - Shell `:load`: E refuses in 0.60/1.52/4.44 s. O refuses in 0.65/1.49/4.83 s.
+  - Read: `read_and_load`'s `lists:last([Namespace | Waiting])` is O(depth) per dependency, which is negligible.
+- **Item 365, `ern install` with no argument,** at 1/10/40/160 installed: 0.23/0.25-0.27/0.37-0.38/0.91-0.93 s vs 0.23/0.25-0.27/0.37/0.87-0.93 s. Peaks are 90-125 MB vs 92-121 MB.
+  - Installing one more package at 1/40/80/160 installed: 0.38/0.46/0.65/1.00 s vs 0.34/0.47/0.62/0.90 s. This is linear and equal to 0.16.0.
+  - `install.ern`'s `listed` copies its text once per name (quadratic in bytes), but the line is 2 KB at 160 packages.
+- **Item 371, `ern build src` of a project naming 10/40/160 packages, beside an installation of 160:**
+  - Fresh: 0.37/0.51/1.83 s vs 0.31/0.53/1.90 s.
+  - No-op: 0.21-0.24/0.31/1.25-1.41 s vs 0.19-0.20/0.30-0.35/1.21-1.45 s. On one core at 160: 2.48-2.58 vs 2.34-2.35 s.
+  - Peaks: 79-119 MB vs 79-117 MB.
+  - A manifest written for 0.15.0: E refuses in 0.16/0.17/0.20-0.21 s, with one line per package. O builds it.
+- **Item 372:** its cost is the manifest read per refusal, in W2.
+- **Item 353, `X.toT`,** with 250/1000/4000 refusals in a module:
+  - Build: E 0.24/0.47/1.55-1.74 s vs O 0.25/0.41/1.33-1.40 s.
+  - Shell: E 0.32/0.52/1.75-1.95 s vs O 0.33/0.50/1.45-1.48 s.
+  - That is about 70 µs more per refusal, for the conversion's lookup over the interfaces' names. It is linear.
+- **Item 362, an unknown type under a `use`:** E is faster. Build 0.19/0.23/0.37 s vs 0.20/0.25/0.46 s; shell 0.34/0.39/0.62 s vs 0.33/0.40/0.72 s.
+- **Item 370:** E is faster. Build 0.22/0.34/1.03 s vs 0.26/0.46/1.54 s; shell 0.29/0.43/1.25 s vs 0.31/0.54/1.63 s.
+- **Item 357, the help that writes a `use`:** equal; its time is W2's walk.
+- **Item 360, `ern doc --man` over 100/400/1600 modules:**
+  - Written: 0.71/1.75/7.61 s vs 0.68/1.61/7.50 s, peaks 111/150/333 MB vs 105/154/335 MB.
+  - Left as it is: 0.23/0.38/1.06-1.27 s vs 0.21/0.34/0.98-1.01 s. On one core at 1600: 2.26-2.32 vs 1.95-1.98 s.
+  - So a no-op run is about 16% slower at 1600 modules. The cause is per page: `version_modified` calls `package_name`, which calls `ern_package:taken_by/1`, which lists the toolchain's libraries, and it also stats `VERSION`. A trace counts 1,598 of each where 0.16.0 makes none, about 0.1-0.2 ms per page (`ern_page.erl:141-147, 455, 541-547`).
+  - This is linear and a fraction of the job; doing it once per job would remove it. The footers now read `g16 1.2.3`.
+- **Item 351, a fault's line naming its process,** with 0/1000/4000/16000 faults:
+  - `ern run`: 0.20-0.21/0.23-0.24/0.28-0.29/0.57-0.58 s vs 0.19/0.22/0.28/0.53-0.55 s. Peaks 83-110 MB vs 86-117 MB.
+  - stderr at 1000 faults is 157,577 vs 143,000 bytes, about 15 bytes more per line, and about 2 µs per line.
+  - Shell: 0.33/0.35/0.41/0.66-0.67 s vs 0.32/0.35/0.40-0.41/0.65-0.67 s. Peaks 106-137 MB vs 105-131 MB.
+- **Items 352 and 369, read only:** `ern_io` loses a clause, and `ern_tcp`'s `is_limited/1` runs on the raise path only. No cost was left to measure.
+- **Item 353 to 370's parser and `ern_diagnostic` changes:** they only change text, so there is no cost.
+
+#### Not read
+
+Nothing in scope. Not measured: `ern test` of the program that hides a library (only its build, run and `:load` were), and `ern uninstall`, which is outside the scope.

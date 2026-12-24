@@ -2129,9 +2129,14 @@ program(File, Options, Say, Job, #holding{read = Read} = Holding) ->
                #holding{load_path = LoadPath, held = Taken} -> Taken;
                #holding{} -> #{}
            end,
+    Takes = case has_config_dir(Options) of
+                true -> whole;
+                false -> given
+            end,
+    Reading = reading(program, Say, packageless_job(Job, File, Options), Takes),
     #loading{units = Loaded, held = Held1, read = Read2} =
-        reach(Namespace, [], LoadPath, #loading{held = Held, read = Read1},
-              reading(program, Say, packageless_job(Job, File, Options))),
+        reach(Namespace, [], LoadPath, #loading{held = Held, read = Read1}, Reading),
+    not_hiding(Loaded, LoadPath, Reading),
     {{Namespace, LoadPath, Loaded}, #holding{load_path = LoadPath, held = Held1, read = Read2}}.
 
 %% The namespace of the module a `.erc` given to a job holds.
@@ -2930,14 +2935,16 @@ entry_site(Namespace, Function) ->
 %% uses, or `config_dir`, a node started with `--config-dir`, which reads
 %% every module of its load path (§8.7); beside it the standard library's
 %% hash, which each module read is checked against, Say, which says each
-%% module read (§11.2, --verbose), and Unread, the job and the file it was
+%% module read (§11.2, --verbose), Unread, the job and the file it was
 %% given where the job read no package that file stands in, and none
-%% otherwise (packageless_job/3).
+%% otherwise (packageless_job/3), and Takes, what the job takes (§4.2):
+%% `given`, the module it was given and each it depends on, or `whole`, a
+%% node started with `--config-dir`, its whole load path (taken/3).
 reading(Reader, Say) ->
-    reading(Reader, Say, none).
+    reading(Reader, Say, none, given).
 
-reading(Reader, Say, Unread) ->
-    {Reader, ern_prelude:stdlib_hash(), Say, Unread}.
+reading(Reader, Say, Unread, Takes) ->
+    {Reader, ern_prelude:stdlib_hash(), Say, Unread, Takes}.
 
 %% Load a module and, first, its dependencies, each once, beside Loaded;
 %% the result lists modules most recently loaded first, so dependencies
@@ -2952,6 +2959,9 @@ load(Namespace, Waiting, LoadPath, Loaded, #holding{held = Held, read = Read} = 
         reach(Namespace, Waiting, LoadPath,
               #loading{units = Loaded, seen = maps:from_keys(Loaded, []), held = Held,
                        read = Read}, Reading),
+    %% a load that took no unit beside Loaded takes nothing a load before
+    %% it did not test
+    Units =:= Loaded orelse not_hiding(Units, LoadPath, Reading),
     {Units, Holding#holding{held = Held1, read = Read1}}.
 
 %% Report §11.2: a unit held, which the job loaded before on this load
@@ -2977,7 +2987,7 @@ reach(Namespace, Waiting, LoadPath, #loading{seen = Seen, held = Held} = Loading
 %% A unit not held: found, read, checked against the modules it uses,
 %% which are reached first, and loaded, and held from then on.
 read_and_load(Namespace, Waiting, LoadPath, #loading{read = Read} = Given, Reading) ->
-    {Reader, StdlibHash, Say, Unread} = Reading,
+    {Reader, StdlibHash, Say, Unread, Takes} = Reading,
     ErlangModule = ern_namespace:erlang_module(Namespace),
     no_cycle(Namespace, Waiting),
     File = compiled_file(Namespace, Waiting, LoadPath, Reader, Unread),
@@ -2998,10 +3008,10 @@ read_and_load(Namespace, Waiting, LoadPath, #loading{read = Read} = Given, Readi
     %% report §11.2: a module compiled against another interface of a
     %% module it uses, or of the standard library, is refused, not run to
     %% fault where they differ
-    User = #taken_form{namespace = Namespace, file = File,
-                  uses = [Dependency || {Dependency, _} <- DependencyHashes]},
+    GivenModule = lists:last([Namespace | Waiting]),
+    Taking = fun() -> taken(Takes, GivenModule, LoadPath) end,
     lists:foreach(fun({Dependency, Hash}) ->
-                      same_interface(User, Dependency, Hash, lists:last([Namespace | Waiting]))
+                      same_interface(Namespace, Dependency, Hash, LoadPath, Taking)
                   end, DependencyHashes),
     same_stdlib(Namespace, Chunk, StdlibHash),
     loaded_unit(ErlangModule, File, Beam, Chunk, {Reader, Waiting} =:= {program, []}),
@@ -3064,10 +3074,13 @@ whole_build(LoadPath, Say) ->
                      {ok, #{interface := #interface{namespace = Namespace}}}
                          <- [ern_build:interface_chunk(Beam)]],
     Loaded = [ErlangModule || {ErlangModule, _} <- code:all_loaded()],
-    Reading = reading(config_dir, Say),
+    Reading = reading(config_dir, Say, none, whole),
     lists:foldl(fun(Namespace, Acc) -> reach(Namespace, [], LoadPath, Acc, Reading) end,
                 #loading{units = Loaded, seen = maps:from_keys(Loaded, [])}, Namespaces),
-    ok.
+    %% report §4.2: the node takes its whole load path, the modules a run
+    %% given its file loaded before among them
+    taken_not_hiding(lists:uniq([ern_namespace:erlang_module(Namespace)
+                                 || Namespace <- Namespaces]), LoadPath).
 
 %% Report §8.7, §11.2: the shell of this build of `ern`, held by a node from
 %% its start: each unit of the shell's own in `build/shell`, `Ernest.Shell`
@@ -3321,39 +3334,31 @@ same_stdlib(Namespace, Chunk, StdlibHash) ->
         orelse ern_job:fail(Name ++ " was compiled against another standard library; build "
                             ++ Name ++ " again").
 
-%% Report §11.2: a module, User, compiled against another interface of a
-%% module it uses than the form the run found is refused; where the module
-%% is a library's, a named package's or one under another root of the load
-%% path than the loaded module's, and the form found for a library's module
-%% it uses is not that library's build's, the refusal names the form found
-%% as §11.1 names a module that hides the library's
-%% (ern_build:hiding_found/6), since no build of the program mends it,
-%% among the modules the run takes for Given, the module it was given or
-%% the one a node's start reads, read again only there
-%% (ern_build:taken_from/2).
+%% Report §11.2: the module of Namespace, compiled against another
+%% interface of a module it uses, Dependency, than the form the run found,
+%% is refused. Where that form hides a library's module on which a module
+%% the run takes depends, which Taking gives, the refusal of a module that
+%% hides a library's stands in its place, naming the form found
+%% (ern_build:taken_hiding/5), since no build of the program mends it.
 %%
 %% The form found is the one loaded, its interface as the load read it
 %% (ern_code:chunk/1). A unit of the toolchain's own that the host loaded
 %% at its first call (ern_code:ensure_loaded/1), which a node's start under
 %% `--config-dir` finds loaded and passes over (whole_build/2), has none
 %% kept, and its file is read as every file a job reads is (report §11).
-same_interface(User, Dependency, Hash, Given) ->
+same_interface(Namespace, Dependency, Hash, LoadPath, Taking) ->
     Unit = ern_namespace:erlang_module(Dependency),
     Found = code:which(Unit),
-    Interface = case ern_code:chunk(Unit) of
-                    {ok, #{interface := Loaded}} ->
-                        Loaded;
-                    none ->
-                        {ok, #{interface := Read}} = ern_interface:read(ern_job:read(Found)),
-                        Read
-                end,
+    {ok, #{interface := Interface} = Chunk} = case ern_code:chunk(Unit) of
+                                                  {ok, _} = Loaded -> Loaded;
+                                                  none -> ern_interface:read(ern_job:read(Found))
+                                              end,
     ern_interface:hash(Interface) =:= Hash
-        orelse ern_job:fail(another_interface(User, Dependency, Found, Given)).
+        orelse ern_job:fail(another_interface(Namespace, Dependency, Found, Chunk, LoadPath,
+                                              Taking)).
 
-another_interface(#taken_form{namespace = Namespace} = User, Dependency, Found, Given) ->
-    LoadPath = ern_build:load_path(),
-    case ern_build:hiding_found(User, Dependency, Found, ern_tree:libraries(), LoadPath,
-                                fun() -> ern_build:taken_from([Given], LoadPath) end) of
+another_interface(Namespace, Dependency, Found, Chunk, LoadPath, Taking) ->
+    case ern_build:taken_hiding(Found, Chunk, ern_tree:libraries(), LoadPath, Taking) of
         none ->
             Name = ern_namespace:text(Namespace),
             Name ++ " was compiled against another " ++ ern_namespace:text(Dependency) ++ "; build "
@@ -3361,6 +3366,58 @@ another_interface(#taken_form{namespace = Namespace} = User, Dependency, Found, 
         Refusal ->
             Refusal
     end.
+
+%% Report §4.2, §11.2: the compiled modules a job takes, read again where
+%% it refuses a module compiled against another interface of one that may
+%% hide a library's: the module it was given, GivenModule, and each it
+%% depends on (ern_build:taken_from/2), or, a node started with
+%% `--config-dir`, every module of its load path.
+taken(given, GivenModule, LoadPath) ->
+    ern_build:taken_from([GivenModule], LoadPath);
+taken(whole, _GivenModule, LoadPath) ->
+    ern_build:taken_from([Namespace
+                          || {_, File} <- ern_build:compiled_on(LoadPath),
+                             {ok, #{interface := #interface{namespace = Namespace}}}
+                                 <- [ern_build:interface_chunk(ern_job:read(File))]],
+                         LoadPath).
+
+%% Report §11.2, §4.2: a module of the units a load took, Units, the latest
+%% first, at the namespace of a library's module, refused before anything
+%% runs as §11.1 refuses one, whatever its interface, where another module
+%% the job takes depends on the library's module (taken_not_hiding/2). A
+%% node started with `--config-dir` takes its whole load path, which its
+%% start tests once it has read it (whole_build/2).
+not_hiding(Units, LoadPath, {_Reader, _StdlibHash, _Say, _Unread, given}) ->
+    taken_not_hiding(lists:reverse(Units), LoadPath);
+not_hiding(_Units, _LoadPath, {_Reader, _StdlibHash, _Say, _Unread, whole}) ->
+    ok.
+
+%% The same, Units the units the job takes, in the order it loaded them:
+%% the first that hides a library's module is refused, naming the file
+%% found (ern_build:taken_hiding/5). The libraries' modules are listed
+%% once, and what each unit depends on is read only where one stands at a
+%% library module's namespace. A unit of the toolchain's own that the host
+%% loaded at its first call keeps no interface chunk (same_interface/5),
+%% and is none of them.
+taken_not_hiding(Units, LoadPath) ->
+    Libraries = ern_tree:libraries(),
+    AtLibrary = #{ern_namespace:erlang_module(Namespace) => []
+                  || Namespace := _ <- ern_build:library_modules(Libraries)},
+    Taking = fun() ->
+                 [#taken_form{namespace = Namespace, file = code:which(Unit),
+                              uses = [Dependency || {Dependency, _} <- DependencyHashes]}
+                  || Unit <- Units,
+                     {ok, #{interface := #interface{namespace = Namespace},
+                            deps := DependencyHashes}} <- [ern_code:chunk(Unit)]]
+             end,
+    lists:foreach(fun({Unit, Chunk}) ->
+                      case ern_build:taken_hiding(code:which(Unit), Chunk, Libraries, LoadPath,
+                                                  Taking) of
+                          none -> ok;
+                          Refusal -> ern_job:fail(Refusal)
+                      end
+                  end, [{Unit, Chunk} || Unit <- Units, is_map_key(Unit, AtLibrary),
+                                         {ok, Chunk} <- [ern_code:chunk(Unit)]]).
 
 %% Report §11: a refusal of the form of a job's command line, its text
 %% holding no control character, the job's help named after it

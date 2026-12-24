@@ -64,8 +64,9 @@
 %% A compiled module a job takes (report §11.1, §11.2): its namespace, its
 %% file and the modules its compiled form records that it depends on, which
 %% §11.1's test of a module that hides a library's reads where the module
-%% stands under a root of the load path that is no library's build, no
-%% named package's and none of the job's own (ern_build:dependents/3).
+%% stands under a root of the load path that is none of the job's own,
+%% named by its build where that is a library's or a named package's
+%% (ern_build:taken_dependents/3).
 -record(taken_form, {namespace, file, uses = []}).
 
 %% The entry point a program is run from (report §8.1): the unit, the
