@@ -252,6 +252,27 @@ use_of_a_type_under_the_sessions() ->
     has(Output, <<"[use-of-declaration] Lib.Box.Key is a type, which no `use` names\n">>),
     has(Output, <<"= help: `Box.Key` names it\n">>).
 
+%% report §11.5, §11.2's **Scope**: an unknown type that is the last
+%% segment of a `use` of the session's, whose target names a type another
+%% module exports too, has the help that writes that type
+use_shares_a_type_name_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_shares_a_type_name/0).
+
+use_shares_a_type_name() ->
+    Dir = ern_helpers:tmp("ern_use_"),
+    Files = [{"shop.ern", "export type Order = Order(id : Int)\n"},
+             {"shop/order.ern", "export fn parse(text : String) : Shop.Order ="
+                                " Shop.Order(id = String.size(text))\n"}],
+    lists:foreach(fun({File, Text}) ->
+                          Path = filename:join(Dir, File),
+                          ok = filelib:ensure_dir(Path),
+                          ok = file:write_file(Path, Text)
+                  end, Files),
+    {0, Output} = source_root_session(Dir, [":load Shop.Order\n", "use Shop.Order\n",
+                                            "let order : Order = Order.parse(\"x\")\n"]),
+    has(Output, <<"input 3:1:13: [unknown-name] unknown type Order\n">>),
+    has(Output, <<"= help: write `Shop.Order`; the `use` names the module\n">>).
+
 %% report §11.2's **Commands** and **Scope**: `:doc` of a type the session
 %% declares beside a `use` of its name shows the type and the head of the
 %% module the `use` names, and not the root's module of that name, which

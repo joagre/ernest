@@ -82,13 +82,8 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   configuration's top level is line 1, column 1 wherever the repeat stands. To decide with the
   user whether `at` is the repeated name's own place, or the error names both.
 
-- **362. The help for a type its module's `use` does not reach** (issue 126, the log's *A `use`
-  Reaches the Type of Its Target's Name, Decided*). Under `use Epx.Window`, `Window` in a
-  type's place is refused as `unknown type Window` with no help, and under `use Shop.Order`
-  with `the nearest name is Ordering`. §11.5 is written: the refusal names the type in its
-  shortest form in place of the nearest name, ``write `Epx.Window`; the `use` names the
-  module``. Left is the checker's code, its tests and CHANGES.md. Item 363 of 0.17.0 then makes
-  the `use` reach the type.
+- **362. The help for a type its module's `use` does not reach**, built (the log's *The Help
+  for a Type a `use`'s Module Shares, Built*).
 
 - **364. A load path's module that a library hides** (issue 131, the log's *The Issues of
   ernest-libsodium's 0.2.0 Review, Planned* and *Issue 131's Further Cases*). A program's
@@ -184,7 +179,8 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   the Type of Its Target's Name, Decided*). A `use` whose target shares its namespace with a
   type reaches that type in a type's place, so `use Epx.Window` lets `Window` name `Epx.Window`
   there. §4.2's sentence is written first, with where a type of that name already in scope
-  stands, and read cold once. It waits for 0.16.1's tag.
+  stands, and read cold once. Its build reads the type's module, which closes the known issue
+  of item 362's help. It waits for 0.16.1's tag.
 
 - **366. A fault's cause tested, not matched whole** (issue 133, the log's *The Issues of
   ernest-libsodium's 0.2.0 Review, Planned*). `Test.faults` compares the whole cause, and a

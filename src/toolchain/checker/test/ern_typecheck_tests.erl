@@ -9971,6 +9971,44 @@ plain_nearest_name_test() ->
     ?assertEqual("Point is an alias of #(Int, Int), and has no constructor",
                  Help(Near ++ "fn f() : Point = Point(#(0, 0))\n")).
 
+%% report §11.5, §4.2: an unknown type written unqualified that is the
+%% last segment of a `use` whose target also names a type another module
+%% exports has the help that writes that type in its shortest form there,
+%% in a function's annotation and in a type declaration's: `Shop.Order`,
+%% and `Shop.Order` for Foo.Shop.Order where a `use` names Foo.Shop. A
+%% type the module keeps private, though its interface carries it for a
+%% mailbox, an alias, which §11.5 names apart from the types, and a
+%% target that names no type keep the help of the nearest name. A
+%% regression test, written after the code: the help named the nearest
+%% name, `Ordering`
+use_shares_a_type_name_test() ->
+    Interface = fun(Namespace, Text) ->
+                    {ok, _, Checked, _} = ern_typecheck:check_string(Namespace, Text),
+                    Checked
+                end,
+    Order = Interface(['Shop', 'Order'], "export fn parse(text : String) : Int = 1\n"),
+    Helped = fun(Shop, Text) ->
+                 refusal_and_help_against([Interface(['Shop'], Shop), Order], Text)
+             end,
+    Written = {"unknown type Order", "write `Shop.Order`; the `use` names the module"},
+    Nearest = {"unknown type Order", "the nearest name is `Ordering`"},
+    Exported = "export type Order = Order(id : Int)\n",
+    ?assertEqual(Written, Helped(Exported, "use Shop.Order\n\nfn f(order : Order) : Int = 1\n")),
+    ?assertEqual(Written, Helped(Exported, "use Shop.Order\n\ntype Line = Line(order : Order)\n")),
+    ?assertEqual(Nearest, Helped("type Order = Order(id : Int)\n"
+                                 "export fn loop() : Unit receiving Order ="
+                                 " receive { Order(id = _) -> loop() }\n",
+                                 "use Shop.Order\n\nfn f(order : Order) : Int = 1\n")),
+    ?assertEqual(Nearest, Helped("export fn size() : Int = 1\n",
+                                 "use Shop.Order\n\nfn f(order : Order) : Int = 1\n")),
+    ?assertEqual(Nearest, Helped("export type alias Order = #(Int, Int)\n",
+                                 "use Shop.Order\n\nfn f(order : Order) : Int = 1\n")),
+    ?assertEqual(Written,
+                 refusal_and_help_against(
+                   [Interface(['Foo', 'Shop'], Exported),
+                    Interface(['Foo', 'Shop', 'Order'], "export fn parse() : Int = 1\n")],
+                   "use Foo.Shop\nuse Foo.Shop.Order\n\nfn f(order : Order) : Int = 1\n")).
+
 %% report §4.8: an operator's help reads its left operand, and its right
 %% where the left is read from neither a parameter nor a local a `let`
 %% binds

@@ -114,7 +114,7 @@
               let_locals = #{}, lambda_parameters = [], function, exported = [],
               declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{},
               aliases = #{}, local_aliases = #{}, alias_bodies = #{}, private_names = #{},
-              modules = #{}, own_declarations = #{}, functions = []}).
+              modules = #{}, own_declarations = #{}, functions = [], use_namespaces = #{}}).
 %% aliases: every alias in scope by its qualified name, the module's own,
 %% the session's and those the interfaces given export, an #alias_info{}
 %% (report §3.12); local_aliases: the module's own by their names, as
@@ -213,6 +213,11 @@
 %% variable, newest first, each with whether its result type was still
 %% undetermined there, the last such the use that gave it, which labels a
 %% body that disagrees (giving_use/4, report §11.5)
+%%
+%% use_namespaces: by the last segment of each `use`, the module's and at
+%% the prompt the session's, the namespace its target resolved to
+%% (ern_resolve:uses/1), by which the help of an unknown type names the
+%% type a target names (used_type_help/2, report §11.5)
 -opaque env() :: #env{}.
 
 %% The fields of the scope of the definition being checked, which a name
@@ -423,7 +428,8 @@ used_checked(Namespace, Declarations, Interfaces, SessionScope, Env, Shortest, T
                     end,
             Declared = [Declaration || Declaration <- Declarations,
                                        not is_record(Declaration, use)],
-            case {checked(Namespace, Declared, Interfaces, SessionScope, Env, Shortest, Forms),
+            case {checked(Namespace, Declared, Interfaces, SessionScope,
+                          Env#env{use_namespaces = Uses}, Shortest, Forms),
                   TooLong} of
                 {{ok, _, _, _} = Checked, []} -> Checked;
                 {{ok, _, _, _}, _} -> {error, TooLong};
@@ -1437,7 +1443,8 @@ annotation_types(Syntaxes, AnnotationVariables, Env) ->
 %% its qualified name and the number of its parameters, an alias as {alias,
 %% QualifiedName, #alias_info{}}: unqualified, the module's own, then the
 %% session's at the prompt, then the prelude's. Report §11.5: one that
-%% names none of them has the help that names the nearest of them.
+%% names none of them has the help that names the nearest of them, or the
+%% type a `use` of its name reaches (used_type_help/2).
 lookup_type_name(Span, [], Name, #env{types = Types} = Env) ->
     case own_type_name(Name, Env) of
         {ok, QualifiedName} ->
@@ -1446,7 +1453,7 @@ lookup_type_name(Span, [], Name, #env{types = Types} = Env) ->
             case Types of
                 #{[Name] := #type_info{params = Params}} -> {[Name], length(Params)};
                 _ -> fail(Span, 'unknown-name', "unknown type " ++ atom_to_list(Name), [],
-                          plain_nearest_help(Name, plain_names(types, Env)))
+                          used_type_help(Name, Env))
             end
     end;
 lookup_type_name(Span, ['Prelude'], Name, #env{types = Types} = Env) ->
@@ -12147,6 +12154,23 @@ nearest_help(What, Namespace, Name, Env) ->
             Help = "the nearest name " ++ ern_namespace:text(Namespace) ++ " exports is `"
                 ++ ern_namespace:text(code_name(What, Namespace, Nearest, Env)) ++ "`",
             {Help, Help}
+    end.
+
+%% Report §11.5, §4.2: the help of an unknown type written unqualified,
+%% Name, that is the last segment of a `use`, the module's or the
+%% session's, whose target names a type the code there may write, the
+%% module's own or one another module exports, which Env's types hold:
+%% the help that writes that type in its shortest form there. A type
+%% another module keeps private, an alias, which §11.5 names apart from
+%% the types, and a target that names no type keep the help of the
+%% nearest name (plain_nearest_help/2).
+used_type_help(Name, #env{use_namespaces = UseNamespaces, types = Types} = Env) ->
+    case UseNamespaces of
+        #{Name := Target} when is_map_key(Target, Types) ->
+            "write `" ++ ern_namespace:text(code_name("type", lists:droplast(Target), Name, Env))
+            ++ "`; the `use` names the module";
+        _ ->
+            plain_nearest_help(Name, plain_names(types, Env))
     end.
 
 %% Report §11.5: the help that names after `the nearest name is` the name
