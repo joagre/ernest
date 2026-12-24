@@ -71,12 +71,8 @@ later one.
 - **362. The help for a type its module's `use` does not reach**, built (the log's *The Help
   for a Type a `use`'s Module Shares, Built*).
 
-- **364. A load path's module that a library hides** (issue 131, the log's *The Issues of
-  ernest-libsodium's 0.2.0 Review, Planned*, *Issue 131's Further Cases* and *A Load Path's
-  Module That a Library Hides, Decided*). §11.1 and §11.3 are written: the test covers every
-  compiled module the job takes from the load path, the refusal names one with no library or
-  package by itself, `which the module Leaf names`, and the run gives that refusal for a module
-  under another root than the loaded module's. Left is the code, its tests and CHANGES.md.
+- **364. A load path's module that a library hides**, built (the log's *A Load Path's Module
+  That a Library Hides, Built*).
 
 - **365. The installed packages, named** (issue 132, the log's *The Issues of
   ernest-libsodium's 0.2.0 Review, Planned* and *The Installed Packages, Named, Decided*).

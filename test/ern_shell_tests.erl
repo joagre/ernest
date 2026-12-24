@@ -6636,6 +6636,93 @@ load_beside_a_module_hiding_a_library() ->
     has(Output, <<"> \"mine\" : String\n> ",
                   (hides_ansi(Dir, "ansi.erc"))/binary, "\n">>).
 
+%% Under Base, `leaf/leaf.ern`, built where it stands, whose `Leaf` uses
+%% the library Crypto, and `app/`, where a program's modules are written:
+%% the two directories.
+crypto_leaf(Base) ->
+    [Leaf, App] = [filename:join(Base, Name) || Name <- ["leaf", "app"]],
+    ok = filelib:ensure_path(Leaf),
+    ok = filelib:ensure_path(App),
+    ok = file:write_file(filename:join(Leaf, "leaf.ern"),
+                         "export fn digest(text : String) : Bytes ="
+                         " Crypto.sha256(String.toUtf8(text))\n"),
+    {0, _} = ern_pty:sh("../bin/ern build " ++ Leaf),
+    {Leaf, App}.
+
+%% The refusal of a program's module of the library Crypto's namespace, its
+%% source or its compiled form File under Dir, on which the module `Leaf`
+%% of a `--load-path` root depends, the file named as the shell names it.
+hides_crypto(Dir, File) ->
+    <<(shown(Dir, File))/binary, ": Crypto hides the library Crypto, which the module Leaf"
+      " names; give crypto another name">>.
+
+%% report §11.2, §11.1: `ern shell` given a program built a file at a time,
+%% whose `main.ern` uses `Leaf` from a `--load-path` root, which uses the
+%% library Crypto, and whose root holds the program's own `crypto.erc`,
+%% refuses it before the prompt, naming the file found as §11.1 names a
+%% module that hides the library's, where it said Leaf was compiled against
+%% another Crypto, which no build mends. Written with the code
+shell_finding_a_load_path_module_hiding_test_() ->
+    ern_harness:counted_test({waits, 4}, fun shell_finding_a_load_path_module_hiding/0).
+
+shell_finding_a_load_path_module_hiding() ->
+    {Leaf, App} = crypto_leaf(ern_helpers:tmp("ern_shell_leaf_hiding_")),
+    ok = file:write_file(filename:join(App, "crypto.ern"),
+                         "export fn rot13(text : String) : String = text\n"),
+    ok = file:write_file(filename:join(App, "main.ern"),
+                         "export fn digested() : Int =\n"
+                         "    Bytes.size(Leaf.digest(Crypto.rot13(\"abc\")))\n"),
+    [{0, _} = ern_pty:sh("../bin/ern build --source-root " ++ App ++ " --load-path " ++ Leaf
+                         ++ " " ++ filename:join(App, File))
+     || File <- ["crypto.ern", "main.ern"]],
+    ?assertEqual({1, <<"ern shell: ", (hides_crypto(App, "crypto.erc"))/binary, "\n">>},
+                 line_session(" --load-path " ++ Leaf ++ " " ++ filename:join(App, "main.erc"),
+                              "1\n")).
+
+%% report §11.1, §11.2: `:load` refuses a program's module at the namespace
+%% of a library's module on which a compiled module the load takes from a
+%% `--load-path` root depends, naming that module by itself: a source
+%% `crypto.ern` that uses `Leaf`, which uses the library Crypto, before it
+%% is compiled, and a name of it is answered with the refusal, where the
+%% load said `module cycle: Crypto, Leaf`. Written with the code
+load_hiding_beside_a_load_path_module_test_() ->
+    ern_harness:counted_test({waits, 2}, fun load_hiding_beside_a_load_path_module/0).
+
+load_hiding_beside_a_load_path_module() ->
+    {Leaf, App} = crypto_leaf(ern_helpers:tmp("ern_load_leaf_hiding_")),
+    ok = file:write_file(filename:join(App, "crypto.ern"),
+                         "export fn size() : Int = Bytes.size(Leaf.digest(\"a\"))\n"),
+    {0, Output} = source_root_session(App, [Leaf], "Crypto.size()\n:load Crypto\n1\n"),
+    Refusal = hides_crypto(App, "crypto.ern"),
+    has(Output, <<"  | = help: ", Refusal/binary, "\n">>),
+    has(Output, <<"> ", Refusal/binary, "\n> 1 : Int\n">>),
+    lacks(Output, <<"cycle">>).
+
+%% report §11.2: `:load` of `Leaf`, from a `--load-path` root, compiled
+%% against the library's Crypto, in a session that holds a program's
+%% Crypto, refuses it, naming the module the session holds as §11.1 names
+%% a module that hides the library's, where it said Leaf was compiled
+%% against another Crypto: its compiled form, which the file given to `ern
+%% shell` uses, and its source, which an earlier `:load` compiled. Written
+%% with the code
+load_load_path_module_beside_hiding_test_() ->
+    ern_harness:counted_test({waits, 4}, fun load_load_path_module_beside_hiding/0).
+
+load_load_path_module_beside_hiding() ->
+    {Leaf, App} = crypto_leaf(ern_helpers:tmp("ern_load_beside_leaf_")),
+    ok = file:write_file(filename:join(App, "crypto.ern"),
+                         "export fn rot13(text : String) : String = text\n"),
+    ok = file:write_file(filename:join(App, "main.ern"),
+                         "export fn rotated() : String = Crypto.rot13(\"abc\")\n"),
+    {0, _} = ern_pty:sh("../bin/ern build " ++ App),
+    {0, Given} = line_session(" --load-path " ++ Leaf ++ " " ++ filename:join(App, "main.erc"),
+                              "Main.rotated()\n:load Leaf\n"),
+    has(Given, <<"> \"abc\" : String\n> ", (hides_crypto(App, "crypto.erc"))/binary, "\n">>),
+    [ok = file:delete(filename:join(App, Erc)) || Erc <- ["crypto.erc", "main.erc"]],
+    {0, Compiled} = source_root_session(App, [Leaf], ":load Crypto\n:load Leaf\n"),
+    has(Compiled, <<"> Crypto, compiled from ", (shown(App, "crypto.ern"))/binary, "\n> ",
+                    (hides_crypto(App, "crypto.ern"))/binary, "\n">>).
+
 %% Under Dir, the compiled forms of the sources Sources, each a file and its
 %% text, compiled together (forms/2); the sources of Kept are then written
 %% again beside them, and their compiled forms removed, so that a module of

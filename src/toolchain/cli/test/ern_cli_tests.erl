@@ -2140,6 +2140,87 @@ run_finding_a_module_hiding_a_library_test() ->
                                  "ern test: ", hides_ansi(Found), "\n"]),
                  captured()).
 
+%% Under a directory of its own, `leaf/leaf.ern`, built where it stands,
+%% whose `Leaf` uses the library Crypto, beside `app/`, where a program's
+%% modules are written: the directory of `app/`.
+leaf_beside_app() ->
+    Dir = tmp(),
+    write(Dir, "leaf/leaf.ern",
+          "export fn digest(text : String) : Bytes = Crypto.sha256(String.toUtf8(text))\n"),
+    ?assertEqual(0, ern_err(["build", Dir ++ "/leaf"])),
+    filename:join(Dir, "app").
+
+%% The refusal of a program's `crypto.ern`, or of its compiled form, File,
+%% which hides the library Crypto, on which the module Dependent depends.
+hides_crypto(File, Dependent) ->
+    File ++ ": Crypto hides the library Crypto, which the module " ++ Dependent
+        ++ " names; give crypto another name".
+
+%% A program's `main.ern` that uses `Leaf` and the program's own `Crypto`.
+main_using_leaf() ->
+    "export fn main() : Unit = {\n"
+    "    Io.println(Io.show(Bytes.size(Leaf.digest(\"abc\"))));\n"
+    "    Io.println(Crypto.rot13(\"abc\"))\n"
+    "}\n".
+
+%% report §11.1, §4.2: `ern build` and `ern doc` refuse a program's module
+%% at the namespace of a library's module on which a compiled module the
+%% job takes from a `--load-path` root depends, a module of no library and
+%% no named package, naming that module by itself: a program's `crypto.ern`
+%% that uses `Leaf`, which uses the library Crypto, as a file and in a
+%% directory, where the build said `module cycle: Crypto, Leaf`; and one
+%% that names nothing of the load path, beside a `main.ern` that uses
+%% `Leaf`, in a directory, where the build passed, `Main` named as not
+%% compiled. Nothing is written. Written with the code
+load_path_module_hiding_refused_test() ->
+    App = leaf_beside_app(),
+    write(App, "crypto.ern",
+          "export fn main() : Unit = Io.println(Io.show(Bytes.size(Leaf.digest(\"a\"))))\n"),
+    in_directory(App, fun() ->
+        Refused = refusal("build", hides_crypto("crypto.ern", "Leaf")),
+        ?assertEqual(Refused, said(["build", "--load-path", "../leaf", "crypto.ern"])),
+        ?assertEqual(Refused, said(["build", "--load-path", "../leaf", "."])),
+        write(".", "crypto.ern", "export fn rot13(text : String) : String = text\n"),
+        write(".", "main.ern", main_using_leaf()),
+        Lines = [hides_crypto("crypto.ern", "Leaf"),
+                 "Main is not compiled, since it names Crypto, which failed"],
+        [?assertEqual(refused_lines(Job, Lines), said([Job, "--load-path", "../leaf", "."]))
+         || Job <- ["build", "doc"]],
+        ?assertEqual([], filelib:wildcard("*.erc"))
+    end).
+
+%% report §11.2, §11.1: a program built a file at a time, whose
+%% `crypto.ern` names nothing of the load path and whose `main.ern` and
+%% `check.ern` use `Leaf` from a `--load-path` root, which uses the library
+%% Crypto, builds, since a build tests only the sources it is given; `ern
+%% run` and `ern test` then refuse it before anything runs, naming the
+%% file found as §11.1 names a module that hides the library's, where they
+%% said Leaf was compiled against another Crypto, which no build mends. A
+%% module of the program's own build compiled against another interface of
+%% its `Crypto` is still told to build again, which mends it there.
+%% Written with the code
+load_path_module_hiding_run_test() ->
+    App = leaf_beside_app(),
+    write(App, "crypto.ern", "export fn rot13(text : String) : String = text\n"),
+    write(App, "main.ern", main_using_leaf()),
+    write(App, "check.ern",
+          "let digested : Test.Case(Never) =\n"
+          "    Test.Case(name = \"digested\",\n"
+          "              run = fn() = Test.equal(Bytes.size(Leaf.digest(\"a\")), 32))\n"),
+    in_directory(App, fun() ->
+        [?assertEqual({0, <<>>}, said(["build", "--load-path", "../leaf", File]))
+         || File <- ["crypto.ern", "main.ern", "check.ern"]],
+        [?assertEqual(refusal(Job, hides_crypto("crypto.erc", "Leaf")),
+                      said([Job, "--load-path", "../leaf", File]))
+         || {Job, File} <- [{"run", "main.erc"}, {"test", "check.erc"}]],
+        write(".", "user.ern", "export fn main() : Unit = Io.println(Crypto.rot13(\"abc\"))\n"),
+        ?assertEqual({0, <<>>}, said(["build", "user.ern"])),
+        write(".", "crypto.ern", "export fn rot13(text : String) : Int = 13\n"),
+        ?assertEqual({0, <<>>}, said(["build", "crypto.ern"])),
+        ?assertEqual(refusal("run", "User was compiled against another Crypto; build User again"),
+                     said(["run", "--load-path", "../leaf", "user.erc"]))
+    end).
+
 %% report §11.1, §4.2: a module that hides a library's module no library
 %% depends on, `Json`, is built and documented, and so is one under the
 %% namespace of a library another library depends on, `ansi/palette.ern`
@@ -2173,6 +2254,29 @@ hiding_allowed_test() ->
 %% code, so a regression test
 first_dependent_named_test() ->
     Dir = tmp(),
+    [_, Beta, Zed] = Libraries = zed_libraries(Dir),
+    Program = Dir ++ "/program/zed.ern",
+    Refusal = fun(Dependent) ->
+                      ern_job:shown(Program) ++ ": Zed hides the library Zed, which the library "
+                          ++ Dependent ++ " names; give zed another name"
+              end,
+    LoadPath = ern_build:load_path_of([]),
+    Hiding = fun(Namespace, Source, Given) ->
+                     ern_build:hiding(Program, Namespace, Source, Given, LoadPath,
+                                      fun() -> [] end)
+             end,
+    ?assertEqual(Refusal("Alpha"), Hiding(['Zed'], Program, Libraries)),
+    ?assertEqual(Refusal("Beta"), Hiding(['Zed'], Program, [Beta, Zed])),
+    ?assertEqual(Refusal("Zed"), Hiding(['Zed'], Program, [Zed])),
+    ?assertEqual(Refusal("Alpha"), Hiding(['Zed'], none, Libraries)),
+    ?assertEqual(none, Hiding(['Alpha'], Program, Libraries)),
+    ?assertEqual(none, Hiding(['Zed', 'Extra'], Program, Libraries)),
+    ?assertEqual(none, Hiding(['Gamma'], Program, Libraries)).
+
+%% Under Dir, three libraries built as the toolchain's are, `alpha`, `beta`
+%% and `zed`, in their order on the load path: `Zed.Extra` uses `Zed`, and
+%% `Alpha` and `Beta` each use `Zed`. Their builds.
+zed_libraries(Dir) ->
     Libraries = [filename:join([Dir, "build", Name]) || Name <- ["alpha", "beta", "zed"]],
     [Alpha, Beta, Zed] = Libraries,
     write(Dir, "zed/zed.ern", "export fn one() : Int = 1\n"),
@@ -2187,21 +2291,47 @@ first_dependent_named_test() ->
     Built("zed", Zed, []),
     Built("alpha", Alpha, ["--load-path", Zed]),
     Built("beta", Beta, ["--load-path", Zed]),
-    Program = Dir ++ "/program/zed.ern",
-    Refusal = fun(Dependent) ->
-                      ern_job:shown(Program) ++ ": Zed hides the library Zed, which the library "
-                          ++ Dependent ++ " names; give zed another name"
+    Libraries.
+
+%% report §11.1, §11.2: a compiled module the job takes from a root of the
+%% load path that is no library's build, no named package's and none of
+%% the job's own is named by itself, the first in the load path's order:
+%% by its root's place, before the libraries, and under one root by its
+%% namespace; one under the job's own root, and one that does not depend on
+%% the hidden module, is not named. The run's refusal names the form found
+%% so where the module it met stands under such a root, and is none where
+%% it stands under the job's own. Written with the code
+load_path_module_named_first_test() ->
+    Dir = tmp(),
+    Libraries = zed_libraries(Dir),
+    [Own, First, Second] = [filename:join(Dir, Root) || Root <- ["own", "first", "second"]],
+    LoadPath = ern_build:with_root(Own, ern_build:load_path_of([First, Second | Libraries])),
+    Form = fun(Root, Namespace, Uses) ->
+                   #taken_form{namespace = Namespace, uses = Uses,
+                               file = filename:join(Root, ern_namespace:module_path(Namespace)
+                                                    ++ ".erc")}
+           end,
+    Middle = [Form(First, ['Mid', 'B'], [['Zed']]), Form(First, ['Mid', 'A'], [['Zed']]),
+              Form(First, ['Mid', 'C'], [['Io']])],
+    Leaf = Form(Second, ['Leaf'], [['Zed']]),
+    Mine = Form(Own, ['Mine'], [['Zed']]),
+    Refusal = fun(File, Dependent) ->
+                      ern_job:shown(File) ++ ": Zed hides the library Zed, which " ++ Dependent
+                          ++ " names; give zed another name"
               end,
-    LoadPath = ern_build:load_path_of([]),
-    ?assertEqual(Refusal("Alpha"),
-                 ern_build:hiding(Program, ['Zed'], Program, Libraries, LoadPath)),
-    ?assertEqual(Refusal("Beta"),
-                 ern_build:hiding(Program, ['Zed'], Program, [Beta, Zed], LoadPath)),
-    ?assertEqual(Refusal("Zed"), ern_build:hiding(Program, ['Zed'], Program, [Zed], LoadPath)),
-    ?assertEqual(Refusal("Alpha"), ern_build:hiding(Program, ['Zed'], none, Libraries, LoadPath)),
-    ?assertEqual(none, ern_build:hiding(Program, ['Alpha'], Program, Libraries, LoadPath)),
-    ?assertEqual(none, ern_build:hiding(Program, ['Zed', 'Extra'], Program, Libraries, LoadPath)),
-    ?assertEqual(none, ern_build:hiding(Program, ['Gamma'], Program, Libraries, LoadPath)).
+    Program = Own ++ "/zed.ern",
+    Hiding = fun(Taken) ->
+                     ern_build:hiding(Program, ['Zed'], Program, Libraries, LoadPath,
+                                      fun() -> Taken end)
+             end,
+    ?assertEqual(Refusal(Program, "the module Mid.A"), Hiding([Leaf, Mine | Middle])),
+    ?assertEqual(Refusal(Program, "the module Leaf"), Hiding([Mine, Leaf])),
+    ?assertEqual(Refusal(Program, "the library Alpha"), Hiding([Mine])),
+    Found = Own ++ "/zed.erc",
+    Taking = fun() -> [Mine | Middle] end,
+    ?assertEqual(Refusal(Found, "the module Mid.A"),
+                 ern_build:hiding_found(Leaf, ['Zed'], Found, Libraries, LoadPath, Taking)),
+    ?assertEqual(none, ern_build:hiding_found(Mine, ['Zed'], Found, Libraries, LoadPath, Taking)).
 
 %% report §4.2: the root is one namespace, which the source root's modules
 %% and a load path root's stand in together: the program's `geo/a.ern`

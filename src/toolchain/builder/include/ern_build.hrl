@@ -46,9 +46,20 @@
 %% a refusal of a module found out of its place names leaving out
 %% (ern_build:found_out_of_place/4), and the root package's own `ebin`,
 %% `root_ebin`, or none, whose application a named package's may be
-%% (ern_build:gives_up_application/2). ern_build makes and reads it
-%% (load_path/1, looked_in/3); no other module looks inside it.
--record(load_path, {roots = [], named = [], given_alone = [], root_ebin = none}).
+%% (ern_build:gives_up_application/2), and the roots the job puts first,
+%% `own`, a build's build root, a loaded module's root and a session's
+%% source root (ern_build:with_root/2), whose modules are the program's own
+%% and none that §11.1's test of a module that hides a library's names
+%% (ern_build:dependents/3). ern_build makes and reads it (load_path/1,
+%% looked_in/3); no other module looks inside it.
+-record(load_path, {roots = [], named = [], given_alone = [], root_ebin = none, own = []}).
+
+%% A compiled module a job takes (report §11.1, §11.2): its namespace, its
+%% file and the modules its compiled form records that it depends on, which
+%% §11.1's test of a module that hides a library's reads where the module
+%% stands under a root of the load path that is no library's build, no
+%% named package's and none of the job's own (ern_build:dependents/3).
+-record(taken_form, {namespace, file, uses = []}).
 
 %% The entry point a program is run from (report §8.1): the unit, the
 %% function of it that holds the entry point, named by its number (report

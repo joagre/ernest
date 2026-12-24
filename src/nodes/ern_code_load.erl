@@ -131,9 +131,11 @@ reach(Path, Given) ->
 %% Appendix E.28, report §11.1: a module of the load at the namespace of a
 %% library's module on which a module of a library or of a named package of
 %% the load path Given depends, its source outside that library's source
-%% root, is `Invalid` (ern_build:form_hiding/4).
+%% root, is `Invalid` (ern_build:form_hiding/5); E.28 names no other module
+%% that depends on it.
 not_hiding(#found{file = File, chunk = Chunk}, Libraries, Given) ->
-    ern_build:form_hiding(File, Chunk, Libraries, Given) =:= none orelse refuse('Invalid').
+    ern_build:form_hiding(File, Chunk, Libraries, Given, fun() -> [] end) =:= none
+        orelse refuse('Invalid').
 
 %% Report §11.2: the directory a module's namespace descends from, the
 %% file at the path its namespace names under it, each directory between

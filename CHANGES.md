@@ -15,6 +15,7 @@ What changed:
 - A help that writes a `use` naming the module and no name under it, ``write `use Shop.Order`, and `Order` then names it``, where it named the name written, `Order.parse`. It writes no `use` the writer cannot reach, and at the prompt it writes the `:load` first: §11.5.
 - A package written for an earlier `ern` whose module does not compile, its line ending with what the program can do, `; name a later release of epx`, where it named nothing to do. An installed package's line ends `; install a later release of http`: §11.9.
 - A package's manual page naming the package and its version in its footer, `epx 0.7.0`, where it named Ernest's release, `Ernest 0.16.0`. `ern doc --man` reads the root package's `VERSION` for it, writing a page older than that file again, and `ern install` names the version installed: §11.4, §11.9.
+- A program's module that hides a library refused where a module from `--load-path` depends on the library's, where `ern build` passed or said `module cycle: Crypto, Leaf`. The refusal names that module, `crypto.ern: Crypto hides the library Crypto, which the module Leaf names; give crypto another name`. `ern run`, `ern test` and the shell refuse such a module so, where they said `build Leaf again`, which no build mends: §11.1, §11.2.
 
 ### The library
 
