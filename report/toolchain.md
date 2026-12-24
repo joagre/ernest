@@ -679,7 +679,7 @@ A job whose keys the host can no longer read, or whose terminal can no longer be
 
 ### 11.9 Packages
 
-A *package* is a directory that holds a *manifest*, the file `package.conf`. Its Ernest stands under `src` and is built under `build` (§11.1), and its Erlang stands compiled under `ebin`. Its version is its file `VERSION`, one line that holds a version and ends in a line feed. A `VERSION` not of that form gives its package no version. So does one the job cannot read. No job reads the root package's `VERSION`.
+A *package* is a directory that holds a *manifest*, the file `package.conf`. Its Ernest stands under `src` and is built under `build` (§11.1), and its Erlang stands compiled under `ebin`. Its version is its file `VERSION`, one line that holds a version and ends in a line feed. A `VERSION` not of that form gives its package no version. So does one the job cannot read. No job reads the root package's `VERSION` but `ern doc --man`, whose pages' footer names it (§11.4).
 
 ```json
 {
