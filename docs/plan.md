@@ -62,13 +62,8 @@ later one.
 - **359. A package written for an earlier `ern` names its remedy**, built (the log's *A
   Package Written for an Earlier `ern` Names Its Remedy, Built*).
 
-- **360. A package's manual page names the package** (issue 129, the log's *The Issues of
-  ernest-epx's 0.7.0 Review, Planned* and *A Package's Manual Page Names the Package,
-  Decided* and *A Package's Own Pages Name Its `VERSION`, Decided*). §11.4 is written: a
-  module's page in a package that holds a `VERSION` names the package and that version in its
-  footer, `epx 0.7.0`, and the listing's heading and the document's last line are stated as
-  they stand. §11.9 lets `ern doc --man` read the root package's `VERSION` for it. Left is the
-  code, its tests and CHANGES.md.
+- **360. A package's manual page names the package**, built (the log's *A Package's Manual
+  Page Names the Package, Built*).
 
 - **361. A repeated member's own place**, built (the log's *A Repeated Member's Own Place,
   Built*).

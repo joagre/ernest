@@ -361,7 +361,9 @@ The page's body is the page above after its title, under DESCRIPTION:
 
 A page's roff begins with a comment that holds the document's last line.
 
-**What is written.** `ern doc src-dir`, with `--man` or without, writes a module's document or page only where none is there, or where the one there is older than what it is made from: the module's source, the module's `.erc` in `build-root` where `ern build` has written one, the compiled `libs/markdown` that lays a manual page out, or any file of the toolchain's own code. A file as new as all of them is left as it is. A module whose `.erc` in `build-root` is as new as its source, and that this build of `ern` wrote (§11), is read from the `.erc` and not compiled again, and where every document or page is as new as what it is made from, nothing is compiled. `_index.md` is written where its text would differ from the one there, and left as it is otherwise.
+**What is written.** `ern doc src-dir`, with `--man` or without, writes a module's document or page only where none is there, or where the one there is older than what it is made from: the module's source, the module's `.erc` in `build-root` where `ern build` has written one, the `VERSION` whose version a page's footer names, the compiled `libs/markdown` that lays a manual page out, or any file of the toolchain's own code. A file as new as all of them is left as it is.
+
+A module whose `.erc` in `build-root` is as new as its source, and that this build of `ern` wrote (§11), is read from the `.erc` and not compiled again, and where every document or page is as new as what it is made from, nothing is compiled. `_index.md` is written where its text would differ from the one there, and left as it is otherwise.
 
 A module that does not compile does not stop the others, as in `ern build` (§11.1), and every failure is reported as the build reports it. No document or page is written of a module that failed or of one that depends on a module that failed. One written before is left as it is. `_index.md`, headed `# Modules`, lists each module of the directory whose document stands.
 

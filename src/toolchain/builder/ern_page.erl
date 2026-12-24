@@ -9,9 +9,11 @@
 %% (§11.4, §11.9).
 -module(ern_page).
 
--export([page/2, prelude_page/0, module_head/1, manual/2, member_order/1, declaration/3,
-         declaration/4, session_declaration/3, prelude_declaration/1, appeared/2, pages/6,
+-export([page/2, prelude_page/0, module_head/1, manual/3, member_order/1, declaration/3,
+         declaration/4, session_declaration/3, prelude_declaration/1, appeared/2, pages/7,
          code_modified/1, read_compiled/3, outdated/2]).
+
+-export_type([package_version/0]).
 
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("kernel/include/file.hrl").
@@ -21,6 +23,13 @@
 %% Report §11.2: a declaration's signature as the shell gives it: the
 %% entry's own, its lines, or a member's heading and its lines.
 -type signature() :: entry | [string()] | {string(), [string()]}.
+
+%% Report §11.4, §11.9: the `VERSION` of the package whose modules' manual
+%% pages a job writes and the version it holds, which a page's footer
+%% names, or none where the job reads no version: the root package's under
+%% `ern doc --man`, and each installed package's under `ern install` and
+%% `ern uninstall`.
+-type package_version() :: none | {file:filename(), string()}.
 
 %% Report §11.4: the page of one compiled module, built from its
 %% documentation chunk and the namespace in its interface chunk (§11.1),
@@ -50,19 +59,36 @@ module_head(Beam) ->
     head(["Ernest module ", ern_namespace:text(Namespace)], ModuleDoc, package_name(Namespace)).
 
 %% Report §11.4: the page of one compiled module as a manual page,
-%% `Ernest.Net.Http` in section 3ern, naming Source as page/2 does.
--spec manual(binary(), file:filename()) -> unicode:chardata().
-manual(Beam, Source) ->
+%% `Ernest.Net.Http` in section 3ern, naming Source as page/2 does, its
+%% footer naming the module's package and Version, the version its
+%% package's `VERSION` holds, or none (footer/2).
+-spec manual(binary(), file:filename(), string() | none) -> unicode:chardata().
+manual(Beam, Source, Version) ->
     {ok, #{interface := #interface{namespace = Namespace}}} = ern_interface:read(Beam),
     {ok, Docs} = ern_docs:read(Beam),
     Name = ern_namespace:text(Namespace),
-    roff("Ernest." ++ Name, ["Ernest module ", Name], Namespace, Docs, Source).
+    roff("Ernest." ++ Name, ["Ernest module ", Name], Namespace, Docs, Source,
+         footer(Namespace, Version)).
 
-%% Report §9, §11.4: the prelude's page as a manual page, `Ernest.Prelude`.
+%% Report §9, §11.4: the prelude's page as a manual page, `Ernest.Prelude`,
+%% its footer the toolchain's version text.
 -spec prelude_manual() -> unicode:chardata().
 prelude_manual() ->
     Docs = ern_prelude:docs(),
-    roff("Ernest.Prelude", "Ernest prelude", [], Docs, prelude_source(Docs)).
+    roff("Ernest.Prelude", "Ernest prelude", [], Docs, prelude_source(Docs), footer([], none)).
+
+%% Report §11.4: a manual page's footer: the package of the module at
+%% Namespace, as its `since` lines name it (package_name/1), and Version,
+%% its package's, `epx 0.7.0`; and the toolchain's version text (§11.7),
+%% `Ernest 0.16.0`, where the module is no package's or its package holds
+%% no version.
+footer(Namespace, Version) ->
+    case package_name(Namespace) of
+        PackageName when PackageName =/= none, Version =/= none ->
+            unicode:characters_to_binary([PackageName, " ", Version]);
+        _ ->
+            unicode:characters_to_binary(["Ernest ", ern_release:version_text()])
+    end.
 
 %% The prelude's source as its documentation names it, the report's
 %% section.
@@ -128,13 +154,14 @@ member_order("compare") -> {0, ""};
 member_order("negate") -> {2, ""};
 member_order(Operator) -> {1, Operator}.
 
-%% Report §11.4: the page after its title, under the manual page's header.
+%% Report §11.4: the page after its title, under the manual page's header,
+%% which names the page and `Ernest Manual`, and over its footer, Footer.
 %% The NAME line is the first sentence of the module's doc block, its
 %% `since` line apart, or the page's title where the block has no
 %% paragraph, and the line that ends a document is a comment at the head
 %% of the source. libs/markdown takes the header as a `Manual`, a named
 %% constructor, whose fields stand in their declared order.
-roff(Name, Title, Namespace, {docs_v1, _, ernest, _, ModuleDoc, _, Entries}, Source) ->
+roff(Name, Title, Namespace, {docs_v1, _, ernest, _, ModuleDoc, _, Entries}, Source, Footer) ->
     PackageName = package_name(Namespace),
     Body = [module_text(ModuleDoc, PackageName), laid_out(Entries, Namespace, PackageName)],
     {Prose, _} = case ModuleDoc of
@@ -145,8 +172,7 @@ roff(Name, Title, Namespace, {docs_v1, _, ernest, _, ModuleDoc, _, Entries}, Sou
                   [] -> markdown_call(firstSentence, [markdown(Title)]);
                   Sentence -> Sentence
               end,
-    Manual = {'Manual', list_to_binary(Name), <<"3ern">>, Summary,
-              list_to_binary(["Ernest ", ern_release:version_text()]), <<"Ernest Manual">>},
+    Manual = {'Manual', list_to_binary(Name), <<"3ern">>, Summary, Footer, <<"Ernest Manual">>},
     Lines = markdown_call(roff, [markdown(Body), Manual]),
     [".\\\" ", generated(Source), "\n", lists:join("\n", Lines), "\n"].
 
@@ -400,9 +426,14 @@ module_since(_) ->
 %% manual page's comment at the head of its source, names its module's
 %% source as SourceOf names it: from the working directory for `ern doc`,
 %% and from the package's directory for `ern install` (§11.9).
+%%
+%% A manual page's footer names its module's package and the version that
+%% Held, its package's `VERSION`, holds (footer/2), and where it does the
+%% page is made from that `VERSION` too, whose time its #page{} then gives
+%% (version_modified/2). A document has no footer, and Held is none for it.
 -spec pages(markdown | man, [#build_module{}], boolean(), file:filename(), file:filename(),
-            fun((#build_module{}) -> file:filename())) -> [#page{}].
-pages(markdown, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf) ->
+            fun((#build_module{}) -> file:filename()), package_version()) -> [#page{}].
+pages(markdown, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf, none) ->
     [#page{file = filename:join(DocRoot, "prelude.md"), make = fun(_) -> prelude_page() end,
            modified = [], namespace = prelude}
      || IsStdlib]
@@ -412,10 +443,17 @@ pages(markdown, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf) ->
                          end,
                   modified = module_modified(Module, BuildRoot), namespace = Namespace}
             || #build_module{namespace = Namespace} = Module <- Modules];
-pages(man, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf) ->
+pages(man, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf, Held) ->
+    Version = case Held of
+                  none -> none;
+                  {_, HeldVersion} -> HeldVersion
+              end,
     [#page{file = man_page(DocRoot, Namespace),
-           make = fun(Compiled) -> manual(maps:get(Namespace, Compiled), SourceOf(Module)) end,
-           modified = module_modified(Module, BuildRoot), namespace = Namespace}
+           make = fun(Compiled) ->
+                      manual(maps:get(Namespace, Compiled), SourceOf(Module), Version)
+                  end,
+           modified = module_modified(Module, BuildRoot) ++ version_modified(Namespace, Held),
+           namespace = Namespace}
      || #build_module{namespace = Namespace} = Module <- Modules]
         ++ [#page{file = man_page(DocRoot, ['Prelude']), make = fun(_) -> prelude_manual() end,
                   modified = [], namespace = prelude}
@@ -496,6 +534,17 @@ is_current(Page, Times) ->
 %% BuildRoot.
 module_modified(#build_module{file = File} = Module, BuildRoot) ->
     [Time || Input <- [File, erc_of(Module, BuildRoot)], {ok, Time} <- [modified(Input)]].
+
+%% Report §11.4: the time of the `VERSION`, Held, whose version the
+%% footer of the page of the module at Namespace names, and none where the
+%% footer names none (footer/2).
+version_modified(_Namespace, none) ->
+    [];
+version_modified(Namespace, {File, _}) ->
+    case package_name(Namespace) of
+        none -> [];
+        _ -> [Time || {ok, Time} <- [modified(File)]]
+    end.
 
 %% Report §11.1: where `ern build` writes a module's .erc in BuildRoot.
 erc_of(#build_module{relative = Relative}, BuildRoot) ->

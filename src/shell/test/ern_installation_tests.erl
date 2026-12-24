@@ -991,8 +991,9 @@ uninstall_refused() ->
 %% manual page of each of its modules written into `share/man/man3`
 %% beneath the prefix, named as `ern doc --man` names one, each naming its
 %% module's source from the package's directory in the line that ends a
-%% document, a comment at the head of its source, and a module's `since`
-%% line with the package's name before the version (§11.4)
+%% document, a comment at the head of its source, a module's `since`
+%% line with the package's name before the version, and the footer the
+%% package and the version installed (§11.4)
 written_pages_test_() ->
     {timeout, 120, fun written_pages/0}.
 
@@ -1008,7 +1009,10 @@ written_pages() ->
     ?assertEqual([generated("src/leaf.ern"), generated("src/leaf/inner.ern")],
                  [generated_line(Page) || Page <- pages(Tree)]),
     ?assertMatch({_, _}, binary:match(read(Man3 ++ "/Ernest.Leaf.Inner.3ern"),
-                                      <<"\\fISince leaf 0.1.0.\\fR">>)).
+                                      <<"\\fISince leaf 0.1.0.\\fR">>)),
+    ?assertEqual([".TH \"Ernest.Leaf\" \"3ern\" \"\" \"leaf 1.0.0\" \"Ernest Manual\"",
+                  ".TH \"Ernest.Leaf.Inner\" \"3ern\" \"\" \"leaf 1.0.0\" \"Ernest Manual\""],
+                 [title_line(Page) || Page <- pages(Tree)]).
 
 %% report §11.9: where `share/man/man3` is not there, the job tests the
 %% nearest directory above it that is, and above the bare name it is
@@ -1034,7 +1038,8 @@ nearest_directory() ->
 %% them, and removes the page of a module the new version no longer holds,
 %% at the package's namespace alone: a page of the user's whose name begins
 %% as the namespace does stays. Under `--verbose` each page written or
-%% removed is a line, after the build's and before the package's
+%% removed is a line, after the build's and before the package's. The
+%% package's page names the new version in its footer (§11.4)
 replaced_pages_test_() ->
     {timeout, 120, fun replaced_pages/0}.
 
@@ -1064,7 +1069,9 @@ replaced_pages() ->
     ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Man3 ++ "/Ernest.Leafy.3ern",
                   Man3 ++ "/Ernest.Mid.3ern"],
                  pages(Tree)),
-    ?assertEqual(<<"mine\n">>, read(Man3 ++ "/Ernest.Leafy.3ern")).
+    ?assertEqual(<<"mine\n">>, read(Man3 ++ "/Ernest.Leafy.3ern")),
+    ?assertEqual(".TH \"Ernest.Leaf\" \"3ern\" \"\" \"leaf 1.1.0\" \"Ernest Manual\"",
+                 title_line(Man3 ++ "/Ernest.Leaf.3ern")).
 
 %% report §11.9, §11.4: a package whose directory holds no `src`, an
 %% archive of an `ebin` alone, has no module and so no page: it installs
@@ -1596,6 +1603,11 @@ generated(Source) ->
 
 generated_line(Path) ->
     hd(string:split(binary_to_list(read(Path)), "\n")).
+
+%% Report §11.4: the `.TH` line of the manual page at Path, its second,
+%% which names the page, its footer and its manual.
+title_line(Path) ->
+    lists:nth(2, string:split(binary_to_list(read(Path)), "\n", all)).
 
 %%
 %% What a run says and leaves

@@ -903,11 +903,34 @@ beam_of(Options, Path, ErrorDevice) ->
     end.
 
 %% Report §11.4: a module's page, in CommonMark or with --man as a manual
-%% page, naming its source, Source.
+%% page, naming its source, Source, and in its footer the root package's
+%% version where it holds one (root_version/1).
 page(Options, Beam, Source, ErrorDevice) ->
     case lists:member(man, Options) of
-        true -> in_runtime(fun() -> ern_page:manual(Beam, Source) end, ErrorDevice);
-        false -> ern_page:page(Beam, Source)
+        true ->
+            Version = case root_version(Options) of
+                          none -> none;
+                          {_, Held} -> Held
+                      end,
+            in_runtime(fun() -> ern_page:manual(Beam, Source, Version) end, ErrorDevice);
+        false ->
+            ern_page:page(Beam, Source)
+    end.
+
+%% Report §11.4, §11.9: the root package's `VERSION`, whose version the
+%% footer of each manual page names, and that version: none without
+%% --man, where the job has no root package of its own, the installation's
+%% being none, and where the `VERSION` is absent or not of its form, which
+%% refuses nothing. No other job reads the root package's `VERSION`.
+root_version(Options) ->
+    case {lists:member(man, Options), proplists:get_value(root_package, Options)} of
+        {true, Root} when Root =/= undefined ->
+            case ern_package:version_held(Root) of
+                {version, Version} -> {filename:join(Root, "VERSION"), Version};
+                _ -> none
+            end;
+        _ ->
+            none
     end.
 
 %% Report §11.4, §8.5: a manual page is laid out by libs/markdown, whose code
@@ -1000,7 +1023,8 @@ documented(Options, Path, {SourceRoot, BuildRoot, DocRoot}, Sources, ErrorDevice
     Outdated = ern_page:outdated(ern_page:pages(Kind, Modules, IsStdlib, BuildRoot, DocRoot,
                                                 fun(#build_module{file = File}) ->
                                                     ern_job:shown(File)
-                                                end),
+                                                end,
+                                                root_version(Options)),
                                  ern_page:code_modified(Kind)),
     Libraries = ern_tree:libraries(),
     Hiding = [Module || #build_module{namespace = Namespace, file = File} = Module <- Modules,

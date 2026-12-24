@@ -315,11 +315,12 @@ manual_root() ->
 %% their namespaces, in `share/man/man3` as `ern doc --man` names a
 %% directory's, each laid out from the package's build where it is not
 %% current, the comment at the head of its source naming the module's
-%% source from the package's directory, `src/epx.ern`, and none where it
-%% is. In the manifest's order, each package's modules in the order of
-%% their namespaces. A package whose directory holds no `src` has no
-%% module, as its build reads it (ern_build:packages_built/4), and so no
-%% page.
+%% source from the package's directory, `src/epx.ern`, and its footer the
+%% package and the version installed, `epx 0.7.0`, which the package's
+%% `VERSION` holds, and none where it is current. In the manifest's
+%% order, each package's modules in the order of their namespaces. A
+%% package whose directory holds no `src` has no module, as its build
+%% reads it (ern_build:packages_built/4), and so no page.
 -spec manual_pages([binary()], [binary()]) ->
           [{'Page', {'Path', binary()}, ern_rt:option(binary())}].
 manual_pages(Broken, Uncompiled) ->
@@ -331,7 +332,7 @@ manual_pages(Broken, Uncompiled) ->
                          <- ern_package:packages(Package),
                      not lists:member(text(Name), Broken), filelib:is_dir(Src)]).
 
-package_pages(#named_package{src = Src, build = Build}, Uncompiled, Code) ->
+package_pages(#named_package{version = Version, src = Src, build = Build}, Uncompiled, Code) ->
     {Found, _} = ern_build:modules_of(ern_job:sources(Src), Src, tree,
                                       ern_build:load_path([])),
     Modules = lists:sort([Module || #build_module{namespace = Namespace} = Module <- Found,
@@ -340,7 +341,8 @@ package_pages(#named_package{src = Src, build = Build}, Uncompiled, Code) ->
     Pages = ern_page:pages(man, Modules, false, Build, manual_root(),
                            fun(#build_module{relative = Relative}) ->
                                filename:join("src", Relative)
-                           end),
+                           end,
+                           {filename:join(filename:dirname(Src), "VERSION"), Version}),
     Outdated = ern_page:outdated(Pages, Code),
     Compiled = ern_page:read_compiled([Module || #build_module{namespace = Namespace} = Module
                                                      <- Modules,

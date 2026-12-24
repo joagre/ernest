@@ -10932,6 +10932,110 @@ doc_writes_pages_older_than_markdown_test() ->
     ?assert(modified(Page) < Ahead),
     ?assertEqual(Ahead, modified(Markdown)).
 
+%% report §11.4, §11.9: `ern doc --man` in a root package that holds a
+%% `VERSION` names in each page's footer the package, as the module's
+%% `since` line names it, the first segment of its path, and that version,
+%% for a module at the package's top and one under it, over a directory
+%% and for a file. The header's `Ernest Manual`, the comment that names
+%% the toolchain's version text, the document's last line and `_index.md`
+%% stay as they were. Written with the code, before which the footer named
+%% Ernest's release on every page
+doc_man_package_footer_test() ->
+    in_directory(epx_package("0.7.0\n"), fun() ->
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+        ?assertEqual([title_line("Epx", "epx 0.7.0"), title_line("Epx.Gc", "epx 0.7.0")],
+                     [title_of(Page) || Page <- ["build/man3/Ernest.Epx.3ern",
+                                                 "build/man3/Ernest.Epx.Gc.3ern"]]),
+        {ok, Page} = file:read_file("build/man3/Ernest.Epx.Gc.3ern"),
+        ?assertMatch({0, _}, binary:match(Page, <<".\\\" ",
+                                                  (generated_text("src/epx/gc.ern"))/binary>>)),
+        {0, File} = said(["doc", "--man", "src/epx/gc.ern"]),
+        ?assertMatch({_, _}, binary:match(File, title_line("Epx.Gc", "epx 0.7.0"))),
+        ?assertEqual({0, <<>>}, said(["doc", "src"])),
+        {ok, Document} = file:read_file("build/epx/gc.md"),
+        ?assertMatch({_, _}, binary:match(Document, generated_text("src/epx/gc.ern"))),
+        ?assertEqual({ok, <<"# Modules\n\n- [Epx](epx.md)\n- [Epx.Gc](epx/gc.md)\n">>},
+                     file:read_file("build/_index.md"))
+    end).
+
+%% report §11.4, §11.9: the footer is the toolchain's version text where
+%% the root package holds no `VERSION`, where its `VERSION` is not of its
+%% form, which refuses nothing, and where the job has no root package of
+%% its own, though its working directory holds a `VERSION`. Written with
+%% the code
+doc_man_footer_without_version_test() ->
+    Dir = epx_package("0.7.0"),
+    Footer = fun() ->
+                 ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
+                 Title = title_of("build/man3/Ernest.Epx.3ern"),
+                 ok = file:del_dir_r("build/man3"),
+                 Title
+             end,
+    Ernest = title_line("Epx", ["Ernest ", roff_escaped(ern_release:version_text())]),
+    in_directory(Dir, fun() ->
+        ?assertEqual(Ernest, Footer()),
+        ok = file:delete("VERSION"),
+        ?assertEqual(Ernest, Footer()),
+        write(".", "VERSION", "0.7.0\n"),
+        ok = file:delete("package.conf"),
+        ?assertEqual(Ernest, Footer())
+    end).
+
+%% report §11.4: a manual page older than the `VERSION` its footer names is
+%% written again, naming the version that `VERSION` now holds, and one as
+%% new as it is left as it is; a document in CommonMark, which has no
+%% footer, is not written again. Written with the code
+doc_writes_pages_older_than_version_test() ->
+    in_directory(epx_package("0.7.0\n"), fun() ->
+        Page = "build/man3/Ernest.Epx.3ern",
+        Document = "build/epx.md",
+        ?assertEqual({0, <<>>}, said(["doc", "src"])),
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+        Ahead = os:system_time(second) + 3600,
+        [set_modified(File, Ahead) || File <- [Page, Document]],
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+        ?assertEqual(Ahead, modified(Page)),
+        write(".", "VERSION", "0.7.1\n"),
+        set_modified("VERSION", Ahead + 1),
+        ?assertEqual({0, <<>>}, said(["doc", "src"])),
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+        ?assertEqual(Ahead, modified(Document)),
+        ?assert(modified(Page) < Ahead),
+        ?assertEqual(title_line("Epx", "epx 0.7.1"), title_of(Page))
+    end).
+
+%% A root package in a new directory: its manifest naming no package, its
+%% `VERSION` holding Version, and two modules, `Epx` at its top and
+%% `Epx.Gc` under it.
+epx_package(Version) ->
+    Dir = tmp(),
+    write(Dir, "package.conf", manifest_of([])),
+    write(Dir, "VERSION", Version),
+    write(Dir, "src/epx.ern", "//! Pixels.\n\nexport fn one() : Int =\n    1\n"),
+    write(Dir, "src/epx/gc.ern", "//! A context.\n\nexport fn two() : Int =\n    2\n"),
+    Dir.
+
+%% Report §11.4: a manual page's `.TH` line, the page Ernest.Name in
+%% section 3ern, its footer Footer and its manual `Ernest Manual`; and the
+%% line of the page at Path that begins `.TH`.
+title_line(Name, Footer) ->
+    iolist_to_binary([".TH \"Ernest.", Name, "\" \"3ern\" \"\" \"", Footer,
+                      "\" \"Ernest Manual\""]).
+
+title_of(Path) ->
+    {ok, Page} = file:read_file(Path),
+    hd([Line || <<".TH ", _/binary>> = Line <- binary:split(Page, <<"\n">>, [global])]).
+
+%% Report §11.4: the line that ends a document, naming the toolchain's
+%% version text and Source, which a manual page holds as a comment at the
+%% head of its source.
+generated_text(Source) ->
+    iolist_to_binary(["Generated by ern ", ern_release:version_text(), " from ", Source, ".\n"]).
+
+%% Text as roff writes it in a `.TH` field, a hyphen-minus as `\-`.
+roff_escaped(Text) ->
+    string:replace(Text, "-", "\\-", all).
+
 %% report §9, §11.4: the prelude's page, which no source of the directory
 %% makes, is written where it is older than the toolchain's code, or, as a
 %% manual page, than libs/markdown's, and is otherwise left alone. A file

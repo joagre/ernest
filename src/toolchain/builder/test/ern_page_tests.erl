@@ -114,6 +114,24 @@ package_since_test() ->
     [?assertMatch({_, _}, binary:match(Manual, Line))
      || Line <- [<<"\\fISince http 0.1.0.\\fR">>, <<"\\fISince http 0.2.0.\\fR">>]].
 
+%% report §11.4: a manual page's footer names the module's package, as its
+%% `since` lines name it, and the version its package's `VERSION` holds,
+%% and the toolchain's version text where the job read no version or the
+%% module stands at a namespace no package's name may take. Written with
+%% the code, which named Ernest's release on every page
+package_footer_test() ->
+    Http = compiled(['Http'], "//! Requests.\n\nexport fn get() : Int = 1\n"),
+    %% roff writes a hyphen-minus in the version text as `\-`
+    Ernest = iolist_to_binary(["\"Ernest ",
+                               string:replace(ern_release:version_text(), "-", "\\-", all),
+                               "\" \"Ernest Manual\""]),
+    ?assertMatch({_, _}, binary:match(manual(Http, "0.7.0"),
+                                      <<".TH \"Ernest.Http\" \"3ern\" \"\" \"http 0.7.0\" "
+                                        "\"Ernest Manual\"\n">>)),
+    ?assertMatch({_, _}, binary:match(manual(Http, none), Ernest)),
+    Taken = compiled(['Markdown'], "//! Taken.\n\nexport fn one() : Int = 1\n"),
+    ?assertMatch({_, _}, binary:match(manual(Taken, "0.7.0"), Ernest)).
+
 %% report §11.4, §2.2: a module's page holds its doc block, its `//!` lines,
 %% and a declaration's section the text of its `///` lines, whatever blank
 %% lines and comments stand among them, which add nothing to the text
@@ -268,13 +286,23 @@ item_blocks_test() ->
                    ".IP \\(bu 2\n\\fBy : Int\\fR: Down.\n.RE\n">>]].
 
 %% Report §11.4: a module's manual page, made in a run as `ern doc --man`
-%% makes it, libs/markdown's bindings evaluated first.
+%% makes it, libs/markdown's bindings evaluated first, its footer naming
+%% the package's Version or, with none, the toolchain's version text.
 manual(Beam) ->
+    manual(Beam, none).
+
+manual(Beam, Version) ->
     Self = self(),
     Options = ern_helpers:quiet(#{init => fun() -> ern_rt:init_modules(['ern@markdown']) end}),
-    ok = ern_rt:run_main(fun() -> Self ! {manual, ern_page:manual(Beam, "m.ern")} end,
+    ok = ern_rt:run_main(fun() -> Self ! {manual, ern_page:manual(Beam, "m.ern", Version)} end,
                          <<"main">>, Options),
     unicode:characters_to_binary(ern_waits:wait(manual)).
+
+%% The module at Namespace compiled from Source.
+compiled(Namespace, Source) ->
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(Namespace, Source),
+    {ok, _, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env),
+    Beam.
 
 %% report Appendix G.2, and CLAUDE.md's *What the user wants of Ernest*: the
 %% work of `Markdown.parse`, which every page is read with, grows with a
