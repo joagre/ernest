@@ -51,13 +51,6 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
 - **353. An unknown `X.toT` names `T.fromX`**, built (the log's *A Conversion's Help Both
   Ways, Built*).
 
-- **354. A shown constructor the module cannot write back** (issue 121, the log's *The Issues
-  of ernest-httpd's 0.7.0 Review, Planned*). E.1 says `Io.show` writes a constructor in the
-  one form that reads back from any module, and §4.2 refuses that form under a `use` of its
-  module or in a module nested under its namespace. The prompt prints such a value with its
-  type in the session's names. To decide with the user: a narrower E.1, or the prompt writing
-  a value in the session's names as D3 has it write a type.
-
 - **357. A help that names a `use` that does not hold** (issues 124 and 125, the log's *The
   Issues of ernest-httpd's 0.7.0 Review, Planned* and *The Issues of ernest-epx's 0.7.0 Review,
   Planned*). At the prompt, where no `:load` is answered, §11.5's help writes the `use` all the
@@ -162,6 +155,15 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   become loops, which covers every raise in a function `List` calls and leaves a program's
   own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
   against keeping no code only for speed.
+
+- **354. A shown constructor's whole name** (issue 121, the log's *The Issues of ernest-httpd's
+  0.7.0 Review, Planned* and *A Shown Constructor's Whole Name, Decided*). E.1 says `Io.show`
+  writes a constructor in the one form that reads back as code from any module, and §4.2
+  refuses that form under a `use` of its module or in a module nested under its namespace, at
+  the prompt too. §4.2 accepts a qualified name in its shortest resolving form or whole from the
+  root, and refuses a form between, and E.1 names where a `use` or a namespace gives the whole
+  name's first segment to another module. §4.2's sentence is written first and read cold once.
+  It waits for 0.16.1's tag.
 
 - **355. An exported example and its own module** (issue 122, the log's *The Issues of
   ernest-httpd's 0.7.0 Review, Planned*). 25 of ernest-httpd's 35 examples write a `use` of the
