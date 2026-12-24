@@ -92,6 +92,28 @@ later one.
 - **372. An installed package a root package does not read, said**, built (the log's *An
   Installed Package a Package Does Not Read, Built*).
 
+- **374. A `foreign fn` whose module's name holds a control character** (issue 141, the log's
+  *The Projects' Issues 140 to 143, Planned*). An implementation whose module is written with
+  Erlang's escape, `"'a\\nb':module_info/0"`, passes the checker, and `ern build` ends in an
+  internal error with status 70, since the host's compiler refuses a control character in a
+  module's name, its own or a call's. One in the function's name builds. No build is possible, so
+  the answer is a refusal at the `foreign fn`'s line and §8.4's sentence, read cold before the
+  code. Its words are decided with the user among the release review's findings.
+
+- **376. A format character that `Io.show` writes bare** (issue 142, the log's *The Projects'
+  Issues 140 to 143, Planned*). `Io.show` escapes what §2.1 refuses in source, so U+FEFF and
+  U+200B stand bare, and `Json.errorText` of a text that opens with two byte-order marks reads
+  `unexpected '' at line 1, column 1`. *`Json`'s Errors Name What the Text Holds, Built* kept it
+  so on principle 2. To decide with the user whether that verdict stands, the report then saying
+  that `show` writes a format character as itself, or `show` escapes each.
+
+- **377. A root package's application named by its checkout** (issue 143, the log's *The
+  Projects' Issues 140 to 143, Planned*). The host names the root package's `ebin`'s application
+  by its directory up to the first `-` (§11.9), so in a checkout named `ernest-matrix`
+  `code:priv_dir(matrix)` answers `bad_name` and the package's native code does not load, though
+  the `ebin` holds `matrix.app`. `--libs-dir erl` mends it. To decide with the user whether a root
+  package's `ebin` holds the application its `.app` file names, or §11.9's rule stands.
+
 ---
 
 ## Milestone 0.17.0 (the map's square)
@@ -152,3 +174,12 @@ later one.
   helper that faults on `None`, since no literal of bytes is written so and `Option.expect`
   stays out. To decide with the user between a literal of bytes in hexadecimal, a change of the
   grammar, and a guide's word on the form a vector takes, which 0.16.1 could hold.
+
+- **375. A package's version for a build between releases** (issue 140, the log's *The
+  Projects' Issues 140 to 143, Planned*). A package's `VERSION` is three numbers (§11.9), so a
+  checkout between releases keeps the last release's number, and an archive or an installation
+  made there holds other code under that release's name; only the digest tells the two apart. A
+  dependent refuses `0.7.0-dev` in a linked package's `VERSION` and in its entry, where the
+  package builds itself with it. `ern` marks its own such builds (§11.7). To decide with the user:
+  a form for such a version, which a dependent's entry names or refuses in words, or §11.9's
+  sentence that such a build carries the last release's number.
