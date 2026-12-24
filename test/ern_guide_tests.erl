@@ -763,12 +763,18 @@ replayed_commands([]) ->
     [].
 
 %% Report §11.8: the status a command exits with, 1 for an `ern` job whose
-%% lines begin with its refusal, `ern build: `, and 0 for every other.
-shown_status(<<"ern ", Words/binary>>, [First | _]) ->
+%% lines begin with its refusal, `ern build: `, and 0 for every other. The
+%% command `ern install` with no further word whose one shown line ends
+%% ` is installed` or ` are installed`, `ern install: leaf 1.2.0 is
+%% installed`, names the installed packages and is no refusal (§11.9).
+shown_status(<<"ern ", Words/binary>>, [First | _] = Shown) ->
     [Job | _] = binary:split(Words, <<" ">>),
-    case string:prefix(First, [<<"ern ">>, Job, <<": ">>]) of
-        nomatch -> 0;
-        _ -> 1
+    IsRefused = string:prefix(First, [<<"ern ">>, Job, <<": ">>]) =/= nomatch,
+    IsNamed = Words =:= <<"install">> andalso length(Shown) =:= 1
+        andalso re:run(First, " (is|are) installed$") =/= nomatch,
+    case IsRefused andalso not IsNamed of
+        true -> 1;
+        false -> 0
     end;
 shown_status(_, _) ->
     0.

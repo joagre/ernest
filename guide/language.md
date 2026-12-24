@@ -3577,6 +3577,13 @@ to be or not
 
 The installation stands beneath the prefix Ernest was installed under. An installation under `/usr/local` takes `sudo ern install`. Where `sudo`'s own `PATH` finds no `erl`, as with an OTP built by kerl, the command is `sudo env PATH="$PATH" ern install`. An installation that `make install PREFIX=$HOME/.local` made takes no `sudo`. An `ern` that runs from its checkout holds no installation. It refuses `ern install`, and names the `make install PREFIX=dir` that makes one.
 
+`ern install` with no argument builds the installed packages again and names each with its version:
+
+```console
+$ ern install
+ern install: leaf 1.2.0 is installed
+```
+
 An installation holds one version of a package. `ern install` of another version replaces the installed one, and builds again each installed package that uses the package. Where that build fails, the version that stood is put back. `ern uninstall leaf` takes the package out, its pages with it:
 
 ```console

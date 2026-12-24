@@ -2,14 +2,14 @@
 //! the installation's package, `build/package` under the toolchain's tree,
 //! from its directory or its archive, or taken out of it, and the
 //! installation's packages built again; `ern install` with no argument
-//! builds them alone, and says so where none is installed. Each says
-//! nothing else but its refusals, each on standard error after the job's
-//! name, the build's errors, which the host writes, each stale `.erc` the
-//! build removed, and that its change stands though its build did not
-//! pass, and its status is 1 where it refused anything or its build did
-//! not pass; under `--verbose` it says what `ern build` says of
-//! the build, each manual page it wrote or removed, and the package it
-//! installed or uninstalled.
+//! builds them alone. Each says nothing else but its refusals, each on
+//! standard error after the job's name, the build's errors, which the host
+//! writes, each stale `.erc` the build removed, that its change stands
+//! though its build did not pass, and, `ern install` with no argument,
+//! each installed package with its version, or that none is installed. Its
+//! status is 1 where it refused anything or its build did not pass; under
+//! `--verbose` it says what `ern build` says of the build, each manual page
+//! it wrote or removed, and the package it installed or uninstalled.
 //!
 //! Once the build has passed, or the change stands, each writes the
 //! packages' pages into `share/man/man3`, of each module that compiled, and
@@ -109,13 +109,18 @@ export fn main() : Unit = {
         Right(_) ->
             Unit
       | Left(lines) -> {
-            List.forEach(lines, fn(line) = {
-                let written = Refusal.controlFree(line);
-                Io.printlnError("\{job}: \{written}")
-            });
+            List.forEach(lines, fn(line) = say(job, line));
             Os.exit(1)
         }
     }
+}
+
+// A line of the job on standard error after its name, a control
+// character in it written as `\xHH` (`Refusal.controlFree`), as every line
+// the job says after its name is.
+fn say(job : String, line : String) : Unit = {
+    let written = Refusal.controlFree(line);
+    Io.printlnError("\{job}: \{written}")
 }
 
 //
@@ -229,27 +234,69 @@ fn asList(result : Either(String, a)) : Either(List(String), a) =
 // Report §11.9: what `ern install` with no argument says where the
 // installation holds no package, under `--verbose` or not, its status 0.
 fn noneInstalled() : Either(List(String), Unit) = {
-    Io.printlnError("ern install: no package is installed; ern install dir installs one");
+    say("ern install", "no package is installed; ern install dir installs one");
     Right(Unit)
 }
 
-// Report §11.9: the installation's packages built, a package whose build
-// is not there among them, with nothing to put back; a package that does
-// not build stands as it is, and its line says so. The manual pages are
-// written of each package that built, and of no module that did not
-// compile or was left uncompiled (§11.4).
-fn rebuilt(place : Place) : Either(List(String), Unit) =
+// Report §11.9, §11.8: the installation's packages built, a package whose
+// build is not there among them, with nothing to put back; a package that
+// does not build stands as it is, and its line says so. The manual pages
+// are written of each package that built, and of no module that did not
+// compile or was left uncompiled (§11.4). The last line names the
+// installed packages (`installedLine`), after the refusal of a page and the
+// lines of the packages that did not build, which make the status 1, and
+// alone with status 0 where there is neither. Where the build refuses, its
+// refusals are the last lines, and no package is named.
+fn rebuilt(place : Place) : Either(List(String), Unit) = {
+    let installed = installedLine(place);
     match built(None, false) {
         Passed ->
-            manualsWritten(manualPages([], []))
+            match manualsWritten(manualPages([], [])) {
+                Right(_) -> {
+                    say("ern install", installed);
+                    Right(Unit)
+                }
+              | Left(refusals) ->
+                    Left(refusals <> [installed])
+            }
       | Refused(lines) ->
             Left(lines)
       | Failed(=broken, =uncompiled) -> {
             let lines = List.map(broken, fn(name) = unbuilt(place, name));
-            match manualsWritten(manualPages(broken, uncompiled)) {
-                Right(_) -> Left(lines)
-              | Left(refusals) -> Left(refusals <> lines)
-            }
+            let refusals = refusalsOf(manualsWritten(manualPages(broken, uncompiled)));
+            Left(refusals <> lines <> [installed])
+        }
+    }
+}
+
+// Report §11.9: the last line of `ern install` with no argument, each
+// installed package named with its entry's version, which §11.9 has held
+// its `VERSION` to once the build is not refused, in order by name:
+// `epx 0.7.0 and libsodium 0.2.0 are installed`.
+fn installedLine(place : Place) : String = {
+    let entries = List.sortBy(place.entries, fn(entry) = entry.name);
+    let names = List.map(entries, fn(entry) = "\{entry.name} \{entry.version}");
+    let verb = match names {
+        [_] -> "is"
+      | _ -> "are"
+    };
+    let packages = listed(names);
+    "\{packages} \{verb} installed"
+}
+
+// Words joined as a sentence lists them, `a, b and c`, with no comma
+// before `and`.
+fn listed(words : List(String)) : String =
+    match words {
+        [] ->
+            ""
+      | [word] ->
+            word
+      | [first, last] ->
+            "\{first} and \{last}"
+      | word :: rest -> {
+            let others = listed(rest);
+            "\{word}, \{others}"
         }
     }
 

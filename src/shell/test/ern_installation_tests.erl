@@ -223,8 +223,10 @@ itself_fails() ->
 %% the package entered or taken out leaves the change standing, with status
 %% 1: its line is the one `ern install` with no argument says, and the last
 %% line says the change was made; `ern install` of a package over it
-%% installs the package, `ern install` with no argument says it does not
-%% build, and `ern uninstall` of the package takes it out
+%% installs the package; `ern install` with no argument says after the
+%% build's error that it does not build and then names every installed
+%% package, it among them, with status 1, under `--verbose` too, the names
+%% last; and `ern uninstall` of the package takes it out
 other_fails_test_() ->
     {timeout, 120, fun other_fails/0}.
 
@@ -239,8 +241,15 @@ other_fails() ->
     {1, "", Installed} = ern(Tree, Work, "install leaf"),
     ?assertEqual(lines([Unbuilt, "leaf 1.0.0 is installed"]), last_lines(Installed, 2)),
     ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))),
+    Named = lines([Unbuilt, "bar 0.2.0 and leaf 1.0.0 are installed"]),
     {1, "", Rebuilt} = ern(Tree, Work, "install"),
-    ?assertEqual("ern install: " ++ Unbuilt, last_line(Rebuilt)),
+    %% the diagnostic ends in a blank line, and what follows it is compared
+    %% whole
+    [Diagnostic, After] = string:split(Rebuilt, "\n\n"),
+    ?assert(lists:prefix(lib(Tree) ++ "/bar/src/bar.ern:2:", Diagnostic)),
+    ?assertEqual(Named, After),
+    {1, "", Verbose} = ern(Tree, Work, "install --verbose"),
+    ?assertEqual(Named, last_lines(Verbose, 2)),
     {1, "", Uninstalled} = ern(Tree, Work, "uninstall leaf"),
     ?assertEqual(lines_of("uninstall", [Unbuilt, "leaf 1.0.0 is uninstalled"]),
                  last_lines(Uninstalled, 2)),
@@ -492,8 +501,8 @@ needs() ->
 %% report §11.9, a regression test: a version of an installed package
 %% earlier than the one an installed package needs is refused by one line,
 %% which says what stays and not that the version refused is installed, and
-%% the installation left as it stood, so that its packages build with
-%% nothing said
+%% the installation left as it stood, so that its packages build, which
+%% `ern install` with no argument says by naming them
 needs_later_than_entered_test_() ->
     {timeout, 120, fun needs_later_than_entered/0}.
 
@@ -507,7 +516,8 @@ needs_later_than_entered() ->
                  ern(Tree, Work, "install leaf")),
     ?assertEqual(Manifest, read(manifest(Tree))),
     ?assertEqual(Names, names(lib(Tree))),
-    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")).
+    ?assertEqual({0, "", lines(["leaf 1.0.0 and mid 0.1.0 are installed"])},
+                 ern(Tree, Work, "install")).
 
 %% report §11.9: a package whose `ernest` names a release earlier than the
 %% running `ern`'s and whose module does not compile, entered over the
@@ -856,10 +866,10 @@ ebin() ->
 %%
 
 %% report §11.9: `ern install` with no argument builds the installation's
-%% packages, a package whose build is not there among them, and says
-%% nothing; where the installation holds none, with no package at all or a
-%% manifest that names none, it does nothing, makes nothing and says so,
-%% with `--verbose` or without, with status 0
+%% packages, a package whose build is not there among them, and names
+%% them, under `--verbose` last; where the installation holds none, with no
+%% package at all or a manifest that names none, it does nothing, makes
+%% nothing and says so, with `--verbose` or without, with status 0
 no_argument_test_() ->
     {timeout, 120, fun no_argument/0}.
 
@@ -878,15 +888,51 @@ no_argument() ->
     ?assertEqual({0, "", None}, ern(Emptied, Work, "install --verbose")),
     ?assertEqual([".unpack"], names(lib(Emptied))),
     {Tree, _} = leaf_and_mid(),
+    Named = "ern install: leaf 1.0.0 and mid 0.1.0 are installed",
     ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
-    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assertEqual({0, "", Named ++ "\n"}, ern(Tree, Work, "install")),
     ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
     ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
     ok = file:del_dir_r(lib(Tree) ++ "/mid/build"),
     {0, "", Said} = ern(Tree, Work, "install --verbose"),
     ?assertEqual(["manifest " ++ manifest(Tree)], lists:sublist(string:split(Said, "\n", all), 1)),
+    ?assertEqual(Named, last_line(Said)),
     ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
     ?assert(filelib:is_regular(lib(Tree) ++ "/mid/build/mid.erc")).
+
+%% report §11.9: `ern install` with no argument names each installed
+%% package with its version, in order by name and not by the manifest's,
+%% one as `is installed`, two joined by `and`, three by a comma and then
+%% `and`, with status 0
+named_test_() ->
+    {timeout, 120, fun named/0}.
+
+named() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    package(Work, "mid", "0.1.0", [{"leaf", "1.0.0"}],
+            "export fn two() : Int =\n    Leaf.one() + 1\n"),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    ?assertEqual({0, "", lines(["leaf 1.0.0 is installed"])}, ern(Tree, Work, "install")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install mid")),
+    ?assertEqual({0, "", lines(["leaf 1.0.0 and mid 0.1.0 are installed"])},
+                 ern(Tree, Work, "install")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
+    ?assertEqual({0, "", lines(["bar 0.2.0, leaf 1.0.0 and mid 0.1.0 are installed"])},
+                 ern(Tree, Work, "install")).
+
+%% report §11.9: `ern install` with no argument whose build refuses says
+%% the build's refusals as its last lines and names no package, with
+%% status 1
+no_argument_refused_test_() ->
+    {timeout, 120, fun no_argument_refused/0}.
+
+no_argument_refused() ->
+    {Tree, Work} = later_leaf_and_bar(),
+    ?assertEqual({1, "", lines([written_later("leaf 1.0.0"), written_later("bar 0.2.0")])},
+                 ern(Tree, Work, "install")).
 
 %% report §11.9: the installation's package is held to no test of the
 %% running `ern` against its `ernest`: where the installation's manifest
@@ -907,7 +953,8 @@ later_installation() ->
     {0, Page, ""} = ern(Tree, Work, "doc main.ern"),
     ?assertNotEqual(nomatch, string:find(Page, "# Ernest module Main\n")),
     ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
-    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assertEqual({0, "", lines(["leaf 1.0.0 and mid 0.1.0 are installed"])},
+                 ern(Tree, Work, "install")),
     ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall mid")),
     ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
@@ -1161,11 +1208,12 @@ current_pages() ->
     Later = erlang:system_time(second) + 3600,
     ok = file:write_file_info(Page, #file_info{mtime = Later, atime = Later}, [{time, posix}]),
     ok = file:delete(Inner),
-    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    Named = lines(["leaf 1.0.0 is installed"]),
+    ?assertEqual({0, "", Named}, ern(Tree, Work, "install")),
     ?assertEqual(Later, modified(Page)),
     ?assertEqual(generated("src/leaf/inner.ern"), generated_line(Inner)),
     aged(Page, {{2000, 1, 1}, {0, 0, 0}}),
-    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assertEqual({0, "", Named}, ern(Tree, Work, "install")),
     ?assert(modified(Page) > Later - 7200).
 
 %% report §11.9, §11.4: `ern install` with no argument whose build fails
@@ -1221,8 +1269,27 @@ unwritten_page() ->
     ?assertNotEqual(nomatch, binary:match(read(manifest(Tree)), <<"\"version\": \"1.0.1\"">>)),
     ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Page], pages(Tree)),
     ok = file:del_dir(Page),
-    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assertEqual({0, "", lines(["leaf 1.0.1 is installed"])}, ern(Tree, Work, "install")),
     ?assert(filelib:is_regular(Page)).
+
+%% report §11.9: `ern install` with no argument whose build passes and
+%% whose page cannot be written says the refusal and then names the
+%% installed packages, its last line plain, with status 1: a directory
+%% stands at the page's place
+no_argument_unwritten_page_test_() ->
+    {timeout, 120, fun no_argument_unwritten_page/0}.
+
+no_argument_unwritten_page() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Page = man3(Tree) ++ "/Ernest.Leaf.Inner.3ern",
+    ok = file:delete(Page),
+    ok = filelib:ensure_path(Page),
+    ?assertEqual({1, "", lines([Page ++ ": illegal operation on a directory",
+                                "leaf 1.0.0 is installed"])},
+                 ern(Tree, Work, "install")).
 
 %% report §11.9: `ern uninstall` whose page of another package cannot be
 %% written once its build has passed removes the package's pages all the
@@ -1425,7 +1492,8 @@ lock() ->
 %% uninstall` one name, each count refused with what it takes and the
 %% help, before anything is read, two addresses among them; an address
 %% refused is written in the job's escape; `--verbose` and `--help` are
-%% their options, and `ern --help` names both jobs
+%% their options, and `ern --help` names both jobs, `ern install`'s line
+%% saying that it builds and names the installed packages (§11.9)
 command_line_test() ->
     Help = fun(Job, Text) -> {1, iolist_to_binary(["ern ", Job, ": ", Text, "; ern ", Job,
                                                    " --help describes the job\n"])}
@@ -1443,7 +1511,8 @@ command_line_test() ->
                        " doc, ern run, ern test and ern shell take it\n">>},
                  said(["install", "--load-path", "x"])),
     Usage = os:cmd(filename:join(ern_tree:tree(), "bin/ern") ++ " --help"),
-    ?assertNotEqual(nomatch, string:find(Usage, "\n  install    enter a package")),
+    ?assertNotEqual(nomatch, string:find(Usage, "\n  install    add a package to the installation,"
+                                                " or build and name its packages\n")),
     ?assertNotEqual(nomatch, string:find(Usage, "\n  uninstall  take a package out")),
     InstallHelp = os:cmd(filename:join(ern_tree:tree(), "bin/ern") ++ " install --help"),
     ?assert(lists:prefix("Usage: ern install [--verbose] [dir | name-version.tar.gz]\n",

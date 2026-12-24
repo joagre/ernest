@@ -239,10 +239,10 @@ closed(Base) ->
 %% package on a line of standard output, which an install with no package
 %% writes none of; a program outside any project over the package is then
 %% refused with the way out, and builds and runs once `ern install` with
-%% no argument has built it; make uninstall takes the package with the
-%% tree, and its manual page, which make install kept, and leaves a page of
-%% the user's whose name begins as the package's namespace does (report
-%% §11.9). Written with the code.
+%% no argument has built it and named it; make uninstall takes the package
+%% with the tree, and its manual page, which make install kept, and leaves
+%% a page of the user's whose name begins as the package's namespace does
+%% (report §11.9). Written with the code.
 kept(Base) ->
     Prefix = Base ++ "/k",
     Work = Base ++ "/k-work",
@@ -275,7 +275,7 @@ kept(Base) ->
     ?assertEqual("main.ern:2:29: [unknown-module] no module Leaf under the source root or on the"
                  " load path; leaf 1.0.0 is installed and not built; ern install builds it",
                  hd(lines(Refused))),
-    ?assertEqual({0, <<>>}, InWork("install")),
+    ?assertEqual({0, <<"ern install: leaf 1.0.0 is installed\n">>}, InWork("install")),
     ?assertEqual({0, <<>>}, InWork("build main.ern")),
     ?assertEqual({0, <<"1\n">>}, InWork("run main.erc")),
     Man3 = Prefix ++ "/share/man/man3",

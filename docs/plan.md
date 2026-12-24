@@ -74,11 +74,8 @@ later one.
 - **364. A load path's module that a library hides**, built (the log's *A Load Path's Module
   That a Library Hides, Built*).
 
-- **365. The installed packages, named** (issue 132, the log's *The Issues of
-  ernest-libsodium's 0.2.0 Review, Planned* and *The Installed Packages, Named, Decided*).
-  §11.9 is written: `ern install` with no argument names each installed package and its
-  version once its build has ended, `ern install: epx 0.7.0 and libsodium 0.2.0 are
-  installed`. Left is the code, `ern --help`'s line for the job, its tests and CHANGES.md.
+- **365. The installed packages, named**, built (the log's *The Installed Packages, Named,
+  Built*).
 
 - **368. `Bytes.slice` and the load path's options in the guide** (issue 135, the log's *The
   Issues of ernest-libsodium's 0.2.0 Review, Planned*). The guide's §8.7 names `Bytes.slice`

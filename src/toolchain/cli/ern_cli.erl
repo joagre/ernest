@@ -271,7 +271,7 @@ usage(Device) ->
               "  reload     have a running node read its configuration again~n"
               "  stop       end a running node~n"
               "  unpack     unpack the archives of the packages a manifest names~n"
-              "  install    enter a package into the installation, or build its packages again~n"
+              "  install    add a package to the installation, or build and name its packages~n"
               "  uninstall  take a package out of the installation~n~n"
               "ern <job> --help lists a job's options; ern --version prints the version.~n",
               []).
