@@ -68,11 +68,11 @@ later one.
   module of its own (§11.2), counts its own sites, as epx and libsodium read it. To decide with
   the user, after item 355's verdict, which bears on it.
 
-- **359. A package written for an earlier `ern`, said first** (issue 128, the log's *The Issues
-  of ernest-epx's 0.7.0 Review, Planned*). The line that names the release a failing package is
-  written for stands after the package's errors (§11.9), which only the package's writer can
-  mend, and names no remedy. To decide with the user whether it comes first, with what the
-  program can do, and the package's errors after it or not at all.
+- **359. A package written for an earlier `ern` names its remedy** (issue 128, the log's *The
+  Issues of ernest-epx's 0.7.0 Review, Planned* and *A Package Written for an Earlier `ern`
+  Names Its Remedy, Decided*). §11.9 is written: the line stays after the package's errors, and
+  a named package's ends `; name a later release of epx`, an installed package's `; install a
+  later release of http`. Left is the code, its tests and CHANGES.md.
 
 - **360. A package's pages name the package** (issue 129, the log's *The Issues of ernest-epx's
   0.7.0 Review, Planned*). `ern doc` heads a package's manual page `"Ernest 0.16.0" "Ernest
