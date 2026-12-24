@@ -157,16 +157,14 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   against keeping no code only for speed.
 
 - **354. A shown constructor's whole name** (issue 121, the log's *The Issues of ernest-httpd's
-  0.7.0 Review, Planned* and *A Shown Constructor's Whole Name, Decided*). E.1 says `Io.show`
-  writes a constructor in the one form that reads back as code from any module, and §4.2
-  refuses that form under a `use` of its module or in a module nested under its namespace, at
-  the prompt too. §4.2 accepts a qualified name in its shortest resolving form or whole from the
+  0.7.0 Review, Planned* and *A Shown Constructor's Whole Name, Decided*). `Io.show` writes a
+  constructor whole, which §4.2 refuses under a `use` of its module or in a module nested under
+  its namespace. §4.2 accepts a qualified name in its shortest resolving form or whole from the
   root, and refuses a form between, and E.1 names where a `use` or a namespace gives the whole
   name's first segment to another module. To discuss with the user again before §4.2's
-  sentence is written: the rule without exception accepts a module's own names whole,
-  `Geo.Vec` in `geo.ern`, and the prelude's, `Prelude.Some`, which are refused now; and the
-  guide's style then settles which form a file writes. The sentence is then read cold once.
-  It waits for 0.16.1's tag.
+  sentence is written: the rule accepts a module's own names whole, `Geo.Vec` in `geo.ern`,
+  and the prelude's, `Prelude.Some`, refused now, and the guide's style then settles which form
+  a file writes. The sentence is read cold once, after 0.16.1's tag.
 
 - **355. An exported example and its own module** (issue 122, the log's *The Issues of
   ernest-httpd's 0.7.0 Review, Planned*). 25 of ernest-httpd's 35 examples write a `use` of the
