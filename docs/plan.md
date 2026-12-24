@@ -40,7 +40,9 @@ before 0.16.0 as it stood at `dd77f6de`.
 
 A patch changes no library's listing, no type of the standard library's, the form's version
 or the protocol's, since two patches of one minor connect (§12.5; the log's *A Patch
-Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1's tag.
+Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1's tag. `CHANGES.md`'s
+section for 0.16.1 is held to 35 words a sentence before the tag, as item 373 holds each
+later one.
 
 - **351. A fault line names its process**, built (the log's *A Fault Line Names Its Process,
   Built*).
@@ -136,6 +138,15 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
 ---
 
 ## Milestone 0.17.0 (the map's square)
+
+- **373. The developer documents' sentences** (the log's *The Developer Documents' Sentences,
+  Planned*). Of the tracked documents' sentences, 2,294 pass 35 words, where the test of
+  `docs/writing.md`'s ceiling reads only a first reader's pages and the module pages: 976 in
+  the report, which keeps its own measure, 264 in `CHANGES.md`, and about 1,050 in the
+  developer documents, 439 of them in `docs/design/`. Each tracked Markdown file but the
+  report, the log, the proposals and `CHANGES.md`'s released sections is rewritten where a
+  sentence breaks *Sentences*, a family of documents to an agent and each diff read back
+  against the code it describes, and joins the test's list once it passes. First in 0.17.0.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
