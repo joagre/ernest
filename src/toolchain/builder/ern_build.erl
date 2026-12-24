@@ -2128,7 +2128,7 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
             Took = fun(Root) -> module_taken(Root, SourceRoot, LoadPath) end,
             Beginnings = fun() -> beginnings(Namespace, SourceRoot, LoadPath) end,
             Ending = fun(Segment) ->
-                             [ern_resolve:shortest(Module, Namespace, #{}, IsNamespace)
+                             [ern_resolve:use_form(Module, Namespace, IsNamespace)
                               || Module <- ending_in(Segment, SourceRoot, LoadPath)]
                      end,
             Hinted = fun(Diagnostic) ->
@@ -2172,7 +2172,8 @@ refused_once(Diagnostics) ->
 -spec unknown_hinted(ern_diagnostic:diagnostic(),
                      fun(([atom()]) -> {ok, file:filename()} | none),
                      fun((atom()) -> boolean()),
-                     {fun(() -> [atom()]), fun((atom()) -> [[atom(), ...]])}, load_path()) ->
+                     {fun(() -> [atom()]), fun((atom()) -> [[atom(), ...] | none])},
+                     load_path()) ->
           ern_diagnostic:diagnostic().
 unknown_hinted(Diagnostic, Took, IsFound, Near, LoadPath) ->
     nearest_hinted(found_nowhere(library_hidden(Diagnostic, Took), IsFound, Near, LoadPath)).
@@ -2394,18 +2395,21 @@ library_hidden(Diagnostic, _Took) ->
 %% first segment of the namespace a name resolved to is the one written
 %% wherever it is found nowhere.
 %%
-%% Report §11.5: where no help stands, the help writes the `use` of the
-%% one module that Ending answers has the segment as its last, in its
-%% shortest resolving form, and the name it then gives, of a qualified
-%% name; and else names the nearest of the first segments Beginnings
-%% lists, where one is near (ern_typecheck:plain_nearest_help/2); where
-%% none is, the refusal is marked with the segment, which its module or
-%% its input refuses once (refused_once/1).
+%% Report §11.5: where no help stands, and Ending answers one module that
+%% has the segment as its last, the help writes that module's `use`, in the
+%% shortest form of its target that reaches it, and the segment that then
+%% names it (ern_diagnostic:use_help/1). Where no one module has it, or no
+%% form of that one's target reaches it (ern_resolve:use_form/3), the help
+%% names the nearest of the first segments Beginnings lists, where one is
+%% near (ern_typecheck:plain_nearest_help/2); where none is, the refusal
+%% is marked with the segment, which its module or its input refuses once
+%% (refused_once/1).
 -spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean()),
-                    {fun(() -> [atom()]), fun((atom()) -> [[atom(), ...]])}, load_path()) ->
+                    {fun(() -> [atom()]), fun((atom()) -> [[atom(), ...] | none])},
+                    load_path()) ->
           ern_diagnostic:diagnostic().
 found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespace,
-                          unknown_qualified_name = QualifiedName, help = Help} = Diagnostic,
+                          help = Help} = Diagnostic,
               IsFound, {Beginnings, Ending}, LoadPath) ->
     case lists:member(First, given_namespaces()) orelse IsFound(First) of
         true ->
@@ -2414,19 +2418,15 @@ found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespa
             %% report §11.5: the refusal of a `use`'s target names it
             %% whole, and is the only one of its code here
             IsTarget = Code =:= 'unknown-module',
-            Nearest = case {Help, not IsTarget andalso Ending(First)} of
-                          {undefined, [Module]} ->
-                              Name = case QualifiedName of
-                                         undefined -> Namespace;
-                                         _ -> QualifiedName
-                                     end,
-                              "write `use " ++ ern_namespace:text(Module) ++ "`, and `"
-                                  ++ ern_namespace:text(Name) ++ "` then names it";
-                          {undefined, _} ->
-                              ern_typecheck:plain_nearest_help(First, Beginnings());
-                          _ ->
-                              Help
-                      end,
+            {Nearest, Written} =
+                case {Help, not IsTarget andalso Ending(First)} of
+                    {undefined, [[_ | _] = Target]} ->
+                        {ern_diagnostic:use_help(Target), Target};
+                    {undefined, _} ->
+                        {ern_typecheck:plain_nearest_help(First, Beginnings()), undefined};
+                    _ ->
+                        {Help, undefined}
+                end,
             Missing = case IsTarget of
                           true -> Namespace;
                           false -> [First]
@@ -2436,7 +2436,7 @@ found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespa
                                             ++ " under the source root or on the load path"
                                             ++ not_built(ern_namespace:module_path([First]),
                                                          LoadPath),
-                                  help = Nearest,
+                                  help = Nearest, written_use = Written,
                                   found_nowhere = case Nearest of
                                                       undefined -> First;
                                                       _ -> undefined

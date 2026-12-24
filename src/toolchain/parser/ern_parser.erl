@@ -22,9 +22,11 @@
 -define(DECLARATION_STARTS, [fn, 'let' | ?DECLARATION_WORDS]).
 -define(SPECS, [bytes, int, float, utf8, utf16, utf32, big, little, signed, unsigned]).
 
-%% A refusal's help: its text, none, or `misplaced_use`, the help of a `use`
-%% where none may stand, which its diagnostic marks (diagnostic/4).
--type help() :: string() | undefined | misplaced_use.
+%% A refusal's help: its text, none, `misplaced_use`, the help of a `use`
+%% where none may stand, which its diagnostic marks, or `{use, Lead,
+%% Target}`, the help that writes the `use` of Target after Lead, whose
+%% diagnostic holds the target (with_help/2).
+-type help() :: string() | undefined | misplaced_use | {use, string(), [atom(), ...]}.
 
 -spec parse([ern_lexer:token()]) -> {ok, [tuple()]} | {error, ern_diagnostic:diagnostic()}.
 parse(Tokens) ->
@@ -196,11 +198,11 @@ parse_one(Text, Options, Parse, EndsIn) ->
 %% binds, is not refused.
 prompt_helped(expression, [{ident, _, Name} | Rest], Diagnostic)
   when Name =:= import; Name =:= open ->
-    Diagnostic#diagnostic{help = module_word_help(Name, Rest)};
+    with_help(Diagnostic, module_word_help(Name, Rest));
 prompt_helped(expression, [{ident, _, alias} | Rest], Diagnostic) ->
     case alias_help(Rest) of
         undefined -> Diagnostic;
-        Help -> Diagnostic#diagnostic{help = Help}
+        Help -> with_help(Diagnostic, Help)
     end;
 %% Report §11.2: an input ends with its line where the parser can finish
 %% it, so one that opens with `=` was meant as the end of the line before
@@ -729,21 +731,20 @@ use(Position, Tokens, _FirstInInput) ->
              Rest1}).
 
 %% Report §11.5, §4.2: a `{` after the `.` after the type names imports
-%% names as another language does, and the help says how the first name in
-%% the braces is written (braced_use_help/2).
+%% names as another language does; it and a name there have the help that
+%% says how the module is named (used_help/1).
 use_target([{'.', _} | [Token | Rest] = Tokens], Acc) ->
     dot_ended(Tokens, "expected a type name after `.`",
               fun() ->
                   case Token of
                       {typename, _, Name} ->
                           use_target(Rest, [Name | Acc]);
-                      {ident, _, Name} ->
-                          expected_instead("a type name", Token,
-                                           used_name_help(lists:reverse(Acc), Name));
+                      {ident, _, _} ->
+                          expected_instead("a type name", Token, used_help(lists:reverse(Acc)));
                       {'{', Position} ->
                           {ErrorCode, Message} = instead("expected a type name", Token),
                           wanted(typename, Position, ErrorCode, Message,
-                                 braced_use_help(lists:reverse(Acc), Rest));
+                                 used_help(lists:reverse(Acc)));
                       _ ->
                           expect_typename_position(Tokens)
                   end
@@ -751,30 +752,14 @@ use_target([{'.', _} | [Token | Rest] = Tokens], Acc) ->
 use_target(Rest, Acc) ->
     {lists:reverse(Acc), Rest}.
 
-%% Report §11.5, §4.2: the help of a name after a `use`'s type names,
-%% `Target.name`, which names it without a `use` after one type name and
-%% after the `use` of them after more.
-used_name_help([Only], Name) ->
-    "`" ++ atom_to_list(Only) ++ "." ++ atom_to_list(Name) ++ "` names it without a `use`";
-used_name_help(Target, Name) ->
-    use_then_help(Target, Name).
-
-%% The help of a `{` after a `use`'s type names, Target, before Tokens:
-%% after one type name, which a `use` cannot shorten, the first name in
-%% the braces written whole, and no help where none stands first; after
-%% more, the `use` of them and how that name is then written.
-braced_use_help([_] = Target, [{ident, _, Name} | _]) ->
-    used_name_help(Target, Name);
-braced_use_help([_], _) ->
-    undefined;
-braced_use_help(Target, [{ident, _, Name} | _]) ->
-    use_then_help(Target, Name);
-braced_use_help(Target, _) ->
-    "write `use " ++ dotted(Target) ++ "`".
-
-use_then_help(Target, Name) ->
-    "write `use " ++ dotted(Target) ++ "`, and `" ++ atom_to_list(lists:last(Target)) ++ "."
-    ++ atom_to_list(Name) ++ "` then names it".
+%% Report §11.5, §4.2: the help of a name or a `{` after a `use`'s type
+%% names, Target, which names the module and no name under it: without a
+%% `use` after one type name, which no `use` shortens, and by the `use` of
+%% them after more.
+used_help([Only]) ->
+    "`" ++ atom_to_list(Only) ++ "` names it without a `use`";
+used_help(Target) ->
+    {use, "", Target}.
 
 %% The expression the declaration before ends in, a function's or a
 %% `let`'s body, or none (report §11.5).
@@ -898,10 +883,8 @@ declaration_help_after(Tokens, After) ->
 %% their `use`, as typed.
 module_word_help(Word, Tokens) ->
     case joined_typenames(Tokens) of
-        [_, _ | _] = Target ->
-            "there is no `" ++ atom_to_list(Word) ++ "`: " ++ use_written_help(Target);
-        _ ->
-            no_module_word_help(Word)
+        [_, _ | _] = Target -> {use, "there is no `" ++ atom_to_list(Word) ++ "`: ", Target};
+        _ -> no_module_word_help(Word)
     end.
 
 no_module_word_help(Word) ->
@@ -913,18 +896,14 @@ no_module_word_help(Word) ->
 %% which their `use` gives; undefined before anything else.
 alias_help(Tokens) ->
     case joined_typenames(Tokens) of
-        [_, _ | _] = Target -> use_written_help(Target);
+        [_, _ | _] = Target -> {use, "", Target};
         _ -> undefined
     end.
-
-use_written_help(Target) ->
-    "write `use " ++ dotted(Target) ++ "`, and `" ++ atom_to_list(lists:last(Target))
-    ++ "` then names it".
 
 %% Report §11.5, §4.2: the help of a `use` after the module's first
 %% declaration, or as a statement of a block, which a help names as
 %% `misplaced_use` until its diagnostic is made, so that the diagnostic
-%% says what it refuses (diagnostic/4).
+%% says what it refuses (with_help/2).
 use_placed_help() ->
     "a `use` stands before its module's first declaration".
 
@@ -935,9 +914,6 @@ joined_typenames([{typename, _, Name} | _]) ->
     [Name];
 joined_typenames(_) ->
     [].
-
-dotted(Names) ->
-    lists:append(lists:join(".", [atom_to_list(Name) || Name <- Names])).
 
 attribute_help() ->
     "a module has no attributes: its name is its file's, and `export` stands before what it"
@@ -2754,7 +2730,7 @@ fields_helped(Tokens, _Help, Parse) ->
 helped(Help, Parse) ->
     try Parse()
     catch throw:{parse_error, #diagnostic{} = Diagnostic} ->
-        throw({parse_error, Diagnostic#diagnostic{help = Help}})
+        throw({parse_error, with_help(Diagnostic, Help)})
     end.
 
 %% What Parse reads, its refusal of Token given the help Help.
@@ -2762,7 +2738,7 @@ helped_at(Token, Help, Parse) ->
     Span = ern_diagnostic:span(ern_lexer:position(Token)),
     try Parse()
     catch throw:{parse_error, #diagnostic{span = Span} = Diagnostic} ->
-        throw({parse_error, Diagnostic#diagnostic{help = Help}})
+        throw({parse_error, with_help(Diagnostic, Help)})
     end.
 
 named_pattern(Position, Namespace, Name, Tokens) ->
@@ -3429,8 +3405,17 @@ negated(Number) -> -Number.
 is_at_end([{eof, _} | _]) -> true;
 is_at_end(_) -> false.
 
-diagnostic(Position, ErrorCode, Message, misplaced_use) ->
-    (diagnostic(Position, ErrorCode, Message, use_placed_help()))#diagnostic{misplaced_use = true};
 diagnostic(Position, ErrorCode, Message, Help) ->
-    #diagnostic{span = ern_diagnostic:span(Position), code = ErrorCode,
-                message = lists:flatten(Message), help = Help}.
+    with_help(#diagnostic{span = ern_diagnostic:span(Position), code = ErrorCode,
+                          message = lists:flatten(Message)}, Help).
+
+%% Diagnostic with the help Help: the help of a `use` where none may stand,
+%% marked so; the help that writes a `use`, its target held (report §11.5,
+%% ern_diagnostic:use_help/1); or its text or none.
+-spec with_help(ern_diagnostic:diagnostic(), help()) -> ern_diagnostic:diagnostic().
+with_help(Diagnostic, misplaced_use) ->
+    Diagnostic#diagnostic{help = use_placed_help(), misplaced_use = true};
+with_help(Diagnostic, {use, Lead, Target}) ->
+    Diagnostic#diagnostic{help = Lead ++ ern_diagnostic:use_help(Target), written_use = Target};
+with_help(Diagnostic, Help) ->
+    Diagnostic#diagnostic{help = Help, written_use = undefined}.

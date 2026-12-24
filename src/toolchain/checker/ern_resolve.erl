@@ -26,8 +26,8 @@
 %% checker, whose rules for them read which binding hides a name.
 -module(ern_resolve).
 
--export([resolved/3, resolved/4, uses/1, qualifiers/3, shortest/4, too_long/4, out_of_reach/6,
-         refused_use/4, toolchain_named/3, name_span/2]).
+-export([resolved/3, resolved/4, uses/1, qualifiers/3, shortest/4, use_form/3, too_long/4,
+         out_of_reach/6, refused_use/4, toolchain_named/3, name_span/2]).
 
 -export_type([is_namespace/0, uses/0, resolution/0, named/0, writer/0]).
 
@@ -160,6 +160,19 @@ shortest(Namespace, OwnNamespace, Uses, IsNamespace) ->
     {Shortest, _} = shortest_form(length(Namespace), Namespace,
                                   {OwnNamespace, Uses, IsNamespace}, #{}),
     Shortest.
+
+%% Report §4.2, §11.5: the shortest form of a `use`'s target in the module
+%% OwnNamespace that reaches the module Namespace, a target resolving
+%% without the `use`s, which a help writes; none where none does, the whole
+%% name's first segment standing nearer than the root, from `Top.App`
+%% beside `Top.Shop` for `Shop.Order`.
+-spec use_form([atom(), ...], [atom()], is_namespace()) -> [atom(), ...] | none.
+use_form(Namespace, OwnNamespace, IsNamespace) ->
+    Form = target_form(Namespace, {OwnNamespace, #{}, IsNamespace}),
+    case looked_up(Form, OwnNamespace, IsNamespace, #{}) of
+        {Namespace, _} -> Form;
+        _ -> none
+    end.
 
 %%
 %% The qualifiers a source writes

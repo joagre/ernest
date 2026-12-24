@@ -3617,22 +3617,57 @@ use_hides_near_name_test() ->
 
 %% report §11.5: where one module the job reaches, and no other, has a
 %% first segment found nowhere as the last of two or more, the help writes
-%% its `use` and the name it then gives, at each use; where two have it,
-%% neither is named, and the segment is refused once. Written with the fix
+%% its `use` and the module the `use` then names, at each use, and no name
+%% under it, which the help does not read: `Order.None` where `Shop.Order`
+%% exports no `None` has it too; where two have it, neither is named, and
+%% the segment is refused once. Written with the fix, and a regression
+%% test of issue 125: the help wrote `Order.None` then names it, which the
+%% `use` it wrote refused again
 module_named_by_its_last_segment_test() ->
     Dir = tmp(),
     write(Dir, "src/shop/order.ern", "export fn parse(s : String) : Int = 1\n"),
     write(Dir, "src/main.ern", "export fn main() : Int = Order.parse(\"x\")\n\n"
-                               "fn other() : Int = Order.parse(\"y\")\n"),
-    Help = <<"help: write `use Shop.Order`, and `Order.parse` then names it\n">>,
+                               "fn other() : Int = Order.parse(\"y\")\n\n"
+                               "fn none() : Unit = Io.println(Io.show(Order.None))\n"),
+    Help = <<"help: write `use Shop.Order`, and `Order` then names it\n">>,
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
-    ?assertEqual(2, length(binary:matches(Said, Help))),
-    ?assertEqual(2, length(binary:matches(Said, <<"[unknown-module] no module Order under the"
+    ?assertEqual(3, length(binary:matches(Said, Help))),
+    ?assertEqual(nomatch, binary:match(Said, <<"Order.None` then">>)),
+    ?assertEqual(3, length(binary:matches(Said, <<"[unknown-module] no module Order under the"
                                                   " source root or on the load path\n">>))),
     write(Dir, "src/other/order.ern", "export fn x() : Int = 1\n"),
     {1, Two} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     ?assertEqual(nomatch, binary:match(Two, <<"help:">>)),
     ?assertEqual(1, length(binary:matches(Two, <<"[unknown-module]">>))).
+
+%% report §11.5, §4.2: the help writes no `use` that does not reach the one
+%% module whose last segment is the first found nowhere: from `Top.App`,
+%% beside `Top.Shop`, `use Shop.Order` names `Top.Shop.Order`, so
+%% `Order.parse` with `shop/order.ern` at the root has the help it would
+%% have without that module, none here, and is refused once; from `Top.App`
+%% the help writes the `use` of `Top.Shop.Order` as `Shop.Order`, which
+%% reaches it. A regression test: the help wrote `use Shop.Order`, which
+%% was refused as `no module Top.Shop.Order`
+use_help_out_of_reach_test() ->
+    Dir = tmp(),
+    write(Dir, "src/shop/order.ern", "export fn parse(s : String) : Int = 1\n"),
+    write(Dir, "src/top/shop.ern", "export fn x() : Int = 1\n"),
+    write(Dir, "src/top/app.ern", "export fn main() : Int = Order.parse(\"x\")\n\n"
+                                  "fn other() : Int = Order.parse(\"y\")\n"),
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    ?assertEqual(nomatch, binary:match(Said, <<"help:">>)),
+    ?assertEqual(1, length(binary:matches(Said, <<"app.ern:1:26: [unknown-module] no module Order"
+                                                  " under the source root or on the load"
+                                                  " path\n">>))),
+    ?assertEqual(1, length(binary:matches(Said, <<"[unknown-module]">>))),
+    Nested = tmp(),
+    write(Nested, "src/top/shop.ern", "export fn x() : Int = 1\n"),
+    write(Nested, "src/top/shop/order.ern", "export fn parse(s : String) : Int = 1\n"),
+    write(Nested, "src/top/app.ern", "export fn main() : Int = Order.parse(\"x\")\n\n"
+                                     "fn other() : Int = Order.parse(\"y\")\n"),
+    {1, Reached} = said(["build", "--build-root", Nested ++ "/build", Nested ++ "/src"]),
+    ?assertEqual(2, length(binary:matches(Reached, <<"help: write `use Shop.Order`, and `Order`"
+                                                     " then names it\n">>))).
 
 %% report §11.5, §4.2: a first segment found nowhere is helped with the
 %% nearest of the namespaces a qualified name may begin with there, the
@@ -6432,7 +6467,7 @@ doc_example_writes_use_test() ->
                    "Main.wrapped example 1: passed\n"
                    "Main.wrapped example 2: failed: 26:1: [unknown-module] no module Box under"
                    " the source root or on the load path; write `use Lib.Deep.Box`, and"
-                   " `Box.wrap` then names it\n"
+                   " `Box` then names it\n"
                    "3 cases, 1 failed\n">>,
                  captured()).
 

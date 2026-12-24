@@ -166,3 +166,17 @@ format_trailing_blanks_test() ->
 span_test() ->
     ?assertEqual({1, 2, {1, 5}}, ern_diagnostic:span({1, 2, {1, 5}, {1, 1}})),
     ?assertEqual({1, 2, {1, 5}}, ern_diagnostic:span({1, 2, {1, 5}})).
+
+%% report §11.5: the help that writes a `use` names the module and no name
+%% under it, and at the prompt it takes the `:load` first, after what the
+%% help says before the `use`, that there is no `import`. Written with the
+%% fix
+use_help_test() ->
+    Use = "write `use Shop.Order`, and `Order` then names it",
+    ?assertEqual(Use, ern_diagnostic:use_help(['Shop', 'Order'])),
+    Import = #diagnostic{help = "there is no `import`: " ++ Use,
+                         written_use = ['Shop', 'Order']},
+    ?assertEqual("there is no `import`: :load Shop.Order, then " ++ Use,
+                 (ern_diagnostic:load_first(Import))#diagnostic.help),
+    ?assertEqual(":load Shop.Order, then " ++ Use,
+                 (ern_diagnostic:load_first(Import#diagnostic{help = Use}))#diagnostic.help).

@@ -6154,9 +6154,10 @@ reload_passes_over_a_pipe() ->
 %% `:load` nor by `:reload`; the package's build provides no other
 %% namespace; and `:load` refuses a source under the source root at the
 %% package's namespace that the package's build does not hold, which lies
-%% outside the named packages. A regression test: `:load` refused the
-%% package's module for the source beside it, and `:reload` compiled that
-%% source
+%% outside the named packages. Report §11.5: a help that writes the
+%% `use` of such a module writes no `:load`, which would refuse it. A
+%% regression test: `:load` refused the package's module for the source
+%% beside it, and `:reload` compiled that source
 package_load_test_() ->
     ern_harness:counted_test({waits, 3}, fun package_load/0).
 
@@ -6185,7 +6186,7 @@ package_load() ->
     {0, Output} = line_session(" --package-dir " ++ Pkg ++ " --source-root "
                                ++ filename:join(Pkg, "src"),
                                ":load SlLeaf\nSlLeaf.hello()\n:reload\n:load SlOther\n"
-                               ":load SlLeaf.Extra\n"),
+                               ":load SlLeaf.Extra\nExtra.one()\n"),
     has(Output, <<"SlLeaf, from ",
                   (shown(Build, "sl_leaf.erc"))/binary,
                   "\n> \"package\" : String\n"
@@ -6197,7 +6198,8 @@ package_load() ->
     has(Output, <<"> ", (shown(Pkg, "src/sl_leaf/extra.ern"))/binary,
                   ": SlLeaf.Extra is the package sl_leaf's, which ",
                   (shown(Pkg, "package.conf"))/binary,
-                  " names; give sl_leaf another name\n">>).
+                  " names; give sl_leaf another name\n">>),
+    has(Output, <<"  | = help: write `use SlLeaf.Extra`, and `Extra` then names it\n">>).
 
 %% report §11.9, §11.2: the shell started in a root package refuses a
 %% compiled module at a named package's namespace, or under it, under a
@@ -7782,6 +7784,37 @@ found_nowhere_once_at_the_prompt() ->
                   ern_pty:count(Output, <<"no module Lsit under the source root or on the load"
                                           " path\n">>),
                   ern_pty:count(Output, <<"help: the nearest name is `List`\n">>)]).
+
+%% report §11.5, §11.2: at the prompt a help that writes the `use` of a
+%% module the session has not loaded, where `:load` would load it, writes
+%% that `:load` first: the help for a first segment found nowhere, and the
+%% parser's after a `use`'s type names and after `import`; once the module
+%% is loaded, each writes the `use` alone. A regression test of issue 124:
+%% the help wrote the `use` alone, which the prompt then refused with the
+%% module's `:load`
+use_help_loads_first_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun use_help_loads_first_at_the_prompt/0).
+
+use_help_loads_first_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_use_help_load_"),
+    ok = file:make_dir(filename:join(Dir, "shop")),
+    ok = file:write_file(filename:join([Dir, "shop", "order.ern"]),
+                         "export fn parse(text : String) : Int = String.size(text)\n"),
+    {0, Output} =
+        source_root_session(Dir, "Order.parse(\"x\")\nuse Shop.Order.parse\nimport Shop.Order\n"
+                                 ":load Shop.Order\nOrder.parse(\"x\")\nuse Shop.Order.parse\n"),
+    Use = <<"write `use Shop.Order`, and `Order` then names it\n">>,
+    Loaded = <<":load Shop.Order, then ", Use/binary>>,
+    [has(Output, Said)
+     || Said <- [<<"input 1:1:1: [unknown-module] no module Order under the source root or on"
+                   " the load path\n1 | Order.parse(\"x\")\n  | ^^^^^^^^^^^\n  | = help: ",
+                   Loaded/binary>>,
+                 <<"  | = help: there is no `import`: ", Loaded/binary>>,
+                 <<"input 5:1:1: [unknown-module] no module Order under the source root or on"
+                   " the load path\n1 | Order.parse(\"x\")\n  | ^^^^^^^^^^^\n  | = help: ",
+                   Use/binary>>]],
+    ?assertEqual([3, 2], [ern_pty:count(Output, Loaded),
+                          ern_pty:count(Output, <<"= help: ", Use/binary>>)]).
 
 %% report §11.5, §5.6, §11.2: at the prompt a fill's namespace that a field
 %% is filled from is refused as a qualified name's is: one whose first

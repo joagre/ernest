@@ -896,7 +896,7 @@ checked_as(Session, Namespace, Origin, Input) ->
             check_module(Session, Namespace, InputOrigin, Input, Declarations, declarations);
         {error, Diagnostic} ->
             {'Left', diagnostic(Session, InputOrigin, Input,
-                                [quit_hinted(Session, Input, Diagnostic)])}
+                                [quit_hinted(Session, Input, load_first(Session, Diagnostic))])}
     end.
 
 %% Report §11.2, §11.5: an input that is `quit`, `exit`, `q` or `halt`,
@@ -3728,7 +3728,9 @@ read_beam(File) ->
 %% the segments a name may begin with at the prompt (beginnings/1); where
 %% none of them stands, the `:browse` that lists its namespace's names
 %% (browse_hinted/2). The input refuses a module found nowhere with none
-%% near once, at its first use (ern_build:refused_once/1).
+%% near once, at its first use (ern_build:refused_once/1), and a help that
+%% writes a module's `use` has the `:load` first where it is not loaded
+%% (load_first/2).
 %%
 %% Report §11.5: any other diagnostic has the build's help that gives
 %% another module's type a compare, where the session compiled the
@@ -3755,9 +3757,11 @@ session_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
                     IsFound = fun(Segment) -> is_found(Session, Segment) end,
                     Near = {fun() -> beginnings(Session) end,
                             fun(Segment) -> ending(Session, Segment) end},
-                    browse_hinted(Session,
-                                  ern_build:unknown_hinted(Diagnostic, Took, IsFound, Near,
-                                                           load_path(Session)));
+                    load_first(Session,
+                               browse_hinted(Session,
+                                             ern_build:unknown_hinted(Diagnostic, Took, IsFound,
+                                                                      Near,
+                                                                      load_path(Session))));
                 Hinted ->
                     Hinted
             end
@@ -3793,6 +3797,21 @@ lowercase_hinted(#session{source_root = SourceRoot} = Session,
                              ern_build:lowercase_hinted(Diagnostic, [], Took, Beginnings)
                          end);
 lowercase_hinted(_Session, Diagnostic) ->
+    Diagnostic.
+
+%% Report §11.5, §11.2: a help that writes the `use` of a module the
+%% session has not loaded, where `:load` would load it, has that `:load`
+%% first (ern_diagnostic:load_first/1), a parser's help among them; any
+%% other diagnostic as it is. A module whose last `:load` was refused is
+%% one `:load` would load, since it tries the module anew; one that §11.1
+%% refuses is not (hidden/2).
+load_first(Session, #diagnostic{written_use = [_ | _] = Target} = Diagnostic) ->
+    Segments = [atom_to_list(Segment) || Segment <- Target],
+    case is_unloaded_module(Session, Segments) andalso hidden(Session, Segments) =:= none of
+        true -> ern_diagnostic:load_first(Diagnostic);
+        false -> Diagnostic
+    end;
+load_first(_Session, Diagnostic) ->
     Diagnostic.
 
 %% Report §11.5, §11.2: an unknown qualified name with no help, no name

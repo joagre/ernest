@@ -3435,17 +3435,23 @@ a_name_after_use_at_the_head_test() ->
                  refusal_and_help("use (A)")).
 
 %% report §11.5, §4.2: a `.` and a name after the type names of a `use`
-%% name what the type names hold, and the help writes the `use` of them,
-%% or after one type name says that the name needs none; the names as typed
+%% name what the type names hold, and the help writes the `use` of them
+%% and the module it gives, the type names as typed, its target held for
+%% the shell's `:load`, or after one type name says that the module needs
+%% none; neither names the name, which no check reads. A regression test:
+%% the help wrote `SecretBox.seal` and `Io.println`
 a_name_after_a_use_test() ->
     ?assertMatch({error, #diagnostic{span = {1, 25, _},
                                      message = "expected a type name instead of the name `seal`",
-                                     help = "write `use Libsodium.SecretBox`, and"
-                                            " `SecretBox.seal` then names it"}},
+                                     help = "write `use Libsodium.SecretBox`, and `SecretBox`"
+                                            " then names it",
+                                     written_use = ['Libsodium', 'SecretBox']}},
                  ern_parser:parse_string("use Libsodium.SecretBox.seal")),
     ?assertEqual({"expected a type name instead of the name `println`",
-                  "`Io.println` names it without a `use`"},
+                  "`Io` names it without a `use`"},
                  refusal_and_help("use Io.println\n\nfn f() = 1")),
+    ?assertMatch({error, #diagnostic{written_use = undefined}},
+                 ern_parser:parse_string("use Io.println")),
     ?assertEqual({"expected a type name instead of `+`", undefined},
                  refusal_and_help("use Int.+")),
     %% report §11.5: a `}` after the `.` ended the `use`
@@ -3516,6 +3522,14 @@ import_before_a_namespace_test() ->
                  help("open A.B.C")),
     ?assertEqual({"the type name `Libsodium` cannot follow an expression", Import},
                  expression_refusal_and_help("import Libsodium.SecretBox")),
+    %% report §11.5: the help that writes a `use` holds its target, for the
+    %% shell to write the `:load` first, at the prompt and where a
+    %% declaration stands
+    [?assertMatch({error, #diagnostic{written_use = ['Libsodium', 'SecretBox']}}, Parsed)
+     || Parsed <- [ern_parser:parse_expr("import Libsodium.SecretBox"),
+                   ern_parser:parse_string("import Libsodium.SecretBox"),
+                   ern_parser:parse_expr("alias Libsodium.SecretBox")]],
+    ?assertMatch({error, #diagnostic{written_use = undefined}}, ern_parser:parse_expr("import A")),
     {error, #diagnostic{help = StatementHelp}} =
         ern_parser:parse_statement("open Libsodium.SecretBox"),
     ?assertEqual("there is no `open`: write `use Libsodium.SecretBox`, and `SecretBox` then"
@@ -3682,7 +3696,9 @@ top_level_let_of_a_pattern_test() ->
 %% report §11.5, §4.2: another language's habits after a `use`'s type
 %% names: `as`, which names the target otherwise, and a `{` after the `.`,
 %% which imports its names; each has the help the table writes, the names
-%% as typed. Written with the fix
+%% as typed, and the `{` the help that names the module whatever the
+%% braces hold. Written with the fix, and a regression test of the `{`:
+%% its help wrote the first name in the braces, `Order.parse`
 habits_after_a_use_test() ->
     As = "a `use` names its target by its last segment, `Order`, and by no other name",
     ?assertEqual({"expected a `use` or a declaration (`export`, `type`, `abstract`, `fn`, `let`,"
@@ -3692,18 +3708,18 @@ habits_after_a_use_test() ->
                  ern_parser:parse_string("use Shop.Order as O", [input])),
     ?assertMatch({error, #diagnostic{help = As}},
                  ern_parser:parse_example("use Shop.Order as O\n1")),
-    ?assertEqual({"expected a type name instead of `{`",
-                  "write `use Shop.Order`, and `Order.parse` then names it"},
-                 refusal_and_help("use Shop.Order.{parse, total}")),
-    ?assertEqual({"expected a type name instead of `{`", "write `use Shop.Order`"},
-                 refusal_and_help("use Shop.Order.{Order}")),
+    Braced = {"expected a type name instead of `{`",
+              "write `use Shop.Order`, and `Order` then names it"},
+    ?assertEqual(Braced, refusal_and_help("use Shop.Order.{parse, total}")),
+    ?assertEqual(Braced, refusal_and_help("use Shop.Order.{Order}")),
+    ?assertEqual(Braced, refusal_and_help("use Shop.Order.{")),
+    ?assertMatch({error, #diagnostic{written_use = ['Shop', 'Order']}},
+                 ern_parser:parse_string("use Shop.Order.{parse}", [input])),
     %% report §11.5, §4.2: after one type name, which no `use` shortens, the
-    %% first name in the braces written whole, and no help where none stands
-    %% first. Written with the fix
-    ?assertEqual({"expected a type name instead of `{`", "`Io.println` names it without a `use`"},
-                 refusal_and_help("use Io.{println}")),
-    ?assertEqual({"expected a type name instead of `{`", undefined},
-                 refusal_and_help("use Io.{Show}")).
+    %% help that the module needs none, whatever the braces hold
+    OneName = {"expected a type name instead of `{`", "`Io` names it without a `use`"},
+    ?assertEqual(OneName, refusal_and_help("use Io.{println}")),
+    ?assertEqual(OneName, refusal_and_help("use Io.{Show}")).
 
 %% report §11.5, §4.2, §4.4, §3.5, §11.2: Gleam's habits where a declaration
 %% stands: `pub`, the word after it as typed where it begins a declaration,

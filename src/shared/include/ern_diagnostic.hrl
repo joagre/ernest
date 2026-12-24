@@ -8,7 +8,8 @@
                      unknown_qualified_name = undefined, unknown_name = undefined,
                      nearest_help = undefined, near_name_help = undefined,
                      uncompared = undefined, lowercase_module = undefined,
-                     found_nowhere = undefined, unequal = undefined, misplaced_use = false}).
+                     found_nowhere = undefined, unequal = undefined, misplaced_use = false,
+                     written_use = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
 %% code: ern_error_code:code(), the error code, one of Appendix I's, the
 %%   quoted atom spelled as the appendix spells it, `'no-equality'`, which
@@ -86,6 +87,11 @@
 %%   where a `use` stands (§11.5), for a doc example inside its module to
 %%   give §11.2's help in its place (ern_examples:diagnosed/3); false for
 %%   every other failure.
+%% written_use: [atom(), ...], the target of the `use` the help writes, as
+%%   it writes it (ern_diagnostic:use_help/1), for the shell to write the
+%%   `:load` first where the session has not loaded the module (§11.5,
+%%   ern_diagnostic:load_first/1); `undefined` for every other failure, a
+%%   help that names a declaration under the module among them.
 
 %% Where a constructor's field's name stands, kind `field`; or where its
 %% first argument would stand and could be a field's name or a value,

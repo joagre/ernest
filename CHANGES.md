@@ -12,6 +12,7 @@ What changed:
 - The shell, `ern unpack`, `ern install` and `ern uninstall` writing the host's reason for a file as `Io.errorText` writes it, as every other job does, `file name too long` for a name longer than the host holds, `invalid argument` for a path the host cannot take and `timed out` for a file call past its time, where they wrote `the path is not one the host can take` for the first two and `the file system did not answer` for the third: §11.2, Appendix E.1.
 - An unknown `X.toT`, where the namespace `T` exports `fromX`, helped with that conversion, ``help: the conversion from Option to Either is `Either.fromOption` ``, as an unknown `T.fromX` is helped toward `X.toT`, where it had no help or the nearest name's: §11.5.
 - An unknown type that is a `use`'s last segment, where the `use`'s target also names a type, `Window` under `use Epx.Window`, helped with ``help: write `Epx.Window`; the `use` names the module``, where it had no help or the nearest name's, `Ordering` for `Order`: §11.5.
+- A help that writes a `use` naming the module and no name under it, ``write `use Shop.Order`, and `Order` then names it``, where it named the name written, `Order.parse`. It writes no `use` the writer cannot reach, and at the prompt it writes the `:load` first: §11.5.
 
 ### The library
 

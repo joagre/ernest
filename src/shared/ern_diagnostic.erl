@@ -9,7 +9,8 @@
 %% count and the source's size, and not the two multiplied.
 -module(ern_diagnostic).
 
--export([span/1, short/2, format/3, lined/1, source_lines/1, without_bom/1, without_return/1]).
+-export([span/1, short/2, format/3, use_help/1, load_first/1, lined/1, source_lines/1,
+         without_bom/1, without_return/1]).
 
 -export_type([position/0, span/0, diagnostic/0, lined/0]).
 
@@ -61,6 +62,25 @@ format(File, #lined{} = Lines,
     lists:flatten([short(File, Diagnostic), "\n", Body, HelpLine]);
 format(File, Source, Diagnostic) ->
     format(File, lined(Source), Diagnostic).
+
+%% Report §11.5: the help that writes the `use` of the module Target, its
+%% type names as given, and the segment that then names the module, its
+%% last, and no name under it, since no help reads what the module
+%% exports.
+-spec use_help([atom(), ...]) -> string().
+use_help(Target) ->
+    "write `use " ++ ern_namespace:text(Target) ++ "`, and `"
+        ++ ern_namespace:text([lists:last(Target)]) ++ "` then names it".
+
+%% Report §11.5: Diagnostic, whose help writes the `use` of a module the
+%% shell's session has not loaded and `:load` would load, with that
+%% `:load` first, the module named whole, as an input at the prompt writes
+%% the `use`'s target.
+-spec load_first(diagnostic()) -> diagnostic().
+load_first(#diagnostic{written_use = Target, help = Help} = Diagnostic) ->
+    Use = use_help(Target),
+    Loaded = [":load ", ern_namespace:text(Target), ", then ", Use],
+    Diagnostic#diagnostic{help = unicode:characters_to_list(string:replace(Help, Use, Loaded))}.
 
 %% Report §2.1, §11.5: a source lined for its diagnostics, its lines where
 %% the lexer counts them (source_lines/1), none of them yet decoded. A line
