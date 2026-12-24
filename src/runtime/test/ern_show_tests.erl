@@ -44,7 +44,7 @@ text_classes_shown_test() ->
 %% bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and
 %% U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029,
 %% as `\u{...}`, as a control character is: U+202E is written `\u{202E}`.
-%% U+200D and U+00E9, beside them, are written as themselves
+%% U+00A0 and U+00E9, beside them, are written as themselves
 controls_bidirectional_test() ->
     lists:foreach(fun({Char, Written}) ->
                       ?assertEqual({Char, <<"a", Written/binary, "b">>},
@@ -57,14 +57,14 @@ controls_bidirectional_test() ->
                    {16#2066, <<"\\u{2066}">>}, {16#2067, <<"\\u{2067}">>},
                    {16#2068, <<"\\u{2068}">>}, {16#2069, <<"\\u{2069}">>},
                    {16#2028, <<"\\u{2028}">>}, {16#2029, <<"\\u{2029}">>},
-                   {16#200D, <<16#200D/utf8>>}, {16#00E9, <<16#00E9/utf8>>}]),
+                   {16#00A0, <<16#00A0/utf8>>}, {16#00E9, <<16#00E9/utf8>>}]),
     ?assertEqual(<<"a\\u{202E}b">>, ern_show:controls(<<"a", 16#202E/utf8, "b">>, lines)).
 
 %% report §2.1, Appendix E.1: Io.show writes a string and a character as
 %% their literals are written, and a literal writes a bidirectional
 %% control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069,
 %% and a line or a paragraph separator, U+2028 and U+2029, as `\u{...}`,
-%% since no source holds one: `"a\u{202E}b"`, `'\u{200F}'`. U+200D and
+%% since no source holds one: `"a\u{202E}b"`, `'\u{200F}'`. U+00A0 and
 %% U+00E9, beside them, are written as themselves. A regression test: a
 %% string Io.show wrote kept U+202E as itself
 show_bidirectional_test() ->
@@ -83,7 +83,30 @@ show_bidirectional_test() ->
                    {16#2066, <<"\\u{2066}">>}, {16#2067, <<"\\u{2067}">>},
                    {16#2068, <<"\\u{2068}">>}, {16#2069, <<"\\u{2069}">>},
                    {16#2028, <<"\\u{2028}">>}, {16#2029, <<"\\u{2029}">>},
-                   {16#200D, <<16#200D/utf8>>}, {16#00E9, <<16#00E9/utf8>>}]).
+                   {16#00A0, <<16#00A0/utf8>>}, {16#00E9, <<16#00E9/utf8>>}]).
+
+%% report Appendix E.1, §2.1, §11: Io.show writes a format character,
+%% Unicode's category Cf, one beyond U+FFFF among them, as its escape in a
+%% string and as a character, `"a\u{FEFF}b"`, `'\u{200B}'`, and a fault's
+%% cause writes it so too; a no-break space, category Zs, and U+00E9 are
+%% written as themselves. A regression test: Io.show wrote each format
+%% character but a bidirectional control as itself, which the eye does not
+%% see
+show_format_test() ->
+    lists:foreach(fun({Char, Written}) ->
+                      ?assertEqual({Char, <<"\"a", Written/binary, "b\"">>},
+                                   {Char, ern_show:show(string, <<"a", Char/utf8, "b">>)}),
+                      ?assertEqual({Char, <<"'", Written/binary, "'">>},
+                                   {Char, ern_show:show(char, Char)}),
+                      ?assertEqual({Char, <<"a", Written/binary, "b">>},
+                                   {Char, ern_show:controls(<<"a", Char/utf8, "b">>, line)})
+                  end,
+                  [{16#FEFF, <<"\\u{FEFF}">>}, {16#200B, <<"\\u{200B}">>},
+                   {16#00AD, <<"\\u{AD}">>}, {16#2060, <<"\\u{2060}">>},
+                   {16#200D, <<"\\u{200D}">>}, {16#E0001, <<"\\u{E0001}">>},
+                   {16#00A0, <<16#00A0/utf8>>}, {16#00E9, <<16#00E9/utf8>>}]),
+    ?assertEqual(<<"\"\\u{FEFF}\\u{FEFF}{}\"">>,
+                 ern_show:show(string, <<16#FEFF/utf8, 16#FEFF/utf8, "{}">>)).
 
 %% report Appendix E.1: by the descriptor of the argument's type
 by_type_test() ->
@@ -138,6 +161,17 @@ foreign_controls_test() ->
     ?assertEqual(<<"'\\u{2028}\\205'">>,
                  ern_show:show(foreign, list_to_atom([16#2028, 16#85]))),
     ?assertEqual(<<"<<\"a\\nb\\\\c\">>">>, ern_show:show(foreign, <<"a\nb\\c">>)).
+
+%% report Appendix E.1, §2.1: a format character that the host writes as
+%% itself in a foreign value's term is written as Ernest's escape for it:
+%% the host writes U+FEFF in an atom, and U+00AD in a binary of text, as
+%% themselves, which are written `\u{FEFF}` and `\u{AD}`. A regression
+%% test: the term held them as themselves
+foreign_format_test() ->
+    ?assertEqual(<<"'a\\u{FEFF}b'">>,
+                 ern_show:show(foreign, list_to_atom([$a, 16#FEFF, $b]))),
+    ?assertEqual(<<"<<\"a\\u{AD}b\"/utf8>>">>,
+                 ern_show:show(foreign, <<"a", 16#AD/utf8, "b">>)).
 
 %% report §11.2: with a length, a foreign value's term is cut by the host,
 %% as `~0tP` writes it at the depth the length gives, and with none it is

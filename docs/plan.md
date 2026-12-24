@@ -96,34 +96,38 @@ later one.
   *The Projects' Issues 140 to 145, Planned*). An implementation whose module is written with
   Erlang's escape, `"'a\\nb':module_info/0"`, passes the checker, and `ern build` ends in an
   internal error with status 70, since the host's compiler refuses a control character in a
-  module's name, its own or a call's. One in the function's name builds. No build is possible, so
-  the answer is a refusal at the `foreign fn`'s line and §8.4's sentence, read cold before the
-  code. Its words are decided with the user among the release review's findings.
+  module's name, its own or a call's, and so does one above U+00FF. One in the function's name
+  builds. Decided with the user (the log's *The Review of 0.16.1's Lines, Decided*): §8.4 names
+  the characters a module's name holds, and another is `malformed-implementation`. To build: the
+  refusal and its help, once the sentence is read cold.
 
-- **376. A format character that `Io.show` writes bare** (issue 142, the log's *A Format
-  Character Is Escaped, Decided*). `show` writes each format character, Unicode's category Cf, as
-  its escape, and so do the three notations a job writes; the report says so (§2.1, E.1, §11). To
-  build: the shared escape and the jobs' notations, the known issue's line narrowed to the
-  no-break space, and the tests.
+- **376. A format character that `Io.show` writes bare** (issue 142), built (the log's *A
+  Format Character Is Escaped, Built*), but in the shell's Ernest, which waits for item 380.
 
 - **377. A root package's application named by its checkout** (issue 143, the log's *The
   Projects' Issues 140 to 145, Planned*). The host names the root package's `ebin`'s application
   by its directory up to the first `-` (§11.9), so in a checkout named `ernest-matrix`
   `code:priv_dir(matrix)` answers `bad_name` and the package's native code does not load, though
-  the `ebin` holds `matrix.app`. `--libs-dir erl` mends it. To decide with the user whether a root
-  package's `ebin` holds the application its `.app` file names, or §11.9's rule stands.
+  the `ebin` holds `matrix.app`. Decided with the user (the log's *A Root Package's Application
+  Keeps the Host's Name, Decided*): §11.9's rule stands, the host's, and `--libs-dir erl` or a
+  clone named for the package mends it. No code changes; the issue is answered at the release.
 
 - **379. A table directly under a paragraph's line** (issue 145, the log's *The Projects' Issues
   140 to 145, Planned*). `Markdown.parse` begins a table only after a blank line or another
   block (G.2), so a table under a paragraph's line is the paragraph's text, where GitHub draws a
-  table; a tool written in Ernest that checks documents read on GitHub meets it. *Tables in
-  `libs/markdown`* chose the rule since no table of the repository followed a line of text. To
-  decide with the user whether a table begins inside a paragraph as GitHub's specification has
-  it, or G.2 says what the simpler rule costs such a tool.
+  table; a tool written in Ernest that checks documents read on GitHub meets it. Decided with
+  the user (the log's *A Table Under a Paragraph's Line, Decided*): a paragraph's line that a
+  delimiter row follows begins a table, as in GitHub's (G.2). To build: `paragraph` in
+  `libs/markdown`, its module's doc block, and the tests.
+
+- **The release review** (`docs/reviews/release.md` for a patch, the log's *The Review of 0.16.1's
+  Lines, Decided*). K, C and S read `19118709`, and their lines stand in `docs/findings.md`, each
+  decided. To make: the code's fixes, an agent an area at a time; then W, the checks of step 2
+  over the fixes, and the round.
 
 ---
 
-## Milestone 0.17.0 (the map's square)
+## Milestone 0.17.0 (the projects' issues and the developer documents)
 
 - **373. The developer documents' sentences** (the log's *The Developer Documents' Sentences,
   Planned*). Of the tracked documents' sentences, 2,294 pass 35 words, where the test of
@@ -133,21 +137,6 @@ later one.
   report, the log, the proposals and `CHANGES.md`'s released sections is rewritten where a
   sentence breaks *Sentences*, a family of documents to an agent and each diff read back
   against the code it describes, and joins the test's list once it passes. First in 0.17.0.
-
-- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
-  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
-  (`docs/otp_bugs.md`, report 28, not filed), so `List.map` over 80,000 texts that `String.toInt`
-  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
-  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
-  log line.
-
-  To decide with the user otherwise, between two mechanisms and neither. The primitives
-  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
-  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
-  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
-  become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
-  against keeping no code only for speed.
 
 - **354. A shown constructor's whole name** (issue 121, the log's *The Issues of ernest-httpd's
   0.7.0 Review, Planned* and *A Shown Constructor's Whole Name, Decided*). `Io.show` writes a
@@ -191,6 +180,14 @@ later one.
   a form for such a version, which a dependent's entry names or refuses in words, or §11.9's
   sentence that such a build carries the last release's number.
 
+- **380. `Char.isFormat`** (the log's *A Format Character Is Escaped, Built*). §11 escapes a
+  format character in each notation a job writes, and the shell's Ernest decides its own two
+  escapes, `Refusal.controlFree`'s `\xHH` and `shell.ern`'s escape of a fault's cause and of what
+  is typed, by `Char.isControl` and §2.1's bidirectional controls. So the shell, `ern unpack`,
+  `ern install` and `ern uninstall` write a format character as itself. `Char` has a test for
+  each major category but Other, and none for Cf: a gap in the library, decided with the user.
+  To build after 0.16.1's tag: `Char.isFormat` (E.6), and the shell's two escapes take it.
+
 - **378. A reader of a module's doc blocks** (issue 144, the log's *The Projects' Issues 140 to
   145, Planned*). ernest-template's `tools/docs.ern` checks each doc block's sentences, so it
   reads a module's doc blocks by its lines, with a reader of §2.2 of its own. It parts from the
@@ -198,3 +195,22 @@ later one.
   `.erc` holds the blocks in its `Docs` chunk (§11.1), and no function of the library reads them.
   To decide with the user whether the library gains a function that gives each block with its
   kind, its declaration and its line, and in which module.
+
+---
+
+## Milestone 0.18.0 (the map's square)
+
+- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
+  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
+  (`docs/otp_bugs.md`, report 28, not filed), so `List.map` over 80,000 texts that `String.toInt`
+  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
+  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
+  log line.
+
+  To decide with the user otherwise, between two mechanisms and neither. The primitives
+  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
+  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
+  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
+  become loops, which covers every raise in a function `List` calls and leaves a program's
+  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
+  against keeping no code only for speed.

@@ -894,7 +894,7 @@ no_function(HostFunction, Arity) ->
 %% quoted where the host quotes one, `'Elixir.Foo'`, as a cause names it
 %% (ern_namespace:atom_text/1), making no atom; and on one line, its
 %% controls shown (§11.2): the host escapes a control in a quoted name,
-%% and writes a bidirectional control or a separator as itself.
+%% and writes a format character or a separator as itself.
 host_name(Name) ->
     ern_show:controls(ern_namespace:atom_text(Name), line).
 

@@ -1353,7 +1353,7 @@ What `parse` does not read is kept as written: an HTML block is a `Raw` block, a
 
 Emphasis follows a simpler rule than the specification's. A run of one or two `*`s or `_`s opens before a character that is not a space, a tab or a line's end, and closes after such a character. A `_` opens nothing after a letter or a digit, and closes nothing before one. A run that may close closes the nearest run of as many of the same mark still open before it, and the runs still open between the two are text. One that finds none opens, where it may. A run that nothing closes is text, and so is a run of three or more. An escaped mark, a code span, an autolink and a link's text are read first, as the specification reads them, and no run in one pairs with a run outside it.
 
-Tables follow a simpler rule than GitHub's specification: a table begins after a blank line or another block, never inside a paragraph, at a line that begins no other block, followed by a delimiter row of as many cells, and both lines hold a `|`. A delimiter cell is one or more `-`s, with a `:` at either end or both. A cell is the text between two `|`s that no backslash escapes, a `|` at the line's start or end bounding none, trimmed and read as inlines, each `\|` in it read as `|`, in a code span too.
+Tables follow a simpler rule than GitHub's specification: a table begins at a line that begins no other block, followed by a delimiter row of as many cells, and both lines hold a `|`. A paragraph's line that such a delimiter row follows begins a table too, as in GitHub's, and the paragraph ends before it. A delimiter cell is one or more `-`s, with a `:` at either end or both. A cell is the text between two `|`s that no backslash escapes, a `|` at the line's start or end bounding none, trimmed and read as inlines, each `\|` in it read as `|`, in a code span too.
 
 A table's rows are its lines to a blank line or one that begins another block; a row with fewer cells than the table has columns gains empty ones, and one with more loses those beyond. A delimiter cell with no `:` or one at its start aligns its column to the left, one with a `:` at each end to the center, and one with a `:` at its end alone to the right.
 
@@ -1459,7 +1459,7 @@ An error says what the host found and where:
 
 A position is the line and the column the character or the sequence begins at, counted as a diagnostic's are (§11.5).
 
-A repeat is found where its object ends: an error the text holds before that end is answered in its place, and of two repeats the one whose object ends first, by the first name that object names a second time.
+A repeat is found where its object ends: an error the text holds before that end is answered in its place, and of two repeats the one whose object ends first, by the name whose second appearance comes first in it.
 
 `errorText(error)` is the error in words, which stand after a program's own. `UnexpectedEnd` is `unexpected end of the text`. A character is written as `Io.show` writes a `Char` (E.1), `unexpected '<' at line 1, column 1`, and a sequence between backticks, ``unexpected `1e400` at line 1, column 2``. A repeat is `the member "port" named again at line 4, column 3`, the name written as `Io.show` writes a `String`. A sequence or a name longer than 40 code points is cut to its first 40 and `…` before it is written.
 

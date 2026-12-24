@@ -500,7 +500,7 @@ read_refusal_quoted_control_test() ->
 %% report §11: a value quoted as JSON writes it escapes a bidirectional
 %% control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069,
 %% and a line or a paragraph separator, U+2028 and U+2029, as it escapes a
-%% control character, `\uXXXX` in capitals; U+200D and U+00E9, beside them,
+%% control character, `\uXXXX` in capitals; U+00A0 and U+00E9, beside them,
 %% are written as themselves (ern_conf:quoted/1, which a manifest's refusal
 %% quotes with too)
 quoted_bidirectional_test() ->
@@ -513,7 +513,20 @@ quoted_bidirectional_test() ->
                    {16#202D, "\\u202D"}, {16#202E, "\\u202E"}, {16#2066, "\\u2066"},
                    {16#2067, "\\u2067"}, {16#2068, "\\u2068"}, {16#2069, "\\u2069"},
                    {16#2028, "\\u2028"}, {16#2029, "\\u2029"},
-                   {16#200D, [16#200D]}, {16#00E9, [16#00E9]}]).
+                   {16#00A0, [16#00A0]}, {16#00E9, [16#00E9]}]).
+
+%% report §11, §12.5, §2.1: a value a refusal quotes from ernest.conf is
+%% written as JSON writes it, each format character as its escape there,
+%% `\uFEFF`, `\u200D`, and one beyond U+FFFF as its pair of surrogates,
+%% `\uDB40\uDC01`. A regression test: the value held each as itself
+read_refusal_quoted_format_test() ->
+    Dir = made(),
+    with(Dir, #{<<"listen">> => <<"a", 16#FEFF/utf8, "b", 16#200D/utf8, "c", 16#AD/utf8, "d",
+                                  16#E0001/utf8, "e">>}),
+    ?assertEqual(filename:join(Dir, "ernest.conf")
+                 ++ ": listen is not address:port:"
+                    " \"a\\uFEFFb\\u200Dc\\u00ADd\\uDB40\\uDC01e\"",
+                 refusal(fun() -> ern_node:read(Dir) end)).
 
 %% report §12.5: a peer's name is not resolved when the configuration is
 %% read: a name that resolves to nothing, and one that resolves only to the

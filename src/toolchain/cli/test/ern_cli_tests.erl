@@ -604,7 +604,7 @@ refusal_control_written_test() ->
 %% U+200F, U+202A to U+202E and U+2066 to U+2069, and a line or a paragraph
 %% separator, U+2028 and U+2029, as its bytes in UTF-8, each `\xHH`, as it
 %% writes a control character, here in the name of a file that is not
-%% there; U+200D and U+00E9, beside them, are written as themselves
+%% there; U+00A0 and U+00E9, beside them, are written as themselves
 refusal_bidirectional_written_test() ->
     Dir = tmp(),
     lists:foreach(fun({Char, Written}) ->
@@ -620,7 +620,23 @@ refusal_bidirectional_written_test() ->
                    {16#2066, "\\xE2\\x81\\xA6"}, {16#2067, "\\xE2\\x81\\xA7"},
                    {16#2068, "\\xE2\\x81\\xA8"}, {16#2069, "\\xE2\\x81\\xA9"},
                    {16#2028, "\\xE2\\x80\\xA8"}, {16#2029, "\\xE2\\x80\\xA9"},
-                   {16#001B, "\\x1B"}, {16#200D, [16#200D]}, {16#00E9, [16#00E9]}]).
+                   {16#001B, "\\x1B"}, {16#00A0, [16#00A0]}, {16#00E9, [16#00E9]}]).
+
+%% report §11, §2.1: a refusal writes a format character, Unicode's
+%% category Cf, as its bytes in UTF-8, each `\xHH`, as it writes a control
+%% character, here in the name of a file that is not there, one beyond
+%% U+FFFF among them. A regression test: the line held each as itself
+refusal_format_written_test() ->
+    Dir = tmp(),
+    lists:foreach(fun({Char, Written}) ->
+                      ?assertEqual({Char, {1, unicode:characters_to_binary(
+                                                ["ern build: ", Dir, "/a", Written,
+                                                 "b.ern: no such file or directory\n"])}},
+                                   {Char, said(["build", Dir ++ [$/, $a, Char, $b | ".ern"]])})
+                  end,
+                  [{16#FEFF, "\\xEF\\xBB\\xBF"}, {16#200B, "\\xE2\\x80\\x8B"},
+                   {16#00AD, "\\xC2\\xAD"}, {16#2060, "\\xE2\\x81\\xA0"},
+                   {16#200D, "\\xE2\\x80\\x8D"}, {16#E0001, "\\xF3\\xA0\\x80\\x81"}]).
 
 %% report §11, §2.1: a word of the command line is written so in a
 %% refusal of a command line's form and in the refusal before a job, each
@@ -668,6 +684,19 @@ package_refusal_quoted_control_test() ->
     ?assertEqual(refusal("run", Dir ++ "/package.conf: ernest is not three numbers joined by"
                                 " `.`, none written with a leading zero:"
                                 " \"0.1\\u007F\\u009B\\u001B\\u202E\""),
+                 said(["run", "--package-dir", Dir, "x.erc"])).
+
+%% report §11, §11.9, §2.1: a value a manifest's refusal quotes is written
+%% as JSON writes it, each format character as its escape there, `\uFEFF`,
+%% and one beyond U+FFFF as its pair of surrogates, `\uDB40\uDC01`. A
+%% regression test: the value held each as itself
+package_refusal_quoted_format_test() ->
+    Dir = tmp(),
+    write(Dir, "package.conf", ["{\"ernest\": \"0.1", <<16#FEFF/utf8>>, "\\u200b",
+                                <<16#E0001/utf8>>, "\", \"packages\": []}\n"]),
+    ?assertEqual(refusal("run", Dir ++ "/package.conf: ernest is not three numbers joined by"
+                                " `.`, none written with a leading zero:"
+                                " \"0.1\\uFEFF\\u200B\\uDB40\\uDC01\""),
                  said(["run", "--package-dir", Dir, "x.erc"])).
 
 %% report §11, §11.5, §2.1: an error's first line writes its file so, a
@@ -2198,8 +2227,13 @@ load_path_module_hiding_refused_test() ->
 %% said Leaf was compiled against another Crypto, which no build mends. A
 %% module of the program's own build compiled against another interface of
 %% its `Crypto` is still told to build again, which mends it there.
-%% Written with the code
+%% Written with the code. The program's `Crypto`, which a run loads into
+%% this host, is taken out after, so that a later test's job here, `ern
+%% unpack`'s digest among them, loads the library's
 load_path_module_hiding_run_test() ->
+    try load_path_module_hiding_run() after ern_helpers:unloaded('ern@crypto') end.
+
+load_path_module_hiding_run() ->
     App = leaf_beside_app(),
     write(App, "crypto.ern", "export fn rot13(text : String) : String = text\n"),
     write(App, "main.ern", main_using_leaf()),
@@ -12692,6 +12726,15 @@ command_word_test() ->
      || Path <- ["tab\tx", "line\nfeed", [$a, 16#202E, $b]]],
     ?assertEqual("; chmod go-w 'a b'", ern_job:command_clause("; chmod go-w ", "a b", "")),
     ?assertEqual("", ern_job:command_clause("; chmod go-w ", "a\tb", "")).
+
+%% report §11.7, §11: none for a path that holds a format character, which
+%% the job escapes, so that a help writes no command whose path the eye
+%% cannot read. A regression test: the path was written between single
+%% quotes, the character as itself
+command_word_format_test() ->
+    [?assertEqual(none, ern_job:command_word(Path))
+     || Path <- [[$a, 16#FEFF, $b], [$a, 16#200B, $b], [$a, 16#AD, $b]]],
+    ?assertEqual("'a\x{A0}b'", ern_job:command_word([$a, 16#A0, $b])).
 
 %% report §11.7: a path that begins with `-`, written into a command, has
 %% `./` before it, inside the quotes where it stands between them, so that

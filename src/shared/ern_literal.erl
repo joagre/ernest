@@ -3,8 +3,9 @@
 %% escapes they need. The runtime's printer of values (ern_show),
 %% `Float.toString`, the parser's helps, which write a pattern back, and
 %% the lexer's, which writes an escape, each write a literal so, and the
-%% rule is written once, here, with §2.1's set of the characters beyond
-%% the control characters that no source holds and every escape escapes.
+%% rule is written once, here, with the set of the characters every escape
+%% escapes (is_escaped/1) and §2.1's set of those beyond the control
+%% characters that no source holds (is_bidirectional_or_separator/1).
 %%
 %% A text is escaped by a walk of its binary that appends to its answer
 %% (escaped/3), which a fault's cause is written by too
@@ -12,7 +13,7 @@
 %% its answer and no list of its characters.
 -module(ern_literal).
 
--export([float_text/1, string_text/1, char_text/1, escape/2, escaped/3,
+-export([float_text/1, string_text/1, char_text/1, escape/2, escaped/3, is_escaped/1,
          is_bidirectional_or_separator/1]).
 
 %% Report Appendix E.9: the shortest digits that read back as the same
@@ -64,18 +65,17 @@ string_text(Text) ->
 char_text(Char) -> [$', escape(Char, $'), $'].
 
 %% Report §2.5: the escapes a literal needs, the quote being the literal's
-%% own, or `none` outside a literal. Report §2.1: a control character, a
-%% bidirectional control and a line or a paragraph separator, which no
-%% source holds, are written as `\u{...}`, `"a\u{202E}b"`.
+%% own, or `none` outside a literal. Report Appendix E.1, §2.1: a character
+%% every escape escapes (is_escaped/1) is written as `\u{...}`,
+%% `"a\u{FEFF}b"`.
 -spec escape(char(), char() | none) -> unicode:chardata().
 escape(Quote, Quote) -> [$\\, Quote];
 escape($\\, _) -> "\\\\";
 escape($\n, _) -> "\\n";
 escape($\t, _) -> "\\t";
 escape($\r, _) -> "\\r";
-escape(Char, _) when Char < 16#20; Char >= 16#7F, Char =< 16#9F -> code_point_escape(Char);
 escape(Char, _) ->
-    case is_bidirectional_or_separator(Char) of
+    case is_escaped(Char) of
         true -> code_point_escape(Char);
         false -> [Char]
     end.
@@ -109,14 +109,31 @@ escaped(<<Char/utf8, Rest/binary>>, Text, Start, Escape, Acc) ->
 escaped(<<>>, Text, Start, _, Acc) ->
     <<Acc/binary, (binary:part(Text, Start, byte_size(Text) - Start))/binary>>.
 
+%% Report §2.1, §11, Appendix E.1: a character every escape of a written
+%% value escapes, a literal's and a fault's cause's, `\u{FEFF}` (escape/2,
+%% ern_show:controls/2), the job's own (ern_job:control_free/1) and JSON's
+%% (ern_conf:quoted/1): each character §2.1 refuses in source and each
+%% format character, Unicode's general category Cf. A bidirectional control
+%% is a format character, so the set is the control characters, U+0000 to
+%% U+001F and U+007F to U+009F, the format characters, and the line and the
+%% paragraph separators, U+2028 and U+2029. The category is the host's
+%% table's, unicode_util's, as Char's properties are (the log's *A Format
+%% Character Is Escaped, Decided*), and no character below U+00A0, where
+%% none is a format character, is looked up.
+-spec is_escaped(char()) -> boolean().
+is_escaped(Char) when Char < 16#20; Char >= 16#7F, Char =< 16#9F -> true;
+is_escaped(Char) when Char < 16#A0 -> false;
+is_escaped(16#2028) -> true;
+is_escaped(16#2029) -> true;
+is_escaped(Char) -> unicode_util:category(Char) =:= {other, format}.
+
 %% Report §2.1: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
 %% U+202E and U+2066 to U+2069, or a line or a paragraph separator, U+2028
-%% and U+2029, which no source holds, as it holds no control character,
-%% and which every escape escapes as it escapes one (§11): a literal's and
-%% a fault's cause's, `\u{202E}` (escape/2, ern_show:controls/2), the job's
-%% own (ern_job:control_free/1) and JSON's (ern_conf:quoted/1). A peer's
-%% name holds none of them either (§12.5). It is no class of the
-%% character's, and Char.isControl keeps the control characters alone.
+%% and U+2029, which no source holds, as it holds no control character
+%% (ern_lexer), and which an excerpt draws as U+FFFD
+%% (ern_diagnostic:shown/1). A peer's name holds none of them either
+%% (§12.5). It is no class of the character's, and Char.isControl keeps the
+%% control characters alone.
 -spec is_bidirectional_or_separator(char()) -> boolean().
 is_bidirectional_or_separator(Char) when Char < 16#061C; Char > 16#2069 ->
     false;

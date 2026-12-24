@@ -27,6 +27,7 @@ What changed:
 - `Tcp.listenTls` given a key's file whose `ENCRYPTED PRIVATE KEY` block holds no encrypted key answering `Left(Other("key.pem: not a key"))`, where it answered the host's raise, which named no file and could hold the key. A certificate's file holding such a block after its certificate answers `cert.pem: no certificate`: Appendix E.18.
 - `Json.RepeatedMember`'s `at` placed at the `"` that opens the name's second appearance, and `errorText` writing `the member "port" named again at line 4, column 3`, where both named the object's `{`. A repeat at a text's top level read `named twice in the object at line 1, column 1`: Appendix G.6.
 - `List.flatMap`'s page joining a list of lists, `List.flatMap([[1], [2, 3]], fn(xs) = xs)`: Appendix E.2.
+- `Io.show` writing each format character, Unicode's category Cf, as its escape, `"a\u{FEFF}b"`, where it wrote U+FEFF, U+200B and U+00AD as themselves, which the eye does not see. `Json.errorText` writes one so, `unexpected '\u{FEFF}' at line 1, column 1`. A path or a value a job's line quotes escapes one too, `a\xEF\xBB\xBFb.ern` and `"\uFEFF"`, but the shell, `ern unpack`, `ern install` and `ern uninstall` write one as before: §2.1, §11, Appendix E.1.
 
 ### The guides
 

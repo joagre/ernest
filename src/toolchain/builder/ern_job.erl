@@ -100,15 +100,15 @@ given_refused(Path, _) ->
 
 %% Report §11, §2.1: a text as a job writes it on standard output or
 %% standard error, in the job's own escape: each control character, each
-%% bidirectional control and each line or paragraph separator
-%% (ern_char:is_refused/1) as its bytes in UTF-8, each `\xHH`, and every
+%% format character and each line or paragraph separator
+%% (ern_literal:is_escaped/1) as its bytes in UTF-8, each `\xHH`, and every
 %% other character, a backslash among them, as itself; a text that holds
 %% none is as it was. A refusal's text is made so where the refusal is
 %% made, and a path where a line that is no refusal names it (path_text/1),
 %% since the path a job opens is the one shown/1 gives.
 -spec control_free(unicode:chardata()) -> string().
 control_free(Text) ->
-    lists:append([case ern_char:is_refused(Char) of
+    lists:append([case ern_literal:is_escaped(Char) of
                       true -> lists:append([hex_byte(Byte)
                                             || <<Byte>> <= unicode:characters_to_binary([Char])]);
                       false -> [Char]
@@ -173,7 +173,7 @@ command_word(Path) ->
                 Given -> Given
             end,
     IsWord = Chars =/= [] andalso lists:all(fun is_word_char/1, Chars),
-    case lists:any(fun ern_char:is_refused/1, Chars) of
+    case lists:any(fun ern_literal:is_escaped/1, Chars) of
         true -> none;
         false when IsWord -> Chars;
         false -> "'" ++ lists:append([quoted_char(Char) || Char <- Chars]) ++ "'"

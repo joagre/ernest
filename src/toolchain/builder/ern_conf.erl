@@ -98,17 +98,26 @@ fields(What, Item, Known) ->
 
 %% Report §11: a string the file gives, quoted as JSON writes it, each
 %% character one, in a fault that names a value not of its form: `"0.11"`.
-%% Every control character of §2.1, bidirectional control and line or
-%% paragraph separator (ern_char:is_refused/1) is written as its escape
-%% there, `\u001B`, `\u202E`: the host's encoder writes those below U+0020
-%% so, and passes the others as they are, which are written in its form and
-%% its capitals.
+%% Every control character, format character and line or paragraph
+%% separator (ern_literal:is_escaped/1) is written as its escape there,
+%% `\u001B`, `\uFEFF`: the host's encoder writes those below U+0020 so, and
+%% passes the others as they are, which are written in its form and its
+%% capitals.
 -spec quoted(binary()) -> string().
 quoted(Text) ->
-    lists:append([case ern_char:is_refused(Char) of
-                      true -> lists:flatten(io_lib:format("\\u~4.16.0B", [Char]));
+    lists:append([case ern_literal:is_escaped(Char) of
+                      true -> json_escape(Char);
                       false -> [Char]
                   end || Char <- unicode:characters_to_list(iolist_to_binary(json:encode(Text)))]).
+
+%% RFC 8259 §7: a character as JSON escapes it, `\u` and its four hex
+%% digits, and one beyond U+FFFF as its two surrogates of UTF-16 so,
+%% `\uDB40\uDC01`.
+json_escape(Char) when Char > 16#FFFF ->
+    <<High:16, Low:16>> = unicode:characters_to_binary([Char], utf8, utf16),
+    json_escape(High) ++ json_escape(Low);
+json_escape(Char) ->
+    lists:flatten(io_lib:format("\\u~4.16.0B", [Char])).
 
 text(Name) ->
     unicode:characters_to_list(Name).

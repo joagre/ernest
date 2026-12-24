@@ -1211,6 +1211,16 @@ let errorWordsName =
                              [named("\"a`b\""), named("\"\\u{1B}[2J\\n\\\"\"")])
               })
 
+// report Appendix G.6, Appendix E.1, §2.1: a format character is written as
+// `Io.show` writes it, as its escape, so that the eye sees it: a second
+// byte-order mark at the text's start. A regression test: the mark was
+// written as itself, which the eye does not see.
+let errorWordsFormat =
+    Test.Case(name = "an error in words, a format character as its escape",
+              run = fn() =
+                  Test.equal(Either.mapLeft(parse("\u{FEFF}\u{FEFF}{}"), errorText),
+                             Left("unexpected '\\u{FEFF}' at line 1, column 1")))
+
 // report Appendix G.6: a sequence or a name longer than 40 characters is
 // cut to its first 40 and `…`, a character a code point: of 40 characters
 // of two bytes each, written whole, of 41, cut, and the too-long integer's

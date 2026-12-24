@@ -195,9 +195,9 @@ represented(Map, Limits) when is_map(Map) ->
 represented(Value, Limits) -> host_term(Value, Limits).
 
 %% Report Appendix E.1: a term as the host writes it on one line, `~0tp`
-%% of `io_lib:format/2`, each control character, bidirectional control and
-%% line or paragraph separator the host writes as itself in Ernest's escape,
-%% as controls/2 writes a cause; report §11.2: where there is a length, as
+%% of `io_lib:format/2`, each control character, format character and line
+%% or paragraph separator the host writes as itself in Ernest's escape, as
+%% controls/2 writes a cause; report §11.2: where there is a length, as
 %% `~0tP` writes it at that depth, the host cutting what it leaves out.
 host_term(Value, #limits{length = unbounded}) ->
     escaped(io_lib:format("~0tp", [Value]));
@@ -246,8 +246,8 @@ numbers(<<>>, false, Acc, _) ->
     <<Acc/binary, ">>">>.
 
 %% Report §11.2, §11: a text the toolchain writes on a line of its own, a
-%% fault's cause, in Ernest's escape: each control character, bidirectional
-%% control and line or paragraph separator (§2.1) as the escape a literal
+%% fault's cause, in Ernest's escape: each control character, format
+%% character and line or paragraph separator (§2.1) as the escape a literal
 %% writes for it, `\u{202E}`, so that none of a program's reaches the
 %% terminal as itself, and every other character, a backslash among them,
 %% as itself. With `lines`, a line feed stays, for the host's stack; with
