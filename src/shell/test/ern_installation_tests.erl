@@ -1531,8 +1531,9 @@ command_line_test() ->
                        " doc, ern run, ern test and ern shell take it\n">>},
                  said(["install", "--load-path", "x"])),
     Usage = os:cmd(filename:join(ern_tree:tree(), "bin/ern") ++ " --help"),
-    ?assertNotEqual(nomatch, string:find(Usage, "\n  install    add a package to the installation,"
-                                                " or build and name its packages\n")),
+    ?assertNotEqual(nomatch, string:find(Usage, "\n  install    enter a package into the"
+                                                " installation, or build the installed packages"
+                                                " and list them\n")),
     ?assertNotEqual(nomatch, string:find(Usage, "\n  uninstall  take a package out")),
     InstallHelp = os:cmd(filename:join(ern_tree:tree(), "bin/ern") ++ " install --help"),
     ?assert(lists:prefix("Usage: ern install [--verbose] [dir | name-version.tar.gz]\n",

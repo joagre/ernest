@@ -271,7 +271,8 @@ usage(Device) ->
               "  reload     have a running node read its configuration again~n"
               "  stop       end a running node~n"
               "  unpack     unpack the archives of the packages a manifest names~n"
-              "  install    add a package to the installation, or build and name its packages~n"
+              "  install    enter a package into the installation, or build the installed"
+              " packages and list them~n"
               "  uninstall  take a package out of the installation~n~n"
               "ern <job> --help lists a job's options; ern --version prints the version.~n",
               []).
@@ -482,10 +483,10 @@ reads_manifest(Job) ->
 %% (ern_build:load_path/1).
 %%
 %% Where the package is a project's, the options carry too the reader of
-%% the version at which the installation's package holds a package, a
+%% the versions at which the installation's package holds its packages, a
 %% function, which a refusal of a module found nowhere alone calls, since
-%% it reads a manifest only then; what it gives shapes no `.erc`
-%% (ern_build:installed_ending/2).
+%% it reads a manifest only then, once a module's check for all its
+%% refusals; what it gives shapes no `.erc` (ern_build:installed_ending/2).
 %%
 %% A working directory that holds none gives the installation's package in
 %% its place, and an installation that holds none no root package; a Dir
@@ -501,7 +502,7 @@ packaged(Options, Dir, Place, Job, Arguments) ->
             Package = ern_package:read(Dir, Place, Job, Given),
             Root = ern_job:absolute(Dir),
             Options ++ [{root_package, Root} || Place =/= installation]
-                ++ [{installed_version, fun ern_package:installed_version/1}
+                ++ [{versions_installed, fun ern_package:installed_versions/0}
                     || Place =/= installation]
                 ++ [{root_ebin, Ebin} || Place =/= installation,
                                          lists:member(Job, ["run", "test", "shell"]),
@@ -847,7 +848,7 @@ doc_path(Options, Path, ErrorDevice) ->
         regular ->
             case beam_of(Options, Path, ErrorDevice) of
                 {ok, Beam} ->
-                    io:put_chars(page(Options, Beam, source_named(Path, Beam), ErrorDevice)),
+                    io:put_chars(page(Options, Beam, Path, ErrorDevice)),
                     0;
                 {failed, Status} ->
                     Status
@@ -910,35 +911,51 @@ beam_of(Options, Path, ErrorDevice) ->
             end
     end.
 
-%% Report §11.4: a module's page, in CommonMark or with --man as a manual
-%% page, naming its source, Source, and in its footer the root package's
-%% version where it holds one (root_version/1).
-page(Options, Beam, Source, ErrorDevice) ->
+%% Report §11.4: the page of the module of the file Path, Beam, in
+%% CommonMark or with --man as a manual page, naming its source, and in its
+%% footer the package that holds it (page_footer/2).
+page(Options, Beam, Path, ErrorDevice) ->
+    Source = source_named(Path, Beam),
     case lists:member(man, Options) of
         true ->
-            Version = case root_version(Options) of
-                          none -> none;
-                          {_, Held} -> Held
-                      end,
-            in_runtime(fun() -> ern_page:manual(Beam, Source, Version) end, ErrorDevice);
+            Footer = page_footer(Options, Path),
+            in_runtime(fun() -> ern_page:manual(Beam, Source, Footer) end, ErrorDevice);
         false ->
             ern_page:page(Beam, Source)
     end.
 
+%% Report §11.4, §11.9: what the footer of the manual page of the file
+%% Path names: where Path is a compiled module under a named package's
+%% build, that package and the version its own `VERSION` holds, and the
+%% toolchain's version text where it holds none of its form; else the
+%% root package's version (root_version/1).
+page_footer(Options, Path) ->
+    case [Named || {named_package, #named_package{build = Build} = Named} <- Options,
+                   ern_job:relative(Path, Build) =/= outside] of
+        [#named_package{name = Name, build = Build} | _] ->
+            case ern_package:version_held(filename:dirname(Build)) of
+                {version, Version} -> {package, Name, Version};
+                _ -> none
+            end;
+        [] ->
+            ern_page:footer_of(root_version(Options))
+    end.
+
 %% Report §11.4, §11.9: the root package's `VERSION`, whose version the
-%% footer of each manual page names, and that version: none without
-%% --man, where the job has no root package of its own, the installation's
-%% being none, and where the `VERSION` is absent or not of its form, which
-%% refuses nothing. No other job reads the root package's `VERSION`.
+%% footer of a manual page names, and that version: none where the job
+%% has no root package of its own, the installation's being none, and
+%% where the `VERSION` is absent or not of its form, which refuses nothing.
+%% No job but `ern doc --man` reads the root package's `VERSION`, and it
+%% reads it once (documented/5, page/4).
 root_version(Options) ->
-    case {lists:member(man, Options), proplists:get_value(root_package, Options)} of
-        {true, Root} when Root =/= undefined ->
+    case proplists:get_value(root_package, Options) of
+        undefined ->
+            none;
+        Root ->
             case ern_package:version_held(Root) of
                 {version, Version} -> {filename:join(Root, "VERSION"), Version};
                 _ -> none
-            end;
-        _ ->
-            none
+            end
     end.
 
 %% Report §11.4, §8.5: a manual page is laid out by libs/markdown, whose code
@@ -1028,11 +1045,15 @@ documented(Options, Path, {SourceRoot, BuildRoot, DocRoot}, Sources, ErrorDevice
     %% report §11.4: --verbose says each module read or compiled, and each
     %% document or page written
     Say = ern_build:verbose(Options, ErrorDevice),
+    Held = case Kind of
+               man -> root_version(Options);
+               markdown -> none
+           end,
     Outdated = ern_page:outdated(ern_page:pages(Kind, Modules, IsStdlib, BuildRoot, DocRoot,
                                                 fun(#build_module{file = File}) ->
                                                     ern_job:shown(File)
                                                 end,
-                                                root_version(Options)),
+                                                Held),
                                  ern_page:code_modified(Kind)),
     Libraries = ern_tree:libraries(),
     Hiding = [Module || #build_module{namespace = Namespace, file = File} = Module <- Modules,
@@ -3183,7 +3204,7 @@ nowhere_ending(config_dir, _Unread, Namespace, LoadPath) ->
 nowhere_ending(program, Unread, Namespace, LoadPath) ->
     case ern_build:installed_ending(ern_namespace:module_path(Namespace), LoadPath) of
         "" -> unread_package(Unread, Namespace);
-        Installed -> Installed
+        Ending -> Ending
     end.
 
 %% Report §11.2, §11.9: the job Job and the file File it runs, one a

@@ -4130,6 +4130,34 @@ module_found_nowhere_refused_once_test() ->
                   Count(<<"help: the nearest name is `String`\n">>),
                   Count(<<"unknown name List.foo\n">>)]).
 
+%% report §11.5, §11.9: a module whose first segments are found nowhere at
+%% many sites lists the source root and the load path once, and reads the
+%% installation's manifest once, whatever the count of its refusals; each
+%% refusal keeps its help. A regression test: each refusal listed them, and
+%% read the manifest, again
+module_found_nowhere_listed_once_test() ->
+    in_directory(tmp(), fun() ->
+        write(".", "package.conf", manifest_of([])),
+        write(".", "shop/order.ern", "export fn count() : Int =\n    1\n"),
+        Module = fun(Count) ->
+                     [["export fn f", integer_to_list(N), "(x : Int) : Int =\n    Nowhere",
+                       integer_to_list(N), ".f(x)\n\n"] || N <- lists:seq(1, Count)]
+                         ++ "export fn g() : Int =\n    Order.count()\n\n"
+                            "export fn h() : Int =\n    Strng.length(\"\")\n"
+                 end,
+        Asked = fun(Count) ->
+                    write(".", "m.ern", Module(Count)),
+                    {1, Said} = said(["build", "m.ern"]),
+                    ?assertMatch({_, _}, binary:match(Said, <<"help: write `use Shop.Order`,">>)),
+                    ?assertMatch({_, _}, binary:match(Said, <<"help: the nearest name is"
+                                                              " `String`">>)),
+                    {local_calls_of({ern_build, modules_under, 3}, ["build", "m.ern"]),
+                     calls_of({ern_package, installed_versions, 0}, ["build", "m.ern"])}
+                end,
+        {Listed, 1} = Asked(2),
+        ?assertEqual({Listed, 1}, Asked(8))
+    end).
+
 %% report §4.2: the climb finds a module namespace and never a type's, and
 %% a namespace holds a module at some depth. In `Top.User`, beside `Top`'s
 %% type `Stack` with its member `compare`, `Stack.name` is the root module
@@ -11181,7 +11209,7 @@ doc_man_footer_without_version_test() ->
                  ok = file:del_dir_r("build/man3"),
                  Title
              end,
-    Ernest = title_line("Epx", ["Ernest ", roff_escaped(ern_release:version_text())]),
+    Ernest = title_line("Epx", ["Ernest ", ern_helpers:roff_escaped(ern_release:version_text())]),
     in_directory(Dir, fun() ->
         ?assertEqual(Ernest, Footer()),
         ok = file:delete("VERSION"),
@@ -11214,6 +11242,155 @@ doc_writes_pages_older_than_version_test() ->
         ?assertEqual(title_line("Epx", "epx 0.7.1"), title_of(Page))
     end).
 
+%% report §11.4: a manual page whose footer would differ from the one it
+%% holds is written again, though it is as new as all it is made from:
+%% after its `VERSION` is removed, made not of its form, or changed with an
+%% older time than the page's; a page whose footer holds is left as it is.
+%% A regression test: each kept the version the page named
+doc_man_footer_written_again_test() ->
+    in_directory(epx_package("0.7.0\n"), fun() ->
+        Page = "build/man3/Ernest.Epx.3ern",
+        Ernest = title_line("Epx", ["Ernest ", ern_helpers:roff_escaped(
+                                                   ern_release:version_text())]),
+        Written = fun() ->
+                      ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+                      title_of(Page)
+                  end,
+        Ahead = fun() ->
+                    Time = os:system_time(second) + 3600,
+                    set_modified(Page, Time),
+                    set_modified("VERSION", Time - 60),
+                    Time
+                end,
+        ?assertEqual(title_line("Epx", "epx 0.7.0"), Written()),
+        Kept = Ahead(),
+        ?assertEqual(title_line("Epx", "epx 0.7.0"), Written()),
+        ?assertEqual(Kept, modified(Page)),
+        write(".", "VERSION", "0.7.1\n"),
+        Ahead(),
+        ?assertEqual(title_line("Epx", "epx 0.7.1"), Written()),
+        write(".", "VERSION", "0.7\n"),
+        Ahead(),
+        ?assertEqual(Ernest, Written()),
+        write(".", "VERSION", "0.7.2\n"),
+        Ahead(),
+        ?assertEqual(title_line("Epx", "epx 0.7.2"), Written()),
+        Ahead(),
+        ok = file:delete("VERSION"),
+        ?assertEqual(Ernest, Written())
+    end).
+
+%% report §11.4, §11.9: `ern doc --man` given a named package's `.erc`
+%% names in the footer that package and the version its own `VERSION`
+%% holds, and the toolchain's version text where that `VERSION` gives no
+%% version; a module outside the named packages, given by its `.erc`, names
+%% the root package's. A regression test: the named package's page named
+%% the root package's version
+doc_man_named_package_footer_test() ->
+    in_directory(epx_package("0.7.0\n"), fun() ->
+        whole_package("leaf", "1.2.0", []),
+        write(".", "package.conf", manifest_of([{"leaf", "1.2.0"}])),
+        ?assertEqual({0, <<>>}, said(["build", "src"])),
+        Footer = fun(Erc) ->
+                     {0, Page} = said(["doc", "--man", Erc]),
+                     hd([Line || <<".TH ", _/binary>> = Line
+                                     <- binary:split(Page, <<"\n">>, [global])])
+                 end,
+        ?assertEqual(title_line("Leaf", "leaf 1.2.0"), Footer("lib/leaf/build/leaf.erc")),
+        ?assertEqual(title_line("Epx", "epx 0.7.0"), Footer("build/epx.erc")),
+        write(".", "lib/leaf/VERSION", "1.2\n"),
+        ?assertEqual(title_line("Leaf", ["Ernest ", ern_helpers:roff_escaped(
+                                                         ern_release:version_text())]),
+                     Footer("lib/leaf/build/leaf.erc"))
+    end).
+
+%% report §11.9, §11.4: a `VERSION` longer than 4 KiB is not of its form,
+%% and one of 4 KiB is: a named package's is refused by the build, and the
+%% root package's gives a page's footer no version. A regression test: a
+%% `VERSION` was read whole, and a version of 4,097 bytes held
+version_bounded_test() ->
+    in_directory(epx_package("0.7.0\n"), fun() ->
+        Long = fun(Size) -> ["1", lists:duplicate(Size - 6, $0), ".0.0\n"] end,
+        whole_package("leaf", "1.2.0", []),
+        write(".", "package.conf", manifest_of([{"leaf", "1.2.0"}])),
+        write(".", "lib/leaf/VERSION", Long(4097)),
+        ?assertEqual(refusal("build", "package.conf: lib/leaf/VERSION is not one line that"
+                                      " holds a version"),
+                     said(["build", "src"])),
+        write(".", "lib/leaf/VERSION", Long(4096)),
+        ?assertMatch({1, <<"ern build: package.conf: the entry for leaf says 1.2.0, and lib/leaf"
+                           " holds 1000", _/binary>>},
+                     said(["build", "src"])),
+        write(".", "lib/leaf/VERSION", "1.2.0\n"),
+        ?assertEqual({0, <<>>}, said(["build", "src"])),
+        write(".", "VERSION", Long(4097)),
+        {0, Page} = said(["doc", "--man", "build/epx.erc"]),
+        ?assertMatch({_, _}, binary:match(Page, title_line("Epx", ["Ernest ",
+                                                                  ern_helpers:roff_escaped(
+                                                                      ern_release:version_text())
+                                                                 ])))
+    end).
+
+%% report §11.4: `ern doc --man` with nothing to write looks at its
+%% package's `VERSION` and lists the toolchain's libraries as often for two
+%% pages as for eight. A regression test: each was done once a page
+doc_man_footer_read_once_test() ->
+    in_directory(epx_package("0.7.0\n"), fun() ->
+        Asked = fun(Count) ->
+                    [write(".", "src/epx/m" ++ integer_to_list(N) ++ ".ern",
+                           "//! A module.\n\nexport fn one() : Int =\n    1\n")
+                     || N <- lists:seq(1, Count)],
+                    ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+                    {calls_of({ern_tree, libraries, 0}, ["doc", "--man", "src"]),
+                     versions_read(["doc", "--man", "src"])}
+                end,
+        ?assertEqual(Asked(0), Asked(6))
+    end).
+
+%% How often the job Args called the function MFA, an exported one, or a
+%% local one, which its module calls too.
+calls_of(MFA, Args) ->
+    traced_calls(MFA, Args, fun(_) -> true end, global).
+
+local_calls_of(MFA, Args) ->
+    traced_calls(MFA, Args, fun(_) -> true end, local).
+
+%% How often the job Args looked at a file named `VERSION`.
+versions_read(Args) ->
+    traced_calls({file, read_file_info, 2}, Args,
+                 fun([File | _]) -> filename:basename(File) =:= "VERSION" end, global).
+
+%% How often the job Args called the function MFA with arguments Counted
+%% holds of, the calls from other modules or, Scope being `local`, from its
+%% own too, a trace session of the test's own counting them.
+traced_calls(MFA, Args, Counted, Scope) ->
+    Self = self(),
+    Counter = spawn(fun() -> counted_calls(Self, Counted, 0) end),
+    Session = trace:session_create(?MODULE, Counter, []),
+    try
+        1 = trace:function(Session, MFA, true, [Scope]),
+        _ = trace:process(Session, all, true, [call]),
+        said(Args),
+        Delivered = trace:delivered(Session, all),
+        receive {trace_delivered, all, Delivered} -> ok end,
+        Counter ! {count, Self},
+        receive {count, Counter, Count} -> Count end
+    after
+        trace:session_destroy(Session),
+        exit(Counter, kill)
+    end.
+
+counted_calls(Owner, Counted, Count) ->
+    receive
+        {trace, _, call, {_, _, Arguments}} ->
+            counted_calls(Owner, Counted, Count + case Counted(Arguments) of
+                                                      true -> 1;
+                                                      false -> 0
+                                                  end);
+        {count, Owner} ->
+            Owner ! {count, self(), Count}
+    end.
+
 %% A root package in a new directory: its manifest naming no package, its
 %% `VERSION` holding Version, and two modules, `Epx` at its top and
 %% `Epx.Gc` under it.
@@ -11241,10 +11418,6 @@ title_of(Path) ->
 %% head of its source.
 generated_text(Source) ->
     iolist_to_binary(["Generated by ern ", ern_release:version_text(), " from ", Source, ".\n"]).
-
-%% Text as roff writes it in a `.TH` field, a hyphen-minus as `\-`.
-roff_escaped(Text) ->
-    string:replace(Text, "-", "\\-", all).
 
 %% report §9, §11.4: the prelude's page, which no source of the directory
 %% makes, is written where it is older than the toolchain's code, or, as a
@@ -13768,7 +13941,11 @@ later_release() ->
 %% A release before the running `ern`'s, which the running `ern` is a
 %% later one than.
 earlier_release() ->
-    case ern_release:release(element(1, running_release())) of
+    earlier_than(element(1, running_release())).
+
+%% A release before the release Release.
+earlier_than(Release) ->
+    case ern_release:release(Release) of
         {Major, 0, _} -> lists:flatten(io_lib:format("~B.0.0", [Major - 1]));
         {Major, Minor, _} -> lists:flatten(io_lib:format("~B.~B.0", [Major, Minor - 1]))
     end.
@@ -14266,8 +14443,10 @@ package_later_release() ->
 %% refusal of its root package: not an unknown field, a field given twice,
 %% an entry whose namespace a library of the toolchain's own provides, two
 %% entries of one name, a named package not under `lib`, a path given under
-%% `lib`, the build's rules or a number too large for the host to read,
-%% whole or not. The first `ernest` is the one held
+%% `lib`, the build's rules or a number too large for the host to read.
+%% The first `ernest` is the one held. A whole number too large for the
+%% host makes a manifest larger than 1 MiB, which the job reads no more of
+%% (package_manifest_bounded_test/0)
 package_later_release_alone_test() ->
     in_directory(tmp(),
                  fun() ->
@@ -14285,13 +14464,11 @@ package_later_release_alone_test() ->
                                   said(["build", "lib/leaf/src/leaf.ern"])),
                      ?assertEqual(refusal("doc", Refused), said(["doc", "lib/leaf/src/leaf.ern"])),
                      ?assertNot(filelib:is_file("lib/leaf/src/leaf.erc")),
-                     [begin
-                          write(".", "package.conf",
-                                ["{\"ernest\": \"", Later, "\", \"packages\": [], \"n\": [",
-                                 Numeral, "]}\n"]),
-                          ?assertEqual(refusal("build", Refused),
-                                       said(["build", "lib/leaf/src/leaf.ern"]))
-                      end || Numeral <- ["1e400", binary:copy(<<"9">>, 1300000)]]
+                     write(".", "package.conf",
+                           ["{\"ernest\": \"", Later, "\", \"packages\": [],"
+                            " \"n\": [1e400]}\n"]),
+                     ?assertEqual(refusal("build", Refused),
+                                  said(["build", "lib/leaf/src/leaf.ern"]))
                  end).
 
 %% report §11.9: a manifest whose `ernest` is not of its form is refused
@@ -15359,15 +15536,15 @@ package_build_trial_later_release_test() ->
 %% report's order, a module's by its path, and one entry's in the order of
 %% its manifest's list, and each cycle's last. A manifest with a fault of
 %% its form is held to the rules in what is of its form. The root package's
-%% `ernest`, of a release earlier than the running `ern`'s, is held to each
-%% named package's after its `VERSION`, and before its entries, where the
-%% package is not written for a later `ern`. Nothing is compiled and no file
-%% is written
+%% `ernest`, of a release earlier than the running `ern`'s, is held to no
+%% named package's, since one is written for a later `ern`
+%% (package_build_root_earlier_later_package_test). Nothing is compiled and
+%% no file is written
 package_build_rules_said_test() ->
     in_directory(tmp(), fun package_build_rules_said/0).
 
 package_build_rules_said() ->
-    {Release, Running} = running_release(),
+    {_, Running} = running_release(),
     Later = later_release(),
     Earlier = earlier_release(),
     write(".", "package.conf",
@@ -15387,10 +15564,6 @@ package_build_rules_said() ->
     write(".", "src/main.ern", hello()),
     Before = held(),
     Provides = ": the package ra provides Ra and what stands under it",
-    Root = fun(Package) ->
-               "package.conf: written for ern from " ++ Earlier ++ ", and " ++ Package ++ " from "
-                   ++ Release ++ "; write \"ernest\": \"" ++ Release ++ "\""
-           end,
     ?assertEqual(refused_lines("build",
                                ["lib/ra/package.conf: the file has the unknown field x",
                                 "package.conf: the entry for ra says 1.0.0, and lib/ra holds 1.1.0;"
@@ -15404,12 +15577,9 @@ package_build_rules_said() ->
                                 "lib/ra/src/stray.ern" ++ Provides,
                                 "package.conf: lib/rb holds no package.conf",
                                 "package.conf: lib/rb holds no VERSION",
-                                Root("rc 1.0.0"),
                                 "package.conf: rc 1.0.0 needs zz from 1.0.0, and no entry names zz",
                                 "package.conf: the entry for rd says 1.0.0, and lib/rd holds 1.1.0;"
                                 " remove it, and ern unpack puts 1.0.0 there",
-                                Root("rd 1.0.0"),
-                                Root("re 1.0.0"),
                                 "package.conf: a cycle among the packages: rc, rd",
                                 "package.conf: a cycle among the packages: re"]),
                  said(["build", "src"])),
@@ -15460,16 +15630,20 @@ package_build_root_not_earlier_test() ->
 
 %% report §11.9: a named package written for a later `ern` than the running
 %% one has that line alone under a root package's `ernest` of an earlier
-%% release: the root package's is held to it only where that rule passes
+%% release: the root package's is held to the named packages' only where
+%% that rule passes for each, and a package of the running release beside
+%% it has no line
 package_build_root_earlier_later_package_test() ->
     in_directory(tmp(),
                  fun() ->
                      {_, Running} = running_release(),
                      Later = later_release(),
+                     whole_package("base", "1.0.0", []),
                      whole_package("leaf", "1.2.0", []),
                      write(".", "lib/leaf/package.conf", manifest_for(Later, [])),
                      write(".", "package.conf",
-                           manifest_for(earlier_release(), [{"leaf", "1.2.0"}])),
+                           manifest_for(earlier_release(), [{"base", "1.0.0"},
+                                                            {"leaf", "1.2.0"}])),
                      write(".", "main.ern", hello()),
                      ?assertEqual(refusal("build", "package.conf: leaf 1.2.0 is written for ern"
                                                    " from " ++ Later ++ ", and this is ern "
@@ -15493,25 +15667,36 @@ package_build_root_ernest_not_of_form_test() ->
                                   said(["build", "main.ern"]))
                  end).
 
-%% report §11.9: each named package of a later release than the root
-%% package's `ernest` has a line of its own, in the order of the root
-%% package's entries
-package_build_root_earlier_each_test() ->
+%% report §11.9: a root package's `ernest` earlier than named packages'
+%% has one line, naming the latest release they name and the first named
+%% package of that release in the manifest's order, so that the `ernest`
+%% it writes passes. The line stands among that package's lines, after its
+%% `VERSION` and before its entries. A regression test: the build wrote a
+%% line a package, each naming its own release, and the first line's
+%% `ernest` was refused by the second
+package_build_root_earlier_one_line_test() ->
     in_directory(tmp(),
                  fun() ->
                      {Release, _} = running_release(),
                      Earlier = earlier_release(),
+                     Earliest = earlier_than(Earlier),
                      whole_package("zeta", "1.0.0", []),
-                     whole_package("alpha", "2.0.0", []),
+                     write(".", "lib/zeta/package.conf", manifest_for(Earlier, [])),
+                     whole_package("alpha", "2.1.0", [{"codec", "1.0.0"}]),
+                     whole_package("mid", "1.0.0", []),
                      write(".", "package.conf",
-                           manifest_for(Earlier, [{"zeta", "1.0.0"}, {"alpha", "2.0.0"}])),
+                           manifest_for(Earliest, [{"zeta", "1.0.0"}, {"alpha", "2.0.0"},
+                                                   {"mid", "1.0.0"}])),
                      write(".", "main.ern", hello()),
-                     Line = fun(Package) ->
-                                "package.conf: written for ern from " ++ Earlier ++ ", and "
-                                    ++ Package ++ " from " ++ Release ++ "; write \"ernest\": \""
-                                    ++ Release ++ "\""
-                            end,
-                     ?assertEqual(refused_lines("build", [Line("zeta 1.0.0"), Line("alpha 2.0.0")]),
+                     ?assertEqual(refused_lines("build",
+                                                ["package.conf: the entry for alpha says 2.0.0,"
+                                                 " and lib/alpha holds 2.1.0; remove it, and"
+                                                 " ern unpack puts 2.0.0 there",
+                                                 "package.conf: written for ern from " ++ Earliest
+                                                 ++ ", and alpha 2.0.0 from " ++ Release
+                                                 ++ "; write \"ernest\": \"" ++ Release ++ "\"",
+                                                 "package.conf: alpha 2.0.0 needs codec from 1.0.0,"
+                                                 " and no entry names codec"]),
                                   said(["build", "main.ern"]))
                  end).
 
@@ -15556,6 +15741,28 @@ package_build_unused_entry_test() ->
                      ?assert(filelib:is_regular("lib/un_leaf/build/un_leaf.erc")),
                      ?assert(filelib:is_regular("main.erc"))
                  end).
+
+%% report §11.9: a manifest larger than 1 MiB is one fault of its form,
+%% the root package's and a named package's, and one of 1 MiB is read. A
+%% regression test: a manifest was read whole, whatever its size
+package_manifest_bounded_test() ->
+    in_directory(tmp(), fun() ->
+        whole_package("leaf", "1.2.0", []),
+        write(".", "main.ern", hello()),
+        Padded = fun(Text, Size) ->
+                     Bytes = iolist_to_binary(Text),
+                     [Bytes, lists:duplicate(Size - byte_size(Bytes), $\s)]
+                 end,
+        Root = manifest_of([{"leaf", "1.2.0"}]),
+        write(".", "package.conf", Padded(Root, 1024 * 1024 + 1)),
+        ?assertEqual(refusal("build", "package.conf: larger than 1 MiB"),
+                     said(["build", "main.ern"])),
+        write(".", "package.conf", Padded(Root, 1024 * 1024)),
+        ?assertEqual({0, <<>>}, said(["build", "main.ern"])),
+        write(".", "lib/leaf/package.conf", Padded(manifest_of([]), 1024 * 1024 + 1)),
+        ?assertEqual(refusal("build", "lib/leaf/package.conf: larger than 1 MiB"),
+                     said(["build", "main.ern"]))
+    end).
 
 %% report §11.9: a named package holds a manifest of its form, held as the
 %% root package's is, each fault naming the named package's file; one that

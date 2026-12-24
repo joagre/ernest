@@ -22,8 +22,7 @@ declaration_test() ->
 %% `Address(m)` and `Map(k=, v)`, and its declared Never whole
 no_constructor_page_test() ->
     Source = "/// A tag.\nexport type Meters\n\n/// Two tags.\nexport type Void(a, b)\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
-    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    Beam = compiled(['M'], Source),
     [begin
          {ok, Page} = ern_page:declaration(Beam, Name, entry),
          ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Page), Block))
@@ -44,8 +43,7 @@ words_read_by_position_page_test() ->
              "/// Applies.\nexport fn receiving(f : (Int) -> Int receiving m, derives : Int) : Int"
              " receiving m = f(derives)\n\n"
              "/// A value.\nexport let needs = 3\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
-    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    Beam = compiled(['M'], Source),
     [begin
          {ok, Page} = ern_page:declaration(Beam, Name, entry),
          ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Page), Block))
@@ -61,8 +59,7 @@ words_read_by_position_page_test() ->
 alias_page_test() ->
     Source = "/// A pair.\nexport type alias Pair(a) = #(a, a)\n\n"
              "/// Pairs.\nexport type alias Pairs = List(Pair(Int))\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
-    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    Beam = compiled(['M'], Source),
     [begin
          {ok, Page} = ern_page:declaration(Beam, Name, entry),
          ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Page), Block))
@@ -79,8 +76,7 @@ since_line_test() ->
              "export fn elapsed() : Int = 0\n\n"
              "/// The minutes.\n///\n/// since 0.3.0\n"
              "export fn minutes() : Int = 0\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
-    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    Beam = compiled(['M'], Source),
     {ok, Elapsed} = ern_page:declaration(Beam, <<"elapsed">>, entry),
     ElapsedText = unicode:characters_to_binary(Elapsed),
     ?assertMatch({_, _}, binary:match(ElapsedText, <<"The seconds elapsed since 1970">>)),
@@ -98,8 +94,7 @@ since_line_test() ->
 package_since_test() ->
     Source = "//! Requests.\n//!\n//! since 0.1.0\n\n"
              "/// Gets.\n///\n/// since 0.2.0\nexport fn get() : Int = 1\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Http'], Source),
-    {ok, _, Beam} = ern_compile:compile(['Http'], Typed, Interface, Env),
+    Beam = compiled(['Http'], Source),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "http.ern")),
     [?assertMatch({_, _}, binary:match(Page, Line))
      || Line <- [<<"# Ernest module Http\n\n*Since http 0.1.0.*\n\nRequests.">>,
@@ -117,20 +112,21 @@ package_since_test() ->
 %% report §11.4: a manual page's footer names the module's package, as its
 %% `since` lines name it, and the version its package's `VERSION` holds,
 %% and the toolchain's version text where the job read no version or the
-%% module stands at a namespace no package's name may take. Written with
-%% the code, which named Ernest's release on every page
+%% module stands at a namespace no package's name may take; a named
+%% package's names that package whatever the module's namespace. Written
+%% with the code, which named Ernest's release on every page
 package_footer_test() ->
     Http = compiled(['Http'], "//! Requests.\n\nexport fn get() : Int = 1\n"),
-    %% roff writes a hyphen-minus in the version text as `\-`
-    Ernest = iolist_to_binary(["\"Ernest ",
-                               string:replace(ern_release:version_text(), "-", "\\-", all),
+    Ernest = iolist_to_binary(["\"Ernest ", ern_helpers:roff_escaped(ern_release:version_text()),
                                "\" \"Ernest Manual\""]),
-    ?assertMatch({_, _}, binary:match(manual(Http, "0.7.0"),
+    ?assertMatch({_, _}, binary:match(manual(Http, {since, "0.7.0"}),
                                       <<".TH \"Ernest.Http\" \"3ern\" \"\" \"http 0.7.0\" "
                                         "\"Ernest Manual\"\n">>)),
     ?assertMatch({_, _}, binary:match(manual(Http, none), Ernest)),
     Taken = compiled(['Markdown'], "//! Taken.\n\nexport fn one() : Int = 1\n"),
-    ?assertMatch({_, _}, binary:match(manual(Taken, "0.7.0"), Ernest)).
+    ?assertMatch({_, _}, binary:match(manual(Taken, {since, "0.7.0"}), Ernest)),
+    ?assertMatch({_, _}, binary:match(manual(Taken, {package, "leaf", "1.2.0"}),
+                                      <<"\"leaf 1.2.0\" \"Ernest Manual\"\n">>)).
 
 %% report §11.4, §2.2: a module's page holds its doc block, its `//!` lines,
 %% and a declaration's section the text of its `///` lines, whatever blank
@@ -138,8 +134,7 @@ package_footer_test() ->
 page_of_doc_blocks_test() ->
     Source = "// A header.\n\n//! Requests.\n\n// a note\n//! More.\n\n"
              "/// Gets.\n\n/// Once.\nexport fn get() : Int = 1\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Http'], Source),
-    {ok, _, Beam} = ern_compile:compile(['Http'], Typed, Interface, Env),
+    Beam = compiled(['Http'], Source),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "http.ern")),
     [?assertMatch({_, _}, binary:match(Page, Text))
      || Text <- [<<"# Ernest module Http\n\nRequests.\nMore.\n">>, <<"\n\nGets.\nOnce.\n">>]],
@@ -150,8 +145,7 @@ page_of_doc_blocks_test() ->
 %% name, the first segment of its path, `net` of `Net.Http`
 package_since_under_test() ->
     Source = "//! Requests.\n//!\n//! since 0.1.0\n\nexport fn get() : Int = 1\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Net', 'Http'], Source),
-    {ok, _, Beam} = ern_compile:compile(['Net', 'Http'], Typed, Interface, Env),
+    Beam = compiled(['Net', 'Http'], Source),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "net/http.ern")),
     ?assertMatch({_, _}, binary:match(Page, <<"# Ernest module Net.Http\n\n"
                                               "*Since net 0.1.0.*\n\n">>)).
@@ -195,8 +189,7 @@ member_page_test() ->
              "export fn Point.compare(left : Point, right : Point) : Ordering =\n"
              "    compare(left.x, right.x)\n\n"
              "export fn size(stack : Stack(a)) : Int = List.size(stack.items)\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
-    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    Beam = compiled(['M'], Source),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "m.ern")),
     ?assertEqual([<<"## M.Stack">>, <<"## M.Point">>, <<"## M.size">>,
                   <<"## compare(M.Stack(a), M.Stack(a))">>, <<"## M.Stack(a) <> M.Stack(a)">>,
@@ -220,8 +213,7 @@ member_at_instance_test() ->
     Source = "export type Vec(a) = Vec(x : a, y : a)\n\n"
              "export fn Vec.+(left : Vec(Int), right : Vec(Int)) : Vec(Int) =\n"
              "    Vec(x = left.x + right.x, y = left.y + right.y)\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Geo'], Source),
-    {ok, _, Beam} = ern_compile:compile(['Geo'], Typed, Interface, Env),
+    Beam = compiled(['Geo'], Source),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "geo.ern")),
     ?assertEqual([<<"## Geo.Vec">>, <<"## Geo.Vec(Int) + Geo.Vec(Int)">>], headings(Page)),
     ?assertMatch({_, _}, binary:match(Page, <<"## Geo.Vec(Int) + Geo.Vec(Int)\n\n```ernest\n"
@@ -268,8 +260,7 @@ item_blocks_test() ->
              "/// A point.\nexport type Point = Point(\n"
              "    /// Across.\n    ///\n    /// Second paragraph.\n    x : Int,\n"
              "    /// Down.\n    y : Int)\n",
-    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
-    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    Beam = compiled(['M'], Source),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "m.ern")),
     [?assertMatch({_, _}, binary:match(Page, Item))
      || Item <- [<<"- `Circle`: A circle.\n\n  - one item\n  - another item\n">>,
@@ -286,15 +277,16 @@ item_blocks_test() ->
                    ".IP \\(bu 2\n\\fBy : Int\\fR: Down.\n.RE\n">>]].
 
 %% Report §11.4: a module's manual page, made in a run as `ern doc --man`
-%% makes it, libs/markdown's bindings evaluated first, its footer naming
-%% the package's Version or, with none, the toolchain's version text.
+%% makes it, libs/markdown's bindings evaluated first, its footer what
+%% Footer names (ern_page:footer()), or with none the toolchain's version
+%% text.
 manual(Beam) ->
     manual(Beam, none).
 
-manual(Beam, Version) ->
+manual(Beam, Footer) ->
     Self = self(),
     Options = ern_helpers:quiet(#{init => fun() -> ern_rt:init_modules(['ern@markdown']) end}),
-    ok = ern_rt:run_main(fun() -> Self ! {manual, ern_page:manual(Beam, "m.ern", Version)} end,
+    ok = ern_rt:run_main(fun() -> Self ! {manual, ern_page:manual(Beam, "m.ern", Footer)} end,
                          <<"main">>, Options),
     unicode:characters_to_binary(ern_waits:wait(manual)).
 

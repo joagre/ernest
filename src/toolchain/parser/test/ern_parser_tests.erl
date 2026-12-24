@@ -3445,12 +3445,12 @@ a_name_after_a_use_test() ->
                                      message = "expected a type name instead of the name `seal`",
                                      help = "write `use Libsodium.SecretBox`, and `SecretBox`"
                                             " then names it",
-                                     written_use = ['Libsodium', 'SecretBox']}},
+                                     use_target = ['Libsodium', 'SecretBox']}},
                  ern_parser:parse_string("use Libsodium.SecretBox.seal")),
     ?assertEqual({"expected a type name instead of the name `println`",
                   "`Io` names it without a `use`"},
                  refusal_and_help("use Io.println\n\nfn f() = 1")),
-    ?assertMatch({error, #diagnostic{written_use = undefined}},
+    ?assertMatch({error, #diagnostic{use_target = undefined}},
                  ern_parser:parse_string("use Io.println")),
     ?assertEqual({"expected a type name instead of `+`", undefined},
                  refusal_and_help("use Int.+")),
@@ -3525,11 +3525,11 @@ import_before_a_namespace_test() ->
     %% report §11.5: the help that writes a `use` holds its target, for the
     %% shell to write the `:load` first, at the prompt and where a
     %% declaration stands
-    [?assertMatch({error, #diagnostic{written_use = ['Libsodium', 'SecretBox']}}, Parsed)
+    [?assertMatch({error, #diagnostic{use_target = ['Libsodium', 'SecretBox']}}, Parsed)
      || Parsed <- [ern_parser:parse_expr("import Libsodium.SecretBox"),
                    ern_parser:parse_string("import Libsodium.SecretBox"),
                    ern_parser:parse_expr("alias Libsodium.SecretBox")]],
-    ?assertMatch({error, #diagnostic{written_use = undefined}}, ern_parser:parse_expr("import A")),
+    ?assertMatch({error, #diagnostic{use_target = undefined}}, ern_parser:parse_expr("import A")),
     {error, #diagnostic{help = StatementHelp}} =
         ern_parser:parse_statement("open Libsodium.SecretBox"),
     ?assertEqual("there is no `open`: write `use Libsodium.SecretBox`, and `SecretBox` then"
@@ -3713,7 +3713,7 @@ habits_after_a_use_test() ->
     ?assertEqual(Braced, refusal_and_help("use Shop.Order.{parse, total}")),
     ?assertEqual(Braced, refusal_and_help("use Shop.Order.{Order}")),
     ?assertEqual(Braced, refusal_and_help("use Shop.Order.{")),
-    ?assertMatch({error, #diagnostic{written_use = ['Shop', 'Order']}},
+    ?assertMatch({error, #diagnostic{use_target = ['Shop', 'Order']}},
                  ern_parser:parse_string("use Shop.Order.{parse}", [input])),
     %% report §11.5, §4.2: after one type name, which no `use` shortens, the
     %% help that the module needs none, whatever the braces hold

@@ -314,13 +314,13 @@ manual_root() ->
 %% packages but those of the packages Broken and the modules Uncompiled, by
 %% their namespaces, in `share/man/man3` as `ern doc --man` names a
 %% directory's, each laid out from the package's build where it is not
-%% current, the comment at the head of its source naming the module's
-%% source from the package's directory, `src/epx.ern`, and its footer the
-%% package and the version installed, `epx 0.7.0`, which the package's
-%% `VERSION` holds, and none where it is current. In the manifest's
-%% order, each package's modules in the order of their namespaces. A
-%% package whose directory holds no `src` has no module, as its build
-%% reads it (ern_build:packages_built/4), and so no page.
+%% current, and none where it is, the comment at the head of its source
+%% naming the module's source from the package's directory, `src/epx.ern`,
+%% and its footer the package and the version installed, `epx 0.7.0`,
+%% which the package's `VERSION` holds. In the manifest's order, each
+%% package's modules in the order of their namespaces. A package whose
+%% directory holds no `src` has no module, as its build reads it
+%% (ern_build:packages_built/4), and so no page.
 -spec manual_pages([binary()], [binary()]) ->
           [{'Page', {'Path', binary()}, ern_rt:option(binary())}].
 manual_pages(Broken, Uncompiled) ->

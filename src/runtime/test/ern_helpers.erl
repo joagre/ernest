@@ -2,20 +2,20 @@
 %% directory and a fresh one under it, a file written there and a socket
 %% bound there; a module compiled from text, loaded, and unloaded again, a
 %% unit out of the code table among them; a compiled module's interface
-%% forged; the messages of one tag a process's mailbox holds; a run's fault
-%% reports, sent the test and taken; the side of an Either; the options of
-%% a run whose standard output is let go; a child of a supervisor's group
-%% beside a sibling that faults; what EUnit has captured; the words a call
-%% allocates; an I/O server that keeps what it is given; process numbers
-%% masked; a process of another node; a node's certificate forged; a
-%% document's fenced blocks, with the record of those a test checks; and an
-%% installation of Ernest made in a moment, with its installation's
-%% package.
+%% forged; a mailbox's messages of one tag; a run's fault reports, sent the
+%% test and taken; the side of an Either; the options of a run whose
+%% standard output is let go; a child of a supervisor's group beside a
+%% sibling that faults; what EUnit has captured; a manual page's title
+%% escaped; the words a call allocates; an I/O server that keeps its input;
+%% process numbers masked; a process of another node; a node's certificate
+%% forged; a document's fenced blocks, with the record of those a test
+%% checks; and an installation of Ernest made in a moment, with its
+%% installation's package.
 -module(ern_helpers).
 
 -export([run_dir/0, tmp/1, tmp/2, write/3, bound/1, loaded/2, unloaded/1, forge/2, taken/1,
          reporter/0, reported/0, side/1, quiet/0, quiet/1, silent/0, supervised/1,
-         captured_output/0, allocated/1, applied/1,
+         captured_output/0, roff_escaped/1, allocated/1, applied/1,
          device/0, device_bytes/1, unnumbered/1, far_process/0, forged_certificate/2,
          record_checked/3, blocks/1, record_of/1, installation/2]).
 
@@ -169,6 +169,13 @@ supervised(Child) ->
 captured_output() ->
     group_leader() ! {get_output, self()},
     receive {output, Output} -> unicode:characters_to_binary(Output) end.
+
+%% Text as a manual page's roff writes it in a field of its `.TH` line,
+%% where a footer stands: a hyphen-minus as `\-`, the one character of a
+%% version's text that roff escapes (report §11.4, Appendix G.2).
+-spec roff_escaped(string()) -> unicode:chardata().
+roff_escaped(Text) ->
+    string:replace(Text, "-", "\\-", all).
 
 %% The words of heap the calling process allocates while Fun runs, by the
 %% host's count of a call's memory. A walk that copies what it has

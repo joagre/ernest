@@ -12,10 +12,11 @@
 
 -export([fail/1, form_fail/1, refused/2, refusal/2, reason/1, path_kind/1, given_refused/2,
          control_free/1, bytes_text/1, shown/1, path_text/1, command_word/1, command_clause/3,
-         absolute/1, relative/2, root_of/2, regular_bytes/1, read/1, sources/1, found_path/1,
-         compiled_under/1, is_dot_name/1, is_packages/2, write_whole/2, write_output/2,
-         write_output/3, make_dirs/1, make_private_dir/1, delete/1, read_through/2, source_read/1,
-         is_source/1, source_bytes/1, entries/2, is_source_directory/1]).
+         absolute/1, relative/2, root_of/2, regular_bytes/1, regular_bytes/2, read/1, sources/1,
+         found_path/1, compiled_under/1, is_dot_name/1, is_packages/2, write_whole/2,
+         write_output/2, write_output/3, make_dirs/1, make_private_dir/1, delete/1,
+         read_through/2, source_read/1, is_source/1, source_bytes/1, entries/2,
+         is_source_directory/1]).
 
 -include_lib("kernel/include/file.hrl").
 
@@ -250,6 +251,42 @@ regular_bytes(File) ->
     case file:read_file_info(File) of
         {ok, #file_info{type = regular}} -> file:read_file(File);
         {ok, _} -> {error, unopened};
+        {error, _} = Error -> Error
+    end.
+
+%% Report §11, §11.9: a file's bytes as regular_bytes/1 gives them, where
+%% it holds at most Limit bytes, and `larger` where it holds more, of which
+%% no more than one byte past Limit is read: the bound a job holds a
+%% package's `VERSION` and a manifest to.
+-spec regular_bytes(file:filename_all(), pos_integer()) ->
+          {ok, binary()} | larger | {error, term()}.
+regular_bytes(File, Limit) ->
+    case file:read_file_info(File) of
+        {ok, #file_info{type = regular}} ->
+            case file:open(File, [read, raw, binary]) of
+                {ok, Device} ->
+                    try read_up_to(Device, Limit + 1, []) of
+                        {ok, Bytes} when byte_size(Bytes) > Limit -> larger;
+                        Read -> Read
+                    after
+                        ok = file:close(Device)
+                    end;
+                {error, _} = Error ->
+                    Error
+            end;
+        {ok, _} ->
+            {error, unopened};
+        {error, _} = Error ->
+            Error
+    end.
+
+%% At most Left more bytes of Device, after those Read holds.
+read_up_to(_Device, 0, Read) ->
+    {ok, iolist_to_binary(lists:reverse(Read))};
+read_up_to(Device, Left, Read) ->
+    case file:read(Device, Left) of
+        {ok, Bytes} -> read_up_to(Device, Left - byte_size(Bytes), [Bytes | Read]);
+        eof -> {ok, iolist_to_binary(lists:reverse(Read))};
         {error, _} = Error -> Error
     end.
 

@@ -51,15 +51,15 @@
 %% source root (ern_build:with_root/2), whose modules are the program's own
 %% and none that §11.1's test of a module that hides a library's names
 %% (ern_build:dependents/3); and, where the root package the job read is a
-%% project's, `installed_version`, the function that gives the version at
-%% which the installation's package holds a package, by its name, or none,
-%% with which a module found nowhere is refused naming a package the
-%% installation holds and the project does not
-%% (ern_package:installed_version/1, ern_build:installed_ending/2), none
+%% project's, `versions_installed`, the function that gives the versions
+%% at which the installation's package holds its packages, by their names,
+%% or none, with which a module found nowhere is refused naming a package
+%% the installation holds and the project does not
+%% (ern_package:installed_versions/0, ern_build:installed_ending/2), none
 %% for any other job. ern_build makes and reads it (load_path/1,
 %% looked_in/3); no other module looks inside it.
 -record(load_path, {roots = [], named = [], given_alone = [], root_ebin = none, own = [],
-                    installed_version = none}).
+                    versions_installed = none}).
 
 %% A compiled module a job takes (report §11.1, §11.2): its namespace, its
 %% file and the modules its compiled form records that it depends on, which

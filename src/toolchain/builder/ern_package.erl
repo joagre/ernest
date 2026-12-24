@@ -28,13 +28,17 @@
 -module(ern_package).
 
 -export([read/4, release_held/1, is_sticky_open/1, written_earlier/1, packages/1, entries/1,
-         entries_read/1, installed_version/1, named_in/1, built_order/1, said/1, version_held/1,
-         version_of/1, is_name/1, taken_by/1, running_release/0]).
+         entries_read/1, installed_versions/0, named_in/1, built_order/1, said/1, version_held/1,
+         version_of/1, is_name/1, taken_by/1, segments_taken/0, running_release/0]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
 
 -define(FIELDS, [<<"ernest">>, <<"packages">>]).
+%% Report §11.9: the most a job reads of a manifest and of a `VERSION`,
+%% each far past any of its form.
+-define(MANIFEST_LIMIT, 1024 * 1024).
+-define(VERSION_LIMIT, 4096).
 -define(ENTRY_FIELDS, [<<"name">>, <<"version">>, <<"url">>, <<"sha256">>]).
 
 %% Report §11.9: the root package as the job read it: its manifest and its
@@ -229,12 +233,14 @@ manifest(Manifest) ->
     end.
 
 %% Report §11.9, §11: the manifest's text, or the one fault of its form
-%% that keeps it from being read: a link to nothing names nothing, and any
-%% other file the job cannot read, a name that reaches no regular file
-%% among them (ern_job:regular_bytes/1), is refused with its reason.
+%% that keeps it from being read: a manifest larger than 1 MiB, of which no
+%% more is read; a link to nothing, which names nothing; and any other file
+%% the job cannot read, a name that reaches no regular file among them
+%% (ern_job:regular_bytes/2), refused with its reason.
 text(Manifest) ->
-    case ern_job:regular_bytes(Manifest) of
+    case ern_job:regular_bytes(Manifest, ?MANIFEST_LIMIT) of
         {ok, Text} -> {ok, Text};
+        larger -> {fault, "larger than 1 MiB"};
         {error, enoent} -> {fault, file:format_error(enoent)};
         {error, Error} -> {fault, ern_job:reason(Error)}
     end.
@@ -336,21 +342,19 @@ entries_read(Manifest) ->
                       || Fault <- Faults]}
     end.
 
-%% Report §11.9: the version at which the installation's package holds the
-%% package named Name, as its manifest's entry gives it; none where it holds
-%% none of that name, and where its manifest is not there or is not of its
-%% form, since a refusal of a module found nowhere, which alone asks, says
-%% nothing more for it (ern_build:installed_ending/2).
--spec installed_version(string()) -> string() | none.
-installed_version(Name) ->
+%% Report §11.9: the version at which the installation's package holds
+%% each package, by its name, as its manifest's entries give them; none
+%% where its manifest is not there or is not of its form, since a refusal
+%% of a module found nowhere, which alone asks, says nothing more for it
+%% (ern_build:installed_ending/2). One read of the manifest gives them all.
+-spec installed_versions() -> #{string() => string()}.
+installed_versions() ->
     case entries_read(filename:join(ern_tree:build("package"), "package.conf")) of
         {ok, Entries} ->
-            case lists:keyfind(Name, #package_entry.name, Entries) of
-                #package_entry{version = Version} -> Version;
-                false -> none
-            end;
+            maps:from_list([{Name, Version}
+                            || #package_entry{name = Name, version = Version} <- Entries]);
         {faults, _} ->
-            none
+            #{}
     end.
 
 %% Report §11.9: the names the entries of the package Package's manifest
@@ -425,8 +429,10 @@ version_said(Package) ->
 %% a version and ends in a line feed; `absent` where the package holds no
 %% name `VERSION`, and `not_of_form` for any other, which gives it no
 %% version. A file the job cannot read, a name that reaches no regular file
-%% among them (report §11), is one of no form. `ern unpack` asks it of what
-%% stands under `lib` (ern_unpack:held_version/1).
+%% among them (report §11), is one of no form, and so is one longer than
+%% 4 KiB, of which no more is read. `ern unpack` and `ern install` ask it of
+%% what stands under `lib` and of a package's directory
+%% (ern_unpack:held_version/1).
 -spec version_held(file:filename()) -> absent | not_of_form | {version, string()}.
 version_held(Package) ->
     File = filename:join(Package, "VERSION"),
@@ -434,17 +440,19 @@ version_held(Package) ->
         {error, enoent} ->
             absent;
         _ ->
-            case ern_job:regular_bytes(File) of
+            case ern_job:regular_bytes(File, ?VERSION_LIMIT) of
                 {ok, Text} -> version_of(Text);
-                {error, _} -> not_of_form
+                _ -> not_of_form
             end
     end.
 
 %% Report §11.9: the version a `VERSION`'s bytes, Text, hold, one line that
 %% holds a version and ends in a line feed, and `not_of_form` for any
-%% other; the one test, which `ern unpack` asks of an archive's `VERSION`
-%% too (ern_unpack:version_of/1).
+%% other, one longer than 4 KiB among them; the one test, which `ern
+%% unpack` asks of an archive's `VERSION` too (ern_unpack:version_of/1).
 -spec version_of(binary()) -> not_of_form | {version, string()}.
+version_of(Text) when byte_size(Text) > ?VERSION_LIMIT ->
+    not_of_form;
 version_of(Text) ->
     version_line(binary:split(Text, <<"\n">>)).
 
@@ -652,14 +660,25 @@ taken(Named, Shown) ->
 %% and none otherwise, which `ern install` asks of a package's name too.
 -spec taken_by(string()) -> {string(), string()} | none.
 taken_by(Name) ->
-    Taken = [atom_to_list(Namespace) || Namespace <- ern_build:taken_namespaces()],
-    Libraries = [ern_build:library_name(Library) || Library <- ern_tree:libraries()],
+    {Taken, Libraries} = namespaces_taken(),
     {ok, Segment} = ern_namespace:segment(Name),
     case {lists:member(Segment, Taken), lists:member(Segment, Libraries)} of
         {true, _} -> {Segment, ", which no package may take"};
         {false, true} -> {Segment, ", which a library of the toolchain's own provides"};
         {false, false} -> none
     end.
+
+%% Report §11.9, §4.2: every namespace no package's name may take, those
+%% §4.2 takes and those the toolchain's libraries provide, which a job that
+%% asks of many names takes once (ern_page:pages/7).
+-spec segments_taken() -> [string()].
+segments_taken() ->
+    {Taken, Libraries} = namespaces_taken(),
+    Taken ++ Libraries.
+
+namespaces_taken() ->
+    {[atom_to_list(Namespace) || Namespace <- ern_build:taken_namespaces()],
+     [ern_build:library_name(Library) || Library <- ern_tree:libraries()]}.
 
 %%
 %% A path given under `lib`
@@ -703,11 +722,12 @@ given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
 %% rule_words/3 gives. The root package's manifest is read as RootForm,
 %% whose `ernest` the job held the running `ern` to before, where the root
 %% package is not the installation's (held_to_release/3), and which the
-%% rules hold to each named package's in `ern build`'s words alone
-%% (root_release_rule/5).
+%% rules hold to the named packages' in `ern build`'s words alone, in one
+%% line among the lines of the package it names (root_release_rule/4).
 rules(Words, RootForm, Manifests) ->
     Running = running(),
-    lists:append([package_rules(Words, RootForm, PlacedPackage, Running)
+    Root = root_release_rule(Words, RootForm#form.ernest, Manifests, Running),
+    lists:append([package_rules(Words, RootForm, PlacedPackage, Running, Root)
                   || PlacedPackage <- Manifests])
         ++ cycles(said_by(Words), Manifests).
 
@@ -755,36 +775,54 @@ earlier_remedy(false, Name) -> "; name a later release of " ++ Name.
 
 %% Report §11.9: a named package's lines: its manifest's form first, then
 %% the rules in the report's order, its `VERSION`, its `ernest` held to the
-%% running `ern`'s release and then the root package's `ernest` to it, its
-%% entries in its manifest's order, and its modules, each by its path.
+%% running `ern`'s release, the line of the root package's `ernest`, Root,
+%% where it names this package, its entries in its manifest's order, and
+%% its modules, each by its path.
 package_rules(Words, RootForm, #placed_package{name = Name, version = Version, directory = Package,
                                                form_lines = FormLines, form = Form},
-              Running) ->
+              Running, Root) ->
     Said = lists:flatten([said_by(Words), Name, " ", Version]),
     Later = written_for(Said ++ " is written for ern from ", Form#form.ernest, Running),
     FormLines
         ++ version_rule(Words, Name, Version, Package)
         ++ [Line ++ removed_by(Words, Name) || Line <- Later]
-        ++ root_release_rule(Words, RootForm#form.ernest, Name ++ " " ++ Version,
-                             Form#form.ernest, Later)
+        ++ [Line || {Named, Line} <- [Root], Named =:= Name]
         ++ [lists:flatten([Said, " needs ", Needed, " from ", Least, ", and ", Unmet])
             || {Needed, Least} <- Form#form.named, Unmet <- unmet(Words, Needed, Least, RootForm)]
         ++ modules_outside(Name, Package).
 
-%% Report §11.9: the line of a root package whose `ernest`, RootErnest,
-%% names an earlier release than the named package Said's, Ernest, both
-%% written as their manifests write them, where both are of their form and
-%% the running `ern` is of the package's release or a later one, no line of
-%% a later release, Later, said of it. `ern build` alone holds the rule:
-%% the installation's package, which `ern install` and `ern uninstall` hold
-%% the rules of in their own words, is held to none.
-root_release_rule({manifest, Shown}, RootErnest, Said, Ernest, [])
-  when RootErnest =/= none, Ernest =/= none ->
-    [lists:flatten([Shown, ": written for ern from ", RootErnest, ", and ", Said, " from ",
-                    Ernest, "; write \"ernest\": \"", Ernest, "\""])
-     || ern_release:release(RootErnest) < ern_release:release(Ernest)];
-root_release_rule(_Words, _RootErnest, _Said, _Ernest, _Later) ->
-    [].
+%% Report §11.9: the one line of a root package whose `ernest`, RootErnest,
+%% names an earlier release than the latest a named package's of Manifests
+%% names, with the name of the first package of that release in the
+%% manifest's order, which it names; none where the root package's `ernest`
+%% is not of its form, and where a named package's names a release later
+%% than the running `ern`'s, whose line the `ernest` this line would write
+%% would only meet again. Each release is written as its manifest writes
+%% it. `ern build` alone holds the rule: the installation's package, which
+%% `ern install` and `ern uninstall` hold the rules of in their own words,
+%% is held to none.
+root_release_rule({manifest, Shown}, RootErnest, Manifests, {Running, _})
+  when RootErnest =/= none ->
+    Written = [{ern_release:release(Ernest), Ernest, Name, Version}
+               || #placed_package{name = Name, version = Version, form = #form{ernest = Ernest}}
+                      <- Manifests,
+                  Ernest =/= none],
+    Root = ern_release:release(RootErnest),
+    case lists:any(fun({Release, _, _, _}) -> Release > Running end, Written) of
+        true -> none;
+        false -> latest_named(Shown, RootErnest, [Later || {Release, _, _, _} = Later <- Written,
+                                                           Release > Root])
+    end;
+root_release_rule(_Words, _RootErnest, _Manifests, _Running) ->
+    none.
+
+latest_named(_Shown, _RootErnest, []) ->
+    none;
+latest_named(Shown, RootErnest, Later) ->
+    {_, Ernest, Name, Version} = lists:keyfind(lists:max([Release || {Release, _, _, _} <- Later]),
+                                               1, Later),
+    {Name, lists:flatten([Shown, ": written for ern from ", RootErnest, ", and ", Name, " ",
+                          Version, " from ", Ernest, "; write \"ernest\": \"", Ernest, "\""])}.
 
 %% Report §11.9: the way out a line of a later release ends with in the
 %% two jobs' words, the command that removes the installed package Name,

@@ -77,7 +77,7 @@ use_help(Target) ->
 %% `:load` first, the module named whole, as an input at the prompt writes
 %% the `use`'s target.
 -spec load_first(diagnostic()) -> diagnostic().
-load_first(#diagnostic{written_use = Target, help = Help} = Diagnostic) ->
+load_first(#diagnostic{use_target = Target, help = Help} = Diagnostic) ->
     Use = use_help(Target),
     Loaded = [":load ", ern_namespace:text(Target), ", then ", Use],
     Diagnostic#diagnostic{help = unicode:characters_to_list(string:replace(Help, Use, Loaded))}.

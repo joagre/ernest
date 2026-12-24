@@ -3812,7 +3812,7 @@ lowercase_hinted(_Session, Diagnostic) ->
 %% one that §11.1 refuses (hidden/2), is not one `:load` would load, and
 %% its help writes the `use` alone, the `:load` help naming the refusal
 %% (load_help/2).
-load_hinted(Session, #diagnostic{written_use = [_ | _] = Target} = Diagnostic) ->
+load_hinted(Session, #diagnostic{use_target = [_ | _] = Target} = Diagnostic) ->
     Segments = [atom_to_list(Segment) || Segment <- Target],
     Name = unicode:characters_to_binary(lists:join(".", Segments)),
     case is_unloaded_module(Session, Segments) andalso kept({refused, Name}, none) =:= none

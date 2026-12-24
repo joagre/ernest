@@ -175,7 +175,7 @@ use_help_test() ->
     Use = "write `use Shop.Order`, and `Order` then names it",
     ?assertEqual(Use, ern_diagnostic:use_help(['Shop', 'Order'])),
     Import = #diagnostic{help = "there is no `import`: " ++ Use,
-                         written_use = ['Shop', 'Order']},
+                         use_target = ['Shop', 'Order']},
     ?assertEqual("there is no `import`: :load Shop.Order, then " ++ Use,
                  (ern_diagnostic:load_first(Import))#diagnostic.help),
     ?assertEqual(":load Shop.Order, then " ++ Use,

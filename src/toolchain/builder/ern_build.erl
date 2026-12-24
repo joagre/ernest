@@ -877,7 +877,7 @@ package_at(Path, Named) ->
 %% none, the empty text, for any other, a package the project names among
 %% them, built or not. The version is the one its entry gives.
 -spec installed_ending(file:filename(), load_path()) -> string().
-installed_ending(Path, #load_path{named = Named, installed_version = InstalledVersion}) ->
+installed_ending(Path, #load_path{named = Named, versions_installed = VersionsInstalled}) ->
     case package_at(Path, Named) of
         #named_package{installation = true, name = Name, version = Version, build = Build} ->
             case filelib:is_dir(Build) of
@@ -885,8 +885,8 @@ installed_ending(Path, #load_path{named = Named, installed_version = InstalledVe
                 false -> lists:flatten(["; ", Name, " ", Version, " is installed and not built;"
                                         " ern install builds it"])
             end;
-        none when InstalledVersion =/= none ->
-            unnamed_installed(Path, InstalledVersion);
+        none when VersionsInstalled =/= none ->
+            unnamed_installed(Path, VersionsInstalled);
         _ ->
             ""
     end.
@@ -895,19 +895,28 @@ installed_ending(Path, #load_path{named = Named, installed_version = InstalledVe
 %% path Path under a project's root package, where Path stands at the
 %% namespace of a package the installation's package holds, `; matrix 0.4.0
 %% is installed, and a package reads only what package.conf names`, the
-%% version the one InstalledVersion gives by the package's name and the
+%% version the one VersionsInstalled gives for the package's name and the
 %% manifest's name written as the rule writes it, whatever the project's
 %% manifest is reached by; none otherwise. The function is the job's
 %% (ern_cli:packaged/5), since the reader of a manifest shapes no `.erc`
 %% and stands outside the compiler's hash (compiler_modules/0), and it
 %% reads the installation's manifest for the refusal alone.
-unnamed_installed(Path, InstalledVersion) ->
+unnamed_installed(Path, VersionsInstalled) ->
     [First | _] = string:split(Path, "/"),
-    case InstalledVersion(First) of
-        none -> "";
-        Version -> lists:flatten(["; ", First, " ", Version, " is installed, and a package"
-                                  " reads only what package.conf names"])
+    case maps:find(First, VersionsInstalled()) of
+        error -> "";
+        {ok, Version} -> lists:flatten(["; ", First, " ", Version, " is installed, and a"
+                                        " package reads only what package.conf names"])
     end.
+
+%% Report §11.9: LoadPath, its function of the versions the installation
+%% holds answering the ones it read once, so that all of a module's
+%% refusals take one read of the installation's manifest (checked/5).
+installed_read(#load_path{versions_installed = none} = LoadPath) ->
+    LoadPath;
+installed_read(#load_path{versions_installed = VersionsInstalled} = LoadPath) ->
+    Versions = VersionsInstalled(),
+    LoadPath#load_path{versions_installed = fun() -> Versions end}.
 
 %% Report §11.9: whether the build of the named package at whose namespace
 %% Namespace stands holds its module.
@@ -2236,17 +2245,28 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
         {error, Diagnostics} ->
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
             Took = fun(Root) -> module_taken(Root, SourceRoot, LoadPath) end,
-            Beginnings = fun() -> beginnings(Namespace, SourceRoot, LoadPath) end,
-            Ending = fun(Segment) ->
-                             [ern_resolve:use_form(Module, Namespace, IsNamespace)
-                              || Module <- ending_in(Segment, SourceRoot, LoadPath)]
-                     end,
+            %% report §11.5, §11.9: the modules the job reaches, which the
+            %% helps of a first segment found nowhere read, and the
+            %% versions the installation holds, which its ending reads,
+            %% taken once for all the module's refusals, and only where
+            %% one may read them
+            IsAsked = fun(Diagnostic) -> is_listing_asked(Diagnostic, AtRoot) end,
+            {Listed, Asked} = case lists:any(IsAsked, Diagnostics) of
+                                  true -> {listed(SourceRoot, LoadPath), installed_read(LoadPath)};
+                                  false -> {unlisted, LoadPath}
+                              end,
+            Listing = fun() -> listing(Listed, SourceRoot, LoadPath) end,
+            Beginnings = fun() -> beginnings_of(Namespace, Listing()) end,
+            EndingIn = fun(Segment) ->
+                               [ern_resolve:use_form(Module, Namespace, IsNamespace)
+                                || Module <- ending_of(Segment, Listing())]
+                       end,
             Hinted = fun(Diagnostic) ->
                          OutOfReach = ern_resolve:out_of_reach(Diagnostic, Namespace, Resolved,
                                                                IsNamespace, AtRoot, module),
                          Helped = equality_hinted(compare_hinted(OutOfReach, Took), Took),
                          lowercase_hinted(unknown_hinted(Helped, Took, AtRoot,
-                                                         {Beginnings, Ending}, LoadPath),
+                                                         {Beginnings, EndingIn}, Asked),
                                           Namespace, Took, Beginnings)
                      end,
             {error, refused_once(lists:map(Hinted, Diagnostics))};
@@ -2413,31 +2433,60 @@ is_exported_value(File, Module, Field) ->
 %% namespaces, and each module's, a source under SourceRoot or a compiled
 %% module under a root of the load path LoadPath, at its path or in its
 %% directory, directly under the writer's namespace, under each namespace
-%% enclosing it, or at the root.
+%% enclosing it, or at the root (beginnings_of/2).
 -spec beginnings([atom()], file:filename() | none, load_path()) -> [atom()].
-beginnings(Namespace, SourceRoot, #load_path{roots = Roots}) ->
-    Places = [lists:sublist(Namespace, Length) || Length <- lists:seq(0, length(Namespace))],
-    Bases = [{SourceRoot, source} || SourceRoot =/= none] ++ [{Root, compiled} || Root <- Roots],
-    lists:usort(given_namespaces()
-                ++ [list_to_atom(Segment)
-                    || {Base, Kind} <- Bases, Place <- Places,
-                       Dir <- [filename:join([Base | [ern_namespace:module_path(Place)
-                                                      || Place =/= []]])],
-                       {Name, _} <- ern_job:entries(Dir, Kind), not ern_job:is_dot_name(Name),
-                       Component <- [entry_component(Name, Kind)],
-                       {ok, Segment} <- [ern_namespace:segment(Component)],
-                       holds_module(filename:join(Dir, Component), Kind)]).
+beginnings(Namespace, SourceRoot, LoadPath) ->
+    beginnings_of(Namespace, listed(SourceRoot, LoadPath)).
 
 %% Report §11.5: the namespaces of two segments or more whose last is
 %% Segment of the modules a job reaches, each source under SourceRoot and
-%% each compiled module under a root of the load path, found as
-%% beginnings/3 finds them, a source read through a shell's access where
-%% one is given.
+%% each compiled module under a root of the load path, a source read
+%% through a shell's access where one is given (ending_of/2).
 -spec ending_in(atom(), file:filename() | none, load_path()) -> [[atom(), ...]].
-ending_in(Segment, SourceRoot, #load_path{roots = Roots}) ->
+ending_in(Segment, SourceRoot, LoadPath) ->
+    ending_of(Segment, listed(SourceRoot, LoadPath)).
+
+%% Report §11.5: the namespaces of the modules a job reaches, each source
+%% under SourceRoot and each compiled module under a root of the load path
+%% LoadPath, in order, once each: what the helps of a first segment found
+%% nowhere read, listed once for all of a module's refusals (checked/5).
+listed(SourceRoot, #load_path{roots = Roots}) ->
     Bases = [{SourceRoot, source} || SourceRoot =/= none] ++ [{Root, compiled} || Root <- Roots],
-    lists:usort([Namespace || {Base, Kind} <- Bases, Namespace <- modules_under(Base, Kind, []),
-                              length(Namespace) >= 2, lists:last(Namespace) =:= Segment]).
+    lists:usort([Namespace || {Base, Kind} <- Bases, Namespace <- modules_under(Base, Kind, [])]).
+
+%% The listing Listed, or where a check took none, the one listed/2 takes.
+listing(unlisted, SourceRoot, LoadPath) -> listed(SourceRoot, LoadPath);
+listing(Listed, _SourceRoot, _LoadPath) -> Listed.
+
+%% Report §4.2, §11.5: the first segments beginnings/3 gives in the module
+%% Namespace, of the modules Listed: each segment that follows the writer's
+%% namespace, a namespace enclosing it or the root, in a module's
+%% namespace, the module's own or one it stands in, beside the prelude's and
+%% the standard library's.
+beginnings_of(Namespace, Listed) ->
+    Places = [lists:sublist(Namespace, Length) || Length <- lists:seq(0, length(Namespace))],
+    lists:usort(given_namespaces()
+                ++ [lists:nth(length(Place) + 1, Module)
+                    || Module <- Listed, Place <- Places, length(Module) > length(Place),
+                       lists:prefix(Place, Module)]).
+
+%% Report §11.5: the namespaces of Listed of two segments or more whose
+%% last is Segment.
+ending_of(Segment, Listed) ->
+    [Namespace || Namespace <- Listed, length(Namespace) >= 2, lists:last(Namespace) =:= Segment].
+
+%% Report §11.5: whether the helps of Diagnostic may read the modules a job
+%% reaches: a qualified name whose first segment, which IsFound answers,
+%% is found nowhere (found_nowhere/4), and an unknown name before a field's
+%% selection (lowercase_hinted/4).
+is_listing_asked(#diagnostic{unknown_namespace = Unknown, lowercase_module = Lowercase},
+                 IsFound) ->
+    Lowercase =/= undefined
+        orelse case Unknown of
+                   [First | _] -> not (lists:member(First, given_namespaces())
+                                       orelse IsFound(First));
+                   _ -> false
+               end.
 
 %% The namespaces of the modules under Dir, each below Above.
 modules_under(Dir, Kind, Above) ->
@@ -2506,7 +2555,7 @@ library_hidden(Diagnostic, _Took) ->
 %% first segment of the namespace a name resolved to is the one written
 %% wherever it is found nowhere.
 %%
-%% Report §11.5: where no help stands, and Ending answers one module that
+%% Report §11.5: where no help stands, and EndingIn answers one module that
 %% has the segment as its last, the help writes that module's `use`, in the
 %% shortest form of its target that reaches it, and the segment that then
 %% names it (ern_diagnostic:use_help/1). Where no one module has it, or no
@@ -2521,7 +2570,7 @@ library_hidden(Diagnostic, _Took) ->
           ern_diagnostic:diagnostic().
 found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespace,
                           help = Help} = Diagnostic,
-              IsFound, {Beginnings, Ending}, LoadPath) ->
+              IsFound, {Beginnings, EndingIn}, LoadPath) ->
     case lists:member(First, given_namespaces()) orelse IsFound(First) of
         true ->
             Diagnostic;
@@ -2529,10 +2578,10 @@ found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespa
             %% report §11.5: the refusal of a `use`'s target names it
             %% whole, and is the only one of its code here
             IsTarget = Code =:= 'unknown-module',
-            {Nearest, Written} =
-                case {Help, not IsTarget andalso Ending(First)} of
-                    {undefined, [[_ | _] = Target]} ->
-                        {ern_diagnostic:use_help(Target), Target};
+            {Nearest, Target} =
+                case {Help, not IsTarget andalso EndingIn(First)} of
+                    {undefined, [[_ | _] = Module]} ->
+                        {ern_diagnostic:use_help(Module), Module};
                     {undefined, _} ->
                         {ern_typecheck:plain_nearest_help(First, Beginnings()), undefined};
                     _ ->
@@ -2542,12 +2591,12 @@ found_nowhere(#diagnostic{code = Code, unknown_namespace = [First | _] = Namespa
                           true -> Namespace;
                           false -> [First]
                       end,
-            Installed = installed_ending(ern_namespace:module_path([First]), LoadPath),
+            Ending = installed_ending(ern_namespace:module_path([First]), LoadPath),
             Diagnostic#diagnostic{code = 'unknown-module',
                                   message = "no module " ++ ern_namespace:text(Missing)
                                             ++ " under the source root or on the load path"
-                                            ++ Installed,
-                                  help = Nearest, written_use = Written,
+                                            ++ Ending,
+                                  help = Nearest, use_target = Target,
                                   found_nowhere = case Nearest of
                                                       undefined -> First;
                                                       _ -> undefined
@@ -3100,7 +3149,7 @@ changed(_, _, _, _) ->
 %% (one_holder/3).
 %%
 %% Where the root package the job read is a project's, the options carry
-%% `{installed_version, Function}`, kept, since a refusal of a module found
+%% `{versions_installed, Function}`, kept, since a refusal of a module found
 %% nowhere says what the installation's package holds that the project does
 %% not name (installed_ending/2).
 -spec load_path([term()]) -> load_path().
@@ -3119,7 +3168,7 @@ load_path(Options) ->
     #load_path{roots = Roots, named = Named,
                given_alone = [Dir || {load_path, Dir} <- Added, not lists:member(Dir, Others)],
                root_ebin = RootEbin,
-               installed_version = proplists:get_value(installed_version, Options, none)}.
+               versions_installed = proplists:get_value(versions_installed, Options, none)}.
 
 %% Report §11.9: an application that an option's directory, one of Added,
 %% and a named package both hold is refused, where the host would load the
