@@ -407,10 +407,10 @@ fn under(directory : Path, segments : List(String)) : Path =
 export fn refusedAt(path : Path, result : Either(Io.Error, a)) : Either(String, a) =
     Either.mapLeft(result, fn(error) = refusal(path, error))
 
-/// The refusal of a path for a file call's error, in the host's words.
+/// The refusal of a path for a file call's error, in `Io.errorText`'s words.
 export fn refusal(path : Path, error : Io.Error) : String = {
-    let trouble = Shell.Refusal.trouble(error);
-    "\{path}: \{trouble}"
+    let errorText = Io.errorText(error);
+    "\{path}: \{errorText}"
 }
 
 //

@@ -19,11 +19,10 @@ show(Value, Descriptor) -> ern_show:show(Descriptor, Value).
 -spec host_error(term(), fun((atom()) -> string())) -> term().
 host_error(enoent, _) -> 'NotFound';
 %% Report Appendix E.17, E.23: a path through what is no directory, or
-%% through a loop of links, leads to nothing; a name longer than the host
-%% holds names nothing, as one with U+0000 does.
+%% through a loop of links, leads to nothing. A name longer than the host
+%% holds has no clause: it is Other, `file name too long`, the host's words.
 host_error(enotdir, _) -> 'NotFound';
 host_error(eloop, _) -> 'NotFound';
-host_error(enametoolong, _) -> 'Invalid';
 host_error(eacces, _) -> 'Denied';
 host_error(eperm, _) -> 'Denied';
 host_error(econnrefused, _) -> 'Refused';

@@ -45,14 +45,8 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
 - **351. A fault line names its process**, built (the log's *A Fault Line Names Its Process,
   Built*).
 
-- **352. A name too long reads in the host's words** (the log's *The Review's Asks,
-  Answered* and *A Name Too Long Reads in the Host's Words, Decided*). E.1 and E.17 are
-  written: a name longer than the host holds answers `Other("file name too long")`, where
-  `ern_io.erl` answers `Invalid`. The shell's `Refusal.trouble` drops its own words for
-  `Invalid` and `Timeout`, so the shell, `ern unpack`, `ern install` and `ern uninstall` write
-  `Io.errorText`, `file name too long`, `timed out` and `invalid argument`, as every job does
-  (§11); `trouble` goes, and its callers write `Io.errorText`. Left is the code: `ern_io.erl`,
-  `fs.ern`'s page, `refusal.ern` and its callers, their tests and CHANGES.md.
+- **352. A name too long reads in the host's words**, built (the log's *A Name Too Long
+  Reads in the Host's Words, Built*).
 
 - **353. An unknown `X.toT` names `T.fromX`** (the log's *A Conversion's Help Both Ways,
   Planned*). §11.5 helps an unknown `T.fromX` toward `X.toT`, and not the mirror, where shape

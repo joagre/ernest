@@ -9,6 +9,11 @@ What changed:
 ### The toolchain and the shell
 
 - A fault's line, `ern run`'s and the shell's, naming the process as `Io.show` writes it before its spawn site, `the process <process.84> of Counter.worker:23 faulted: division by zero`, so that the processes of one spawn site are told apart and the faults of one restarting process show one number, where it read `the process of Counter.worker:23 faulted: division by zero`: §11.2.
+- The shell, `ern unpack`, `ern install` and `ern uninstall` writing the host's reason for a file as `Io.errorText` writes it, as every other job does, `file name too long` for a name longer than the host holds, `invalid argument` for a path the host cannot take and `timed out` for a file call past its time, where they wrote `the path is not one the host can take` for the first two and `the file system did not answer` for the third: §11.2, Appendix E.1.
+
+### The library
+
+- A path with a name longer than the host holds, or longer as a whole, answered by `Fs`, `Code.load` and `Os.start` with `Left(Other("file name too long"))`, the host's words, where it was `Left(Invalid)`, and the text `Os.start` and `Tcp.listenTls` answer for such a directory or file ending `file name too long`, where it ended `invalid argument`: Appendix E.1, E.17, E.18, E.23, E.28.
 
 ## 0.16.0, 2026-12-23
 

@@ -7696,6 +7696,20 @@ output_to_a_pipe() ->
                   " on the load path">>),
     has(Output, <<"2 : Int">>).
 
+%% report §11.2, Appendix E.1, E.17: `:output` refuses a path with a name
+%% longer than the host holds in Io.errorText's words, the host's, as every
+%% job writes one cause. A regression test: the shell wrote its own words,
+%% `the path is not one the host can take`
+output_name_too_long_test_() ->
+    ern_harness:counted_test({waits, 1}, fun output_name_too_long/0).
+
+output_name_too_long() ->
+    Home = fresh_home(),
+    Long = filename:join(Home, lists:duplicate(256, $a)),
+    {0, Output} = line_session(Home, "", [":output ", Long, "\n1 + 1\n"]),
+    has(Output, list_to_binary(["cannot write to ", Long, ": file name too long\n"])),
+    has(Output, <<"2 : Int">>).
+
 %% report §11.2: a qualified name of a module the session has not loaded
 %% but the source root holds, in an input and given to `:browse` and
 %% `:doc`, is answered with the `:load` that puts it in scope, and a name

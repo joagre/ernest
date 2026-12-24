@@ -784,6 +784,19 @@ fs_path_with_nul_test() ->
         "    Io.println(Io.show(Fs.read(Path(\"a\\u{0}b\"), 1000)))\n"),
     ?assertEqual(<<"Left(Io.Invalid)\n">>, Output).
 
+%% Appendix E.17, E.1: a path with a name longer than the host holds, 256
+%% bytes where Linux holds 255, or longer as a whole than the host holds,
+%% past Linux's 4096 bytes, is Other in the host's words. A regression
+%% test: both were Invalid, which Io.errorText writes `invalid argument`
+fs_path_too_long_test() ->
+    {ok, Output} = ern_program:run(
+        "export fn main() : Unit = {\n"
+        "    Io.println(Io.show(Fs.read(Path(String.repeat(\"a\", 256)), 1000)));\n"
+        "    Io.println(Io.show(Fs.read(Path(String.repeat(\"a/\", 2100) <> \"a\"), 1000)))\n"
+        "}\n"),
+    TooLong = <<"Left(Io.Other(\"file name too long\"))\n">>,
+    ?assertEqual(<<TooLong/binary, TooLong/binary>>, Output).
+
 %% Appendix E.17, §12.1: a name in a directory that is not UTF-8 makes
 %% Fs.list answer NotUtf8 with its bytes; a regression test for the host's
 %% warning printed in its place, and of the rule, before which the name was

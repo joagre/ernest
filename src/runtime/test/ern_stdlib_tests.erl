@@ -1924,8 +1924,8 @@ fs_path_through_file_test() ->
 
 %% report Appendix E.17, E.1: a path through a loop of links leads to
 %% nothing and is NotFound, as a link that leads nowhere is; a name longer
-%% than the host holds is Invalid, as one with U+0000 is. A regression
-%% test: the server's build read both as Other with the host's words
+%% than the host holds is Other in the host's words. A regression test:
+%% the server's build read a loop as Other with the host's words
 fs_loop_and_long_name_test() ->
     Self = self(),
     scratch("ern_loop_", fun(Dir) ->
@@ -1940,8 +1940,8 @@ fs_loop_and_long_name_test() ->
                                Self ! {fs, Fs(stat)(Long, 1000)},
                                Self ! {fs, Fs(write)(Long, <<"x">>, 1000)}
                            end, <<"fs_loop_and_long_name_test">>, #{})),
-        ?assertEqual([{'Left', 'NotFound'}, {'Left', 'NotFound'},
-                      {'Left', 'Invalid'}, {'Left', 'Invalid'}],
+        TooLong = {'Left', {'Other', <<"file name too long">>}},
+        ?assertEqual([{'Left', 'NotFound'}, {'Left', 'NotFound'}, TooLong, TooLong],
                      ern_helpers:taken(fs))
     end).
 

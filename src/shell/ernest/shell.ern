@@ -522,8 +522,8 @@ fn unkeptReason(failure : History.Unkept, file : String) : String =
         }
       | History.Unmade(=directory, =error) -> {
             let shown = Refusal.textFromWorkingDirectory(directory);
-            let trouble = Refusal.trouble(error);
-            "\{shown} could not be made its owner's alone: \{trouble}"
+            let errorText = Io.errorText(error);
+            "\{shown} could not be made its owner's alone: \{errorText}"
         }
       | History.Unreadable(error) ->
             historyTrouble(file, "read", error)
@@ -546,8 +546,8 @@ fn historyTrouble(file : String, verb : String, error : Io.Error) : String =
       | Io.NotUtf8(_) ->
             "\{file} is not UTF-8"
       | _ -> {
-            let trouble = Refusal.trouble(error);
-            "\{file} could not be \{verb}: \{trouble}"
+            let errorText = Io.errorText(error);
+            "\{file} could not be \{verb}: \{errorText}"
         }
     }
 
@@ -625,8 +625,8 @@ fn readFileInputs(file : String) : #(List(StartupInput), List(String)) = {
       | Left(Io.NotAFile) ->
             #([], ["\{shown} is no regular file"])
       | Left(error) -> {
-            let trouble = Refusal.trouble(error);
-            #([], ["\{shown} could not be read: \{trouble}"])
+            let errorText = Io.errorText(error);
+            #([], ["\{shown} could not be read: \{errorText}"])
         }
       | Right(bytes) ->
             match String.fromUtf8(bytes) {
@@ -2592,7 +2592,7 @@ fn cannotWrite(path : Path, error : Io.Error) : String = {
     let why = match error {
         Io.NotAFile -> "it is neither a device nor a file"
       | Io.NotFound -> "its directory is not there"
-      | _ -> Refusal.trouble(error)
+      | _ -> Io.errorText(error)
     };
     let shown = Refusal.pathText(path);
     "cannot write to \{shown}: \{why}"

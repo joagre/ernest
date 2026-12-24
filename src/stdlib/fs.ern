@@ -41,11 +41,12 @@
 //! function is about the link itself: `list` describes a link as a `Link`, and
 //! `remove`, `rename` and `readLink` act on it.
 //!
-//! Three answers are seldom met. A path that holds U+0000, or a name
-//! longer than the host holds, names no file, and is `Left(Io.Invalid)`.
-//! A name that is not UTF-8 makes `list` answer `Left(Io.NotUtf8(name))`.
-//! `Io.Other(text)` holds the host's own words for a reason that has no
-//! constructor, `"read-only file system"`.
+//! Three answers are seldom met. A path that holds U+0000 names no file,
+//! and is `Left(Io.Invalid)`. A name that is not UTF-8 makes `list` answer
+//! `Left(Io.NotUtf8(name))`. `Io.Other(text)` holds the host's own words
+//! for a reason that has no constructor, `"read-only file system"`. A path
+//! with a name longer than the host holds, or longer as a whole than the
+//! host holds, is `Left(Io.Other("file name too long"))`.
 //!
 //! ## Examples
 //!

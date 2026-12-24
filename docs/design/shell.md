@@ -12,7 +12,7 @@ Its modules stand under the toolchain's taken namespace, `Ernest.Shell` and thos
 
 `Ernest.Shell`, in `src/shell/ernest/shell.ern`, holds the processes and the front end's declarations: everything that sends, receives or reaches the host, but the history file and the questions `Ernest.Shell.Complete` asks of the front end. A process only carries messages and writes bytes.
 
-The decisions are pure functions in modules of their own, each tested by its `Test` values (Appendix E.24). `Ernest.Shell.Editor` decides what a key does, `Ernest.Shell.Region` what the screen shows, `Ernest.Shell.Complete.complete` what a word completes to, `Ernest.Shell.Command` what a command line selects, `Ernest.Shell.Listing` the lines `:processes` writes, `Ernest.Shell.Style` how a line is colored, and `Ernest.Shell.Refusal` the words of a refusal, a path and the host's reason for a file. `Ernest.Shell.History` reads and writes the history file.
+The decisions are pure functions in modules of their own, each tested by its `Test` values (Appendix E.24). `Ernest.Shell.Editor` decides what a key does, `Ernest.Shell.Region` what the screen shows, `Ernest.Shell.Complete.complete` what a word completes to, `Ernest.Shell.Command` what a command line selects, `Ernest.Shell.Listing` the lines `:processes` writes, `Ernest.Shell.Style` how a line is colored, and `Ernest.Shell.Refusal` the words of a refusal, a path and a control character. `Ernest.Shell.History` reads and writes the history file.
 
 ## Processes
 

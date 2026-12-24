@@ -1,9 +1,9 @@
 //! The words a job of the toolchain's own writes a refusal in (report §11),
 //! which the shell, `ern unpack`, `ern install` and `ern uninstall` write: a
-//! path as §11.5 names one, a control character as its bytes, the
-//! characters every escape escapes beside the control characters, and the
-//! host's reason for a file. Pure but for the working directory a path is
-//! named from, and tested by `ern test`.
+//! path as §11.5 names one, a control character as its bytes, and the
+//! characters every escape escapes beside the control characters. Pure but
+//! for the working directory a path is named from, and tested by
+//! `ern test`.
 
 /// Report §11.5: a file is named from the working directory where it lies
 /// under it, and as it was given where it does not, the working directory
@@ -26,16 +26,6 @@ fn fromDirectory(path : Path, directory : Path) : String =
 /// `$HOME/.ernest` and a startup file (§11.2).
 export fn textFromWorkingDirectory(path : Path) : String =
     controlFree(fromWorkingDirectory(path))
-
-/// Report §11.2: the host's reason for a file a job could not read, write
-/// or make, in §11's words where they are a file's and `Io.errorText`'s
-/// elsewhere (Appendix E.1).
-export fn trouble(error : Io.Error) : String =
-    match error {
-        Io.Timeout -> "the file system did not answer"
-      | Io.Invalid -> "the path is not one the host can take"
-      | _ -> Io.errorText(error)
-    }
 
 /// Report §11, §2.1: a path, a word of the command line or a text read from
 /// a file as a job names it, each control character, bidirectional control
@@ -163,20 +153,3 @@ let fromRoot =
                   Test.equal(#(fromDirectory(Path("/home/a/.ernest/startup"), Path("/")),
                                fromDirectory(Path("/home/a/x"), Path("/home"))),
                              #("/home/a/.ernest/startup", "a/x")))
-
-let reasons =
-    Test.Case(name = "a file's trouble is said in §11's words, the host's or Io.errorText's",
-              run = fn() =
-                  Test.equal(List.map([Io.NotFound,
-                                       Io.Denied,
-                                       Io.Timeout,
-                                       Io.Invalid,
-                                       Io.Other("no space left on device"),
-                                       Io.NotUtf8(<<255>>)],
-                                      trouble),
-                             ["no such file or directory",
-                              "permission denied",
-                              "the file system did not answer",
-                              "the path is not one the host can take",
-                              "no space left on device",
-                              "not UTF-8"]))
