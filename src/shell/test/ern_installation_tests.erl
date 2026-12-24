@@ -250,8 +250,9 @@ other_fails() ->
 %% report §11.9: two installed packages that do not use each other, one of
 %% which, written for an earlier release, no longer builds: `ern uninstall`
 %% of the other takes it out and removes its pages, saying after the
-%% build's errors that the broken one is written for an earlier release and
-%% does not build, then that the package is uninstalled, with status 1;
+%% build's errors that the broken one is written for an earlier release,
+%% with a later one to install, and does not build, then that the package
+%% is uninstalled, with status 1;
 %% `ern install` of it again installs it and writes its pages, under
 %% `--verbose` each page and the package's line before the broken
 %% package's line and the last. The broken package and its page stay. A
@@ -276,7 +277,8 @@ earlier_other() ->
     [Diagnostic, After] = string:split(Uninstalled, "\n\n"),
     ?assert(lists:prefix(lib(Tree) ++ "/bar/src/bar.ern:2:5: ", Diagnostic)),
     ?assertEqual(lines_of("uninstall", ["bar 0.1.0 is written for ern " ++ earlier()
-                                        ++ ", and this is ern " ++ ern_release:version_text(),
+                                        ++ ", and this is ern " ++ ern_release:version_text()
+                                        ++ "; install a later release of bar",
                                         Unbuilt, "leaf 1.0.0 is uninstalled"]),
                  After),
     ?assertEqual([".unpack", "bar"], names(lib(Tree))),
@@ -510,8 +512,9 @@ needs_later_than_entered() ->
 %% report §11.9: a package whose `ernest` names a release earlier than the
 %% running `ern`'s and whose module does not compile, entered over the
 %% installed one of its version: after the build's errors the line that
-%% says so, naming the package and the version text whole, then the last
-%% line, what stays, the installed package as it stood
+%% says so, naming the package and the version text whole and ending with
+%% installing a later release of it, then the last line, what stays, the
+%% installed package as it stood
 earlier_package_test_() ->
     {timeout, 120, fun earlier_package/0}.
 
@@ -528,7 +531,7 @@ earlier_package() ->
     [Diagnostic, After] = string:split(Said, "\n\n"),
     ?assert(lists:prefix(lib(Tree) ++ "/leaf/src/leaf.ern:2:5: ", Diagnostic)),
     ?assertEqual(lines(["leaf 1.0.0 is written for ern " ++ earlier() ++ ", and this is ern "
-                        ++ ern_release:version_text(),
+                        ++ ern_release:version_text() ++ "; install a later release of leaf",
                         "leaf 1.0.0 does not build, and the installed leaf 1.0.0 stays"]),
                  After),
     ?assertEqual(<<"export fn one() : Int =\n    1\n">>, read(lib(Tree) ++ "/leaf/src/leaf.ern")).

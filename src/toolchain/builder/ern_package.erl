@@ -195,12 +195,13 @@ release_held(Dir) ->
 
 %% Report §11.9: the line a job says where a module of the root package,
 %% its manifest Shown, does not compile and the manifest's `ernest`,
-%% Ernest, names a release earlier than the running `ern`'s; none for the
-%% installation's package, whose `ernest` `ern install` writes.
+%% Ernest, names a release earlier than the running `ern`'s, which names
+%% the manifest and ends with no remedy; none for the installation's
+%% package, whose `ernest` `ern install` writes.
 root_written_earlier(true, _Shown, _Ernest) ->
     none;
 root_written_earlier(false, Shown, Ernest) ->
-    earlier_line(Shown ++ ": written for ern ", Ernest, running()).
+    earlier_line(Shown ++ ": written for ern ", Ernest, "", running()).
 
 %% Report §11.9: the jobs that build the installation's packages.
 is_installing(Job) ->
@@ -263,7 +264,8 @@ is_sticky_open(Dir) ->
 %% the installation's package, its build whether it is there or not, and
 %% the named packages its own manifest names, as Manifests read it, and
 %% the line said where a module of it does not compile and its manifest
-%% names an earlier release. Each says whether its manifest is the
+%% names an earlier release, which names the package and ends with its
+%% remedy (earlier_remedy/2). Each says whether its manifest is the
 %% installation's package's, Installed.
 named_packages(Manifest, Packages, Builds, Job, Manifests, Installed) ->
     Directories = case lists:member(Job, ["run", "test", "shell"]) of
@@ -287,7 +289,9 @@ named_packages(Manifest, Packages, Builds, Job, Manifests, Installed) ->
                                           #placed_package{form = #form{ernest = Ernest}} ->
                                               earlier_line(lists:flatten([Name, " ", Version,
                                                                           " is written for ern "]),
-                                                           Ernest, running());
+                                                           Ernest,
+                                                           earlier_remedy(Installed, Name),
+                                                           running());
                                           false ->
                                               none
                                       end}
@@ -710,16 +714,25 @@ written_for(Said, Ernest, {Release, Text}) ->
      || ern_release:release(Ernest) > Release].
 
 %% Report §11.9: the line of a manifest whose `ernest`, Ernest, names an
-%% earlier release than the running `ern`'s, after Said, which a job says
-%% where a module of its package does not compile; none where it names the
-%% running release, a later one or none of its form.
-earlier_line(_Said, none, _Running) ->
+%% earlier release than the running `ern`'s, after Said and before Remedy,
+%% which a job says where a module of its package does not compile; none
+%% where it names the running release, a later one or none of its form.
+earlier_line(_Said, none, _Remedy, _Running) ->
     none;
-earlier_line(Said, Ernest, {Release, Text}) ->
+earlier_line(Said, Ernest, Remedy, {Release, Text}) ->
     case ern_release:release(Ernest) < Release of
-        true -> ern_job:control_free(lists:flatten([Said, Ernest, ", and this is ern ", Text]));
+        true -> ern_job:control_free(lists:flatten([Said, Ernest, ", and this is ern ", Text,
+                                                    Remedy]));
         false -> none
     end.
+
+%% Report §11.9: what the program can do of a named package Name written
+%% for an earlier release, the ending of its line: an installed package's,
+%% one of the installation's package, Installed, is installed again in a
+%% later release, and any other's is named so in its root package's
+%% manifest.
+earlier_remedy(true, Name) -> "; install a later release of " ++ Name;
+earlier_remedy(false, Name) -> "; name a later release of " ++ Name.
 
 %% Report §11.9: a named package's lines: its manifest's form first, then
 %% the rules in the report's order, its `VERSION`, its `ernest`, its entries

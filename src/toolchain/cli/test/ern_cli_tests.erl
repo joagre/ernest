@@ -15736,9 +15736,10 @@ package_build_failure_passes_on() ->
 
 %% report §11.9: a module of a named package that does not compile, the
 %% package's `ernest` naming a release earlier than the running `ern`'s:
-%% the line that says so names the package and the version text whole, and
-%% stands after the build's errors and before the line of a module left
-%% uncompiled; with its `ernest` at the running release, none
+%% the line that says so names the package and the version text whole,
+%% ends with naming a later release of it, and stands after the build's
+%% errors and before the line of a module left uncompiled; with its
+%% `ernest` at the running release, none
 package_earlier_release_test_() ->
     {timeout, 60, fun() -> in_directory(tmp(), fun package_earlier_release/0) end}.
 
@@ -15760,7 +15761,8 @@ package_earlier_release() ->
                 Rest
             end,
     ?assertEqual(iolist_to_binary(["ern build: er_leaf 1.0.0 is written for ern ", Earlier,
-                                   ", and this is ern ", Running, "\n", Uncompiled]),
+                                   ", and this is ern ", Running,
+                                   "; name a later release of er_leaf\n", Uncompiled]),
                  After()),
     write(".", "lib/er_leaf/package.conf", manifest_of([])),
     ?assertEqual(list_to_binary(Uncompiled), After()).

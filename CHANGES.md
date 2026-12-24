@@ -13,6 +13,7 @@ What changed:
 - An unknown `X.toT`, where the namespace `T` exports `fromX`, helped with that conversion, ``help: the conversion from Option to Either is `Either.fromOption` ``, as an unknown `T.fromX` is helped toward `X.toT`, where it had no help or the nearest name's: §11.5.
 - An unknown type that is a `use`'s last segment, where the `use`'s target also names a type, `Window` under `use Epx.Window`, helped with ``help: write `Epx.Window`; the `use` names the module``, where it had no help or the nearest name's, `Ordering` for `Order`: §11.5.
 - A help that writes a `use` naming the module and no name under it, ``write `use Shop.Order`, and `Order` then names it``, where it named the name written, `Order.parse`. It writes no `use` the writer cannot reach, and at the prompt it writes the `:load` first: §11.5.
+- A package written for an earlier `ern` whose module does not compile, its line ending with what the program can do, `; name a later release of epx`, where it named nothing to do. An installed package's line ends `; install a later release of http`: §11.9.
 
 ### The library
 

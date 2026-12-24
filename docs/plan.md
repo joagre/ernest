@@ -62,11 +62,8 @@ later one.
   module of its own (§11.2), counts its own sites, as epx and libsodium read it. To decide with
   the user, after item 355's verdict, which bears on it.
 
-- **359. A package written for an earlier `ern` names its remedy** (issue 128, the log's *The
-  Issues of ernest-epx's 0.7.0 Review, Planned* and *A Package Written for an Earlier `ern`
-  Names Its Remedy, Decided*). §11.9 is written: the line stays after the package's errors, and
-  a named package's ends `; name a later release of epx`, an installed package's `; install a
-  later release of http`. Left is the code, its tests and CHANGES.md.
+- **359. A package written for an earlier `ern` names its remedy**, built (the log's *A
+  Package Written for an Earlier `ern` Names Its Remedy, Built*).
 
 - **360. A package's manual page names the package** (issue 129, the log's *The Issues of
   ernest-epx's 0.7.0 Review, Planned* and *A Package's Manual Page Names the Package,
