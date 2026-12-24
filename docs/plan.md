@@ -77,10 +77,8 @@ later one.
 - **365. The installed packages, named**, built (the log's *The Installed Packages, Named,
   Built*).
 
-- **368. `Bytes.slice` and the load path's options in the guide** (issue 135, the log's *The
-  Issues of ernest-libsodium's 0.2.0 Review, Planned*). The guide's §8.7 names `Bytes.slice`
-  without its arguments, whose second is an end index, and §9.2 lists `--load-path` and
-  `--libs-dir` under `ern run` alone, where `ern test` and `ern shell` take them too.
+- **368. `Bytes.slice` and the load path's options in the guide**, built (the log's
+  *`Bytes.slice` and the Load Path's Options in the Guide, Built*).
 
 - **369. An encrypted key's block that does not decode, in E.18's words** (issue 136, the
   log's *An Encrypted Key's Block That Does Not Decode, Planned*). `listenTls` given a key's

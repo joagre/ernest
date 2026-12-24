@@ -26,6 +26,7 @@ What changed:
 ### The guides
 
 - The style guide saying that an exported declaration's doc example counts only its own sites for a `use`, since it is a module of its own: `guide/style.md`.
+- The language guide's §8.7 giving `Bytes.slice`'s arguments, whose third is an end index and not a length, and its §9.2 saying that `ern test` and `ern shell` take `--load-path`, `--libs-dir` and `--package-dir` as `ern run` does: `guide/language.md`.
 
 ## 0.16.0, 2026-12-23
 
