@@ -4,7 +4,8 @@
 %% their terms written as `Json.Value`'s and a raise as what it names and
 %% where. The library's Ernest reads the rest of a text, an error's
 %% character and position, and where an object that names a member twice
-%% begins, by the object's number (repeated_object/1).
+%% begins, by the object's number (repeated_object/1), and in it where the
+%% name appears a second time.
 -module(ern_json).
 
 -export([decode/1, repeated_object/1, format/1, encode/1]).
@@ -37,7 +38,9 @@
 %% throw: the map of its members is smaller than their count, which is
 %% compared once at the object's end, and only then are the members read for
 %% the name, the first the object names a second time (repeated/2). The
-%% host gives its decoders no offset, so the throw has none.
+%% host gives its decoders no offset, so the throw has none; the library's
+%% Ernest finds the name's second appearance, each name it reads there
+%% decoded here.
 -spec decode(binary()) -> decoded().
 decode(Text) ->
     try json:decode(Text, ok, decoders()) of

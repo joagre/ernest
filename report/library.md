@@ -1457,7 +1457,7 @@ An error says what the host found and where:
 - `UnexpectedSequence` is an escape that writes no character, a surrogate's escape without its pair's and one broken off before its digits end among them, as the text writes it up to the character that breaks it, or a number the host cannot hold, an integer too long or a real larger than a `Float` can hold, as the text writes it, with its position;
 - `RepeatedMember` is an object that names a member twice, with the member's name and the position of the `"` that opens its second appearance.
 
-A position is the line and the column the character, the sequence or the object begins at, counted as a diagnostic's are (§11.5).
+A position is the line and the column the character or the sequence begins at, counted as a diagnostic's are (§11.5).
 
 A repeat is found where its object ends: an error the text holds before that end is answered in its place, and of two repeats the one whose object ends first, by the first name that object names a second time.
 

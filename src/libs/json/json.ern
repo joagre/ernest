@@ -90,9 +90,10 @@ export type Value =
   | Array(List(Value))
   | Object(Map(String, Value))
 
-/// Where an error begins, or, for a member named twice, where its object
-/// begins: its line and its column, counted from 1 as a diagnostic counts
-/// them. A line ends at a line feed, and a column is a code point.
+/// Where an error begins, or, for a member named twice, where its second
+/// appearance begins: its line and its column, counted from 1 as a
+/// diagnostic counts them. A line ends at a line feed, and a column is a
+/// code point.
 ///
 /// ### Examples
 ///
@@ -120,10 +121,11 @@ export type Position = Position(line : Int, column : Int)
 /// the escape runs up to that character: `\u12` of `"\u12"`.
 ///
 /// `RepeatedMember` is an object that names a member twice, the name, and
-/// the position of the object's `{`. A member's name is the text its escapes
-/// write. The error comes from the first object to end that names a member
-/// twice, and the name is the first that object names a second time. An
-/// error the text holds before that object's end is answered in its place.
+/// the position of the `"` that opens its second appearance. A member's name
+/// is the text its escapes write. The error comes from the first object to
+/// end that names a member twice, and the name is the first that object
+/// names a second time. An error the text holds before that object's end is
+/// answered in its place.
 ///
 /// ### Examples
 ///
@@ -139,11 +141,11 @@ export type Position = Position(line : Int, column : Int)
 /// // => Left(Json.UnexpectedSequence(text = "1E400", at = Json.Position(line = 1, column = 2)))
 /// ```
 ///
-/// A member named twice, in the object that begins at column 15:
+/// A member named twice, its second appearance at column 30:
 ///
 /// ```ernest
 /// Json.parse("{\"a\": 1, \"b\": {\"port\": 4001, \"port\": 4002}}")
-/// // => Left(Json.RepeatedMember(name = "port", at = Json.Position(line = 1, column = 15)))
+/// // => Left(Json.RepeatedMember(name = "port", at = Json.Position(line = 1, column = 30)))
 /// ```
 export type Error =
     UnexpectedEnd
@@ -160,7 +162,8 @@ export type Error =
 /// raise. Where `parse` runs beneath a recursion whose call is not in tail
 /// position, the raise costs time in proportion to the depth of the recursion
 /// (report §10). Where an object names a member twice, `parse` reads the text
-/// up to that object twice more, to find where the object begins.
+/// up to that object twice more, to find where the object begins, and the
+/// object's members up to the name's second appearance.
 ///
 /// ### Examples
 ///
@@ -214,9 +217,10 @@ export fn parse(text : String) : Either(Error, Value) = {
                             unexpected(bytes, index)
                     }
             })
-      | NamedTwice(=name) ->
-            Left(RepeatedMember(=name,
-                                at = position(bytes, objectStart(bytes, repeatedObject(bytes)))))
+      | NamedTwice(=name) -> {
+            let start = objectStart(bytes, repeatedObject(bytes));
+            Left(RepeatedMember(=name, at = position(bytes, secondName(bytes, start, name))))
+        }
       | InvalidSequence(text = sequence, =index) ->
             Left(if Bytes.get(bytes, index) == Some(0x5C) then
                      escapeError(bytes, sequence, index)
@@ -415,6 +419,51 @@ fn objectStartFrom(text : Bytes, here : Bytes, number : Int) : Int =
             fault("the object that names a member twice is not in the text")
     }
 
+// Report Appendix G.6: the index of the `"` that opens the second
+// appearance of `name` among the members of the object whose `{` is at
+// `start`, `name` being the first the object names a second time. The
+// object's own names are its strings at its depth that a `:` follows, each
+// as the host decodes it, so that `"\u0061"` is `"a"`; the names are read
+// no further than the second appearance, so a third is never reached.
+fn secondName(text : Bytes, start : Int, name : String) : Int =
+    secondNameFrom(text, Bytes.drop(text, start + 1), name, 0, false)
+
+fn secondNameFrom(text : Bytes, here : Bytes, name : String, depth : Int, seen : Bool) : Int =
+    match here {
+        <<'"':utf8, rest:bytes>> -> {
+            let next = afterString(rest);
+            match afterWhiteSpace(next) {
+                <<':':utf8, _:bytes>> when depth == 0 -> {
+                    let index = indexOfRest(text, here);
+                    let string = Bytes.slice(text, index, indexOfRest(text, next));
+                    let named = memberName(string) == name;
+                    if named && seen then
+                        index
+                    else
+                        secondNameFrom(text, next, name, depth, seen || named)
+                }
+              | _ ->
+                    secondNameFrom(text, next, name, depth, seen)
+            }
+        }
+      | <<byte, rest:bytes>> when byte == 0x7B || byte == 0x5B ->
+            secondNameFrom(text, rest, name, depth + 1, seen)
+      | <<byte, rest:bytes>> when byte == 0x7D || byte == 0x5D ->
+            secondNameFrom(text, rest, name, depth - 1, seen)
+      | <<_, rest:bytes>> ->
+            secondNameFrom(text, rest, name, depth, seen)
+      | _ ->
+            fault("the member named twice is not named twice in its object")
+    }
+
+// A member's name, the bytes of its string from quote to quote, decoded
+// by the host as it decoded the name the error carries.
+fn memberName(string : Bytes) : String =
+    match decoded(string) {
+        Decoded(value = Text(name)) -> name
+      | _ -> fault("a member's name the host read is no string")
+    }
+
 // Report Appendix G.6: a high surrogate's escape that no low one's follows,
 // as `UnexpectedSequence` of its six bytes, as the host answers a lone low
 // surrogate. The host answers it as the text's end where fewer than an
@@ -588,7 +637,7 @@ fn isHexDigit(byte : Int) : Bool =
 /// writes a `Char`, in its single quotes, and a sequence between backticks as
 /// the error holds it, each followed by its position: `unexpected '<' at
 /// line 1, column 1`. A member named twice is followed by the position of its
-/// object: `the member "port" named twice in the object at line 1, column 1`.
+/// second appearance: `the member "port" named again at line 4, column 3`.
 /// The name is written as `Io.show` writes a `String`, in its double quotes.
 /// A sequence or a name longer than 40 code points is cut to its first 40 and
 /// `…` before it is written.
@@ -623,7 +672,7 @@ fn isHexDigit(byte : Int) : Bool =
 ///
 /// ```ernest
 /// Json.errorText(Json.RepeatedMember(name = "port\n", at = Json.Position(line = 1, column = 1)))
-/// // => "the member \"port\\n\" named twice in the object at line 1, column 1"
+/// // => "the member \"port\\n\" named again at line 1, column 1"
 /// ```
 ///
 /// since 0.15.0
@@ -649,7 +698,7 @@ export fn errorText(error : Error) : String =
       | RepeatedMember(=name, =at) -> {
             let shown = Io.show(cut(name));
             let where = positionWritten(at);
-            "the member \{shown} named twice in the object at \{where}"
+            "the member \{shown} named again at \{where}"
         }
     }
 
@@ -733,8 +782,8 @@ export foreign fn encode(value : Value) : String =
 
 // report Appendix G.6: a name is the text its escapes write, and the name
 // answered is the first that the first object to end names a second time,
-// an object nested in another ending before it, at that object's `{`; one
-// name in two objects is no repeat.
+// an object nested in another ending before it, at the `"` that opens its
+// second appearance; one name in two objects is no repeat.
 let repeatedMember =
     Test.Case(name = "a text that names a member twice in one object is refused",
               run = fn() =
@@ -744,22 +793,27 @@ let repeatedMember =
                               parse("[{\"a\": {\"b\": 1, \"b\": 2}}]"),
                               parse("{\"a\": 1, \"a\": 2, \"b\": {\"c\": 1, \"c\": 2}}"),
                               parse("[{\"a\": 1}, {\"a\": 2}]")],
-                             [Left(RepeatedMember(name = "a", at = Position(line = 1, column = 1))),
-                              Left(RepeatedMember(name = "b", at = Position(line = 1, column = 1))),
-                              Left(RepeatedMember(name = "a", at = Position(line = 1, column = 1))),
-                              Left(RepeatedMember(name = "b", at = Position(line = 1, column = 8))),
+                             [Left(RepeatedMember(name = "a",
+                                                  at = Position(line = 1, column = 18))),
+                              Left(RepeatedMember(name = "b",
+                                                  at = Position(line = 1, column = 18))),
+                              Left(RepeatedMember(name = "a",
+                                                  at = Position(line = 1, column = 10))),
+                              Left(RepeatedMember(name = "b",
+                                                  at = Position(line = 1, column = 17))),
                               Left(RepeatedMember(name = "c",
-                                                  at = Position(line = 1, column = 23))),
+                                                  at = Position(line = 1, column = 32))),
                               Right(Array([Object(Map.fromList([#("a", Integer(1))])),
                                            Object(Map.fromList([#("a", Integer(2))]))]))]))
 
-// report Appendix G.6: the `{` of the object that names a member twice,
-// found past an earlier object that names none, past a `{` and a `}` in a
-// string, past objects nested in an earlier one and in an array, and past
-// characters of several bytes. The case of nested objects was written with
-// the fix that numbers the objects, and passes without it too
+// report Appendix G.6: the object that names a member twice found past an
+// earlier object that names none, past a `{` and a `}` in a string, past
+// objects nested in an earlier one and in an array, and past characters of
+// several bytes, and the name's second appearance found in it. The case of
+// nested objects was written with the fix that numbers the objects, and
+// passes without it too
 let repeatedMemberPosition =
-    Test.Case(name = "a member named twice is at its object's opening brace", run = fn() = {
+    Test.Case(name = "a member named twice is found past the text before it", run = fn() = {
         let repeatedAt =
             fn(line, column) = Left(RepeatedMember(name = "p", at = Position(=line, =column)));
         let smileys = String.repeat("\u{1F600}", 1000);
@@ -769,13 +823,40 @@ let repeatedMemberPosition =
                     parse("[{\"a\": {\"b\": {}}, \"c\": [{}, {\"d\": 1}]}, {\"p\": 1, \"p\": 2}]"),
                     parse("{\"é\": 1, \"ß\": {\"p\": 1, \"p\": 2}}"),
                     parse("[\"\{smileys}\", {\"p\": 1, \"p\": 2}, \"\{smileys}\"]")],
-                   [repeatedAt(1, 12),
-                    repeatedAt(1, 20),
-                    repeatedAt(3, 8),
-                    repeatedAt(1, 41),
-                    repeatedAt(1, 15),
-                    repeatedAt(1, 1006)])
+                   [repeatedAt(1, 21),
+                    repeatedAt(1, 29),
+                    repeatedAt(5, 5),
+                    repeatedAt(1, 50),
+                    repeatedAt(1, 24),
+                    repeatedAt(1, 1015)])
     })
+
+// report Appendix G.6: the `"` that opens a name's second appearance, at
+// an object's top level on a later line, written plain and then escaped and
+// the other way round, before a third appearance, holding an escaped `"`,
+// and past a value that is the name, the name in an object nested in the
+// object, and white space before a `:`. Written with the fix, without
+// which each was at its object's `{`
+let repeatedMemberAppearance =
+    Test.Case(name = "a member named twice is at the quote that opens its second appearance",
+              run = fn() = {
+                  let repeatedAt =
+                      fn(name, column) =
+                          Left(RepeatedMember(=name, at = Position(line = 1, =column)));
+                  Test.equal([parse("{\n  \"root\": 1,\n  \"port\": 2,\n  \"root\": 3\n}"),
+                              parse("{\"\\u0061\": 1, \"a\": 2}"),
+                              parse("{\"a\": 1, \"b\": 2, \"\\u0062\": 3, \"a\": 4}"),
+                              parse("{\"a\": 1, \"a\": 2, \"a\": 3}"),
+                              parse("{\"q\\\"x\": 1, \"q\\\"x\": 2}"),
+                              parse("{\"a\": \"a\", \"b\": {\"a\": 1}, \"a\" : 2}")],
+                             [Left(RepeatedMember(name = "root",
+                                                  at = Position(line = 4, column = 3))),
+                              repeatedAt("a", 15),
+                              repeatedAt("b", 18),
+                              repeatedAt("a", 10),
+                              repeatedAt("q\"x", 13),
+                              repeatedAt("a", 27)])
+              })
 
 // report Appendix G.6
 let numbers =
@@ -1026,7 +1107,7 @@ let byteOrderMark =
                     Left(UnexpectedEnd),
                     Left(UnexpectedCharacter(char = 'x', at = Position(line = 1, column = 5))),
                     Left(UnexpectedSequence(text = "1e999", at = Position(line = 1, column = 2))),
-                    Left(RepeatedMember(name = "p", at = Position(line = 1, column = 1))),
+                    Left(RepeatedMember(name = "p", at = Position(line = 1, column = 10))),
                     mark(1),
                     mark(2),
                     mark(2)])
@@ -1113,7 +1194,7 @@ let errorWords =
                     "unexpected '\\'' at line 2, column 7",
                     "unexpected `1e400` at line 2, column 7",
                     "unexpected `\\ud800` at line 2, column 7",
-                    "the member \"port\" named twice in the object at line 2, column 7"])
+                    "the member \"port\" named again at line 2, column 7"])
     })
 
 // report Appendix G.6: a member's name is the sender's, written as `Io.show`
@@ -1123,8 +1204,7 @@ let errorWordsName =
               run = fn() = {
                   let at = Position(line = 1, column = 1);
                   let named =
-                      fn(shown : String) =
-                          "the member \{shown} named twice in the object at line 1, column 1";
+                      fn(shown : String) = "the member \{shown} named again at line 1, column 1";
                   Test.equal(List.map([RepeatedMember(name = "a`b", =at),
                                        RepeatedMember(name = "\u{1B}[2J\n\"", =at)],
                                       errorText),
@@ -1145,7 +1225,7 @@ let errorWordsCut =
                   let nines = String.repeat("9", 40);
                   let named =
                       fn(shown : String) =
-                          "the member \"\{shown}\" named twice in the object at line 1, column 1";
+                          "the member \"\{shown}\" named again at line 1, column 1";
                   Test.equal(List.map([UnexpectedSequence(text = forty, =at),
                                        UnexpectedSequence(text = longer, =at),
                                        UnexpectedSequence(text = longDigits(), =at),
@@ -1166,5 +1246,5 @@ let refusedInWords = Test.Case(name = "a text parse refuses, in words", run = fn
                [Left("unexpected '<' at line 1, column 1"),
                 Left("unexpected '“' at line 1, column 7"),
                 Left("unexpected `1e999` at line 1, column 2"),
-                Left("the member \"p\" named twice in the object at line 1, column 15")])
+                Left("the member \"p\" named again at line 1, column 24")])
 })

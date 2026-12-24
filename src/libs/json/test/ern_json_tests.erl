@@ -8,16 +8,18 @@
 %% report Appendix G.6: where an object names a member twice, `parse` reads
 %% the text up to that object twice more to find where the object begins,
 %% so the host decodes the text once more, numbering its objects, wherever
-%% the object stands. Written with the fix, without which the text's first
-%% bytes were decoded again a number of times that grew as the logarithm of
-%% the text's length, 18 for the longer text here
+%% the object stands; then it decodes the object's names up to the name's
+%% second appearance, here two, the decode of the text counted beside them.
+%% Written with the fix, without which the text's first bytes were decoded
+%% again a number of times that grew as the logarithm of the text's length,
+%% 18 for the longer text here
 repeat_decoded_once_more_test() ->
     Objects = fun(Count) -> [[<<"{\"id\": ">>, integer_to_binary(N), <<"}, ">>]
                              || N <- lists:seq(1, Count)] end,
     Texts = [iolist_to_binary([<<"[">>, Objects(Count), <<"{\"p\": 1, \"p\": 2}]">>])
              || Count <- [1, 10000]],
-    ?assertEqual([{{'Left', {'RepeatedMember', <<"p">>, {'Position', 1, byte_size(Text) - 16}}},
-                   1, 1}
+    ?assertEqual([{{'Left', {'RepeatedMember', <<"p">>, {'Position', 1, byte_size(Text) - 7}}},
+                   3, 1}
                   || Text <- Texts],
                  [decodes(Text) || Text <- Texts]).
 

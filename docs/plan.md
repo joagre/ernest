@@ -70,11 +70,8 @@ later one.
   they stand. §11.9 lets `ern doc --man` read the root package's `VERSION` for it. Left is the
   code, its tests and CHANGES.md.
 
-- **361. A repeated member's own place** (issue 130, the log's *A Repeated Member's Own Place,
-  Planned* and *A Repeated Member's Own Place, Decided*). G.6 is written: `RepeatedMember`'s
-  `at` is the position of the `"` that opens the name's second appearance, and `errorText`
-  reads `the member "root" named again at line 4, column 3`. Left is `ern_json`'s pass,
-  `Json`'s page and tests, and CHANGES.md.
+- **361. A repeated member's own place**, built (the log's *A Repeated Member's Own Place,
+  Built*).
 
 - **362. The help for a type its module's `use` does not reach**, built (the log's *The Help
   for a Type a `use`'s Module Shares, Built*).

@@ -18,6 +18,7 @@ What changed:
 ### The library
 
 - A path with a name longer than the host holds, or longer as a whole, answered by `Fs`, `Code.load` and `Os.start` with `Left(Other("file name too long"))`, the host's words, where it was `Left(Invalid)`, and the text `Os.start` and `Tcp.listenTls` answer for such a directory or file ending `file name too long`, where it ended `invalid argument`: Appendix E.1, E.17, E.18, E.23, E.28.
+- `Json.RepeatedMember`'s `at` placed at the `"` that opens the name's second appearance, and `errorText` writing `the member "port" named again at line 4, column 3`, where both named the object's `{`. A repeat at a text's top level read `named twice in the object at line 1, column 1`: Appendix G.6.
 
 ### The guides
 
