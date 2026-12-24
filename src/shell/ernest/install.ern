@@ -412,7 +412,7 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
 // dot and that every user may read, the package's license and its notices
 // among them, but one named `build`, where the installation builds the
 // package. Any other entry there is passed over, saying nothing, so that
-// the copy makes no file readable that was not.
+// the copy makes no file readable that was not as the job listed it.
 fn isCopiedAtTop(entry : Fs.Entry) : Bool =
     match Path.name(entry.path) {
         Some("package.conf") ->
@@ -446,12 +446,19 @@ fn copiedAtTop(entry : Fs.Entry) : #(List(String), List(Rules.Unpacked)) =
 // may be run where its owner may run it, and a directory with what it
 // holds, in the order of the names, a name that begins with a dot passed
 // over, whatever stands at it, as every job that walks a directory passes
-// one over; a link, a named pipe, a device or a socket refused, a line
-// each, and a file the job cannot open to read with the host's reason. No
-// file is read here: each is copied as the package is written.
+// one over. No file is read here: each is copied as the package is
+// written, as it then stands.
+//
+// Refused, a line each: a link, a named pipe, a device or a socket; a file
+// the job cannot open to read, with the host's reason; and, since every
+// user may read what the job writes, a directory that not every user may
+// read and enter, which is listed all the same, and a file beneath the top
+// that not every user may read.
 fn copied(entry : Fs.Entry, segments : List(String)) : #(List(String), List(Rules.Unpacked)) =
     match entry.kind {
-        Fs.File ->
+        Fs.File when List.size(segments) > 1 && Int.bitAnd(entry.mode, 0o004) == 0 ->
+            #([unreadable(entry)], [])
+      | Fs.File ->
             match Fs.open(entry.path, Rules.fileMs) {
                 Right(file) -> {
                     Fs.close(file);
@@ -460,22 +467,29 @@ fn copied(entry : Fs.Entry, segments : List(String)) : #(List(String), List(Rule
               | Left(error) ->
                     #([Rules.refusal(entry.path, error)], [])
             }
-      | Fs.Directory ->
+      | Fs.Directory -> {
+            let closed = if Int.bitAnd(entry.mode, 0o005) == 0o005 then [] else [unreadable(entry)];
             match Fs.list(entry.path, Rules.fileMs) {
                 Right(entries) ->
                     List.foldLeft(List.sortBy(List.filter(entries, fn(one) = !isDotNamed(one.path)),
                                               fn(one) = Path.toString(one.path)),
-                                  #([], [Rules.Made(=segments)]),
+                                  #(closed, [Rules.Made(=segments)]),
                                   fn(#(refusals, copies), one) = {
                                       let #(more, copy) = copied(one, segments <> nameOf(one.path));
                                       #(refusals <> more, copies <> copy)
                                   })
               | Left(error) ->
-                    #([Rules.refusal(entry.path, error)], [])
+                    #(closed <> [Rules.refusal(entry.path, error)], [])
             }
+        }
       | _ ->
             #(["\{entry.path} is neither a directory nor a regular file"], [])
     }
+
+// Report §11.9: the refusal of an entry the copy takes that not every user
+// may read.
+fn unreadable(entry : Fs.Entry) : String =
+    "\{entry.path} may not be read by every user"
 
 // Report §11.9: whether a path's last segment begins with a dot.
 fn isDotNamed(path : Path) : Bool =

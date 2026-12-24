@@ -21,8 +21,9 @@ export type Entry =
 // global header among them, and any other, a link, a named pipe or a device.
 type Kind = Directory | Regular | Unknown | Other
 
-// A member of an archive as the host lists it, in the archive's order.
-type Member = Member(name : String, kind : Kind, mode : Int)
+// A member of an archive as the host lists it, in the archive's order,
+// with the bytes its header says it holds.
+type Member = Member(name : String, kind : Kind, mode : Int, size : Int)
 
 /// What a package's directory holds of its `VERSION`: none, one that is
 /// not one line that holds a version, or the version it holds.
@@ -67,7 +68,8 @@ export let fileMs = 5000
 /// `.beam` refusals its own `ebin` gives. `whose` says whose version
 /// `version` is, `the entry for leaf` or `its name`. An archive the host
 /// cannot read is refused with the host's reason, and none is given. Of
-/// the archive's files the `VERSION` alone is read whole.
+/// the archive's files the `VERSION` alone is read whole, and only where it
+/// is no longer than 4 KiB.
 export fn judged(named : String,
                  bytes : Bytes,
                  name : String,
@@ -81,7 +83,7 @@ export fn judged(named : String,
                                       fn(member) =
                                           Option.map(unpackedMember(member, directory),
                                                      fn(one) = #(member.name, one))));
-        let held <- versionRead(bytes, standing);
+        let held <- versionRead(bytes, listed, standing);
         Right(#(listed, standing, held))
     };
     match read {
@@ -105,22 +107,38 @@ export fn judged(named : String,
     }
 }
 
-// Report §11.9: the bytes of the `VERSION` that stands, the last member of
-// its name, which the host extracts by its member's name, the last of that
-// name; none where none stands.
+// Report §11.9: what the archive holds of its `VERSION`, the member that
+// stands, the last of its name, by the bytes the host extracts by its
+// member's name, the last of that name; none where none stands. A `VERSION`
+// longer than 4 KiB is not of its form. Where `listed` holds a member of
+// its name that long, none is extracted, since the host extracts each
+// member of that name whole.
 fn versionRead(bytes : Bytes,
-               standing : List(#(String, Unpacked))) : Either(String, Option(Bytes)) =
+               listed : List(Member),
+               standing : List(#(String, Unpacked))) : Either(String, Held) =
     match List.find(standing, fn(#(_, one)) = segmentsOf(one) == ["VERSION"] && isWritten(one)) {
         None ->
-            Right(None)
+            Right(NoVersion)
+      | Some(#(member, _)) when isLongVersion(listed, member) ->
+            Right(NotOfForm)
       | Some(#(member, _)) -> {
             let contents <- files(bytes, [member]);
             match List.last(contents) {
-                Some(#(_, held)) -> Right(Some(held))
-              | None -> fault("the host extracted no file for the member \{member}")
+                Some(#(_, held)) ->
+                    Right(match versionOf(held) {
+                        Some(version) -> Version(version)
+                      | None -> NotOfForm
+                    })
+              | None ->
+                    fault("the host extracted no file for the member \{member}")
             }
         }
     }
+
+// Whether a member named `member` among those `listed` is longer than a
+// `VERSION` may be.
+fn isLongVersion(listed : List(Member), member : String) : Bool =
+    List.any(listed, fn(one) = one.name == member && one.size > versionLimit())
 
 fn isWritten(unpacked : Unpacked) : Bool =
     match unpacked {
@@ -195,13 +213,12 @@ export fn ebinOf(unpacked : List(Unpacked)) : List(String) =
     })
 
 // Report §11.9: the archive holds a manifest and a `VERSION` of its form,
-// whose bytes are `held`, that says the version of the package `name` it
-// is held to.
+// `held`, that says the version of the package `name` it is held to.
 fn packageRefusals(name : String,
                    version : String,
                    whose : String,
                    unpacked : List(Unpacked),
-                   held : Option(Bytes),
+                   held : Held,
                    directory : String) : List(String) = {
     let conf =
         match List.find(unpacked, fn(one) = segmentsOf(one) == ["package.conf"] && isWritten(one)) {
@@ -209,17 +226,14 @@ fn packageRefusals(name : String,
           | None -> ["holds no package.conf"]
         };
     let versioned = match held {
-        None ->
+        NoVersion ->
             ["holds no VERSION"]
-      | Some(bytes) ->
-            match versionOf(bytes) {
-                None ->
-                    ["\{directory}/VERSION is not one line that holds a version"]
-              | Some(other) when other != version ->
-                    ["holds \{name} \{other}, and \{whose} says \{version}"]
-              | Some(_) ->
-                    []
-            }
+      | NotOfForm ->
+            ["\{directory}/VERSION is not one line that holds a version"]
+      | Version(other) when other != version ->
+            ["holds \{name} \{other}, and \{whose} says \{version}"]
+      | Version(_) ->
+            []
     };
     conf <> versioned
 }
@@ -350,8 +364,9 @@ export fn withdrawnUnless(staging : Path,
     }
 
 // Report §11.9, Appendix E.17: a file of a package's directory copied
-// under `root` from `directory`, its directories made; a directory is made
-// with the modes (`given`).
+// under `root` from `directory`, its directories made, as it stands as it
+// is copied, a link followed; a directory is made with the modes
+// (`given`).
 fn copied(directory : Path, root : Path, unpacked : Unpacked) : Either(String, Unit) =
     match unpacked {
         Made() ->
@@ -432,7 +447,8 @@ foreign fn listed(bytes : Bytes) : Either(String, List(Member)) =
     "ern_unpack:members/1"
 
 // Report §11.9: the names and the bytes of the archive's regular files,
-// `names`, in the archive's order, as the host extracts them, each whole.
+// `names`, in the archive's order, as the host extracts them, each whole,
+// which the job asks of its `VERSION` alone, of at most 4 KiB.
 foreign fn files(bytes : Bytes, names : List(String)) : Either(String, List(#(String, Bytes))) =
     "ern_unpack:files/2"
 
@@ -464,3 +480,8 @@ export foreign fn heldVersion(package : Path) : Held =
 // its form, by the same test.
 foreign fn versionOf(bytes : Bytes) : Option(String) =
     "ern_unpack:version_of/1"
+
+// Report §11.9: the most a job reads of a `VERSION`, 4 KiB, which the same
+// test holds a package's directory to.
+foreign fn versionLimit() : Int =
+    "ern_package:version_limit/0"

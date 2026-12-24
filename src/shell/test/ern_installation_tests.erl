@@ -71,7 +71,7 @@ modes() ->
     Work = tmp(),
     Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
     write(Leaf, "priv/run.sh", <<"#!/bin/sh\n">>),
-    ok = file:change_mode(Leaf ++ "/priv/run.sh", 8#700),
+    ok = file:change_mode(Leaf ++ "/priv/run.sh", 8#744),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf", "umask 077")),
     Package = Tree ++ "/build/package",
     ?assertEqual([{Package, 8#755}, {Package ++ "/lib", 8#755}, {Package ++ "/lib/.unpack", 8#644},
@@ -708,6 +708,41 @@ directory_refusals() ->
     ?assertEqual([".unpack"], names(lib(Tree))),
     ?assertNot(filelib:is_file(manifest(Tree))).
 
+%% report §11.9: the job reads at most 4 KiB of a `VERSION`, a longer one
+%% not of its form, of a package's directory and of its archive, and
+%% refuses a manifest larger than 1 MiB as `ern build` does, in its own
+%% name: the installation's, which `ern uninstall` reads too, and a
+%% package's, which its build reads, each read no further
+bounded_reads_test_() ->
+    {timeout, 120, fun bounded_reads/0}.
+
+bounded_reads() ->
+    Tree = installation(),
+    Work = tmp(),
+    Long = ["1", lists:duplicate(4097 - 6, $0), ".0.0\n"],
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "VERSION", Long),
+    ?assertEqual({1, "", lines(["leaf/VERSION is not one line that holds a version"])},
+                 ern(Tree, Work, "install leaf")),
+    tar(Work ++ "/tip-1.0.0.tar.gz",
+        [{"tip-1.0.0/package.conf", manifest_text([])},
+         {"tip-1.0.0/VERSION", Long},
+         {"tip-1.0.0/src/tip.ern", <<"export fn two() : Int =\n    2\n">>}]),
+    ?assertEqual({1, "", lines(["tip-1.0.0.tar.gz: tip-1.0.0/VERSION is not one line that holds a"
+                                " version"])},
+                 ern(Tree, Work, "install tip-1.0.0.tar.gz")),
+    Large = [binary:copy(<<" ">>, 1 bsl 20), manifest_text([])],
+    Big = package(Work, "big", "1.0.0", [], "export fn three() : Int =\n    3\n"),
+    write(Big, "package.conf", Large),
+    ?assertEqual({1, "", lines([lib(Tree) ++ "/big/package.conf: larger than 1 MiB"])},
+                 ern(Tree, Work, "install big")),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    write(Tree ++ "/build/package", "package.conf", Large),
+    Refused = manifest(Tree) ++ ": larger than 1 MiB",
+    ?assertEqual({1, "", lines([Refused])}, ern(Tree, Work, "install leaf")),
+    ?assertEqual({1, "", lines_of("uninstall", [Refused])}, ern(Tree, Work, "uninstall leaf")).
+
 %% report §11.9: the copy of a package's directory passes over a name that
 %% begins with a dot, at every depth, a file, a directory or a link alike,
 %% an editor's lock link among them, and says nothing of it; a link of any
@@ -753,9 +788,6 @@ top_files() ->
     [write(Leaf, Name, Bytes) || {Name, Bytes} <- Notices],
     write(Leaf, "README.md", <<"# leaf\n">>),
     write(Leaf, "Makefile", <<"all:\n">>),
-    %% every user may read each, whatever the host's mask
-    [ok = file:change_mode(Leaf ++ "/" ++ Name, 8#644)
-     || Name <- ["LICENSE", "THIRD_PARTY_LICENSES", "README.md", "Makefile"]],
     write(Leaf, ".gitignore", <<"build\n">>),
     write(Leaf, "docs/guide.md", <<"guide\n">>),
     ok = file:make_symlink("LICENSE", Leaf ++ "/COPYING"),
@@ -837,6 +869,45 @@ top_files_unread() ->
     ?assertEqual({1, "", lines(["plain/src: not a directory"])},
                  ern(Tree, Work, "install plain")),
     ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
+
+%% report §11.9: a directory the copy of a package's directory takes that
+%% not every user may read and enter, `ebin` at the top among them, and a
+%% file beneath the top that not every user may read are refused, a line
+%% each in the order the job lists them, a directory's before what it
+%% holds, and nothing is written; once every user may read them, the
+%% package is installed. A regression test: a private file beneath the top
+%% was installed for every user to read
+unread_below_test_() ->
+    {timeout, 120, fun unread_below/0}.
+
+unread_below() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    [write(Leaf, Name, <<"x\n">>)
+     || Name <- ["priv/key.pem", "priv/group.txt", "priv/inner/open.txt"]],
+    [ok = filelib:ensure_path(Leaf ++ Name) || Name <- ["/ebin", "/priv/listed", "/priv/entered"]],
+    Files = [{"priv/key.pem", 8#600}, {"priv/group.txt", 8#640}, {"src/leaf.ern", 8#600}],
+    Directories = [{"ebin", 8#700}, {"priv/inner", 8#750}, {"priv/listed", 8#751},
+                   {"priv/entered", 8#754}],
+    [ok = file:change_mode(Leaf ++ "/" ++ Name, Mode) || {Name, Mode} <- Files ++ Directories],
+    ?assertEqual({1, "", lines(["leaf/ebin may not be read by every user",
+                                "leaf/priv/entered may not be read by every user",
+                                "leaf/priv/group.txt may not be read by every user",
+                                "leaf/priv/inner may not be read by every user",
+                                "leaf/priv/key.pem may not be read by every user",
+                                "leaf/priv/listed may not be read by every user",
+                                "leaf/src/leaf.ern may not be read by every user"])},
+                 ern(Tree, Work, "install leaf")),
+    ?assertEqual([".unpack"], names(lib(Tree))),
+    ?assertNot(filelib:is_file(manifest(Tree))),
+    [ok = file:change_mode(Leaf ++ "/" ++ Name, 8#644) || {Name, _} <- Files],
+    [ok = file:change_mode(Leaf ++ "/" ++ Name, 8#755) || {Name, _} <- Directories],
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    ?assertEqual(["VERSION", "build", "build/leaf.erc", "ebin", "package.conf", "priv",
+                  "priv/entered", "priv/group.txt", "priv/inner", "priv/inner/open.txt",
+                  "priv/key.pem", "priv/listed", "src", "src/leaf.ern"],
+                 every_name(lib(Tree) ++ "/leaf")).
 
 %% report §11.9, §11.2: a package's `ebin` is held to `ern unpack`'s tests
 %% against every other installed package's, and to the host's modules and
@@ -1779,8 +1850,17 @@ wrote_lines(Said) ->
 tmp() ->
     ern_helpers:tmp("ern_installation_").
 
+%% A file written at Relative under Dir, every user's to read, and each
+%% directory between them every user's to read and enter, whatever the
+%% host's mask, since `ern install` refuses a package's directory that holds
+%% another beneath its top (report §11.9).
 write(Dir, Relative, Bytes) ->
-    ern_helpers:write(Dir, Relative, Bytes).
+    Path = ern_helpers:write(Dir, Relative, Bytes),
+    ok = file:change_mode(Path, 8#644),
+    Between = filename:split(filename:dirname(Relative)) -- ["."],
+    [ok = file:change_mode(filename:join([Dir | lists:sublist(Between, Count)]), 8#755)
+     || Count <- lists:seq(1, length(Between))],
+    Path.
 
 read(Path) ->
     {ok, Bytes} = file:read_file(Path),

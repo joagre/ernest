@@ -25,8 +25,11 @@ EUNIT_TEST = eunit:test
 # so that a shell a test starts without naming a home of its own runs no
 # startup file of the person's: it prints that file's line and ends before
 # its first input (report §11.2), so its test fails. ern_shell_tests'
-# inherited_home holds both.
+# inherited_home holds both. The copy is its owner's alone to write,
+# whatever the mask the checkout was made under, since the shell runs no
+# startup file that others may write.
 AREA_RUN = dir=$$(mktemp -d "$${TMPDIR:-/tmp}/ern_$(1)_XXXXXX") && \
 	  mkdir -p "$$dir/home/.ernest" && cp $(RUN_STARTUP) "$$dir/home/.ernest" && \
+	  chmod go-w "$$dir/home/.ernest/startup" && \
 	  HOME="$$dir/home" ERN_TEST_DIR=$$dir $(2); \
 	  status=$$?; $(3) rm -rf "$$dir"; exit $$status

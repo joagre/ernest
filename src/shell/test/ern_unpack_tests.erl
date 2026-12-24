@@ -114,6 +114,56 @@ big_file() ->
         end
     end).
 
+%% report §11.9: the job holds no file whole in memory but the `VERSION`,
+%% of which it reads at most 4 KiB, and one longer is not of its form: an
+%% archive whose `VERSION` is 200 MB of zeros, some 200 KB compressed, is
+%% refused as one whose `VERSION` is not of its form while the host's
+%% allocators grow by less than 32 MB, and so is one where such a member
+%% comes before a `VERSION` of its form of the same name, which the host
+%% extracts as one. A `VERSION` of 4 KiB is read. A regression test,
+%% written after the code, which held the `VERSION` whole and grew by
+%% 400 MB
+version_bound_test_() ->
+    {timeout, 60, fun version_bound/0}.
+
+version_bound() ->
+    in_root(fun() ->
+        Size = 200 bsl 20,
+        Conf = fun(Dir) -> {<<Dir/binary, "/package.conf">>, $0, 8#644, manifest_text([])} end,
+        Archives = [{"long", streamed_archive([Conf(<<"long-1.0.0">>),
+                                               {<<"long-1.0.0/VERSION">>, {zeros, Size}}])},
+                    {"twice", streamed_archive([Conf(<<"twice-1.0.0">>),
+                                                {<<"twice-1.0.0/VERSION">>, {zeros, Size}},
+                                                {<<"twice-1.0.0/VERSION">>, $0, 8#644,
+                                                 <<"1.0.0\n">>}])}],
+        [put_archive(Name, "1.0.0", Archive) || {Name, Archive} <- Archives],
+        manifest([{Name, "1.0.0", none, digest(Archive)} || {Name, Archive} <- Archives]),
+        {Base, _} = allocated(),
+        ?assertEqual({1, lines(["lib/long-1.0.0.tar.gz: long-1.0.0/VERSION is not one line that"
+                                " holds a version",
+                                "lib/twice-1.0.0.tar.gz: twice-1.0.0/VERSION is not one line"
+                                " that holds a version"])},
+                     unpack()),
+        {_, Most} = allocated(),
+        ?assert(Most - Base < 32 bsl 20),
+        Long = fun(Count) -> <<"1", (zeros_text(Count - 6))/binary, ".0.0\n">> end,
+        Edge = fun(Count) ->
+                   Archive = archive([Conf(<<"edge-1.0.0">>),
+                                      {<<"edge-1.0.0/VERSION">>, $0, 8#644, Long(Count)}]),
+                   put_archive("edge", "1.0.0", Archive),
+                   manifest([{"edge", "1.0.0", none, digest(Archive)}]),
+                   unpack()
+               end,
+        ?assertEqual({1, lines(["lib/edge-1.0.0.tar.gz: edge-1.0.0/VERSION is not one line that"
+                                " holds a version"])},
+                     Edge(4097)),
+        ?assertMatch({1, <<"ern unpack: lib/edge-1.0.0.tar.gz: holds edge 1000", _/binary>>},
+                     Edge(4096))
+    end).
+
+zeros_text(Count) ->
+    binary:copy(<<"0">>, Count).
+
 %% The bytes the host's allocators of binaries and of process heaps hold,
 %% and the most they held since this was last asked, each summed over their
 %% instances, as ern_os_tests:binaries_held/0 sums the first's.
@@ -884,22 +934,32 @@ package_archive(Name, Version, Members) ->
 %% file than that.
 zeros_archive(Name, Version, Size) ->
     Dir = list_to_binary([Name, "-", Version]),
+    streamed_archive([{<<Dir/binary, "/package.conf">>, $0, 8#644, manifest_text([])},
+                      {<<Dir/binary, "/VERSION">>, $0, 8#644, list_to_binary([Version, "\n"])},
+                      {<<Dir/binary, "/zeros">>, {zeros, Size}}]).
+
+%% The archive of Members compressed a MB at a time, each a member as
+%% archive/1 takes one or a regular file of Size zero bytes, `{Name, {zeros,
+%% Size}}`, Size a multiple of a MB, so that the test holds no more of such a
+%% file than that.
+streamed_archive(Members) ->
     Stream = zlib:open(),
     try
         ok = zlib:deflateInit(Stream, default, deflated, 31, 8, default),
-        Head = zlib:deflate(Stream,
-                            [member(<<Dir/binary, "/package.conf">>, $0, 8#644, manifest_text([])),
-                             member(<<Dir/binary, "/VERSION">>, $0, 8#644,
-                                    list_to_binary([Version, "\n"])),
-                             header(<<Dir/binary, "/zeros">>, $0, 8#644, Size)]),
-        Megabyte = zeros(1 bsl 20),
-        Body = [zlib:deflate(Stream, Megabyte) || _ <- lists:seq(1, Size bsr 20)],
+        Body = [deflated(Stream, Member) || Member <- Members],
         Tail = zlib:deflate(Stream, zeros(1024), finish),
         ok = zlib:deflateEnd(Stream),
-        iolist_to_binary([Head, Body, Tail])
+        iolist_to_binary([Body, Tail])
     after
         zlib:close(Stream)
     end.
+
+deflated(Stream, {Name, {zeros, Size}}) ->
+    Megabyte = zeros(1 bsl 20),
+    [zlib:deflate(Stream, header(Name, $0, 8#644, Size))
+     | [zlib:deflate(Stream, Megabyte) || _ <- lists:seq(1, Size bsr 20)]];
+deflated(Stream, {Name, Type, Mode, Bytes}) ->
+    zlib:deflate(Stream, member(Name, Type, Mode, Bytes)).
 
 put_archive(Name, Version, Bytes) ->
     write(["lib/", Name, "-", Version, ".tar.gz"], Bytes).

@@ -1088,45 +1088,52 @@ host_flags_cleared() ->
     lacks(Output, <<"leaked">>),
     has(Output, <<"ern ">>).
 
-%% report §11.2: a startup file is held to no owner and no mode, nor is its
-%% directory: one that every user may write, one in a directory every user
-%% may write, and one of both, is run; the person's directory is its
-%% owner's alone after the session, in line mode too.
+%% report §11.2: the person's startup file whose mode lets any but its
+%% owner write it, every user or its group, is reported and not run, with
+%% the cause and then the fix, as the configuration directory's is, in a
+%% directory every user may write too; its directory is held to no mode,
+%% and one its owner alone may write there is run; the person's directory
+%% is its owner's alone after the session, in line mode too.
 %%
-%% A regression test, written after the code: each was said and not run,
-%% as `may be written by every user`. Not covered: a file or a directory of
+%% A regression test: a file every user may write was run. The directory
+%% written after the code, which said its file and did not run it, as
+%% `may be written by every user`. Not covered: a file or a directory of
 %% another user's, which a test cannot make
-startup_any_mode_test_() ->
-    ern_harness:counted_test({waits, 3}, fun startup_any_mode/0).
+own_startup_mode_test_() ->
+    ern_harness:counted_test({waits, 3}, fun own_startup_mode/0).
 
-startup_any_mode() ->
-    Run = fun(Changes) ->
+own_startup_mode() ->
+    Run = fun(Changes, IsRun) ->
               Home = fresh_home(),
               Dir = filename:join(Home, ".ernest"),
               File = filename:join(Dir, "startup"),
               startup_file(File, "Io.println(\"planted\")\n"),
               [ok = file:change_mode(Path, Given) || {Path, Given} <- Changes(Dir, File)],
               {0, Output} = ern_pty:sh("echo 1 | HOME=" ++ Home ++ " ../bin/ern shell"),
-              has(Output, <<"planted\n">>),
+              Refused = list_to_binary(File ++ " may be written by others than its owner, and is"
+                                       " not run; chmod go-w " ++ File ++ "\n"),
+              case IsRun of
+                  true -> has(Output, <<"planted\n">>), lacks(Output, Refused);
+                  false -> has(Output, Refused), lacks(Output, <<"planted">>)
+              end,
               has(Output, <<"1 : Int">>),
               {ok, #file_info{mode = Mode}} = file:read_file_info(Dir),
               ?assertEqual(8#700, Mode band 8#777)
           end,
-    Run(fun(_Dir, File) -> [{File, 8#666}] end),
-    Run(fun(Dir, _File) -> [{Dir, 8#777}] end),
-    Run(fun(Dir, File) -> [{File, 8#666}, {Dir, 8#777}] end).
+    Run(fun(Dir, _File) -> [{Dir, 8#777}] end, true),
+    Run(fun(_Dir, File) -> [{File, 8#666}] end, false),
+    Run(fun(Dir, File) -> [{File, 8#620}, {Dir, 8#777}] end, false).
 
 %% report §11.2: a configuration directory's `startup` whose mode lets any
 %% but its owner write it, its group among them, is reported and not run,
 %% with the cause and then the fix, a link followed to the file, and so is
-%% the file both paths name, the person's own `startup` and the directory's;
-%% the person's own runs whatever its mode, and so does one others may only
-%% read; report §11.7: the path in the fix's `chmod` stands between single
-%% quotes where it holds a single quote, written `'\''`, and the path the
-%% line begins with as it is, the quotes written before the code; and the
-%% fix is left out where the path holds a character the job escapes, a
-%% tab, a regression test written with the code, before which the `chmod`
-%% held its escape
+%% the file both paths name, the person's own `startup` and the directory's,
+%% once; one others may only read runs; report §11.7: the path in the fix's
+%% `chmod` stands between single quotes where it holds a single quote,
+%% written `'\''`, and the path the line begins with as it is, the quotes
+%% written before the code; and the fix is left out where the path holds a
+%% character the job escapes, a tab, a regression test written with the
+%% code, before which the `chmod` held its escape
 config_startup_mode_test_() ->
     ern_harness:counted_test({waits, 6}, fun config_startup_mode/0).
 
@@ -1134,7 +1141,6 @@ config_startup_mode() ->
     Home = fresh_home(),
     Own = filename:join([Home, ".ernest", "startup"]),
     startup_file(Own, "Io.println(\"own ran\")\n"),
-    ok = file:change_mode(Own, 8#666),
     ConfigDir = filename:join(Home, "conf"),
     node_dir(ConfigDir),
     Startup = filename:join(ConfigDir, "startup"),
@@ -2467,12 +2473,14 @@ history_append_refused() ->
                 " Fs.makeDir(Path(\"" ++ File ++ "\"), 5000) }"
             end, " is no regular file").
 
-%% report §11.2: a startup file that is no regular file, or that the shell
-%% cannot read, is reported with its file, and the host's reason for the
-%% second, and is not run; started in the home, the shell names the file
-%% from there, as §11.5 names a source's file. A regression test: a
-%% directory was said as `could not be read: the path names something that
-%% is not a file`, and a refusal as `permission was denied`
+%% report §11.2: a startup file that is no regular file, a directory every
+%% user may write among them, or that the shell cannot read, is reported
+%% with its file, and the host's reason for the second, and is not run;
+%% started in the home, the shell names the file from there, as §11.5
+%% names a source's file. A regression test: a directory was said as
+%% `could not be read: the path names something that is not a file`, and
+%% a refusal as `permission was denied`; the directory every user may
+%% write written with the code that holds the person's file to its mode
 startup_not_run_test_() ->
     ern_harness:counted_test({waits, 3}, fun startup_not_run/0).
 
@@ -2488,8 +2496,10 @@ startup_not_run() ->
               has(Output, <<"1 : Int">>)
           end,
     Here = fun(_) -> "" end,
-    Run(fun(File) -> filelib:ensure_path(File) end, Here,
-        fun(File) -> [File, " is no regular file\n"] end),
+    Run(fun(File) ->
+            ok = filelib:ensure_path(File),
+            file:change_mode(File, 8#777)
+        end, Here, fun(File) -> [File, " is no regular file\n"] end),
     Run(fun(File) ->
             startup_file(File, "Io.println(\"planted\")\n"),
             file:change_mode(File, 8#000)
@@ -10785,8 +10795,8 @@ source_root_session(Dir, LoadPath, Inputs) ->
 startup_file(File, Text) ->
     ok = filelib:ensure_path(filename:dirname(File)),
     ok = file:write_file(File, Text),
-    %% its owner's alone to write, whatever the umask, as a configuration
-    %% directory's must be to run (report §11.2)
+    %% its owner's alone to write, whatever the umask, as a startup file
+    %% must be to run (report §11.2)
     ok = file:change_mode(File, 8#644).
 
 hex(Text) ->

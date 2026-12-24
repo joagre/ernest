@@ -29,7 +29,8 @@
 
 -export([read/4, release_held/1, is_sticky_open/1, written_earlier/1, packages/1, entries/1,
          entries_read/1, installed_versions/0, named_in/1, built_order/1, said/1, version_held/1,
-         version_of/1, is_name/1, taken_by/1, segments_taken/0, running_release/0]).
+         version_of/1, version_limit/0, is_name/1, taken_by/1, segments_taken/0,
+         running_release/0]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
@@ -455,6 +456,12 @@ version_of(Text) when byte_size(Text) > ?VERSION_LIMIT ->
     not_of_form;
 version_of(Text) ->
     version_line(binary:split(Text, <<"\n">>)).
+
+%% Report §11.9: the most a job reads of a `VERSION`, 4 KiB, which `ern
+%% unpack` holds an archive's to before it extracts it.
+-spec version_limit() -> pos_integer().
+version_limit() ->
+    ?VERSION_LIMIT.
 
 version_line([Version, <<>>]) ->
     case ern_build:is_version(Version) of

@@ -20,7 +20,9 @@ What changed:
 - An unknown `List.flatten` or `List.concat` helped with ``help: `List.flatMap(xss, fn(xs) = xs)` joins a list of lists, and `xs <> ys` two lists``, where a job had no help and the shell named `:browse List`: §11.5.
 - `ern build` refusing a root package's `ernest` earlier than the latest a named package's names, where it built with no word. One line names the first package of that release, `ern build: package.conf: written for ern from 0.15.0, and matrix 0.4.0 from 0.16.0; write "ernest": "0.16.0"`: §11.9.
 - A module found nowhere at the namespace of an installed package that the project does not name refused with its cause, where the refusal ended `on the load path`. It ends `; matrix 0.4.0 is installed, and a package reads only what package.conf names`, in `ern build`, `ern doc`, `ern run`, `ern test` and the shell: §11.9, §11.5, §11.2.
-- A manifest larger than 1 MiB refused as one fault, `ern build: package.conf: larger than 1 MiB`, where a job read it whole. A package's `VERSION` longer than 4 KiB is not of its form: §11.9.
+- A manifest larger than 1 MiB refused as one fault, `ern build: package.conf: larger than 1 MiB`, where a job read it whole. A package's `VERSION` longer than 4 KiB is not of its form, and `ern unpack` and `ern install` read no more of an archive's, where they held it whole: §11.9.
+- `ern install dir` refusing a file beneath its top that not every user may read, and a directory it copies that not every user may read and enter, where it published each. The line is `ern install: /home/ada/src/epx/priv/key.pem may not be read by every user`: §11.9.
+- `$HOME/.ernest/startup` reported and not run where its mode lets any but its owner write it, as the configuration directory's `startup` is, where it ran whatever its mode: §11.2.
 - A module's refusals of first segments found nowhere listing the source root and the load path once, and reading the installation's manifest once, where each refusal did both. Beside a load path of 1,000 modules, 250 such refusals take 0.28 s, where they took 11.7 s: §11.5.
 
 ### The library

@@ -58,21 +58,22 @@ is_verbose() ->
 
 %% Report §11.9: the members of the archive Bytes, a tar archive compressed
 %% by gzip, as `erl_tar` lists them, in the archive's order, each its name,
-%% its kind and its mode: a directory, a regular file, tar's contiguous file
-%% among them, one of a kind the host does not know, a pax global header
-%% among them, and any other. An archive the host cannot read is answered
-%% with the host's reason, and so is one that holds a name the host could
-%% not decode, a pax record's that is not UTF-8, in the words of the
-%% header's that the host refuses (erl_tar:format_error/1).
+%% its kind, its mode and the bytes its header says it holds: a directory, a
+%% regular file, tar's contiguous file among them, one of a kind the host
+%% does not know, a pax global header among them, and any other. An archive
+%% the host cannot read is answered with the host's reason, and so is one
+%% that holds a name the host could not decode, a pax record's that is not
+%% UTF-8, in the words of the header's that the host refuses
+%% (erl_tar:format_error/1).
 -spec members(binary()) ->
           {'Right', [{'Member', binary(), 'Directory' | 'Regular' | 'Unknown' | 'Other',
-                      integer()}]}
+                      integer(), non_neg_integer()}]}
               | {'Left', binary()}.
 members(Bytes) ->
     case read(Bytes, fun(Archive) -> erl_tar:table(Archive, [verbose]) end) of
         {ok, Listed} ->
-            named(2, [{'Member', Name, kind(Kind), Mode}
-                      || {Name, Kind, _Size, _MTime, Mode, _Uid, _Gid} <- Listed]);
+            named(2, [{'Member', Name, kind(Kind), Mode, Size}
+                      || {Name, Kind, Size, _MTime, Mode, _Uid, _Gid} <- Listed]);
         {error, Reason} ->
             {'Left', reason(Reason)}
     end.
@@ -86,9 +87,10 @@ kind(_) -> 'Other'.
 %% Names, which members/1 listed, as `erl_tar` extracts them into memory, in
 %% the archive's order, a name given twice given twice; a reason as
 %% members/1 answers one. Each file is held whole, and the job asks for its
-%% `VERSION` alone. No other member is extracted, since in memory `erl_tar`
-%% faults on a regular file after one whose name begins with `/`, a name
-%% §11.9 reads as any other.
+%% `VERSION` alone, where no member of its name is longer than 4 KiB. No
+%% other member is extracted, since in memory `erl_tar` faults on a regular
+%% file after one whose name begins with `/`, a name §11.9 reads as any
+%% other.
 -spec files(binary(), [binary()]) -> {'Right', [{binary(), binary()}]} | {'Left', binary()}.
 files(Bytes, Names) ->
     Files = [unicode:characters_to_list(Name) || Name <- Names],
