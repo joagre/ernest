@@ -52,12 +52,13 @@ Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1'
   Ways, Built*).
 
 - **357. A help that names a `use` that does not hold** (issues 124 and 125, the log's *The
-  Issues of ernest-httpd's 0.7.0 Review, Planned* and *The Issues of ernest-epx's 0.7.0 Review,
-  Planned*). At the prompt, where no `:load` is answered, §11.5's help writes the `use` all the
-  same, and the prompt refuses it with the module's `:load`. In a build, `Order.None` gets
-  ``write `use Shop.Order` `` where `Shop.Order` exports no `None`, and under that `use` the
-  name is refused again. To decide with the user whether the help names a `use` only where the
-  name stands under its target, and names the `:load` first at the prompt.
+  Issues of ernest-httpd's 0.7.0 Review, Planned* and *A Help Writes a `use` That Holds,
+  Decided*). §11.5 is written: a help that writes a `use` names the module it gives and no name
+  under it, ``write `use Shop.Order`, and `Order` then names it``, the parser's helps after a
+  `use`'s type names among them; the help for a first segment found nowhere writes none where a
+  namespace of the writer's own hides the `use`'s first segment; and at the prompt, where the
+  session has not loaded the module, the help writes its `:load` first. Left is the code, its
+  tests, CHANGES.md and known issues 18 and 19, which it closes.
 
 - **358. A doc example's sites for a `use`** (issue 127, the log's *The Issues of ernest-epx's
   0.7.0 Review, Planned*). `guide/style.md` has a file write a `use` for a nested module it
