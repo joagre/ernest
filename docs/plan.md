@@ -22,11 +22,15 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.16.0 is the last release**, of 2026-12-23, and the checkout works toward 0.16.1, a
-patch, and then 0.17.0. The tag is `v0.16.0` at `c90eab05`, published on GitHub with its
-archive (the log's *Ernest 0.16.0*). ernest-lang.org runs on 0.16.0 with ernest-httpd 0.7.0,
-its packages' pages those of each project's release on 0.16.0 (the log's *The Site on Ernest
-0.16.0*). Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
+**Ernest 0.16.0 is the last release published**, of 2026-12-23. The tag is `v0.16.0` at
+`c90eab05`, published on GitHub with its archive (the log's *Ernest 0.16.0*). ernest-lang.org
+runs on 0.16.0 with ernest-httpd 0.7.0, its packages' pages those of each project's release on
+0.16.0 (the log's *The Site on Ernest 0.16.0*).
+
+Ernest 0.16.1 is tagged, `v0.16.1` at `50d1d28c`, its archive written and tried (the log's
+*Ernest 0.16.1 Tagged*), and the checkout works toward 0.17.0. Once it is published, the
+milestone's items leave the plan, `history.md` gains its rows, and `docs/findings.md` is
+removed. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
 *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
@@ -40,9 +44,9 @@ before 0.16.0 as it stood at `dd77f6de`.
 
 A patch changes no library's listing, no type of the standard library's, the form's version
 or the protocol's, since two patches of one minor connect (§12.5; the log's *A Patch
-Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1's tag. `CHANGES.md`'s
-section for 0.16.1 is held to 35 words a sentence before the tag, as item 373 holds each
-later one.
+Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1's tag.
+`CHANGES.md`'s section for 0.16.1 is held to 35 words a sentence before the tag, as item 373
+holds each later one.
 
 - **351. A fault line names its process**, built (the log's *A Fault Line Names Its Process,
   Built*).
@@ -122,8 +126,11 @@ later one.
 
 - **The release review** (`docs/reviews/release.md` for a patch, the log's *The Review of 0.16.1's
   Lines, Decided*). K, C, S and W read `19118709`, and their lines stand in `docs/findings.md`,
-  each decided. The code's fixes are built (the log's *The Review of 0.16.1's Fixes, Built*). To
-  make: the checks of step 2 over the fixes, and the round.
+  each decided. The code's fixes are built (the log's *The Review of 0.16.1's Fixes, Built*),
+  and so are the round's and the second round's (the log's *The Second Round of 0.16.1's
+  Review, Built*). The checks of step 2 passed over them, and 0.16.1 is tagged. Its
+  publication, the issues it answers, the projects' messages and the deploy of the site and
+  the image wait for the user's word.
 
 ---
 
@@ -214,5 +221,6 @@ later one.
   and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
   scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
   become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes the square, and each is weighed against E.0 rule 1 and
-  against keeping no code only for speed.
+  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes
+  the square, and each is weighed against E.0 rule 1 and against keeping no code only for
+  speed.
