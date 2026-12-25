@@ -5,11 +5,13 @@
 //! *Every language*); every sentence of the documents and the module pages
 //! past a count (docs/writing.md, *Sentences*); and every run of a count of
 //! words or more that a comment block shares with a section of the report,
-//! for the review's readers to check against it (docs/reviews/full.md). The
-//! count is 100 where none is given, 35 for the sentences and 25 for the
-//! runs; 150 is the ceiling the style tests hold paragraphs and blocks to,
-//! since a block past it no reader takes in whole. A list, not a limit: a
-//! paragraph that holds one thing stays whole.
+//! for the review's readers to check against it (docs/reviews/full.md).
+//!
+//! The count is 100 where none is given, 35 for the sentences and 25 for the
+//! runs. A list, not a limit: a paragraph or a sentence that holds one thing
+//! stays whole. The limits are the style tests': 150 words for a paragraph
+//! or a block, since a block past it no reader takes in whole, and 45 for a
+//! sentence.
 //!
 //! `ern run words.erc paragraphs [count]` lists the paragraphs, a line each
 //! on standard output, its path, line, words and first characters, `ern run

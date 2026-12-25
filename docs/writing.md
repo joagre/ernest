@@ -36,11 +36,15 @@ A sentence that belongs to another kind of document goes there, and a link point
   not "the taking of the lock by the shell".
 - **Old information comes first and new information last**, so that each sentence starts
   from the one before it.
-- **One idea to a sentence.** A sentence you write or rewrite is at most 35 words. A test
-  holds every document to it but the report, the log, the proposals and the released notes
-  of `CHANGES.md`, and `make sentences` lists what is past it. A reason and its result are
-  one idea, and so are a condition and what it limits: cut a long sentence elsewhere, or say
-  the reason or the condition again in each part.
+- **One idea to a sentence.** Aim for about 20 words on average over a page, and let the
+  lengths vary. A sentence past 35 words is read again, and cut where it holds two ideas.
+  One that reads clearly in one pass stays, up to 45 words. A reason and its result are one
+  idea, and so are a condition and what it limits: cut a long sentence elsewhere, or say the
+  reason or the condition again in each part.
+
+  This binds a sentence you write or rewrite. `make sentences` lists those past 35, and a
+  test holds the ceiling of 45. Both leave out the report, the log, the proposals and the
+  released notes of `CHANGES.md`.
 - **A gloss alone is a definition.** A term explained in passing, or a list of examples,
   reads as the whole truth once it stands in a sentence of its own. Check it against the
   section that owns it, or keep "such as".

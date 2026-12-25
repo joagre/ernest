@@ -243,9 +243,9 @@ make paragraphs # list every prose paragraph past about a hundred words, a list 
 make comments   # list every comment block of the Erlang and the Ernest past about a hundred
                 # words the same way; the style tests hold both at 150 words
 make sentences  # list every sentence of the tracked documents and of the module pages past
-                # 35 words, the ceiling docs/writing.md sets, but the report's, the log's,
-                # the proposals' and those of CHANGES.md's released notes; the style tests
-                # hold it empty
+                # 35 words, for its writer to read again, but the report's, the log's, the
+                # proposals' and those of CHANGES.md's released notes; the style tests hold
+                # them at 45 words
 make restated   # list every run of 25 words or more that a comment block shares with a
                 # section of the report, longest first, with its path, line and section;
                 # for both reviews

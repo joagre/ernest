@@ -528,9 +528,10 @@ test-docs: doc
 # 150. comments lists the comment blocks of the Erlang and the Ernest the
 # same way (docs/code_style.md), sentences each sentence of the tracked
 # documents and of the module pages past 35 words (docs/writing.md), the
-# report and the released notes of CHANGES.md left out, and restated each
-# run of 25 words or more a comment block shares with a section of the
-# report, for the reviews' readers (docs/reviews/). All four
+# report and the released notes of CHANGES.md left out, which the style
+# tests hold at 45, and restated each run of 25 words or more a comment
+# block shares with a section of the report, for the reviews' readers
+# (docs/reviews/). All four
 # are tools/words.ern, the job named first on its command line and a count
 # of words after it, 100 where none is given, 35 for sentences and 25 for
 # restated.
