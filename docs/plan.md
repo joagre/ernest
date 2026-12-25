@@ -107,6 +107,13 @@ before 0.16.0 as it stood at `dd77f6de`, and before 0.16.1 as it stood at `09233
   To decide with the user whether the library gains a function that gives each block with its
   kind, its declaration and its line, and in which module.
 
+- **381. A name too long matched by its type** (the log's *A Name Too Long Matched by Its Type,
+  Decided*). 0.16.1 answers a name longer than the host holds with `Other("file name too
+  long")`, so a program that tells it apart matches the host's words, and ernest-httpd 0.7.0
+  answers 500 where it answered 404. E.1's `Io.Error` gains `NameTooLong`, whose `Io.errorText`
+  is `file name too long`, and E.17 says `Fs` answers it; `Code.load` and `Os.start` answer it
+  through the same mapping. The report's sentences are written first.
+
 ---
 
 ## Milestone 0.18.0 (the map's square)
