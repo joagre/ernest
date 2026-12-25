@@ -46,7 +46,7 @@ Where no bench runs, neither does `make bench-release`: the minor's release run 
    - once the tag is pushed, each open issue of the tracker that the release answers closed with a comment that names the release and the section where its answer is read, as [`clean_room.md`](../clean_room.md)'s *The answer* has it;
    - then the archive `make release` writes at the tag, `ern-VERSION.tar.gz`, and its checksum, `ern-VERSION.tar.gz.sha256`, both published beside the tag, since an archive made before the tag says its commit (§11.7);
    - once the tag is made, `make version V=<next minor>.0`, committed at once, so that `VERSION` names the release the checkout works toward and a development build says `0.8.0-dev` while 0.7.0 is the latest release;
-   - and once ernest-httpd has released on the new release, the site built from the tag and deployed with the new Ernest, the server and the image, as [`site/deploy/README.md`](../../site/deploy/README.md) says, so that the shell a visitor starts is the release the pages describe, the deploy on the user's word.
+   - and once ernest-httpd has released on the new release, the site built from the tag and deployed with the new Ernest, the server and the image, as [`site/deploy/README.md`](../../site/deploy/README.md) says, so that the shell a visitor starts is the release the pages describe, the deploy on the user's word. A patch waits on no release of ernest-httpd: its deploy is the site built from its tag and the image from its archive, and the server stays as it runs.
 
    The section restates no change, and its date stands in its heading and nowhere else. It says:
    - what the release is, in words, naming no milestone, review or log entry, since a reader of the notes is a user;
