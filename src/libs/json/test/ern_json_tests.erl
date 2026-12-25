@@ -8,19 +8,25 @@
 %% report Appendix G.6: where an object names a member twice, `parse` reads
 %% the text up to that object twice more to find where the object begins,
 %% so the host decodes the text once more, numbering its objects, wherever
-%% the object stands; then it decodes the object's names up to the name's
-%% second appearance, here two, the decode of the text counted beside them.
-%% Written with the fix, without which the text's first bytes were decoded
-%% again a number of times that grew as the logarithm of the text's length,
-%% 18 for the longer text here
+%% the object stands. Then it reads the object's names up to the name's
+%% second appearance, and the host decodes only a name that holds a `\`,
+%% here none in the first two texts and one in the third, the decode of the
+%% text counted beside them. Written with the fix, without which the text's
+%% first bytes were decoded again a number of times that grew as the
+%% logarithm of the text's length, 18 for the longer text here; and a
+%% regression test for the names, each of which was decoded
 repeat_decoded_once_more_test() ->
     Objects = fun(Count) -> [[<<"{\"id\": ">>, integer_to_binary(N), <<"}, ">>]
                              || N <- lists:seq(1, Count)] end,
-    Texts = [iolist_to_binary([<<"[">>, Objects(Count), <<"{\"p\": 1, \"p\": 2}]">>])
-             || Count <- [1, 10000]],
-    ?assertEqual([{{'Left', {'RepeatedMember', <<"p">>, {'Position', 1, byte_size(Text) - 7}}},
-                   3, 1}
-                  || Text <- Texts],
+    Plain = <<"{\"p\": 1, \"p\": 2}]">>,
+    Escaped = <<"{\"p\": 1, \"q\": 2, \"\\u0070\": 3}]">>,
+    %% each object before the repeat's, the repeat's object, the bytes from
+    %% the second appearance's `"` to the text's end, and the decodes
+    Cases = [{1, Plain, 8, 1}, {10000, Plain, 8, 1}, {1, Escaped, 13, 2}],
+    Texts = [iolist_to_binary([<<"[">>, Objects(Count), Repeat]) || {Count, Repeat, _, _} <- Cases],
+    Repeated = fun(Column) -> {'Left', {'RepeatedMember', <<"p">>, {'Position', 1, Column}}} end,
+    ?assertEqual([{Repeated(byte_size(Text) - Back + 1), Decodes, 1}
+                  || {Text, {_, _, Back, Decodes}} <- lists:zip(Texts, Cases)],
                  [decodes(Text) || Text <- Texts]).
 
 %% What `Json.parse` answers for the text, and the count of its calls of

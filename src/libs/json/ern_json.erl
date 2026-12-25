@@ -39,8 +39,8 @@
 %% compared once at the object's end, and only then are the members read for
 %% the name, the first the object names a second time (repeated/2). The
 %% host gives its decoders no offset, so the throw has none; the library's
-%% Ernest finds the name's second appearance, each name it reads there
-%% decoded here.
+%% Ernest finds the name's second appearance, each name it reads there that
+%% holds a `\` decoded here.
 -spec decode(binary()) -> decoded().
 decode(Text) ->
     try json:decode(Text, ok, decoders()) of

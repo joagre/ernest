@@ -41,11 +41,11 @@
 //! the first line of the block. Where no line holds the closing mark, the block
 //! runs to the end of the input. A tag runs to a blank line.
 //!
-//! **Tables, more simply than GitHub's.** A table begins after a blank line or
-//! another block, never inside a paragraph, at a line that begins no other
-//! block. Its first line is followed by a delimiter row with as many cells as
-//! the line has, and both lines hold a `|`. A delimiter cell is one or more
-//! `-`s, with a `:` at either end or both. A cell is the trimmed text between
+//! **Tables, more simply than GitHub's.** A table begins at a line that begins
+//! no other block, or at a line of a paragraph, which then ends before it, as
+//! in GitHub's. Its first line is followed by a delimiter row with as many
+//! cells as the line has, and both lines hold a `|`. A delimiter cell is one or
+//! more `-`s, with a `:` at either end or both. A cell is the trimmed text between
 //! two `|`s that no backslash escapes, and a `|` at the line's start or end
 //! bounds none. Each
 //! `\|` in a cell is `|`, in a code span too. The rows run to a blank line or a
@@ -210,11 +210,12 @@ export type Output =
 export type Manual =
     Manual(name : String, section : String, summary : List(Inline), source : String, title : String)
 
-// A block read from the lines: the block, those it holds that hold no
-// block, each with the number of its first line, itself among them where it
-// holds none (report Appendix G.2), the number of the line after it, and the
-// lines from that one on.
-type Opened = Opened(block : Block, leaves : List(#(Int, Block)), next : Int, later : List(String))
+// The blocks read from the lines, one block or a paragraph and the table
+// that ends it; those they hold that hold no block, each with the number of
+// its first line, a block among them where it holds none (report Appendix
+// G.2); the number of the line after them; and the lines from that one on.
+type Opened =
+    Opened(blocks : List(Block), leaves : List(#(Int, Block)), next : Int, later : List(String))
 
 // The blocks read so far, and those they hold that hold no block, each with
 // the number of its first line, both last first.
@@ -361,9 +362,9 @@ fn gathered(lines : List(String),
             }
     }
 
-// The block read, before the blocks gathered.
+// The blocks read, before the blocks gathered.
 fn blockAdded(#(found, leaves) : Gathered, opened : Opened) : Gathered =
-    #(opened.block :: found, leaves)
+    #(List.foldLeft(opened.blocks, found, fn(acc, block) = block :: acc), leaves)
 
 // The blocks the block read holds that hold no block, before the leaves
 // gathered.
@@ -384,7 +385,7 @@ fn opened(openers : List((String, List(String), Int) -> Option(Opened)),
           number : Int) : Opened =
     match openers {
         [] ->
-            paragraph(rest, number, [unindented(line)])
+            paragraph(rest, number, number + 1, [unindented(line)])
       | opener :: more ->
             match opener(line, rest, number) {
                 Some(found) -> found
@@ -400,7 +401,7 @@ fn openers() : List((String, List(String), Int) -> Option(Opened)) =
 
 // A block that holds no block, at its first line's number.
 fn leaf(block : Block, number : Int, next : Int, later : List(String)) : Opened =
-    Opened(=block, leaves = [#(number, block)], =next, =later)
+    Opened(blocks = [block], leaves = [#(number, block)], =next, =later)
 
 fn headingStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     Option.map(atx(unindented(line)), fn(found) = leaf(found, number, number + 1, rest))
@@ -667,7 +668,7 @@ fn quoted(lines : List(String), number : Int, acc : List(String)) : Opened =
             quoted(rest, number, lazily(line) :: acc)
       | _ -> {
             let #(inner, leaves) = blocks(List.reverse(acc), number);
-            Opened(block = Quote(inner), =leaves, next = number + List.size(acc), later = lines)
+            Opened(blocks = [Quote(inner)], =leaves, next = number + List.size(acc), later = lines)
         }
     }
 
@@ -805,7 +806,7 @@ fn listOf(marker : Marker,
           leaves : List(#(Int, Block)),
           next : Int,
           later : List(String)) : Opened =
-    Opened(block = Items(start = marker.start, items = List.reverse(items)),
+    Opened(blocks = [Items(start = marker.start, items = List.reverse(items))],
            leaves = List.reverse(leaves),
            =next,
            =later)
@@ -910,17 +911,30 @@ fn closedRaw(mark : String, lines : List(String), number : Int, acc : List(Strin
 
 // A paragraph runs to a blank line or a line that begins another block; a
 // line of `=` or `-` under it makes it a heading, at its text's first line.
-fn paragraph(lines : List(String), number : Int, acc : List(String)) : Opened =
+// A line of it that a delimiter row follows begins a table, and the
+// paragraph ends before it, as in GitHub's (report Appendix G.2). `next` is
+// the number of the first of `lines`.
+fn paragraph(lines : List(String), number : Int, next : Int, acc : List(String)) : Opened =
     match lines {
         line :: rest when indent(line) < 4 && underlineLevel(unindented(line)) > 0 ->
             leaf(Heading(level = underlineLevel(unindented(line)), text = textOf(acc)),
                  number,
-                 number + List.size(acc) + 1,
+                 next + 1,
                  rest)
       | line :: rest when !isBlank(line) && !interrupts(line) ->
-            paragraph(rest, number, unindented(line) :: acc)
+            match tableStart(line, rest, next) {
+                Some(table) -> {
+                    let text = Paragraph(textOf(acc));
+                    Opened(blocks = text :: table.blocks,
+                           leaves = #(number, text) :: table.leaves,
+                           next = table.next,
+                           later = table.later)
+                }
+              | None ->
+                    paragraph(rest, number, next + 1, unindented(line) :: acc)
+            }
       | _ ->
-            leaf(Paragraph(textOf(acc)), number, number + List.size(acc), lines)
+            leaf(Paragraph(textOf(acc)), number, next, lines)
     }
 
 fn textOf(lines : List(String)) : List(Inline) =
@@ -943,12 +957,17 @@ fn underlineLevel(line : String) : Int = {
 //
 
 // A table begins at a line that begins no other block, since the openers
-// before this one are tried first, followed by a delimiter row of as many
-// cells, both lines holding a `|`. It never begins inside a paragraph,
-// whose lines are read before an opener sees them (report Appendix G.2).
+// before this one are tried first, or at a paragraph's line, which
+// `paragraph` gives it, followed by a delimiter row of as many cells, both
+// lines holding a `|` (report Appendix G.2). A paragraph asks it at each
+// line, so a line of text under one is refused at its first character that
+// no delimiter row holds, before either line is split into cells.
 fn tableStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     match rest {
-        next :: later when indent(next) < 4 && holds(line, "|") && holds(next, "|") -> {
+        next :: later when holds(next, "|")
+            && List.all(String.toList(next), isDelimiterChar)
+            && indent(next) < 4
+            && holds(line, "|") -> {
             let headings = cellTexts(line);
             match alignmentsOf(next) {
                 Some(alignments) when List.size(alignments) == List.size(headings) -> {
@@ -965,6 +984,10 @@ fn tableStart(line : String, rest : List(String), number : Int) : Option(Opened)
       | _ ->
             None
     }
+
+// What a delimiter row holds: `|`, `-`, `:`, spaces and tabs.
+fn isDelimiterChar(char : Char) : Bool =
+    char == '|' || char == '-' || char == ':' || isSpaceOrTab(char)
 
 // The cells of a table's line: its text without a `|` at its start or one
 // no backslash escapes at its end, split at each `|` no backslash escapes.
@@ -3217,11 +3240,64 @@ let tableCells =
 
 // report Appendix G.2
 let notTables =
-    Test.Case(name = "no table where the cells' counts differ, nor inside a paragraph",
+    Test.Case(name = "no table where the counts differ, nor at a line no delimiter row follows",
               run = fn() =
-                  Test.equal(parse("| a | b |\n| - |\n\ntext\n| c |\n| - |"),
+                  Test.equal(parse("| a | b |\n| - |\n\ntext\n| c | d |\n| - |\n\ne\nf | g\nh"),
                              [Paragraph([Text("| a | b | | - |")]),
-                              Paragraph([Text("text | c | | - |")])]))
+                              Paragraph([Text("text | c | d | | - |")]),
+                              Paragraph([Text("e f | g h")])]))
+
+// report Appendix G.2: a paragraph's line that a delimiter row follows
+// begins a table, and the paragraph ends before it, as in GitHub's
+let tablesUnderLines =
+    Test.Case(name = "a table begins at a paragraph's line, under one line and under several",
+              run = fn() = {
+                  let targets =
+                      Table(columns = [Column(text = [Text("make")], alignment = LeftAligned),
+                                       Column(text = [Text("builds")], alignment = LeftAligned)],
+                            rows = [[[Text("make test")], [Text("checks")]]]);
+                  let headed =
+                      Table(columns = [Column(text = [Text("c")], alignment = LeftAligned),
+                                       Column(text = [Text("d")], alignment = RightAligned)],
+                            rows = [[[Text("1")], [Text("2")]]]);
+                  Test.equal(#(parse("The targets:\n"
+                                         <> "| make | builds |\n"
+                                         <> "| --- | --- |\n"
+                                         <> "| make test | checks |\n"),
+                               parse("one\ntwo\n  c | d\n--- | --:\n1 | 2\n\nafter")),
+                             #([Paragraph([Text("The targets:")]), targets],
+                               [Paragraph([Text("one two")]), headed, Paragraph([Text("after")])]))
+              })
+
+// report Appendix G.2: a paragraph continues inside a quote and an item, and
+// a table begins at its line there too
+let tablesUnderLinesInside =
+    Test.Case(name = "a table begins at a paragraph's line in a quote and in a list item",
+              run = fn() = {
+                  let table =
+                      fn(heading) =
+                          Table(columns = [Column(text = [Text(heading)], alignment = LeftAligned)],
+                                rows = [[[Text("1")]]]);
+                  Test.equal(parse("> a\n"
+                                       <> "> | h |\n"
+                                       <> "> | - |\n"
+                                       <> "> | 1 |\n\n"
+                                       <> "- b\n"
+                                       <> "  | i |\n"
+                                       <> "  | - |\n"
+                                       <> "  | 1 |"),
+                             [Quote([Paragraph([Text("a")]), table("h")]),
+                              Items(start = None, items = [[Paragraph([Text("b")]), table("i")]])])
+              })
+
+// report Appendix G.2: a line of `-` with no `|` under a paragraph is a
+// setext underline, a line holding `|` above it among the text
+let underlinedNotTable =
+    Test.Case(name = "a line of - with no | under a line holding | makes a heading",
+              run = fn() =
+                  Test.equal(parse("a\nb | c\n---\n\nd | e\n---"),
+                             [Heading(level = 2, text = [Text("a b | c")]),
+                              Heading(level = 2, text = [Text("d | e")])]))
 
 // report Appendix G.2
 let tableEnds =
@@ -3347,6 +3423,26 @@ let locatedOthers =
                                       rows = [[[Text("1")]]])),
                               #(11, Rule),
                               #(12, Paragraph([Text("end")]))]))
+
+// report Appendix G.2: a table under a paragraph's line is located at that
+// line, in a quote and a list item too
+let locatedTablesUnderLines =
+    Test.Case(name = "a table under a paragraph's line is located at that line",
+              run = fn() =
+                  Test.equal(List.map(located("a\n"
+                                                  <> "b\n"
+                                                  <> "| h |\n"
+                                                  <> "| - |\n"
+                                                  <> "| 1 |\n\n"
+                                                  <> "> c\n"
+                                                  <> "> | i |\n"
+                                                  <> "> | - |\n\n"
+                                                  <> "- d\n"
+                                                  <> "  e\n"
+                                                  <> "  | j |\n"
+                                                  <> "  | - |"),
+                                      fn(#(number, _)) = number),
+                             [1, 3, 7, 8, 11, 13]))
 
 // report Appendix G.2: a block in a quote or a list item is located at its
 // own line, an item's first at its marker's

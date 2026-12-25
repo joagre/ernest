@@ -117,13 +117,13 @@ later one.
   block (G.2), so a table under a paragraph's line is the paragraph's text, where GitHub draws a
   table; a tool written in Ernest that checks documents read on GitHub meets it. Decided with
   the user (the log's *A Table Under a Paragraph's Line, Decided*): a paragraph's line that a
-  delimiter row follows begins a table, as in GitHub's (G.2). To build: `paragraph` in
-  `libs/markdown`, its module's doc block, and the tests.
+  delimiter row follows begins a table, as in GitHub's (G.2). Built (the log's *A Table Under
+  a Paragraph's Line, Built*).
 
 - **The release review** (`docs/reviews/release.md` for a patch, the log's *The Review of 0.16.1's
-  Lines, Decided*). K, C and S read `19118709`, and their lines stand in `docs/findings.md`, each
-  decided. To make: the code's fixes, an agent an area at a time; then W, the checks of step 2
-  over the fixes, and the round.
+  Lines, Decided*). K, C, S and W read `19118709`, and their lines stand in `docs/findings.md`,
+  each decided. The code's fixes are built (the log's *The Review of 0.16.1's Fixes, Built*). To
+  make: the checks of step 2 over the fixes, and the round.
 
 ---
 
