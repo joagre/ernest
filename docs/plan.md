@@ -1,18 +1,18 @@
 # Plan
 
 What will be built, and in what order. Why anything is the way it is belongs to
-[`log/`](log/README.md), what the language is to the report in [`report/`](../report/), what
-is done to [`history.md`](history.md), how the code is arranged to
+[`log/`](log/README.md), and what the language is to the report in [`report/`](../report/).
+What is done belongs to [`history.md`](history.md), how the code is arranged to
 [`architecture.md`](architecture.md), and the commands to [`development.md`](development.md).
 
 Read "Where we are" first, then the milestones to come, in order. A milestone is named by the
-release it ends with. A gap stands in the milestone whose item closes it, a defect of OTP's in
-[`otp_bugs.md`](otp_bugs.md), a corner that only a built program meets in
-[`known_issues.md`](known_issues.md), and a feature declined in a dated entry of the log; nothing
+release it ends with. A gap stands in the milestone whose item closes it, and a defect of OTP's
+in [`otp_bugs.md`](otp_bugs.md). A corner that only a built program meets stands in
+[`known_issues.md`](known_issues.md), and a feature declined in a dated entry of the log. Nothing
 stands between.
 
 An item stands here while it is to be built or decided. Once built it is one line, which names
-its log entry, until its release closes it, and what it changes for a user is a line of
+its log entry, until its release closes it. What it changes for a user is a line of
 [`CHANGES.md`](../CHANGES.md)'s section for the release, written by its build. A closed item
 leaves the plan, and the milestone's row in [`history.md`](history.md) names the log's entries.
 An item says what it is, what is left of it and what it waits for, with a pointer to the log
@@ -29,33 +29,34 @@ shell, its server ernest-httpd 0.7.0 on Ernest 0.16.0, as a patch's deploy leave
 stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at
 0.x*).
 
-A finding that an item names as the release review's before 0.14.0 is a line of
-`docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
-before 0.14.2 as it stood at `06517cf9`, before 0.15.0 as it stood at `4c10fbde`, and
-before 0.16.0 as it stood at `dd77f6de`, and before 0.16.1 as it stood at `09233b93`.
+A finding that an item names as a release review's is a line of `docs/findings.md` as it stood
+at a commit, by the release the review came before:
+
+| Before | The commit |
+|---|---|
+| 0.14.0 | `530da03b` |
+| 0.14.1 | `40e1dfad` |
+| 0.14.2 | `06517cf9` |
+| 0.15.0 | `4c10fbde` |
+| 0.16.0 | `dd77f6de` |
+| 0.16.1 | `09233b93` |
 
 ---
 
 ## Milestone 0.17.0 (the projects' issues and the developer documents)
 
-- **373. The developer documents' sentences** (the log's *The Developer Documents' Sentences,
-  Planned*). Of the tracked documents' sentences, 2,294 pass 35 words, where the test of
-  `docs/writing.md`'s ceiling reads only a first reader's pages and the module pages: 976 in
-  the report, which keeps its own measure, 264 in `CHANGES.md`, and about 1,050 in the
-  developer documents, 439 of them in `docs/design/`. Each tracked Markdown file but the
-  report, the log, the proposals and `CHANGES.md`'s released sections is rewritten where a
-  sentence breaks *Sentences*, a family of documents to an agent and each diff read back
-  against the code it describes, and joins the test's list once it passes. First in 0.17.0.
+- **373. The developer documents' sentences**, built (the log's *The Developer Documents'
+  Sentences, Built*).
 
 - **354. A shown constructor's whole name** (issue 121, the log's *The Issues of ernest-httpd's
   0.7.0 Review, Planned* and *A Shown Constructor's Whole Name, Decided*). `Io.show` writes a
   constructor whole, which §4.2 refuses under a `use` of its module or in a module nested under
   its namespace. §4.2 accepts a qualified name in its shortest resolving form or whole from the
-  root, and refuses a form between, and E.1 names where a `use` or a namespace gives the whole
+  root, and refuses a form between. E.1 names where a `use` or a namespace gives the whole
   name's first segment to another module. To discuss with the user again before §4.2's
   sentence is written: the rule accepts a module's own names whole, `Geo.Vec` in `geo.ern`,
-  and the prelude's, `Prelude.Some`, refused now, and the guide's style then settles which form
-  a file writes. The sentence is read cold once.
+  and the prelude's, `Prelude.Some`, refused now. The guide's style then settles which form a
+  file writes. The sentence is read cold once.
 
 - **356. A TLS listener's own file, told apart** (issue 123, the log's *The Issues of
   ernest-httpd's 0.7.0 Review, Planned*). A refused key or certificate reaches each socket's
@@ -82,21 +83,21 @@ before 0.16.0 as it stood at `dd77f6de`, and before 0.16.1 as it stood at `09233
 
 - **375. A package's version for a build between releases** (issue 140, the log's *The
   Projects' Issues 140 to 145, Planned*). A package's `VERSION` is three numbers (§11.9), so a
-  checkout between releases keeps the last release's number, and an archive or an installation
-  made there holds other code under that release's name; only the digest tells the two apart. A
+  checkout between releases keeps the last release's number. An archive or an installation made
+  there holds other code under that release's name, and only the digest tells the two apart. A
   dependent refuses `0.7.0-dev` in a linked package's `VERSION` and in its entry, where the
   package builds itself with it. `ern` marks its own such builds (§11.7). To decide with the user:
   a form for such a version, which a dependent's entry names or refuses in words, or §11.9's
   sentence that such a build carries the last release's number.
 
 - **380. `Char.isFormat`** (the log's *A Format Character Is Escaped, Built*). §11 escapes a
-  format character in each notation a job writes, and the shell's Ernest decides its own two
-  escapes, `Refusal.controlFree`'s `\xHH` and `shell.ern`'s escape of a fault's cause and of what
-  is typed, by `Char.isControl` and §2.1's bidirectional controls, and the session's Erlang holds
-  `shell.ern`'s rule in `ern_shell:escaped/1` for the refusals it writes. So the shell,
-  `ern unpack`, `ern install` and `ern uninstall` write a format character as itself. `Char` has a
-  test for each major category but Other, and none for Cf: a gap in the library, decided with the
-  user. To build: `Char.isFormat` (E.6), the shell's two escapes take it, and
+  format character in each notation a job writes. The shell's Ernest has two escapes of its
+  own, `Refusal.controlFree`'s `\xHH` and `shell.ern`'s escape of a fault's cause and of what is
+  typed, and decides both by `Char.isControl` and §2.1's bidirectional controls. The session's
+  Erlang holds `shell.ern`'s rule in `ern_shell:escaped/1` for the refusals it writes. So the
+  shell, `ern unpack`, `ern install` and `ern uninstall` write a format character as itself.
+  `Char` has a test for each major category but Other, and none for Cf: a gap in the library,
+  decided with the user. To build: `Char.isFormat` (E.6), the shell's two escapes take it, and
   `ern_shell:escaped/1` takes `ern_literal:is_escaped/1`.
 
 - **378. A reader of a module's doc blocks** (issue 144, the log's *The Projects' Issues 140 to
@@ -135,11 +136,11 @@ before 0.16.0 as it stood at `dd77f6de`, and before 0.16.1 as it stood at `09233
   cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
   log line.
 
-  To decide with the user otherwise, between two mechanisms and neither. The primitives
-  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
-  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
-  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
-  become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion; item 303 made `partition`, `splitWhile` and `tryMap` loops. Neither closes
-  the square, and each is weighed against E.0 rule 1 and against keeping no code only for
-  speed.
+  To decide with the user otherwise, between two mechanisms and neither. In the first, the
+  primitives that answer a refusal the host raises check before it: `String.toIntBase`,
+  `Bytes.fromHex` and `Float.div`. A refusal then takes no raise and each conversion that
+  succeeds pays a scan, while `Json.parse` and a foreign function's raise stay. In the second,
+  `List`'s recursions become loops, which covers every raise in a function `List` calls and
+  leaves a program's own recursion. Item 303 made `partition`, `splitWhile` and `tryMap`
+  loops. Neither closes the square, and each is weighed against E.0 rule 1 and against keeping
+  no code only for speed.

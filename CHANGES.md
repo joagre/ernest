@@ -1,6 +1,6 @@
 # Changes
 
-Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
+Each release's note, newest first, from 0.7.0 on. The next release's note stands first while it is written. A note says what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
 ## 0.16.1, 2026-12-25
 

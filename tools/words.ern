@@ -2,14 +2,14 @@
 //! prose paragraph of the tracked documents past a count of words, a list
 //! item among them, or every comment block of the Erlang and the Ernest, for
 //! its writer to read again for a turn it may hide (docs/code_style.md,
-//! *Every language*); every sentence of a first reader's pages past a count
-//! (docs/writing.md, *Sentences*); and every run of a count of words or more
-//! that a comment block shares with a section of the report, for the
-//! review's readers to check against it (docs/reviews/full.md). The count is
-//! 100 where none is given, 35 for the sentences and 25 for the runs; 150 is
-//! the ceiling the style tests hold paragraphs and blocks to, since a block
-//! past it no reader takes in whole. A list, not a limit: a paragraph that
-//! holds one thing stays whole.
+//! *Every language*); every sentence of the documents and the module pages
+//! past a count (docs/writing.md, *Sentences*); and every run of a count of
+//! words or more that a comment block shares with a section of the report,
+//! for the review's readers to check against it (docs/reviews/full.md). The
+//! count is 100 where none is given, 35 for the sentences and 25 for the
+//! runs; 150 is the ceiling the style tests hold paragraphs and blocks to,
+//! since a block past it no reader takes in whole. A list, not a limit: a
+//! paragraph that holds one thing stays whole.
 //!
 //! `ern run words.erc paragraphs [count]` lists the paragraphs, a line each
 //! on standard output, its path, line, words and first characters, `ern run
@@ -18,10 +18,9 @@
 //! words, and `ern run words.erc restated [count]` the runs, with path, the
 //! line of the run's first word, words and section, longest first. Each
 //! reads the files git tracks in the working directory, the repository's
-//! root, in git's order, the sentences their list of pages in its order and
-//! then the modules' sources in git's order, and one the working tree lacks
-//! ends it, its line naming the file, as does a listed page git does not
-//! track.
+//! root, in git's order, the sentences reading the documents first and then
+//! the modules' sources. A file the working tree lacks ends it, its line
+//! naming the file.
 //!
 //! A paragraph is one that `Markdown.located` answers, a list item's and a
 //! block quote's among them, at its first line, and its words are those of
@@ -29,17 +28,24 @@
 //! the markup are not. A heading, a table, a code block and an HTML block are
 //! no paragraph. The log and the proposals are left out.
 //!
+//! The sentences are read in the same documents but the report, which keeps
+//! a measure of its own, and the documents under test/fixtures/, which are a
+//! test's data. CHANGES.md is read up to its first release's heading, a
+//! version and a date, since the note of a release that is out stands as it
+//! was released. The heading of the note being written bears no date.
+//!
 //! A sentence stands in such a paragraph and ends at a `.`, `?` or `!`
 //! outside a code span, after any closing quote, parenthesis or bracket,
 //! where whitespace or the paragraph's end follows; emphasis's markers are
 //! no part of the text. A colon, a semicolon and a dash end none, and nor
 //! does a stop inside a word, a version's, a section number's or a file
-//! name's. No abbreviation is read, since the pages write none. Its words
-//! are counted as its paragraph's, and its line is its first word's, each
-//! line from the paragraph's first counted by its runs between whitespace,
-//! a quote's and a list item's markers left out.
+//! name's. No abbreviation is read, so the stop of a name's initial ends
+//! a sentence, and the documents write no other abbreviation. A sentence's
+//! words are counted as its paragraph's, and its line is its first word's,
+//! each line from the paragraph's first counted by its runs between
+//! whitespace, a quote's and a list item's markers left out.
 //!
-//! The module pages and the examples are a first reader's pages too: the doc
+//! The module pages and the examples have their sentences read too: the doc
 //! blocks of the sources of the standard library, of the libraries that ship
 //! with Ernest and of the examples. A doc block is one the toolchain's lexer
 //! reads (report §2.2), through the tools' helper, tools/ern_lexemes.erl:
@@ -47,7 +53,7 @@
 //! blank lines and comments stand among them. Its text is each line after
 //! the `///` or the `//!` and one space, its last line left out where it is
 //! `since` and a version, as `ern_page.erl` reads it. The text's sentences
-//! are read as a page's, each at its line in the source, and a source the
+//! are read as a document's, each at its line in the source, and a source the
 //! lexer refuses ends the tool, its line naming the file.
 //!
 //! A comment block is a run of comment lines, `%%` or `//`, a doc block's
@@ -93,21 +99,12 @@ let usage : String = "usage: words paragraphs|sentences|comments|restated [count
 // The documents, as git names them, whose paragraphs are read.
 let documents : List(String) = ["*.md", ":!docs/log/", ":!docs/proposals/"]
 
-// The pages a first reader reads, whose sentences are read, in order.
-let pages : List(String) =
-    ["README.md",
-     "guide/README.md",
-     "guide/why.md",
-     "guide/faq.md",
-     "tour/README.md",
-     "guide/language.md",
-     "guide/deployment.md",
-     "site/example.md",
-     "site/packages.md",
-     "site/unrunnable.md"]
+// The documents, as git names them, whose sentences are read: the report and
+// the tests' fixtures are left out.
+let sentenceDocuments : List(String) = documents <> [":!report/", ":!test/fixtures/"]
 
 // The modules, as git names them, whose doc blocks, the module pages and
-// the examples, have their sentences read after the pages.
+// the examples, have their sentences read after the documents'.
 let modules : List(String) = ["src/stdlib/*.ern", "src/libs/*/*.ern", "examples/*.ern"]
 
 // The sources, as git names them, whose comments are read.
@@ -132,8 +129,8 @@ export fn main() : Unit =
                 List.forEach(found, fn(paragraph) = Io.println(shown(paragraph)))
             })
       | Right(#(Sentences, measure)) -> {
-            List.forEach(trackedPages(), fn(file) = {
-                let found = sentencesOf(file, Repository.contents("words", file), measure);
+            List.forEach(tracked(sentenceDocuments), fn(file) = {
+                let found = sentencesOf(file, writtenText(file), measure);
                 List.forEach(found, fn(sentence) = Io.println(shown(sentence)))
             });
             List.forEach(tracked(modules), fn(file) = {
@@ -201,16 +198,11 @@ fn measured(job : Job) : Int =
 fn tracked(pathspecs : List(String)) : List(String) =
     String.lines(Repository.git("words", ["ls-files", "--"] <> pathspecs))
 
-// The pages whose sentences are read, in the list's order, one git does not
-// track ending the tool.
-fn trackedPages() : List(String) = {
-    let known = tracked(pages);
-    List.map(pages,
-             fn(page) =
-                 if List.contains(known, page) then
-                     page
-                 else
-                     Repository.quit("words", "\{page} is not tracked"))
+// The document's text whose sentences are read: that of CHANGES.md before
+// its releases, and any other's whole.
+fn writtenText(file : String) : String = {
+    let text = Repository.contents("words", file);
+    if file == "CHANGES.md" then unreleased(text) else text
 }
 
 // The sources whose comments are read, the vendored ones left out.
@@ -273,6 +265,22 @@ fn sentencesOf(file : String, text : String, measure : Int) : List(Passage) = {
             []
     })
 }
+
+// The text of CHANGES.md up to its first release's heading, the whole where
+// it holds none.
+fn unreleased(text : String) : String = {
+    let #(before, _) =
+        List.splitWhile(String.lines(text), fn(line) = !Regex.contains(line, releaseHeading));
+    String.join(before, "\n")
+}
+
+// A release's heading in CHANGES.md, its version and its date, as
+// `is_release_heading` of test/ern_docs_tests.erl reads one.
+let releaseHeading : Regex.Pattern =
+    match Regex.compile(`^## [0-9]+\.[0-9]+\.[0-9]+, 20[0-9]{2}-[01][0-9]-[0-3][0-9]$`) {
+        Right(pattern) -> pattern
+      | Left(error) -> fault(error.message)
+    }
 
 // The paragraph's sentences in order, each its first word's place among the
 // paragraph's words, from 0, and its words.
@@ -723,7 +731,23 @@ let placesSentences = Test.Case(name = "places a sentence at its first word's li
                [#(1, 3), #(2, 1), #(4, 2), #(5, 1)])
 })
 
-/// A doc block's sentences are its text's, read as a page's, each line's
+/// CHANGES.md is read up to its first release's heading, a version and a
+/// date: the note being written is read, each sentence at the file's own
+/// line, and so is what follows a heading that only looks like a release's.
+let cutsTheReleased = Test.Case(name = "reads CHANGES.md up to its releases", run = fn() = {
+    let released = "## 0.2.0, 2026-01-02\n\nOut.\n\n## 0.1.0, 2026-01-01\n\nOlder.\n";
+    let alike = "## 0.3, 2026-01-03\n\nTwo.\n\n### 0.3.0, 2026-01-03\n\nThree.\n\n";
+    let sentences =
+        fn(text) = List.map(sentencesAt(unreleased(text)), fn(#(line, _, first)) = #(line, first));
+    Test.equal(#(sentences("# Changes\n\nOne.\n\n## 0.3.0\n\nNew.\n\n\{released}"),
+                 sentences("# Changes\n\nOne.\n\n\{released}"),
+                 sentences("# Changes\n\nOne.\n\n\{alike}\{released}")),
+               #([#(3, "One."), #(7, "New.")],
+                 [#(3, "One.")],
+                 [#(3, "One."), #(7, "Two."), #(11, "Three.")]))
+})
+
+/// A doc block's sentences are its text's, read as a document's, each line's
 /// blanks, `///` and one space left out, a code block holding none and its
 /// `since` line left out; each is listed at its line in the source, and a
 /// `//` or a `////` comment is no doc block.

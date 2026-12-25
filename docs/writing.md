@@ -36,11 +36,13 @@ A sentence that belongs to another kind of document goes there, and a link point
   not "the taking of the lock by the shell".
 - **Old information comes first and new information last**, so that each sentence starts
   from the one before it.
-- **One idea to a sentence.** A sentence you write or rewrite is at most 35 words. A reason
-  and its result are one idea, and so are a condition and what it limits: cut a long
-  sentence elsewhere, or say the reason or the condition again in each part.
+- **One idea to a sentence.** A sentence you write or rewrite is at most 35 words. A test
+  holds every document to it but the report, the log, the proposals and the released notes
+  of `CHANGES.md`, and `make sentences` lists what is past it. A reason and its result are
+  one idea, and so are a condition and what it limits: cut a long sentence elsewhere, or say
+  the reason or the condition again in each part.
 - **A gloss alone is a definition.** A term explained in passing, or a list of examples,
-  reads as the whole truth once it stands in a sentence of its own: check it against the
+  reads as the whole truth once it stands in a sentence of its own. Check it against the
   section that owns it, or keep "such as".
 - **Name the thing again rather than point back to it**, by exactly what the pointer meant,
   no wider and no narrower. A pronoun for the subject of the sentence before stays. Avoid

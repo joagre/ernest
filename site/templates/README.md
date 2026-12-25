@@ -1,6 +1,6 @@
 # The site's templates
 
-The token files the generator, [`tools/site.ern`](../../tools/site.ern), fills. Each is HTML written to be read, as the site's [design note](../../docs/design/site.md) says in *The templates*, with tokens `{{name}}` where the generator puts its values. The pages it writes stand under `build/site/`, which `make site` writes from a release's tag; serve that directory to see them, `python3 -m http.server 8080 --directory build/site` or ernest-httpd, since a page opened as a file finds neither its stylesheet nor its icons.
+The token files the generator, [`tools/site.ern`](../../tools/site.ern), fills. Each is HTML written to be read, as the site's [design note](../../docs/design/site.md) says in *The templates*, with tokens `{{name}}` where the generator puts its values. The pages it writes stand under `build/site/`, which `make site` writes from a release's tag. To see them, serve that directory, by `python3 -m http.server 8080 --directory build/site` or by ernest-httpd, since a page opened as a file finds neither its stylesheet nor its icons.
 
 ## The templates
 
@@ -50,14 +50,14 @@ A test, `test/ern_site_tests.erl`, holds each file here to the tokens its row li
 ## How they are filled
 
 - A file is cut at its tokens once and joined with the values; there is no templating language. A token that holds no value is written as nothing, and a line that holds only such a token is left out.
-- A plain token is escaped. A `*_html` token takes only HTML the generator makes, as the design note says; `layout` takes one of `doc-layout`, `doc-single`, where the page has no heading for a sidebar, and `fixed-page`, the 404 page's and that at `/projects/`.
+- A plain token is escaped. A `*_html` token takes only HTML the generator makes, as the design note says. `layout` takes one of three: `doc-layout`, `doc-single`, where the page has no heading for a sidebar, and `fixed-page`, for the 404 page and the page at `/projects/`.
 - `heading_html` is the page's `h1` whole, its anchor its number where it has one.
 - A value of several lines stands alone on its token's line, and is indented as that line is, so that the page reads as its template does; a fragment's last line feed is dropped. A `<pre>`'s body is written as it is, from the line's start.
 - A module's name, in a list, in its page's `h1` and in its declarations' headings, takes a `<wbr>` after each dot, so that it breaks there first.
 - A link names a directory by its own form, `/guide/`. `stylesheet`, `script` and `icons` are the files' names with their digests, `/assets/js/site.3f9a2c1e.js`, and the script finds the icons' name on its own element, `data-icons`.
 - `origin` is the site's, `https://ernest-lang.org`, under which the head names the image a shared link shows.
-- An icon is a `<use>` of its symbol in the icons' file, `{{icons}}#copy`. The generator gathers the file from `site/root/assets/img/icons/`, a symbol for each icon by its file's name, with the icon's `viewBox` and `fill` and its children as they are; the stylesheet's `.icon` gives its line and its size.
+- An icon is a `<use>` of its symbol in the icons' file, `{{icons}}#copy`. The generator gathers the file from `site/root/assets/img/icons/`, a symbol for each icon by its file's name, with the icon's `viewBox` and `fill` and its children as they are. The stylesheet's `.icon` gives the icon its line and its size.
 - A package's icon is its image under `site/root/assets/img/packages/`, named by its project, `ernest-epx.png`, which the root copies as it stands; `package.html` shows it at 2.5rem square, 40 pixels at the browser's default font size.
-- Every internal link of a page, a template's among them, leads to a page, an anchor, an asset or an icon the site holds, or the generator refuses the site, naming the link and its page.
-- `shell.html` holds the server's five limits each in a span whose `data-limit` names it, `lifetime`, `warning`, `mostAtOnce`, `starts.count` or `starts.within`, as the server's client answers them; the span holds a word that reads without a number, `a while`, and the script writes the number in its place, a time spoken and a count in digits.
+- Every internal link of a page, a template's among them, leads to a page, an anchor, an asset or an icon the site holds. Otherwise the generator refuses the site, naming the link and its page.
+- `shell.html` holds the server's five limits, each in a span whose `data-limit` names it as the server's client answers it: `lifetime`, `warning`, `mostAtOnce`, `starts.count` or `starts.within`. The span holds a word that reads without a number, `a while`. The script writes the number in its place, a time spoken and a count in digits.
 - No control the script works stands in a template: the panel, its buttons, a block's tools and a package's Copy are the script's, and `data-shell` and `data-entry` mark what the generator decided. A block that `site/unrunnable.md` lists, by its page's address and its first line, a bare shell cannot run, and has none.

@@ -49,7 +49,7 @@ Each fact has one owner, and every other document points at it.
 
 ## The work
 
-- **The session designs, reads and decides, and agents write the code.** A question about what the host or the code does is the session's own: it reads, and runs what the reading leaves open. [`docs/agents.md`](docs/agents.md) says how an agent is briefed, and is read before the first agent starts.
+- **The session designs, reads and decides, and agents write the code.** The session itself makes an edit that adds no function and no test, since a brief and a read-back cost more than the edit. A question about what the host or the code does is the session's own: it reads, and runs what the reading leaves open. [`docs/agents.md`](docs/agents.md) says how an agent is briefed, and is read before the first agent starts.
 - **What must run before an Ernest program can is Erlang.** Any other work that could be either is Ernest.
 - **Nothing routes around a defect or a gap.** A defect that a first user meets is fixed when found, or is an item of the plan. A gap in the language or the library is said to the user at once, and nothing is written around it meanwhile.
 - **Before the launch stands what a first user meets.** It is asked of each item when it is written and before it starts. A corner that must be built on purpose to be met gets its line in [`docs/known_issues.md`](docs/known_issues.md), and becomes an item when the user takes it up.
@@ -78,7 +78,7 @@ These are taste, and the log argues each.
 - No code is kept only to make it go faster.
 - No fixed sleep and no busy loop: a process waits on what it means.
 - A hole in a guarantee is answered first by a narrower promise, and by a mechanism only where the narrow one is not worth making.
-- An order the report does not give is kept only where the report's own text led a reader to it and a wait on a signal holds it at a fraction; otherwise the report states the host's order.
+- An order the report does not give is kept only where the report's own text led a reader to it and a wait on a signal holds it at a fraction. Otherwise the report states the host's order.
 - Ernest asks a machine for a new OTP, and nothing else new.
 
 ## Honest reports

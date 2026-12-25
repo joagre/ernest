@@ -1,18 +1,18 @@
 # Defects found in OTP
 
-The defects of OTP that building Ernest has found, each written as a report for OTP's tracker, [github.com/erlang/otp/issues](https://github.com/erlang/otp/issues), and reproduced with OTP alone. A report stays here until OTP has fixed its defect in a release Ernest requires, and one OTP will not fix stays; the release review reads OTP's release notes and the issues' states against the reports ([`reviews/release.md`](reviews/release.md)'s *OTP's release notes and the issues' states*). Where a defect still shows in Ernest, the code's comment at the place says how, and the decisions log why Ernest meets it as it does.
+The defects of OTP that building Ernest has found, each written as a report for OTP's tracker, [github.com/erlang/otp/issues](https://github.com/erlang/otp/issues), and reproduced with OTP alone. A report stays here until OTP has fixed its defect in a release Ernest requires, and one OTP will not fix stays. The release review reads OTP's release notes and the issues' states against the reports ([`reviews/release.md`](reviews/release.md)'s *OTP's release notes and the issues' states*). Where a defect still shows in Ernest, the code's comment at the place says how, and the decisions log why Ernest meets it as it does.
 
-Filing is the user's own: OTP takes an issue only from a person who has reviewed its contents (its `CONTRIBUTING.md`, since 2026-10-30), so the user reads a report and creates its issue by hand, and a session writes nothing on OTP's tracker, no issue, no comment and no reaction (the log's *OTP Takes an Issue From a Person*, *The User Files at OTP by Hand* and *Every Word at OTP Is the User's Hand*). What Ernest needs of OTP and OTP lacks is a request, an item of the plan until the user files it.
+Filing is the user's own. OTP takes an issue only from a person who has reviewed its contents (its `CONTRIBUTING.md`, since 2026-10-30; the log's *OTP Takes an Issue From a Person*). So the user reads a report and creates its issue by hand (the log's *The User Files at OTP by Hand*). A session writes nothing on OTP's tracker, no issue, no comment and no reaction (the log's *Every Word at OTP Is the User's Hand*). What Ernest needs of OTP and OTP lacks is a request, an item of the plan until the user files it.
 
 The interrupt handed to Erlang code is another's request there, [erlang/otp#4583](https://github.com/erlang/otp/issues/4583), open since 2021, to which Ernest adds nothing (the log's *The Interrupt's Request Is Left With OTP*). So are two costs of a process that holds part of a large binary, [erlang/otp#11841](https://github.com/erlang/otp/issues/11841) and [#11840](https://github.com/erlang/otp/issues/11840), open since 2026-10-16, which a line of `known_issues.md` names and which goes when OTP mends them.
 
-A report is filed where a realistic program meets its defect in Ernest's hot path and Ernest has no fix of its own; on any other, no action is planned from us (the log's *OTP Is Sent Only What a Program Meets*). The reports stand in three sections, those filed with OTP, those to be filed, and last those on which no action is planned, and a report moves when its state changes.
+A report is filed where a realistic program meets its defect in Ernest's hot path and Ernest has no fix of its own. On any other, no action is planned from us (the log's *OTP Is Sent Only What a Program Meets*). The reports stand in three sections, those filed with OTP, those to be filed, and last those on which no action is planned, and a report moves when its state changes.
 
-A report to be filed is put to the user at once where something is lost or wrong, and otherwise waits in the queue below, one a month, so that no burst wears on OTP's maintainers (the log's *OTP's Reports Go One a Month*). A session that opens on or after a day whose report is not filed says so and hands the user the report's title and its body, and once the user has filed it writes the issue's number into the report's first line.
+A report to be filed is put to the user at once where something is lost or wrong. Any other waits in the queue below, one a month, so that no burst wears on OTP's maintainers (the log's *OTP's Reports Go One a Month*). A session that opens on or after a day whose report is not filed says so, and hands the user the report's title and its body. Once the user has filed it, the session writes the issue's number into the report's first line.
 
 The queue holds no report.
 
-An answer of OTP's gets a thumbs-up and a question an answer, each by the user's hand: a session reads the issues, says which answer or question waits, and drafts a reply for the user to post.
+An answer of OTP's gets a thumbs-up and a question an answer, each by the user's hand. A session reads the issues, says which answer or question waits, and drafts a reply for the user to post.
 
 ## Filed with OTP
 
@@ -59,7 +59,7 @@ OTP 29, erts 17.1, on Linux x86_64.
 
 **Additional context**
 
-Every emulator that looks up its host name at start, as the kernel application does on Linux when no domain is set, starts a port before any user code runs, so a program killed early can print the line though it starts no port of its own.
+Every emulator that looks up its host name at start, as the kernel application does on Linux when no domain is set, starts a port before any user code runs. So a program killed early can print the line though it starts no port of its own.
 
 ### 2. A termination signal sent while the emulator starts is lost
 
@@ -213,7 +213,7 @@ Lines 1 and 2 count and step `"\r\n"` as one grapheme cluster; lines 3 to 7 cut 
 
 **Expected behavior**
 
-Either the functions match whole grapheme clusters, as the module's documentation says, so that line 3 answers `nomatch`, line 4 `[<<"a\r\nb">>]`, and line 7 `<<"a\r\n">>`; or the documentation states that a match may begin inside a grapheme cluster.
+Either the functions match whole grapheme clusters, as the module's documentation says. Line 3 then answers `nomatch`, line 4 `[<<"a\r\nb">>]`, and line 7 `<<"a\r\n">>`. Or the documentation states that a match may begin inside a grapheme cluster.
 
 **Affected versions**
 
@@ -231,7 +231,7 @@ Filed 2026-11-15 as [erlang/otp#12207](https://github.com/erlang/otp/issues/1220
 
 **Describe the bug**
 
-When `memsup` is stopped while its port program is answering a request for memory data, the line `Error writing to pipe: Broken pipe` appears on standard error. On a stop, the process that owns the port sends the program `EXIT` and closes the port at once, whatever the program is doing (`port_shutdown/1` in `memsup.erl`, called from `get_memory_usage/3` and the other waiting loops on `close`). A program that is writing its answer then writes to a pipe whose other end is gone, and `send` and `send_tag` in `memsup.c` report the failed `write` with `perror` and exit. `memsup` asks for a collection as soon as it starts, so stopping `os_mon` just after starting it meets this nearly every time. A program that starts and stops its measures, or reloads their parameters, gets a line it did not write.
+When `memsup` is stopped while its port program is answering a request for memory data, the line `Error writing to pipe: Broken pipe` appears on standard error. On a stop, the process that owns the port sends the program `EXIT` and closes the port at once, whatever the program is doing. It does so by `port_shutdown/1` in `memsup.erl`, called from `get_memory_usage/3` and the other waiting loops on `close`. A program that is writing its answer then writes to a pipe whose other end is gone, and `send` and `send_tag` in `memsup.c` report the failed `write` with `perror` and exit. `memsup` asks for a collection as soon as it starts, so stopping `os_mon` just after starting it meets this nearly every time. A program that starts and stops its measures, or reloads their parameters, gets a line it did not write.
 
 **To Reproduce**
 
@@ -272,7 +272,7 @@ The line comes from the port program, not from the emulator, so no logger filter
 
 ### 6. `erl_lint`'s check of unused functions costs the square of the module
 
-Filed 2026-11-15 as [erlang/otp#12208](https://github.com/erlang/otp/issues/12208). Closed on 2026-11-23 as one OTP will not fix: "we don't see a concrete use-case for this to be concerning", with `+nowarn_unused_function` named as the way around it and the issue to be opened again for "a real project that has a module with ~7000 unused functions". A contributor's fix, [#12268](https://github.com/erlang/otp/pull/12268), was closed unmerged the same day. The report stays. The answer and the contributor's fix were acknowledged with a thumbs-up on 2026-11-28. Found on 2026-10-26; the log's *The Build's Cost per Function*.
+Filed 2026-11-15 as [erlang/otp#12208](https://github.com/erlang/otp/issues/12208). Closed on 2026-11-23 as one OTP will not fix: "we don't see a concrete use-case for this to be concerning". OTP named `+nowarn_unused_function` as the way around it, and would have the issue opened again for "a real project that has a module with ~7000 unused functions". A contributor's fix, [#12268](https://github.com/erlang/otp/pull/12268), was closed unmerged the same day. The report stays. The answer and the contributor's fix were acknowledged with a thumbs-up on 2026-11-28. Found on 2026-10-26; the log's *The Build's Cost per Function*.
 
 **Title:** erl_lint: check_unused_functions is quadratic in the number of unused functions
 
@@ -307,7 +307,7 @@ OTP 29, erts 17.1, stdlib 8.1, on Linux x86_64.
 
 **Additional context**
 
-Found by measuring a compiler that emits Erlang, whose test module of 7,000 unexported functions compiles through the host in 3.3 s where the warning is off; a module that is linted with the warning on pays the square.
+Found by measuring a compiler that emits Erlang. Its test module of 7,000 unexported functions compiles through the host in 3.3 s where the warning is off. A module that is linted with the warning on pays the square.
 
 ### 7. The type pass types a function again after each local function it calls
 
@@ -317,7 +317,7 @@ Filed 2026-11-15 as [erlang/otp#12209](https://github.com/erlang/otp/issues/1220
 
 **Describe the bug**
 
-A function that calls N distinct local functions one after another compiles in time that grows with N squared. The signature pass in `beam_ssa_type.erl` (compiler 10.0.5) takes a local function it has not yet typed for one that never returns: `sig_local_return/4` (line 365) finds no success types, `return_type/2` (line 1947) answers `none`, and the code after the call is unreachable. The caller is typed up to the first such call, the callee is typed, and its new return type puts the caller back on the work list (`do_sig_function/4`, line 197). Each of the N callees costs one more pass over the caller.
+A function that calls N distinct local functions one after another compiles in time that grows with N squared. The signature pass in `beam_ssa_type.erl` (compiler 10.0.5) takes a local function it has not yet typed for one that never returns. `sig_local_return/4` (line 365) finds no success types, `return_type/2` (line 1947) answers `none`, and the code after the call is unreachable. The caller is typed up to the first such call, the callee is typed, and its new return type puts the caller back on the work list (`do_sig_function/4`, line 197). Each of the N callees costs one more pass over the caller.
 
 **To Reproduce**
 
@@ -354,7 +354,7 @@ OTP 29, erts 17.1, compiler 10.0.5, on Linux x86_64.
 
 **Additional context**
 
-Found by a compiler that emits Erlang, whose module initialization calls one function for each top-level binding: 2,000 bindings took 11.3 s to build called locally and 4.05 s called by the module's name, which the compiler writes until this is fixed.
+Found by a compiler that emits Erlang, whose module initialization calls one function for each top-level binding. There 2,000 bindings took 11.3 s to build called locally and 4.05 s called by the module's name. The compiler writes the call by the module's name until this is fixed.
 
 ### 8. A module's purge costs the process limit, not the processes alive
 
@@ -364,7 +364,7 @@ Filed 2026-11-15 as [erlang/otp#12210](https://github.com/erlang/otp/issues/1221
 
 **Describe the misfeature**
 
-Purging a module costs time proportional to the emulator's process limit, `+P`, whatever the number of processes alive: the code purger's check of each process for the old code, and the literal area collector's, walk every slot of the process table. A program that loads, deletes and purges small modules often, a shell compiling each input to a module of its own, pays 5 ms a cycle at the default limit and 270 ms at the largest, with the same 43 processes alive.
+Purging a module costs time proportional to the emulator's process limit, `+P`, whatever the number of processes alive. The code purger's check of each process for the old code, and the literal area collector's, walk every slot of the process table. A program that loads, deletes and purges small modules often, such as a shell compiling each input to a module of its own, pays this at each cycle. With the same 43 processes alive, a cycle costs 5 ms at the default limit and 270 ms at the largest.
 
 **To Reproduce**
 
@@ -403,7 +403,7 @@ OTP 29, erts 17.1, on Linux x86_64.
 
 **Additional context**
 
-Found by measuring a shell that compiles each input to a module of its own and purges it afterward, where the purge was a third of an input's cost; the shell's answer was to purge less.
+Found by measuring a shell that compiles each input to a module of its own and purges it afterward. The purge was a third of an input's cost there, and the shell's answer was to purge less.
 
 ### 9. `ssl:format_error` does not describe the file errors `ssl:listen` returns
 
@@ -413,7 +413,7 @@ Filed 2026-11-15 as [erlang/otp#12211](https://github.com/erlang/otp/issues/1221
 
 **Describe the bug**
 
-`ssl:listen/2` reads its certificate and key files as it listens, and for a file it cannot read answers `{error, {options, {keyfile, {File, Reason}}}}`, `Reason` a POSIX code (`validate_cert_keys_pems/2` in `ssl_config.erl`, ssl 11.7.6). `ssl:format_error/1` describes a file error only in the form the connection's own reading raises, `{options, {FileType, File, {error, Reason}}}`, which `ssl:connect/4` answers for a CA file it cannot read. The listen's form falls to the clause for any option, so its text names no file error and prints the term, path and code as Erlang writes them, pretty-printed across lines where the path is long.
+`ssl:listen/2` reads its certificate and key files as it listens, and for a file it cannot read answers `{error, {options, {keyfile, {File, Reason}}}}`, `Reason` a POSIX code (`validate_cert_keys_pems/2` in `ssl_config.erl`, ssl 11.7.6). `ssl:format_error/1` describes a file error only in the form the connection's own reading raises, `{options, {FileType, File, {error, Reason}}}`, which `ssl:connect/4` answers for a CA file it cannot read. The listen's form falls to the clause for any option, so its text names no file error. The text prints the term, path and code as Erlang writes them, pretty-printed across lines where the path is long.
 
 **To Reproduce**
 
@@ -457,19 +457,19 @@ OTP 29, erts 17.1, ssl 11.7.6, on Linux x86_64.
 
 ### 10. `ssl:close/2` ignores the time it is given
 
-Filed 2026-11-15 as [erlang/otp#12212](https://github.com/erlang/otp/issues/12212). Answered on 2026-11-16: the two waits come of "a very old work around", and OTP will look at whether it can be removed. The answer was acknowledged with a thumbs-up on 2026-11-17. Answered again on 2026-11-18: the workaround is needed on no supported platform, and OTP proposes [#12237](https://github.com/erlang/otp/pull/12237), against `maint` and open on 2026-11-26, by which a close no longer waits for the peer's close, the alert's wait takes the time `close/2` is given and `close/1` 5000 ms, and `alert_timeout` defaults to 0. That answer was acknowledged with a thumbs-up on 2026-11-22.
+Filed 2026-11-15 as [erlang/otp#12212](https://github.com/erlang/otp/issues/12212). Answered on 2026-11-16: the two waits come of "a very old work around", and OTP will look at whether it can be removed. The answer was acknowledged with a thumbs-up on 2026-11-17. Answered again on 2026-11-18: the workaround is needed on no supported platform, and OTP proposes [#12237](https://github.com/erlang/otp/pull/12237), against `maint` and open on 2026-11-26. By #12237 a close no longer waits for the peer's close. The alert's wait takes the time `close/2` is given, or 5000 ms under `close/1`, and `alert_timeout` defaults to 0. The second answer was acknowledged with a thumbs-up on 2026-11-22.
 
-A comment of 2026-11-28 gives #12237 a second symptom of the alert's wait, a call to a connection whose handshake failed held 5,000 ms, gone with `alert_timeout` 0, which Ernest set from that day (the log's *The Host's Wait After Its Alert Goes*) until 2026-12-09, when the setting was found to reach no connection over the runtime's own transport (the log's *The Report States What the Code Does, Built*), and says that the setting leaves this report's two waits as they are: its reproduction still printed 10002 ms.
+A comment of 2026-11-28 gives #12237 a second symptom of the alert's wait: a call to a connection whose handshake failed was held 5,000 ms. The symptom is gone with `alert_timeout` 0. The comment also says that the setting leaves this report's two waits as they are: its reproduction still printed 10002 ms. Ernest set `alert_timeout` 0 from that day (the log's *The Host's Wait After Its Alert Goes*) until 2026-12-09. The setting was then found to reach no connection over the runtime's own transport (the log's *The Report States What the Code Does, Built*).
 
-Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*), and measured on 2026-11-02; `src/runtime/ern_tcp.erl`'s `close_socket/3` hands a socket over TLS to its closer, and Appendix E.18 states the host's bound, up to 5 seconds past the one it states for a plain socket, since the runtime's transport under `ssl`, `src/runtime/ern_tls_transport.erl`, takes the close off its wait for the peer's close.
+Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*), and measured on 2026-11-02. `src/runtime/ern_tcp.erl`'s `close_socket/3` hands a socket over TLS to its closer. Appendix E.18 states the host's bound, up to 5 seconds past the one it states for a plain socket. The bound is no more than that because the runtime's transport under `ssl`, `src/runtime/ern_tls_transport.erl`, takes the close off its wait for the peer's close.
 
 **Title:** ssl:close/2 closes a TLS connection in its own two 5-second waits whatever Timeout it is given
 
 **Describe the bug**
 
-`ssl:close(SslSocket, Timeout)` accepts a timeout for a connection (`close/2` in `ssl.erl`, ssl 11.7.6, the clause guarded by `?IS_TIMEOUT(Timeout)`), and `ssl_gen_statem:close/2` carries it as `{close, Timeout}`. The connection's `handle_call({close, _} = Close, ...)` calls `terminate(Close, StateName, State)`, and `terminate/3`'s clause for the `connection` state reads nothing of its reason: it sends the close alert through `tls_sender:send_and_ack_alert/2`, a `gen_statem:call` with `?DEFAULT_TIMEOUT`, 5000 ms, whose failure a `catch` swallows, and then calls `Connection:close({close, ?DEFAULT_TIMEOUT}, ...)`, which shuts the socket's write side and waits in `Transport:recv(Socket, 0, 5000)` for the far end.
+`ssl:close(SslSocket, Timeout)` accepts a timeout for a connection (`close/2` in `ssl.erl`, ssl 11.7.6, the clause guarded by `?IS_TIMEOUT(Timeout)`), and `ssl_gen_statem:close/2` carries it as `{close, Timeout}`. The connection's `handle_call({close, _} = Close, ...)` calls `terminate(Close, StateName, State)`, and `terminate/3`'s clause for the `connection` state reads nothing of its reason. That clause first sends the close alert through `tls_sender:send_and_ack_alert/2`, a `gen_statem:call` with `?DEFAULT_TIMEOUT`, 5000 ms, whose failure a `catch` swallows. It then calls `Connection:close({close, ?DEFAULT_TIMEOUT}, ...)`, which shuts the socket's write side and waits in `Transport:recv(Socket, 0, 5000)` for the far end.
 
-Where the far end takes nothing, the sender is behind the full socket and cannot write the alert, and the far end answers no close, so a close takes 10 seconds, the same with `ssl:close/1`, with a timeout of 1000 and with one of 100. Only the downgrade form, `{NewController, Timeout}`, and the `{shutdown, own_alert}` path, which reads the application's `alert_timeout`, honor a time.
+Where the far end takes nothing, the sender is behind the full socket and cannot write the alert, and the far end answers no close. A close then takes 10 seconds, the same with `ssl:close/1`, with a timeout of 1000 and with one of 100. Only the downgrade form, `{NewController, Timeout}`, and the `{shutdown, own_alert}` path, which reads the application's `alert_timeout`, honor a time.
 
 **To Reproduce**
 
@@ -513,7 +513,7 @@ close 100: ok in 10002 ms
 
 **Expected behavior**
 
-A close given a timeout returns within it, the alert's write and the wait for the far end's close bounded by it together, as `close/2`'s type promises; or the documentation of `close/2` says that the timeout bounds the downgrade alone and a plain close waits up to 10 seconds.
+Either a close given a timeout returns within it, as `close/2`'s type promises, the alert's write and the wait for the far end's close bounded by it together. Or the documentation of `close/2` says that the timeout bounds the downgrade alone and a plain close waits up to 10 seconds.
 
 **Affected versions**
 
@@ -521,7 +521,7 @@ OTP 29, erts 17.1, ssl 11.7.6, on Linux x86_64.
 
 **Additional context**
 
-The two waits are `?DEFAULT_TIMEOUT` of `ssl_internal.hrl`. A program that closes a connection whose far end has stopped reading, a server dropping a stalled client, holds the closing process for 10 seconds per connection, which it can escape only by closing from another process or by `ssl:shutdown/2` and a close of the transport socket behind ssl's back.
+The two waits are `?DEFAULT_TIMEOUT` of `ssl_internal.hrl`. A program that closes a connection whose far end has stopped reading, such as a server dropping a stalled client, holds the closing process for 10 seconds per connection. It can escape this only by closing from another process, or by `ssl:shutdown/2` and a close of the transport socket behind ssl's back.
 
 ### 11. `json:decode` answers a broken literal by the count of bytes after it, not by the byte that differs
 
@@ -531,7 +531,7 @@ Filed 2026-11-15 as [erlang/otp#12213](https://github.com/erlang/otp/issues/1221
 
 **Describe the bug**
 
-A value that begins with `t`, `f` or `n` but is not the literal is answered by how many bytes follow its first byte, not by which byte differs. Where fewer bytes follow than the rest of the literal has, `true/6`, `false/6` and `null/6` hand `unexpected/8` the literal's length, and it answers as if the input were cut short, which `decode/1` and `decode/3` raise as `unexpected_end` though the input holds the byte that differs. Where more follow, it raises `{invalid_byte, Byte}` at the byte after the literal's first, which may be a byte of the literal itself. The position is wrong in the second case and missing in the first, and a program that reports where a document is broken points at the wrong place.
+A value that begins with `t`, `f` or `n` but is not the literal is answered by how many bytes follow its first byte, not by which byte differs. Where fewer bytes follow than the rest of the literal has, `true/6`, `false/6` and `null/6` hand `unexpected/8` the literal's length. It then answers as if the input were cut short, which `decode/1` and `decode/3` raise as `unexpected_end` though the input holds the byte that differs. Where more follow, it raises `{invalid_byte, Byte}` at the byte after the literal's first, which may be a byte of the literal itself. The position is wrong in the second case and missing in the first, and a program that reports where a document is broken points at the wrong place.
 
 **To Reproduce**
 
@@ -566,7 +566,15 @@ trux: unexpected_end []
 
 **Expected behavior**
 
-The first byte that differs from the literal is the invalid one, at its own position: `{invalid_byte, $]}` at 2 for `[t]`, at 4 for `[nul]`, `{invalid_byte, $x}` at 3 for `trux`, `{invalid_byte, $,}` at 4 for `[tru, 1]` and `{invalid_byte, $y}` at 5 for `[falsy]`; `unexpected_end` only where the input ends inside the literal, `[tru` or `fals`. `decode_start/3` may still answer `continue` where the bytes it has match the literal so far.
+The first byte that differs from the literal is the invalid one, at its own position:
+
+- `[t]`: `{invalid_byte, $]}` at 2
+- `[nul]`: `{invalid_byte, $]}` at 4
+- `trux`: `{invalid_byte, $x}` at 3
+- `[tru, 1]`: `{invalid_byte, $,}` at 4
+- `[falsy]`: `{invalid_byte, $y}` at 5
+
+`unexpected_end` is raised only where the input ends inside the literal, `[tru` or `fals`. `decode_start/3` may still answer `continue` where the bytes it has match the literal so far.
 
 **Affected versions**
 
@@ -574,11 +582,11 @@ OTP 29, erts 17.1, stdlib 8.1, on Linux x86_64.
 
 **Additional context**
 
-An escape meets the same rule: `["\u12"]` raises `{unexpected_sequence, <<"\\u12\"]">>}`, the six bytes from the backslash, past the string's end, and `["\u1"]` raises `unexpected_end`, where the escape's first byte that is no hexadecimal digit is the one that cannot stand.
+An escape meets the same rule. `["\u12"]` raises `{unexpected_sequence, <<"\\u12\"]">>}`, the six bytes from the backslash, past the string's end, and `["\u1"]` raises `unexpected_end`. In each, the escape's first byte that is no hexadecimal digit is the one that cannot stand.
 
 ### 12. A connection accepted or dialed at a full table of processes ends the distribution
 
-Filed 2026-11-15 as [erlang/otp#12214](https://github.com/erlang/otp/issues/12214). Found on 2026-11-08 (the log's *A Node's Own Processes at a Full Table*), the dial on the same day (the log's *The Carrier's Acceptor at a Full Table*); a node's own acceptor over `inet_tls_dist` closes a connection it cannot serve (`ern_tls_dist`), and report §12.5 states that the dial, which no distribution module reaches, ends the node (the log's *A Full Table's Answers, Built*).
+Filed 2026-11-15 as [erlang/otp#12214](https://github.com/erlang/otp/issues/12214). Found on 2026-11-08 (the log's *A Node's Own Processes at a Full Table*), the dial on the same day (the log's *The Carrier's Acceptor at a Full Table*). A node's own acceptor over `inet_tls_dist` closes a connection it cannot serve (`ern_tls_dist`). Report §12.5 states that the dial, which no distribution module reaches, ends the node (the log's *A Full Table's Answers, Built*).
 
 **Title:** net_kernel terminates, and with it the emulator, when a connection is accepted or dialed while the process table is full
 
@@ -588,7 +596,7 @@ When a node's process table is full and another node connects, `net_kernel:handl
 
 Over `inet_tls_dist` the acceptor's loop dies on its `spawn_link` instead, printing its own error report, and the node never accepts a connection again. Where processes are being spawned beside it, `net_kernel`'s handling of the acceptor's exit raises within `catch`, `handle_info/2` returns the `{'EXIT', ...}` term, and `net_kernel` terminates with `bad_return_value`.
 
-A node whose table is full and that dials another, by a send to a process there, meets the same in `net_kernel:setup_check/5`, whose `spawn_link` of the check raises in `handle_info({auto_connect, ...})`, before any distribution module is called.
+A node whose table is full and that dials another, by a send to a process there, meets the same in `net_kernel:setup_check/5`. The function's `spawn_link` of the check raises in `handle_info({auto_connect, ...})`, before any distribution module is called.
 
 **To Reproduce**
 
@@ -660,7 +668,7 @@ The full node prints:
 
 **Expected behavior**
 
-A connection the node has no room to serve is closed, its refusal logged once, and `net_kernel` and the acceptor live on, so that the node accepts again once processes have ended, as `gen_tcp:accept` answers `{error, system_limit}` and its caller decides. A dial the node has no room for fails as a refused one does, `net_kernel` living on, as `do_spawn/3` already catches its own spawn.
+A connection the node has no room to serve is closed, its refusal logged once, and `net_kernel` and the acceptor live on. The node then accepts again once processes have ended, as `gen_tcp:accept` answers `{error, system_limit}` and its caller decides. A dial the node has no room for fails as a refused one does, `net_kernel` living on, as `do_spawn/3` already catches its own spawn.
 
 **Affected versions**
 
@@ -672,13 +680,13 @@ The emulator's own `Too many processes` report is printed for each refused spawn
 
 ### 13. At the limit of open files the code server answers `nofile`, and the application controller "no such file or directory"
 
-Filed 2026-11-15 as [erlang/otp#12215](https://github.com/erlang/otp/issues/12215). Found on 2026-11-08 (the log's *The Runtime at the Limit of Open Files*); Ernest loads what its runtime calls at a run's start (report §12), and the host's TLS as the host loads it, so a handshake at the limit fails (report E.18; the log's *Lean at the Limits*).
+Filed 2026-11-15 as [erlang/otp#12215](https://github.com/erlang/otp/issues/12215). Found on 2026-11-08 (the log's *The Runtime at the Limit of Open Files*). Ernest loads what its runtime calls at a run's start (report §12), and the host's TLS as the host loads it. So a handshake at the limit fails (report E.18; the log's *Lean at the Limits*).
 
 **Title:** code:ensure_loaded/1 answers {error,nofile} and application:load/1 "no such file or directory" when the process has no file descriptor left
 
 **Describe the bug**
 
-When the process holds as many files as the operating system lets it, `file:read_file/1` answers `{error, emfile}`, but `code:ensure_loaded/1` of a module on the code path answers `{error, nofile}`, as for a module that does not exist. The code server then lists every directory of the code path again, each listing failing with `emfile` and each logged as its own error report. `application:load/1` answers `{error, {"no such file or directory", "ssl.app"}}` where `erl_posix_msg` is loaded, and `{error, {undef, [{erl_posix_msg, message, [enoent], []} | _]}}` where it is not, so that the reason it gives is neither the right one nor its own. A caller cannot tell a missing module from a full table of descriptors, and cannot tell its own caller why the load failed.
+When the process holds as many files as the operating system lets it, `file:read_file/1` answers `{error, emfile}`. But `code:ensure_loaded/1` of a module on the code path answers `{error, nofile}`, as for a module that does not exist. The code server then lists every directory of the code path again, each listing failing with `emfile` and each logged as its own error report. `application:load/1` answers `{error, {"no such file or directory", "ssl.app"}}` where `erl_posix_msg` is loaded, and `{error, {undef, [{erl_posix_msg, message, [enoent], []} | _]}}` where it is not. So the reason it gives is neither the right one nor its own. A caller cannot tell a missing module from a full table of descriptors, and cannot tell its own caller why the load failed.
 
 **To Reproduce**
 
@@ -714,7 +722,7 @@ read_file: {error,emfile}
 
 **Expected behavior**
 
-`code:ensure_loaded/1` answers `{error, emfile}`, as `file:read_file/1` does, and does not list the code path again for a read that failed for a reason other than a missing file; `application:load/1` answers the read's reason, `emfile`, without describing it as `enoent`.
+`code:ensure_loaded/1` answers `{error, emfile}`, as `file:read_file/1` does, and does not list the code path again for a read that failed for a reason other than a missing file. `application:load/1` answers the read's reason, `emfile`, without describing it as `enoent`.
 
 **Affected versions**
 
@@ -726,13 +734,13 @@ OTP 29, erts 17.1.1, kernel 11.0.4, stdlib 8.1.1, on Linux x86_64.
 
 ### 14. `net_kernel` spins while a connection waits at the limit of open files
 
-Filed 2026-11-15 as [erlang/otp#12216](https://github.com/erlang/otp/issues/12216). Found on 2026-11-08 (the log's *The Runtime at the Limit of Open Files*); `inet_tls_dist`'s acceptor does the same, and a node's own acceptor waits a dial's time instead (`ern_tls_dist`; the log's *The Carrier's Acceptor at a Full Table*).
+Filed 2026-11-15 as [erlang/otp#12216](https://github.com/erlang/otp/issues/12216). Found on 2026-11-08 (the log's *The Runtime at the Limit of Open Files*). `inet_tls_dist`'s acceptor does the same, and a node's own acceptor waits a dial's time instead (`ern_tls_dist`; the log's *The Carrier's Acceptor at a Full Table*).
 
 **Title:** net_kernel restarts the acceptor at once after an accept fails with emfile, and spins on a scheduler while the connection waits
 
 **Describe the bug**
 
-When a node holds as many files as the operating system lets it and another node connects, the acceptor's `inet_tcp:accept/1` answers `{error, emfile}`, `inet_tcp_dist:accept_loop/3` exits with it, and `net_kernel`'s `accept_exit/3` starts a new acceptor at once, which meets the same error. The connection stays in the listener's queue, so the loop runs until a descriptor is free, on a scheduler of its own: the node spends most of a processor doing nothing, and nothing says why.
+When a node holds as many files as the operating system lets it and another node connects, the acceptor's `inet_tcp:accept/1` answers `{error, emfile}`. `inet_tcp_dist:accept_loop/3` exits with it, and `net_kernel`'s `accept_exit/3` starts a new acceptor at once, which meets the same error. The connection stays in the listener's queue, so the loop runs until a descriptor is free, on a scheduler of its own. The node spends most of a processor doing nothing, and nothing says why.
 
 **To Reproduce**
 
@@ -764,7 +772,7 @@ The full node prints `cpu over 3 s at the limit: 1935 ms`; without the second no
 
 **Expected behavior**
 
-An accept that fails for want of a descriptor is retried after a wait, or once a descriptor is freed, and the failure is logged once, so that a node at its limit stays idle while the connection waits.
+An accept that fails for want of a descriptor is retried after a wait, or once a descriptor is freed, and the failure is logged once. A node at its limit then stays idle while the connection waits.
 
 **Affected versions**
 
@@ -776,7 +784,7 @@ OTP 29, erts 17.1.1, kernel 11.0.4, on Linux x86_64.
 
 ### 15. `ssl` raises a failed match, or answers `{dtls_upgrade, notsup}`, when the process table is full
 
-Filed 2026-11-15 as [erlang/otp#12217](https://github.com/erlang/otp/issues/12217), labeled `stalled` by OTP on 2026-12-01. Found on 2026-11-08 (the log's *The Carrier's Acceptor at a Full Table*), the raises on 2026-11-09 (the log's *A Program's TLS at a Full Table*); a node's acceptor reads the handshake's answer as the full table (`ern_tls_dist`), and a program's TLS reads the raise so and answers the full table as a value (`ern_tcp`, the log's *The Shell at a Full Table*).
+Filed 2026-11-15 as [erlang/otp#12217](https://github.com/erlang/otp/issues/12217), labeled `stalled` by OTP on 2026-12-01. Found on 2026-11-08 (the log's *The Carrier's Acceptor at a Full Table*), the raises on 2026-11-09 (the log's *A Program's TLS at a Full Table*). A node's acceptor reads the handshake's answer as the full table (`ern_tls_dist`). A program's TLS reads the raise so, and answers the full table as a value (`ern_tcp`, the log's *The Shell at a Full Table*).
 
 **Title:** ssl:connect/4, ssl:listen/2 and ssl:transport_accept/2 raise badmatch, and ssl:handshake/3 answers {error,{dtls_upgrade,notsup}}, when the process table is full
 
@@ -874,7 +882,7 @@ The reasons `ssl:connect/4` and its kin give a caller who catches their raise (#
 
 ### 17. An application started at a full process table ends the emulator, or never answers
 
-Filed 2026-11-15 as [erlang/otp#12219](https://github.com/erlang/otp/issues/12219). Found on 2026-11-09 (the log's *A Program's TLS at a Full Table*); a program's first request over TLS starts the host's TLS, and report E.18 states that the start may end the run or never answer (the log's *Lean at the Limits*).
+Filed 2026-11-15 as [erlang/otp#12219](https://github.com/erlang/otp/issues/12219). Found on 2026-11-09 (the log's *A Program's TLS at a Full Table*). A program's first request over TLS starts the host's TLS, and report E.18 states that the start may end the run or never answer (the log's *Lean at the Limits*).
 
 **Title:** application:ensure_all_started/1 at a full process table terminates the application controller or the logger, or hangs
 
@@ -1161,9 +1169,9 @@ OTP 29, erts 17.1.1, on Linux x86_64.
 
 The lines are the same at OTP-29.1.2 and at master (c25c17d). In `sys_drivers.c`, `output` writes to the program at once, and on an error other than `EINTR` and `EAGAIN` calls `driver_failure_posix` (lines 1177 to 1185), which closes the port. `ready_output` does the same for a write it had queued (lines 1482 to 1490).
 
-The status is reported in one place, `port_inp_failure`, at the end of the program's output (lines 1242 to 1252). There the port waits where the status has not come (line 1233), until `spawn_control` has it from `erl_child_setup` (lines 743 to 753). A write's error does not wait. `erl_child_setup` reaps the program and sends its status (lines 612 to 634), and `forker_sigchld` hands it to the port as a control (lines 1713 to 1726), which `erts_port_task_schedule` aborts once the port is gone (`erl_port_task.c`, lines 1472 and 1624 to 1639). This reading of the code was not traced.
+The status is reported in one place, `port_inp_failure`, at the end of the program's output (lines 1242 to 1252). There the port waits where the status has not come (line 1233), until `spawn_control` has it from `erl_child_setup` (lines 743 to 753). A write's error does not wait. `erl_child_setup` reaps the program and sends its status (lines 612 to 634), and `forker_sigchld` hands it to the port as a control (lines 1713 to 1726). `erts_port_task_schedule` aborts that control once the port is gone (`erl_port_task.c`, lines 1472 and 1624 to 1639). This reading of the code was not traced.
 
-A program ended by a signal meets the same. A `cat` named once it has echoed, so that a `SIGTERM` sent before the program runs is not what is seen (#12234), and written to once a `kill -TERM` of it has returned, lost its status in 1,406 of the 6,375 writes that found its port open, over 10 runs of 1,000 rounds.
+A program ended by a signal meets the same. A `cat` was sent a `kill -TERM` once it had echoed, so that a `SIGTERM` sent before the program runs is not what is seen (#12234). The `cat` was written to once the `kill -TERM` had returned. Of the 6,375 writes that found the port open, over 10 runs of 1,000 rounds, 1,406 lost the status.
 
 The tracker's other reports of a lost `exit_status`, #11278 (fixed by #11285 and #11298) and #10411, involve no write.
 
@@ -1305,9 +1313,9 @@ Filed 2026-11-22 as [erlang/otp#12265](https://github.com/erlang/otp/issues/1226
 
 **Describe the bug**
 
-A process whose send to another node waits at a busy distribution buffer can be ended by an exit signal before the send is done. Where the exit's reason is an immediate term, such as `kill`, `shutdown`, any other atom, a small integer, `[]` or a local pid, a process on that node that monitors it receives the `'DOWN'` before the message. Where the reason is a tuple, a big integer or a binary, it receives the message first. The message arrives in both cases.
+A process whose send to another node waits at a busy distribution buffer can be ended by an exit signal before the send is done. Where the exit's reason is an immediate term, a process on that node that monitors the sender receives the `'DOWN'` before the message. The immediate terms include `kill`, `shutdown`, any other atom, a small integer, `[]` and a local pid. Where the reason is a tuple, a big integer or a binary, the monitoring process receives the message first. The message arrives in both cases.
 
-The message and the `'DOWN'` are signals from the same process to the same process, and the message is sent first. The Reference Manual's *Processes* (`system/doc/reference_manual/ref_man_processes.md`, *Delivery of Signals*) says: "The only signal ordering guarantee given is the following: if an entity sends multiple signals to the same destination entity, the order is preserved; that is, if `A` sends a signal `S1` to `B`, and later sends signal `S2` to `B`, `S1` is guaranteed not to arrive after `S2`." The same page says that the `down` signal is "Sent by a monitored process or port that terminates".
+The message and the `'DOWN'` are signals from the same process to the same process, and the message is sent first. The Reference Manual's *Processes* (`system/doc/reference_manual/ref_man_processes.md`, *Delivery of Signals*) says: "The only signal ordering guarantee given is the following: if an entity sends multiple signals to the same destination entity, the order is preserved". The sentence goes on: "that is, if `A` sends a signal `S1` to `B`, and later sends signal `S2` to `B`, `S1` is guaranteed not to arrive after `S2`." The same page says that the `down` signal is "Sent by a monitored process or port that terminates".
 
 A `gen_server:call` from another node meets it where the reply waits so. A server ended by `exit(Pid, kill)`, or by a supervisor's `shutdown` while it does not trap exits, makes the call exit with `killed` or `shutdown` though the reply was sent, and the reply is dropped. A server that traps exits ends only once its send is done, so a supervisor's `shutdown` keeps the order until its time runs out and the supervisor kills the child.
 
@@ -1435,7 +1443,7 @@ wait
 The script starts two nodes on one machine. Node a connects to b, starts a sender and a process on b that monitors it, and stops b with `SIGSTOP`. It ends the sender with `exit(Sender, Reason)` once the system monitor has reported `busy_dist_port` for it, waits for its own monitor's `'DOWN'`, and runs b again with `SIGCONT`. It prints what b's process received, in the order it came.
 
 - With `large`, the sender sends b's process 64 MB.
-- With `small`, the sender sends 5 bytes, below a fragment's 64 KB. Two other processes first send 64 MB each to b. The first fills the socket until the connection's port holds its high watermark, and the second then fills the queue to its busy limit, so that the 5 bytes are not queued when the sender is held.
+- With `small`, the sender sends 5 bytes, below a fragment's 64 KB. Two other processes first send 64 MB each to b. The first fills the socket until the connection's port holds its high watermark. The second then fills the queue to its busy limit, so that the 5 bytes are not queued when the sender is held.
 - With `call`, a `gen_server` on a answers a call from a process on b with 64 MB, and is ended while the reply waits. The caller's result is printed.
 
 On a machine of 24 hardware threads, `sh repro.sh large kill` printed:
@@ -1471,7 +1479,7 @@ No earlier report of this was found on the tracker.
 
 ### 26. `erlang:disconnect_node/1` holds `net_kernel`, and every connection's tick, while the connection's controller cannot take its exit
 
-Filed 2026-11-22 as [erlang/otp#12266](https://github.com/erlang/otp/issues/12266). Found on 2026-11-19 by the reading of MVP 4.16's item 108; the log's *What a Peer's Worker Waits On*. Ernest's nodes no longer meet it: a reload that removes a peer, a frame a node cannot read and the gateway's refusal at a full table of processes end the connection by `net_kernel:async_disconnect/1`, which does not wait (§12.5, §12.6), and the code's comment at each says why.
+Filed 2026-11-22 as [erlang/otp#12266](https://github.com/erlang/otp/issues/12266). Found on 2026-11-19 by the reading of MVP 4.16's item 108; the log's *What a Peer's Worker Waits On*. Ernest's nodes no longer meet it. A reload that removes a peer, a frame a node cannot read and the gateway's refusal at a full table of processes end the connection by `net_kernel:async_disconnect/1`, which does not wait (§12.5, §12.6). The code's comment at each says why.
 
 **Title:** erlang:disconnect_node/1 blocks net_kernel, and every tick and connection with it, until the connection's controller handles its exit
 
@@ -1630,13 +1638,13 @@ On a machine of 24 hardware threads, `sh repro.sh sync` printed this, c's own "n
 26.016 s  the disconnect returned true
 ```
 
-- Three runs of `sync` printed c's `nodedown` of a at 9.671, 9.694 and 9.661 s, a sound connection given up for the ticks a held back, and the disconnect returned 7, 2 and 4 ms after b continued, 26 s after it was sent. `get_net_ticktime/0` returned in none of them while b was stopped.
+- Three runs of `sync` printed c's `nodedown` of a at 9.671, 9.694 and 9.661 s, a sound connection given up for the ticks a held back. The disconnect returned 7, 2 and 4 ms after b continued, 26 s after it was sent. `get_net_ticktime/0` returned in none of them while b was stopped.
 - Three runs of `async` printed the disconnect returning at 0.003, 0.004 and 0.004 s and `get_net_ticktime/0` returning 8 at the same moment. By 24 s a was connected to c alone, the tick having given b up, and c's connection to a went down only at a's halt, with `shutdown`.
 - That a dial and another node's ping wait too was read, and not shown here.
 
 **Expected behavior**
 
-`erlang:disconnect_node/1` does not hold `net_kernel` while the controller has not ended: `net_kernel` handles the controller's `'EXIT'` when it comes, as it does for `async_disconnect/1`, and replies to the caller then, or the caller waits outside `net_kernel`. A connection that cannot take its exit then holds no other, and the tick gives it up as it gives up any silent peer.
+`erlang:disconnect_node/1` does not hold `net_kernel` while the controller has not ended. Either `net_kernel` handles the controller's `'EXIT'` when it comes, as it does for `async_disconnect/1`, and replies to the caller then, or the caller waits outside `net_kernel`. A connection that cannot take its exit then holds no other, and the tick gives it up as it gives up any silent peer.
 
 **Affected versions**
 
@@ -1718,9 +1726,9 @@ exception error: no match of right hand side value #{location => {"t.erl",4},arg
   in function  beam_ssa_destructive_update:fiv_track_value_in_fun/6 (beam_ssa_destructive_update.erl:390)
 ```
 
-#6851 met the same rewrite by another path, a fragment that could be other than a bitstring, and its fix has the pass rewrite only a fragment typed as a bitstring alone, which an empty literal is. #12249, open, is another fault of the pass at a literal tuple, which the compiler meets in `patch_literal_tuple/6` for a tuple a function returns; the module here compiles, and faults when it runs.
+#6851 met the same rewrite by another path, a fragment that could be other than a bitstring. Its fix has the pass rewrite only a fragment typed as a bitstring alone, which an empty literal is. #12249, open, is another fault of the pass at a literal tuple, which the compiler meets in `patch_literal_tuple/6` for a tuple a function returns. The module here compiles, and faults when it runs.
 
-Found by a generator of random well-typed programs in a compiler that emits Erlang, where a field selected from a record that a conditional builds became `element/2` of a `case` the compiler reduced to one literal tuple.
+Found by a generator of random well-typed programs in a compiler that emits Erlang. A field selected from a record that a conditional builds became `element/2` of a `case` the compiler reduced to one literal tuple.
 
 ### 29. `file:read_file_info/1,2` gives an inode's low 32 bits
 
@@ -1732,7 +1740,7 @@ Filed 2026-11-28 as [erlang/otp#12301](https://github.com/erlang/otp/issues/1230
 
 The `inode` of a `#file_info{}` is documented as the inode number, a non-negative integer. The NIF keeps it in 32 bits: `efile_fileinfo_t` declares `Uint32 inode` (`erts/emulator/nifs/common/prim_file_nif.h`, line 88), `unix_prim_file.c` assigns `st_ino` to it (line 733), and `prim_file_nif.c` builds the term with `enif_make_uint` (line 1013). Where `ino_t` is 64 bits, a file whose inode number is 2^32 or more is given its low 32 bits, and two files of one device whose numbers agree there are given one number. XFS, CephFS, NFS and an overlay with `xino` give such numbers.
 
-A program that tells whether two names are one file by `major_device` and `inode` then takes two files for one, and one that compares the number with what another program printed takes one file for two. `logger_std_h` compares a file's inode with the one it opened to learn that its log was replaced.
+A program that tells whether two names are one file by `major_device` and `inode` then takes two files for one. A program that compares the number with what another program printed takes one file for two. `logger_std_h` compares a file's inode with the one it opened to learn that its log was replaced.
 
 **To Reproduce**
 
@@ -1773,13 +1781,13 @@ Filed 2026-11-28 as [erlang/otp#12302](https://github.com/erlang/otp/issues/1230
 
 **Describe the bug**
 
-`ssl:shutdown(Socket, write)` is documented to close the socket for writing while reading from it is still possible. It calls the transport's `shutdown` alone: in `ssl_gen_statem:handle_call/4` the clause for `read_write` sends a `close_notify` alert first, and the clause every other `How` takes does not. The peer then reads the end of the TCP stream with no `close_notify` before it, which TLS has it take for a truncation: RFC 8446, section 6.1, "Each party MUST send a "close_notify" alert before closing its write side of the connection, unless it has already sent some error alert." Once the writing side is shut, a later `ssl:close/1` cannot send the alert either.
+`ssl:shutdown(Socket, write)` is documented to close the socket for writing while reading from it is still possible. It calls the transport's `shutdown` alone: in `ssl_gen_statem:handle_call/4` the clause for `read_write` sends a `close_notify` alert first, and the clause every other `How` takes does not. The peer then reads the end of the TCP stream with no `close_notify` before it, which TLS has it take for a truncation. RFC 8446, section 6.1, says: "Each party MUST send a "close_notify" alert before closing its write side of the connection, unless it has already sent some error alert." Once the writing side is shut, a later `ssl:close/1` cannot send the alert either.
 
-A client that reads a response to the end of the stream reports an error for a response that arrived whole: Python's `ssl` raises "EOF occurred in violation of protocol", and curl exits with status 56.
+A client that reads a response to the end of the stream reports an error for a response that arrived whole. Python's `ssl` raises "EOF occurred in violation of protocol", and curl exits with status 56.
 
 **To Reproduce**
 
-With a certificate and its key in `cert.pem` and `key.pem`, as `openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj /CN=localhost` writes them, `shut.erl` sends `hello` through a relay that prints the type and the length of the last two TLS records the server sent before its side of the stream ended:
+The certificate and its key are in `cert.pem` and `key.pem`, as `openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj /CN=localhost` writes them. `shut.erl` sends `hello` through a relay that prints the type and the length of the last two TLS records the server sent before its side of the stream ended:
 
 ```erlang
 -module(shut).
@@ -1861,17 +1869,17 @@ OTP 29.1.3, erts 17.1.2, ssl 11.7.9, on Linux x86_64.
 
 ### 35. A process suspended just before its `receive ... after` timeout is due never wakes
 
-Filed 2026-11-28 as [erlang/otp#12300](https://github.com/erlang/otp/issues/12300). Found on 2026-11-28 by a probe for MVP 4.18's item 1, a closer that looks at its socket a millisecond after the look before, under which four tests that hold the closer by `erlang:suspend_process/1` never ended; the log's *The Closer Looks Sooner*. A search of OTP's tracker on 2026-11-28 found no earlier issue. Nothing of Ernest's meets it but a test: the runtime suspends only a process it is killing, and the exit ends that process, or, for one that traps exits, reaches it as a message once it is let go, and none of the runtime's waits in an `after`.
+Filed 2026-11-28 as [erlang/otp#12300](https://github.com/erlang/otp/issues/12300). Found on 2026-11-28 by a probe for MVP 4.18's item 1, a closer that looks at its socket a millisecond after the look before (the log's *The Closer Looks Sooner*). Under it, four tests that hold the closer by `erlang:suspend_process/1` never ended. A search of OTP's tracker on 2026-11-28 found no earlier issue. Nothing of Ernest's meets it but a test, since the runtime suspends only a process it is killing. The exit ends that process, or, for one that traps exits, reaches it as a message once it is let go. The processes a kill suspends that trap exits, a socket's, a listener's and a running program's, wait in no `after`.
 
-Labeled `stalled` by OTP. On 2026-12-17 another user, who met it in a test suite, posted its cause: the paused process timer of OTP 28.0 (#8670) resumes a timeout due within the tick by a flag that a waiting process never reads. The timeout was lost in 187 of 1,000 suspends on 29.2 and in none on 27.3, and the comment gives two candidate fixes in `erts_resume_paused_proc_timer()`.
+Labeled `stalled` by OTP. On 2026-12-17 another user, who met it in a test suite, posted its cause. The paused process timer of OTP 28.0 (#8670) resumes a timeout due within the tick by a flag that a waiting process never reads. The timeout was lost in 187 of 1,000 suspends on 29.2 and in none on 27.3, and the comment gives two candidate fixes in `erts_resume_paused_proc_timer()`.
 
 **Title:** A process suspended in the last half millisecond before its receive timeout is due stays waiting forever after erlang:resume_process/1
 
 **Describe the bug**
 
-A process waits in `receive after 20 -> ... end`. Another process suspends it with `erlang:suspend_process/1`, sleeps 50 ms and resumes it. Suspended 19.0 ms into the wait or earlier, it wakes once resumed, though its timeout passed while it was suspended. Suspended from about 19.5 ms into the wait until the timeout fires, it never runs again: `process_info/2` shows it `waiting` in the `receive`, and a message that matches no clause, sent after the resume, does not wake it either.
+A process waits in `receive after 20 -> ... end`. Another process suspends it with `erlang:suspend_process/1`, sleeps 50 ms and resumes it. Suspended 19.0 ms into the wait or earlier, it wakes once resumed, though its timeout passed while it was suspended. Suspended from about 19.5 ms into the wait until the timeout fires, it never runs again. `process_info/2` then shows it `waiting` in the `receive`, and a message that matches no clause, sent after the resume, does not wake it either.
 
-So a process in a loop of short waits is lost by a suspension at a moment not chosen in about half of the runs at a wait of 1 ms, and in a sixth at 5 ms. `erlang:suspend_process/1` is documented for debugging only, and a process that a debugger or a test suspended is then lost for good, with nothing to say so.
+So a suspension at a moment not chosen can lose a process in a loop of short waits. It is lost in about half of the runs at a wait of 1 ms, and in a sixth at 5 ms. `erlang:suspend_process/1` is documented for debugging only, and a process that a debugger or a test suspended is then lost for good, with nothing to say so.
 
 **To Reproduce**
 
@@ -1915,7 +1923,7 @@ for at in 5000 19000 19500 19900 20000 20300; do erl -noshell -run lost_at main 
 
 The six runs printed 0, 0, 10, 39, 40 and 40 of 40. At 20600 the process had ended before the suspension, which raised `badarg`. A wait of 200 ms suspended 150 ms into it lost none of 40.
 
-A process that loops over `receive stop -> ok after 1 -> Parent ! {tick, self()}, tick(Parent, 1) end`, suspended a random 1 to 20 ms after its start and resumed 50 ms later, sent no further tick in 106 of 200 runs, in 98 of 200 with `+S 1`, and in 33 of 200 at a wait of 5 ms.
+A process looped over `receive stop -> ok after 1 -> Parent ! {tick, self()}, tick(Parent, 1) end`. It was suspended a random 1 to 20 ms after its start and resumed 50 ms later. It sent no further tick in 106 of 200 runs, in 98 of 200 with `+S 1`, and in 33 of 200 at a wait of 5 ms.
 
 **Expected behavior**
 
@@ -1931,7 +1939,7 @@ Not filed as an issue of its own: it is part of [erlang/otp#12296](https://githu
 
 **Describe the bug**
 
-Where a `close_notify` comes to a passive socket while no `ssl:recv` waits, `tls_gen_connection:handle_alerts/2` keeps the connection and notes the alert as `socket_tls_closed = true`. `ssl_gen_statem:passive_receive/3` has a clause for that field where it holds an alert, and none for `true`. So the next `ssl:recv` waits for the transport, answers `{error, closed}` only when the peer closes it, and the connection's process ends with `{shutdown, transport_closed}`, where a read that waited as the alert came answers at once and the process ends with `{shutdown, peer_close}`. The reader sends no `close_notify` of its own meanwhile, so a peer that keeps the TCP connection, as `ssl:close/2` with a new controller does, waits out its time.
+Where a `close_notify` comes to a passive socket while no `ssl:recv` waits, `tls_gen_connection:handle_alerts/2` keeps the connection and notes the alert as `socket_tls_closed = true`. `ssl_gen_statem:passive_receive/3` has a clause for that field where it holds an alert, and none for `true`. So the next `ssl:recv` waits for the transport, and answers `{error, closed}` only when the peer closes it. The connection's process then ends with `{shutdown, transport_closed}`. A read that waited as the alert came answers at once, and the process ends with `{shutdown, peer_close}`. The reader sends no `close_notify` of its own while the `ssl:recv` waits, so a peer that keeps the TCP connection, as `ssl:close/2` with a new controller does, waits out its time.
 
 **To Reproduce**
 
@@ -2002,9 +2010,9 @@ No report waits to be filed.
 
 Not filed, and no action is planned from us: on 2026-12-20 the user decided not to put it to OTP (the log's *Report 28 Not Filed, and Item 167 Waits*).
 
-Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. On 2026-12-18 `gather_stacktrace` read the same in OTP-29.2 and on `maint`, a second search found no earlier issue, and the report was written around a reader of JSON Lines, since `json:decode` has no form that answers a bad line without a raise (the log's *OTP Is Sent Only What a Program Meets*). Ernest meets it wherever a primitive takes the host's raise beneath a recursion: `Json.parse` in `List.map` or in a program's own recursion, and `String.toInt` in `List.map`, which item 167 weighs.
+Found on 2026-11-01 as a cost of `Json.parse` that grew with the caller's stack (the log's *The Four Libraries*), read in erts and measured on 2026-11-22; the log's *The Raise's Walk Reported*. A search of OTP's tracker on 2026-11-22 found no earlier issue. On 2026-12-18 `gather_stacktrace` read the same in OTP-29.2 and on `maint`, and a second search found no earlier issue. The report was then written around a reader of JSON Lines, since `json:decode` has no form that answers a bad line without a raise (the log's *OTP Is Sent Only What a Program Meets*). Ernest meets it wherever a primitive takes the host's raise beneath a recursion: `Json.parse` in `List.map` or in a program's own recursion, and `String.toInt` in `List.map`, which item 167 weighs.
 
-On 2026-12-20 a reader who knows the BEAM well judged it worth fixing, a wart more than a bug, whose reason OTP's maintainers should give, so the report opens with one raise's cost by the stack's shape and asks why the walk reads the run whole.
+On 2026-12-20 a reader who knows the BEAM well judged it worth fixing, a wart more than a bug, whose reason OTP's maintainers should give. So the report opens with one raise's cost by the stack's shape and asks why the walk reads the run whole.
 
 **Title:** A caught error's cost grows with the depth of a body recursion below it
 
@@ -2166,7 +2174,7 @@ Not filed, and no action is planned from us: only `make dialyzer` over Ernest's 
 
 **Describe the bug**
 
-A module compiled from forms that hold no `file` attribute, as a compiler that writes Erlang's abstract format may make one, is analyzed, and a warning of it carries `[]` for its file and no function. The plain output prints such a warning with an empty file name, `:3: Function f/0 has no local return`. Under `--raw`, `dialyzer_cl:set_warning_id/2` matches every warning's place as `{File, Location, MorMFA}` (`dialyzer_cl.erl`, line 708), and this one's is `{[], 3}`, so the run ends with `function_clause` and a crash dump where it would have printed the warnings.
+A module compiled from forms that hold no `file` attribute is analyzed, and a warning of it carries `[]` for its file and no function. A compiler that writes Erlang's abstract format may make such a module. The plain output prints such a warning with an empty file name, `:3: Function f/0 has no local return`. Under `--raw`, `dialyzer_cl:set_warning_id/2` matches every warning's place as `{File, Location, MorMFA}` (`dialyzer_cl.erl`, line 708), and this one's is `{[], 3}`. So the run ends with `function_clause` and a crash dump where it would have printed the warnings.
 
 **To Reproduce**
 
@@ -2230,7 +2238,7 @@ OTP 29.1.3, erts 17.1.2, kernel 11.0.4, ssl 11.7.9, on Linux x86_64.
 
 ### 34. `net_kernel:setopts/2` answers `{error, noconnection}` for a node that `nodeup` has just named
 
-Not filed, and no action is planned from us: nothing of Ernest's calls it now. Found on 2026-11-17 by the build of MVP 4.16's item 98 (the log's *A Connection That Cannot Drain*), which set a linger at the gateway's `nodeup` and hung where the call lost, and shown again with OTP alone on 2026-11-28; the log's *Four More Reports for OTP*. A search of OTP's tracker on 2026-11-28 found no earlier issue.
+Not filed, and no action is planned from us: nothing of Ernest's calls it now. Found on 2026-11-17 by the build of MVP 4.16's item 98 (the log's *A Connection That Cannot Drain*). That build set a linger at the gateway's `nodeup`, and a node hung where the call lost its race with the host. Shown again with OTP alone on 2026-11-28; the log's *Four More Reports for OTP*. A search of OTP's tracker on 2026-11-28 found no earlier issue.
 
 **Title:** net_kernel:setopts(Node, Options) can return {error, noconnection} right after {nodeup, Node}, while nodes() lists Node
 
@@ -2283,7 +2291,7 @@ OTP 29.1.3, erts 17.1.2, kernel 11.0.4, on Linux x86_64.
 
 ### 37. `re:run/3` at PCRE2's heap limit answers `nomatch`, and ends the process where the match had yielded
 
-Not filed, and no action is planned from us: no Ernest program meets it unless its pattern sets `(*LIMIT_HEAP=n)`, since `Regex` passes no limit of its own and the host's default is 20,000,000 KiB (Appendix G.13; `docs/known_issues.md`). Found on 2026-11-30 by the proposal for `libs/regex`, and shown again that day with the program below; the log's *The Heap Limit's Two Finds, One Report*. A search of OTP's tracker on 2026-11-30 found no earlier issue.
+Not filed, and no action is planned from us: no Ernest program meets it unless its pattern sets `(*LIMIT_HEAP=n)`. `Regex` passes no limit of its own, and the host's default is 20,000,000 KiB (Appendix G.13; `docs/known_issues.md`). Found on 2026-11-30 by the proposal for `libs/regex`, and shown again that day with the program below; the log's *The Heap Limit's Two Finds, One Report*. A search of OTP's tracker on 2026-11-30 found no earlier issue.
 
 **Title:** re:run/3 with report_errors answers nomatch at PCRE2's heap limit, and raises an uncatchable internal_error where the limit is met after the match has yielded
 
@@ -2374,7 +2382,7 @@ a=%26%23%3B -> [{"a",[0]}]
 
 **Expected behavior**
 
-`[{"a","&#65;"}]`, `[{"a",[]},{"#65;","1"}]`, `[{"a","&#"}]`, `[{"a","&#65"}]`, `[{"a","&#99999999;"}]` and `[{"a","&#;"}]`, as the URL Standard's parser reads them; or, if character references are to be decoded for a non-UTF-8 query, an `{error, ...}` answer and no raise where one does not decode.
+Either `[{"a","&#65;"}]`, `[{"a",[]},{"#65;","1"}]`, `[{"a","&#"}]`, `[{"a","&#65"}]`, `[{"a","&#99999999;"}]` and `[{"a","&#;"}]`, as the URL Standard's parser reads them. Or, if character references are to be decoded for a non-UTF-8 query, an `{error, ...}` answer and no raise where one does not decode.
 
 **Affected versions**
 
@@ -2382,13 +2390,13 @@ OTP 29.1.3, erts 17.1.2, stdlib 8.1.2, on Linux x86_64.
 
 ### 39. An fd port on a descriptor that cannot be read sends nothing
 
-Not filed, and no action is planned from us: a program meets it only where its standard input is a directory or a descriptor open for writing alone, where `Io.readLine()` and `Io.read()` wait without end, which report §12.1 states (`src/runtime/ern_stdin.erl`'s `open_input/0`). Found on 2026-11-20 (the log's *A Node's End Waits for No Send*), and reproduced with OTP alone on 2026-12-09 by item 251's reading, the log's *The Report States What the Code Does, Built*.
+Not filed, and no action is planned from us: a program meets it only where its standard input is a directory or a descriptor open for writing alone. There `Io.readLine()` and `Io.read()` wait without end, which report §12.1 states (`src/runtime/ern_stdin.erl`'s `open_input/0`). Found on 2026-11-20 (the log's *A Node's End Waits for No Send*), and reproduced with OTP alone on 2026-12-09 by item 251's reading, the log's *The Report States What the Code Does, Built*.
 
 **Title:** An {fd, 0, 1} port on a directory or a write-only descriptor sends no data, no eof and no exit
 
 **Describe the bug**
 
-`open_port({fd, 0, 1}, [in, binary, eof, stream])` on a standard input that is a directory, or a descriptor open for writing only, never sends the owner a message: no data, no `eof`, and no exit with the read's error, `eisdir` or `ebadf`. The port stays open and connected. A closed descriptor and an empty file each give `eof` at once. A program that reads its standard input this way waits without end where a read of the descriptor fails, and cannot tell the wait from an input that has not come yet.
+`open_port({fd, 0, 1}, [in, binary, eof, stream])` never sends the owner a message on a standard input that is a directory, or a descriptor open for writing only. The owner gets no data, no `eof`, and no exit with the read's error, `eisdir` or `ebadf`. The port stays open and connected. A closed descriptor and an empty file each give `eof` at once. A program that reads its standard input this way waits without end where a read of the descriptor fails, and cannot tell the wait from an input that has not come yet.
 
 **To Reproduce**
 
@@ -2480,7 +2488,7 @@ Not filed, and no action is planned from us: where `ern unpack` and `ern install
 
 **Describe the bug**
 
-`erl_tar:extract({binary, Bin}, [memory])` answers `{ok, [{Name, Bin}]}`, one pair for each regular member. A member that is not a regular file, such as a directory, and whose name begins with `/` turns the accumulator into the atom `leading_slash` (`extract2/4`, `erl_tar.erl` line 452), which drops what was gathered before it. A regular member after it then raises `case_clause` from the clause `{ok, NameBin} when is_list(Acc)`. Where no regular member follows, the call answers a bare `ok`, in place of `{ok, Files}`.
+`erl_tar:extract({binary, Bin}, [memory])` answers `{ok, [{Name, Bin}]}`, one pair for each regular member. A member that is not a regular file, such as a directory, and whose name begins with `/` turns the accumulator into the atom `leading_slash` (`extract2/4`, `erl_tar.erl` line 452). That drops what was gathered before it. A regular member after it then raises `case_clause` from the clause `{ok, NameBin} when is_list(Acc)`. Where no regular member follows, the call answers a bare `ok`, in place of `{ok, Files}`.
 
 **To Reproduce**
 
@@ -2558,13 +2566,13 @@ OTP 29.1.3, kernel and erts as that release has them, on Linux x86_64.
 
 ### 43. `re:run/3` checks a unicode subject's UTF-8 whole at each call from an offset, and its global search keeps a frame per match
 
-Not filed, and no action is planned from us: its cost is memory in proportion to the text, which a program meets only where it holds a large text whole and works on it at once. Found on 2026-12-14 by the release review before 0.14.1, reader W, in `Regex.replace`, `Regex.split` and `Regex.findAll` (Appendix G.13), which peak at about 9.5 times their input and answer over a text with many matches, and reproduced with OTP alone the same day. Ernest compiles every pattern with `unicode`, so it cannot loop from an offset in place of `global`.
+Not filed, and no action is planned from us: its cost is memory in proportion to the text. A program meets that cost only where it holds a large text whole and works on it at once. Found on 2026-12-14 by the release review before 0.14.1, reader W, in `Regex.replace`, `Regex.split` and `Regex.findAll` (Appendix G.13), and reproduced with OTP alone the same day. The three peak at about 9.5 times their input and answer over a text with many matches. Ernest compiles every pattern with `unicode`, so it cannot loop from an offset in place of `global`.
 
 **Title:** re:run/3: a loop of matches from an offset is quadratic under unicode, and global keeps a stack frame per match
 
 **Describe the bug**
 
-With a pattern compiled with `unicode`, each `re:run/3` call checks the whole subject's UTF-8, from its start, whatever `{offset, N}` says. A caller that finds each match from where the last ended, to keep only what it needs, so takes time quadratic in the subject's length. `re`'s own `global` search avoids the check after its first call, through `re:internal_run/4`'s `FirstCall`, which no public option gives; but `loopexec/8` is body recursive, so the search keeps a frame for each match until the last, on top of the answer.
+With a pattern compiled with `unicode`, each `re:run/3` call checks the whole subject's UTF-8, from its start, whatever `{offset, N}` says. So a caller that finds each match from where the last ended, to keep only what it needs, takes time quadratic in the subject's length. `re`'s own `global` search avoids the check after its first call, through `re:internal_run/4`'s `FirstCall`, which no public option gives. But `loopexec/8` is body recursive, so the search keeps a frame for each match until the last, on top of the answer.
 
 **To Reproduce**
 
@@ -2590,7 +2598,7 @@ END
 erlc t.erl && erl -noshell -run t main n && erl -noshell -run t main u
 ```
 
-The first prints 13158 matches in a few milliseconds, the second the same matches in about 4000. With a subject of 10 MB, `re:run(Bin, P, [global, {capture, all, index}])` peaks at 192 MB of resident memory against 72 for a bare node, where the loop without `unicode` peaks at 137 for the same answer, 7 MB flat; at 100 MB, 1,509 against 613.
+The first prints 13158 matches in a few milliseconds, the second the same matches in about 4000. With a subject of 10 MB, `re:run(Bin, P, [global, {capture, all, index}])` peaks at 192 MB of resident memory against 72 for a bare node. The loop without `unicode` peaks at 137 for the same answer, 7 MB flat. With a subject of 100 MB, the `global` search peaks at 1,509 and the loop without `unicode` at 613.
 
 **Expected behavior**
 
@@ -2602,7 +2610,7 @@ OTP 29.1.3, stdlib 8.1.2, on Linux x86_64.
 
 ### 44. `string:lowercase/1`, `uppercase/1` and `casefold/1` of a binary keep a stack frame and a list cell for each character
 
-Not filed, and no action is planned from us: its cost is memory in proportion to the text, which a program meets only where it holds a large text whole and works on it at once. Found on 2026-12-14 by W's run after the release of 0.14.1, in `String.toLower` and `String.toUpper` (Appendix E.5), which are the host's functions exactly, and reproduced with OTP alone on 2026-12-15. No other function of the host's maps case.
+Not filed, and no action is planned from us: its cost is memory in proportion to the text. A program meets that cost only where it holds a large text whole and works on it at once. Found on 2026-12-14 by W's run after the release of 0.14.1, in `String.toLower` and `String.toUpper` (Appendix E.5), which are the host's functions exactly, and reproduced with OTP alone on 2026-12-15. No other function of the host's maps case.
 
 **Title:** string:lowercase/1 of a binary peaks at about 170 times the binary's size
 
@@ -2643,7 +2651,7 @@ OTP 29.1.3, stdlib 8.1.2, on Linux x86_64. `lowercase_bin/3` is the same on `mas
 
 ### 45. The compiler takes time quadratic in a long chain of bindings and in a deep nesting of calls
 
-Not filed, and no action is planned from us: only a generated function meets it. Found on 2026-12-14 by W's run after the release of 0.14.1, in `ern build` of a block of thousands of `let`s, a long list literal with an element to evaluate and a long pipe, which the emitter writes as a chain of bindings and as nested calls, and reproduced with OTP alone on 2026-12-15.
+Not filed, and no action is planned from us: only a generated function meets it. Found on 2026-12-14 by W's run after the release of 0.14.1, and reproduced with OTP alone on 2026-12-15. The run met it in `ern build` of a block of thousands of `let`s, a long list literal with an element to evaluate and a long pipe. The emitter writes these as a chain of bindings and as nested calls.
 
 **Title:** Compile time quadratic in a long chain of bindings (erl_lint, v3_core, sys_core_fold) and in deeply nested calls (v3_core, beam_ssa_pre_codegen)
 
@@ -2686,7 +2694,7 @@ OTP 29.1.3, compiler 10.0.8, stdlib 8.1.2, on Linux x86_64.
 
 ### 46. The assembler searches its whole string pool for each new string literal
 
-Not filed, and no action is planned from us: only a generated module meets it. Found on 2026-12-15 by W, the release review's reader of costs before Ernest 0.14.2, in `ern build` of a module of tens of thousands of distinct string literals joined to a value, `"start" <> name <> "part 0" <> name <> ...`, which the emitter writes as one binary construction, and reproduced with OTP alone the same day.
+Not filed, and no action is planned from us: only a generated module meets it. Found on 2026-12-15 by W, the release review's reader of costs before Ernest 0.14.2, and reproduced with OTP alone the same day. W met it in `ern build` of a module of tens of thousands of distinct string literals joined to a value, `"start" <> name <> "part 0" <> name <> ...`. The emitter writes such a chain as one binary construction.
 
 **Title:** beam_asm time quadratic in the number of distinct string literals: beam_dict:old_string/2 searches the whole pool for each
 
@@ -2718,7 +2726,7 @@ Each fourfold n takes nine to fourteen times as long in `beam_asm`:
 
 **Expected behavior**
 
-The assembler's time about linear in the number of string literals, as its other tables are: a map from each string to its offset, looked up before the substring search, would find an equal string at once and leave the search to a string that is part of another.
+The assembler's time is about linear in the number of string literals, as its other tables are. A map from each string to its offset, looked up before the substring search, would find an equal string at once and leave the search to a string that is part of another.
 
 **Affected versions**
 
@@ -2726,7 +2734,7 @@ OTP 29.2, compiler 10.0.8, on Linux x86_64.
 
 ### 47. `ssl:handshake/2` answers `{error, {keyfile, Reason}}`, a reason its specification leaves out
 
-Not filed, and no action is planned from us: only `make dialyzer` meets it, which takes `ern_tcp`'s clause for the reason as one that can never match, and Ernest answers the reason as `listenTls` answers for the key's file. Found on 2026-12-22 by `make test-full` in the release review before 0.16.0, after the log's *The Review's Fixes in the Runtime and the Library* added the clause, and reproduced with OTP alone the same day. A search of OTP's tracker on 2026-12-22 found no earlier issue; #12336, open, is another answer of `ssl:handshake/3` that its specification does not give.
+Not filed, and no action is planned from us: only `make dialyzer` meets it. It takes `ern_tcp`'s clause for the reason as one that can never match, and Ernest answers the reason as `listenTls` answers for the key's file. Found on 2026-12-22 by `make test-full` in the release review before 0.16.0, after the log's *The Review's Fixes in the Runtime and the Library* added the clause, and reproduced with OTP alone the same day. A search of OTP's tracker on 2026-12-22 found no earlier issue; #12336, open, is another answer of `ssl:handshake/3` that its specification does not give.
 
 **Title:** ssl:handshake/2 returns {error, {keyfile, Reason}}, which its spec does not list, for a key file it cannot decode as the connection starts
 
@@ -2765,7 +2773,7 @@ OTP 29.1.3, ssl 11.7.9, public_key 1.21.9, on Linux x86_64.
 
 ### 48. `ssl_manager` ends on a file of certificates that no longer decodes, and its reports print the file's text
 
-Not filed, and no action is planned from us: no realistic program meets it, since it takes a file of certificates rewritten, while a connection holds it, with a block the host cannot decode, and Ernest refuses such a file at its next `connectTls`. Found on 2026-12-25 by the release review of 0.16.1, its S2, in a reading of every path by which a file a program names reaches the host's words, and reproduced with OTP alone the same day. A search of OTP's tracker on 2026-12-25 found #9638, closed on 2025-07-14, the same crash for a file deleted between two reads, which OTP mended by taking a file it cannot read as one with no certificates; a file that does not decode still raises.
+Not filed, and no action is planned from us: no realistic program meets it. It needs a file of certificates rewritten, while a connection holds it, with a block the host cannot decode, and Ernest refuses such a file at its next `connectTls`. Found on 2026-12-25 by the release review of 0.16.1, its S2, and reproduced with OTP alone the same day. The review met it in a reading of every path by which a file a program names reaches the host's words. A search of OTP's tracker on 2026-12-25 found #9638, closed on 2025-07-14, the same crash for a file deleted between two reads. OTP mended that one by taking a file it cannot read as one with no certificates; a file that does not decode still raises.
 
 **Title:** ssl_manager crashes when the PEM cache refreshes a cacertfile that no longer decodes, and its crash reports print the file's contents
 

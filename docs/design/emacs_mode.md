@@ -2,21 +2,21 @@
 
 Status: the Emacs mode's design note, which changes when the mode does. It is not a proposal, and not authoritative.
 
-`ernest-mode` edits `.ern` files. It is `editors/emacs/ernest-mode.el`, the mode's one source file, and the lines an init file needs, to load it, to lay out each buffer as it is saved and to show a tab or a long line, are in that file's header and in [`editors/emacs/README.md`](../../editors/emacs/README.md) beside it, which a test holds equal. Emacs 29 is the first with `font-lock-operator-face`, which it uses. Its tests have run on Emacs 30.1 and 31.1, so Emacs 29 is expected to work and is not yet verified; `make test-emacs EMACS=path` runs them under another. MVP 2.9, [`history.md`](../history.md)'s row, built it, and [`log/`](../log/README.md) argues it.
+`ernest-mode` edits `.ern` files. It is `editors/emacs/ernest-mode.el`, the mode's one source file. The lines an init file needs, to load the mode, to lay out each buffer as it is saved and to show a tab or a long line, are in that file's header. They are in [`editors/emacs/README.md`](../../editors/emacs/README.md) beside it too, and a test holds the two equal. Emacs 29 is the first with `font-lock-operator-face`, which the mode uses. Its tests have run on Emacs 30.1 and 31.1, so Emacs 29 is expected to work and is not yet verified; `make test-emacs EMACS=path` runs them under another. MVP 2.9, [`history.md`](../history.md)'s row, built it, and [`log/`](../log/README.md) argues it.
 
 ## What it is
 
 Derived from `prog-mode`, not from CC Mode.
 
-- A syntax table for `//` and `/* */` comments, `///` and `//!` doc comments with a face of their own, `////` being an ordinary comment, strings, in which `\` escapes, so that a hole's `\{` opens no bracket, and backtick raw strings that may span lines, and a `syntax-propertize-function` for char literals.
-- Font lock from report §2: reserved words, the words read by their position where they stand, `use` before its target among them (§4.2), uppercase-initial names as types and constructors, the name a declaration introduces, qualified names, operators, and the numeric literals of §2.5.
+- A syntax table for comments, strings and raw strings, and a `syntax-propertize-function` for char literals. Comments are `//` and `/* */`; `///` and `//!` are doc comments with a face of their own, and `////` is an ordinary comment. In a string `\` escapes, so that a hole's `\{` opens no bracket. A raw string stands in backticks and may span lines.
+- Font lock from report §2: reserved words, uppercase-initial names as types and constructors, the name a declaration introduces, qualified names, operators, and the numeric literals of §2.5. The words read by their position are painted where they stand, `use` before its target among them (§4.2).
 - Indentation to the layout `ern format` writes (report §11.6).
 - `imenu`, `beginning-of-defun`, `end-of-defun` and `add-log-current-defun-function`.
 - An entry of `compilation-error-regexp-alist` for `file:line:col: message`, which takes a file name with a space in it.
 - `auto-mode-alist` for `.ern`.
 - `ernest-format-buffer`, which lays out the buffer with `ern format -` (report §11.6). It replaces only the white space that differs, so point, the mark and every window stay on their text.
 
-  A buffer that does not parse is left as it is, and the diagnostic is shown in the buffer `*ern format*`, naming the buffer's file, or the buffer where it visits none, where the formatter names standard input `-`.
+  A buffer that does not parse is left as it is, and the diagnostic is shown in the buffer `*ern format*`. The formatter names standard input `-`, and the diagnostic shown names the buffer's file in its place, or the buffer where it visits none.
 
   `ernest-format-on-save-mode` runs it as a buffer is saved and never refuses the save; a formatter that cannot run is reported in `*ern format*` too. `ernest-format-command` names the `ern` it runs, which is otherwise looked for on `exec-path`.
 
@@ -26,7 +26,7 @@ It calls the toolchain only to lay out a buffer; the compiler is `M-x compile`'s
 
 A major mode sets buffer-local variables and turns nothing on. `fill-column` is 100 and `indent-tabs-mode` is nil, so the mode's own indentation writes no tab. A tab pasted in, or a line past 100 characters, is shown only by what the user enables, and the README and the header give the lines that show both. `ern format`, which the header's line runs on save, replaces a tab between tokens and keeps one inside a string or a comment. `no_tab_test` and `line_length_test` in `test/ern_style_tests.erl` hold the repository to both rules.
 
-An Emacs started from a desktop menu has the login session's `PATH`, not the one a shell's startup file sets, so the header's line that names `ern` by its path is the sure way to find it.
+An Emacs started from a desktop menu has the login session's `PATH`, not the one a shell's startup file sets. So the header's line that names `ern` by its path is the sure way to find it.
 
 ## How it is judged
 

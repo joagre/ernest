@@ -188,7 +188,7 @@ A list that lives in two places is held equal by a test where one is cheap, whos
 
 Beyond what the README's *Installing* needs, the tests need python3 and Linux: `make test` reads `/proc` and watches a pidfd, and `make test-full` watches files through inotify besides. The tests run where SIGHUP is not ignored: under `nohup`, the program a test sends it to by `ern reload` inherits the ignore, never ends, and the test times out.
 
-`make site` needs curl and the network, which it downloads the packages' archives over. `make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped, and so are the Emacs mode's under an Emacs older than 29, which the mode needs.
+`make site` needs curl and the network, which it downloads the packages' archives over. `make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped. So are the Emacs mode's tests under an Emacs older than 29, since the mode needs 29.
 
 ```
 make            # build the helper, with the C library's checks of its buffers and
@@ -242,8 +242,10 @@ make paragraphs # list every prose paragraph past about a hundred words, a list 
                 # them, for its writer to read again for a turn it may hide
 make comments   # list every comment block of the Erlang and the Ernest past about a hundred
                 # words the same way; the style tests hold both at 150 words
-make sentences  # list every sentence of a first reader's pages and of the module pages
-                # past 35 words, the ceiling docs/writing.md sets
+make sentences  # list every sentence of the tracked documents and of the module pages past
+                # 35 words, the ceiling docs/writing.md sets, but the report's, the log's,
+                # the proposals' and those of CHANGES.md's released notes; the style tests
+                # hold it empty
 make restated   # list every run of 25 words or more that a comment block shares with a
                 # section of the report, longest first, with its path, line and section;
                 # for both reviews
@@ -470,11 +472,13 @@ While a change is worked on, it runs the targets of its kind; which run a commit
 
 Which programs the tests compile and run is [`architecture.md`](architecture.md)'s *Tests*.
 
-A source whose page the site holds and that no commit holds yet, a new library's or a new module's of the standard library, fails `make test` at `ern_site_tests`' `head`, `site: git knows no commit of src/libs/regex/regex.ern`, since a page's date is its source's last commit. Such a source is committed first, every other check having passed, and the full run follows with the rest.
+A source whose page the site holds and that no commit holds yet, such as a new library or a new module of the standard library, fails `make test`. It fails at `ern_site_tests`' `head`, `site: git knows no commit of src/libs/regex/regex.ern`, since a page's date is its source's last commit. Such a source is committed first, every other check having passed, and the full run follows with the rest.
 
-One root's test module runs alone as the suite runs it, each test in a process of its own, begun in the run's directory (`ern_eunit`): its test beam and that module's by `make -s build/shared/test/ern_chunk_tests.beam build/runtime/test/ern_eunit.beam`, then, from the repository's root, on the code path make gives a root's tests (the Makefile's `UNIT_HOST`), the root's own directory and its tests' beside it, `ERN_TEST_DIR=$(mktemp -d) eval "erl -noshell $(sh tools/code_path.sh $PWD) -pa build/runtime/test -pa build/shared -pa build/shared/test -eval 'eunit:test(ern_eunit:alone([ern_chunk_tests]), [])' -s init stop"`, and for the shell's root `build/shell` and `build/shell/test` in their place. A whole `make test-full` takes about ten minutes: run it with its output in a file, and read the file for "timed out" and for EUnit's word for a canceled test, which it spells the British way, beside "failed", since EUnit prints `Failed: 0` beside a canceled test.
+One root's test module runs alone as the suite runs it, each test in a process of its own, begun in the run's directory (`ern_eunit`). First its test beam and `ern_eunit`'s are built, by `make -s build/shared/test/ern_chunk_tests.beam build/runtime/test/ern_eunit.beam`. Then it runs from the repository's root: `ERN_TEST_DIR=$(mktemp -d) eval "erl -noshell $(sh tools/code_path.sh $PWD) -pa build/runtime/test -pa build/shared -pa build/shared/test -eval 'eunit:test(ern_eunit:alone([ern_chunk_tests]), [])' -s init stop"`. The code path is the one make gives a root's tests (the Makefile's `UNIT_HOST`), the root's own directory and its tests' beside it. For the shell's root, `build/shell` and `build/shell/test` stand in place of `build/shared` and `build/shared/test`.
 
-A test module under `test/` runs alone from `test/`, once `make -s -C test beams` has built it, on the code path `tools/code_path.sh` writes, which quotes the tree and so goes through `eval`: `ERN_TEST_DIR=$(mktemp -d) eval "erl -noshell $(sh ../tools/code_path.sh ..) -pa ../build/runtime/test -pa ebin -eval 'eunit:test(ern_eunit:alone([ern_measure_tests]), [])' -s init stop"`. A module of the integration area wants `make -s -C test measured named` first, for the programs its tests run.
+A whole `make test-full` takes about ten minutes, so run it with its output in a file. Read the file for "timed out", for EUnit's word for a canceled test, which it spells the British way, and for "failed". The word "failed" alone is not enough, since EUnit prints `Failed: 0` beside a canceled test.
+
+A test module under `test/` runs alone from `test/`, once `make -s -C test beams` has built it. The command is `ERN_TEST_DIR=$(mktemp -d) eval "erl -noshell $(sh ../tools/code_path.sh ..) -pa ../build/runtime/test -pa ebin -eval 'eunit:test(ern_eunit:alone([ern_measure_tests]), [])' -s init stop"`. The code path is the one `tools/code_path.sh` writes, which quotes the tree and so goes through `eval`. A module of the integration area wants `make -s -C test measured named` first, for the programs its tests run.
 
 ## Using
 
@@ -498,7 +502,7 @@ bin/ern test build/shell/ernest/shell/editor.erc  # the module's tests
 bin/ern test build/libs                           # the tests of every module under it
 ```
 
-A program whose source tree `app` uses a library of the toolchain's own, `Ets` or `Markdown`, names no flag for it: the build of each library under `build/libs` ends every job's load path (report §11.1, §11.2). A library of one's own is added with `--load-path`, both to build and to run:
+A program whose source tree `app` uses a library of the toolchain's own, `Ets` or `Markdown`, names no flag for it. The build of each library under `build/libs` ends every job's load path (report §11.1, §11.2). A library of one's own is added with `--load-path`, both to build and to run:
 
 ```
 bin/ern build --load-path ../mylib/build --build-root build/app app

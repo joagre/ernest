@@ -1,8 +1,8 @@
 # The diagnostics
 
-Errors the lexer, the parser, the checker and the build give, each with one small program that gives it, or two files where the error needs a second, and what `ern build` prints for it, laid out as report §11.5 says; an error only the shell gives is shown in a session, and so is one that needs a second module compiled first, which `ern build` given one file does not compile (report §11.1).
+Errors the lexer, the parser, the checker and the build give. Each stands with one small program that gives it, or two files where the error needs a second, and what `ern build` prints for it, laid out as report §11.5 says. An error only the shell gives is shown in a session. So is one that needs a second module compiled first, which `ern build` given one file does not compile (report §11.1).
 
-Each entry's heading names first the error code its output's first line gives, and each code of report Appendix I has an entry. `test/ern_guide_tests.erl` holds each output to the compiler's, and `make diagnostics` writes the outputs anew from the compiler, after a change to a message that is meant. A program's control character is written as its picture, `␇` for U+0007, and a byte that begins no UTF-8 character as `�`, as the output shows them; the test writes the character, and the byte 0xFF.
+Each entry's heading names first the error code its output's first line gives, and each code of report Appendix I has an entry. `test/ern_guide_tests.erl` holds each output to the compiler's, and `make diagnostics` writes the outputs anew from the compiler, after a change to a message that is meant. A program's control character is written as its picture, `␇` for U+0007, and a byte that begins no UTF-8 character as `�`, as the output shows them. The test writes the character, and the byte 0xFF.
 
 ## The lexer (report §2)
 

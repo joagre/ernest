@@ -12,7 +12,11 @@
 
 ## Installing
 
-From the archive. Ernest is tested on Linux, where a node needs a kernel of 5.3 or later; on macOS the same steps are expected to work. It needs Erlang/OTP 29 on your `PATH`, GNU make, and a C compiler, on Debian and Ubuntu the packages `make` and `gcc`, for the one part of Ernest in C, the helper that runs another program for `Os.run`; their own `erlang` package is older than 29, so OTP comes from a version manager such as kerl or from its source at [erlang.org/downloads](https://www.erlang.org/downloads), built with `./configure`, `make` and `sudo make install`, with the packages `libncurses-dev` and `libssl-dev` there for the headers its `configure` wants:
+From the archive. Ernest is tested on Linux, where a node needs a kernel of 5.3 or later; on macOS the same steps are expected to work. It needs Erlang/OTP 29 on your `PATH`, GNU make, and a C compiler; on Debian and Ubuntu the last two are the packages `make` and `gcc`. The compiler is for the one part of Ernest in C, the helper that runs another program for `Os.run`.
+
+The `erlang` package of Debian and Ubuntu is older than 29, so OTP comes from a version manager such as kerl, or from its source at [erlang.org/downloads](https://www.erlang.org/downloads). The source is built with `./configure`, `make` and `sudo make install`, with the packages `libncurses-dev` and `libssl-dev` there for the headers its `configure` wants.
+
+With these in place, install Ernest:
 
 ```
 make
@@ -33,7 +37,7 @@ Three ways in, each for a reader:
 
 - `share/doc/ernest/tour/README.md` is the tour, for the programmer who wants the whole picture in an evening: one program, a counter, grown through eight chapters, each chapter's program under `tour/1/` to `tour/8/` beside it.
 - `share/doc/ernest/guide/language.md` is the guide, *Programming in Ernest*, for the programmer learning the language: every rule taught where a program first needs it, and `guide/README.md` beside it says what else stands there.
-- `share/doc/ernest/report/` holds the report, for whoever builds or checks a toolchain or writes a library against the exact rules: the language's definition, which everything else defers to, in five files, `language.md`, `runtime.md`, `toolchain.md`, `shell.md` and `library.md`.
+- `share/doc/ernest/report/` holds the report, for whoever builds or checks a toolchain or writes a library against the exact rules. It is the language's definition, which everything else defers to, in five files, `language.md`, `runtime.md`, `toolchain.md`, `shell.md` and `library.md`.
 
 Beside them:
 
