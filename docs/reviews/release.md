@@ -5,7 +5,7 @@ What a release runs to be ready, and nothing else. Between releases an item clos
 **A patch** runs less, since each of its items was read back and passed `make test-full` in its commit (the log's *A Patch's Review*):
 
 - steps 1, 4, 5 and 6 whole;
-- of step 2, `make sections`, and each other check only where the patch changed what that check runs;
+- of step 2, `make sections` and the projects' tests, and each other check only where the patch changed what that check runs;
 - of step 3, K over the report's diff, C over each part where the patch added a process, a protocol or a table of state, S over what changed in the places its brief names, W over what changed in what it measures, and the round.
 
 **A minor** runs step 3's reader of the known issues whatever else its review runs, the patch rule's steps among them (the log's *The Known Issues Read at Each Minor*).
@@ -13,12 +13,13 @@ What a release runs to be ready, and nothing else. Between releases an item clos
 Where no bench runs, neither does `make bench-release`: the minor's release run stays the reference, and the figure in `guide/why.md` stands.
 
 1. **A fresh clone builds and passes:** `git clone`, then `make` and `make test-full`, in a directory of its own, on a machine running nothing else, before the readers start. `make test-full` installs into a scratch prefix and from the release archive, and runs from there (`installation_test_`, [`design/install.md`](../design/install.md)). In that clone `make sizes` lists each module's lines and its growth, `make clones` the code repeated, `make restated` the comments that restate the report, and `make slowest` the slowest tests, which the code's readers start from. `make lengths`, `make terms`, `make citations`, `make unchecked` and `make edits` are made there too, and each listing is handed to the readers whose brief starts from it, since a reader runs no `make` target.
-2. **Six checks**, over the commit the review starts on; once the findings are made, `make sections` and `make bench` run again over the release's commit, `make load` where the round changed the runtime and `make sanitize` where it changed the helper; dialyzer runs in the clone's full run:
+2. **Seven checks**, over the commit the review starts on; once the findings are made, `make sections`, the projects' tests and `make bench` run again over the release's commit, `make load` where the round changed the runtime and `make sanitize` where it changed the helper; dialyzer runs in the clone's full run:
    - `make sanitize`, the helper in C under Clang's analyzer and the sanitizers;
    - `make load`, the loads of [`memory_checks.md`](../memory_checks.md);
    - `make service`, a program started, stopped and started again by the host's service manager, whose launchd checks run only on a Mac, and on the first one at hand;
    - `make sections`, which names a section of the report no test cites, and names only a section of a milestone not yet built, which that milestone's item names;
    - `make test-browser`, the site's client in a headless Chrome; and the panel against a real shell by hand on a server of the site's, a session started, a block pasted and loaded, a transcript's input pasted, Stop, Restart and the warning, since the test's client is a stub;
+   - the projects' tests: `make test` of ernest-template and of each package `site/package.conf` names, in a clone of its `main` with its submodules and the archives its `lib/` asks for, and `ERN=` the checkout's `bin/ern`; a case that fails is a finding, decided before the tag, and the project's message names it (the log's *The Projects' Tests Before the Tag, Decided*);
    - and `make bench`, three runs with the machine idle, the median of each row's ratio to Erlang's no worse than the rows the log last recorded, which the log's entry for this review then holds; then, over the release's commit, `make bench-release`, which keeps the last of its three as the release's run, the second reference every later run is compared with, and from which the figures in `guide/why.md` of a spawn's cost, a send's, a call's and a foreign call's are written again; it lives in `test/build/bench/release/`, on the machine that ran it, goes with `make clean`, and a machine without one runs `make bench-release` over its own first run.
 3. **The readers** of [`full.md`](full.md), run as it runs them, with its briefs:
    - **The report:** P, the principles, and K, the cold reader, over the report's diff since the last release, whose review read the report whole or read its diff, and over the whole report otherwise, as [`full.md`](full.md) reads an area a release review read whole (the log's *The Report's Readers Read the Diff*).
