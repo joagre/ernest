@@ -22,6 +22,10 @@ Of step 2, `make sanitize` is not run, since the helper's C is unchanged, nor `m
 
 W ran alone, on cores 0 to 3, against 0.16.0 built from its tag beside the clone.
 
+Over the review's fixes, at `7d06f33a`, on the idle machine: `make sections` named no section without a test, and `make load` and `make service` passed. `make test-full` passed over each fix before its commit.
+
+Three `make bench` runs over the fixes read against 0.16.0's release run. Two runs beside them were set aside, since work of an agent's ended during them and rows of the host's alone, its compiler's first run, stood a quarter above. The spawn that crosses to a peer stands 23 to 50% above in its emit, load and code frame steps. Run in turn with 0.16.0 built from its tag, twice each, `make bench-code` gives the same figures or lower for this commit, so 0.16.0's release run was a fast one and nothing of the patch moved them. `Address.call` among eight callers and a key put and taken among 24 processes stand a fifth above in two runs, each with a run within it, and nothing on their paths changed since 0.16.0.
+
 ## The lines
 
 ### Decided with the user, 2026-12-24, as recommended

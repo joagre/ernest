@@ -2,7 +2,15 @@
 
 Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
-## 0.16.1, unreleased
+## 0.16.1, 2026-12-25
+
+Ernest 0.16.1 is a patch of 0.16.0, for what the first projects met. A fault's line names its process as `Io.show` writes it, so that the processes of one spawn site are told apart. A package's manual page names the package and its version, and `ern install` names the packages installed. `ern build` says which release a manifest's `ernest` should name.
+
+A program's module that hides a library is refused where a module from `--load-path` uses that library, in a build, a run, a test and the shell. The compiler helps with a conversion, a `use` and `List.flatten`. `Io.show` escapes the format characters the eye does not see. `Markdown.parse` begins a table under a paragraph's line, as GitHub does. A TLS file holding a block the host cannot decode is refused in words.
+
+A program written for 0.16.0 builds and runs as before once it is built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. A node of 0.16.1 and one of 0.16.0 connect, as two patches of one minor do. A match on `Fs`'s `Left(Invalid)` for a name too long becomes one on `Left(Other("file name too long"))`. A test of `Io.show`'s text of a string holding U+FEFF, U+200B or U+00AD expects its escape. `Json.RepeatedMember`'s `at` names the name's second appearance. A `$HOME/.ernest/startup` that others may write is no longer run.
+
+Until 1.0 a release may refuse a program the previous release accepted. The report of this release is what holds. What changed since 0.16.0 is the report's diff, `git diff v0.16.0 v0.16.1 -- report/`.
 
 What changed:
 
