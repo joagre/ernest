@@ -26,6 +26,8 @@ Over the review's fixes, at `7d06f33a`, on the idle machine: `make sections` nam
 
 Three `make bench` runs over the fixes read against 0.16.0's release run. Two runs beside them were set aside, since work of an agent's ended during them and rows of the host's alone, its compiler's first run, stood a quarter above. The spawn that crosses to a peer stands 23 to 50% above in its emit, load and code frame steps. Run in turn with 0.16.0 built from its tag, twice each, `make bench-code` gives the same figures or lower for this commit, so 0.16.0's release run was a fast one and nothing of the patch moved them. `Address.call` among eight callers and a key put and taken among 24 processes stand a fifth above in two runs, each with a run within it, and nothing on their paths changed since 0.16.0.
 
+The round read the fixes' lines at `383fe7c1`, and its 21 lines were fixed in `982bcec4` and `452290fb`. A second round read those fixes' lines at `452290fb`, and its 14 lines were fixed in `8c450545`, the changed sentences of §4.2 and §8.4 read cold. The log's *The Round of 0.16.1's Review, Decided* and *The Second Round of 0.16.1's Review, Built* say how each line was decided. Over `8c450545`, on the idle machine, `make sections`, `make load` and `make bench` passed. `String.toInt` failing at depth 8 stood a quarter above 0.16.0's release run, though nothing on its path changed, and `make bench-core` run again gave 1.57x, within the review's earlier runs.
+
 ## The lines
 
 ### Decided with the user, 2026-12-24, as recommended
