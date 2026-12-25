@@ -183,10 +183,12 @@ later one.
 - **380. `Char.isFormat`** (the log's *A Format Character Is Escaped, Built*). §11 escapes a
   format character in each notation a job writes, and the shell's Ernest decides its own two
   escapes, `Refusal.controlFree`'s `\xHH` and `shell.ern`'s escape of a fault's cause and of what
-  is typed, by `Char.isControl` and §2.1's bidirectional controls. So the shell, `ern unpack`,
-  `ern install` and `ern uninstall` write a format character as itself. `Char` has a test for
-  each major category but Other, and none for Cf: a gap in the library, decided with the user.
-  To build after 0.16.1's tag: `Char.isFormat` (E.6), and the shell's two escapes take it.
+  is typed, by `Char.isControl` and §2.1's bidirectional controls, and the session's Erlang holds
+  `shell.ern`'s rule in `ern_shell:escaped/1` for the refusals it writes. So the shell,
+  `ern unpack`, `ern install` and `ern uninstall` write a format character as itself. `Char` has a
+  test for each major category but Other, and none for Cf: a gap in the library, decided with the
+  user. To build after 0.16.1's tag: `Char.isFormat` (E.6), the shell's two escapes take it, and
+  `ern_shell:escaped/1` takes `ern_literal:is_escaped/1`.
 
 - **378. A reader of a module's doc blocks** (issue 144, the log's *The Projects' Issues 140 to
   145, Planned*). ernest-template's `tools/docs.ern` checks each doc block's sentences, so it

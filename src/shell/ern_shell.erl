@@ -2479,7 +2479,7 @@ forget(#session{scope = Scope} = Session, Text) ->
                             uses => maps:remove(Name, SessionUses)},
             {'Right', keep_session(collected(Session#session{scope = Scope1}))};
         _ ->
-            {'Left', <<"the session holds nothing under the name ", Text/binary>>}
+            {'Left', <<"the session holds nothing under the name ", (escaped(Text))/binary>>}
     end.
 
 %% The constructors of the type being forgotten that still stand for it; one
@@ -2869,8 +2869,29 @@ is_module_namespace(Namespace) ->
                                        Namespace).
 
 not_module(Text) ->
-    {error, <<Text/binary, " is not a module name: each segment of one is words beginning with"
-              " a capital letter, as in Http.Parser or OrderedSet">>}.
+    {error, <<(escaped(Text))/binary, " is not a module name: each segment of one is words"
+              " beginning with a capital letter, as in Http.Parser or OrderedSet">>}.
+
+%% Report §11, §11.2: what was typed at the prompt as the shell writes it
+%% in a refusal, in Ernest's escape: each control character, bidirectional
+%% control and line or paragraph separator (§2.1) as the escape a literal
+%% writes for it, `\u{1B}`, `\n`, `\u{202E}`, so that the line is one line
+%% and none of them reaches the terminal as itself, and every other
+%% character, a backslash and any other format character among them, as
+%% itself. It holds the same rule as `escaped` in `shell.ern`, for the
+%% lines the session's Erlang writes, both until the shell's escape takes
+%% every format character.
+-spec escaped(unicode:unicode_binary()) -> unicode:unicode_binary().
+escaped(Text) ->
+    ern_literal:escaped(Text, fun escaped_char/1, <<>>).
+
+escaped_char(Char) when Char < 16#20; Char >= 16#7F, Char =< 16#9F ->
+    ern_literal:escape(Char, none);
+escaped_char(Char) ->
+    case ern_literal:is_bidirectional_or_separator(Char) of
+        true -> ern_literal:escape(Char, none);
+        false -> [Char]
+    end.
 
 %% Report §11.2, §11.4: the documentation of one declaration, as
 %% `ern doc` renders it, read from the module that declares it: an input
@@ -2882,7 +2903,7 @@ doc(Given, Text) ->
         {ok, Page, _} -> {'Right', unicode:characters_to_binary(Page)};
         {refused, Refusal} -> {'Left', unicode:characters_to_binary(Refusal)};
         none ->
-            {'Left', <<"no documentation for ", Text/binary,
+            {'Left', <<"no documentation for ", (escaped(Text))/binary,
                        (refused_suffix(Session, Text))/binary>>}
     end.
 

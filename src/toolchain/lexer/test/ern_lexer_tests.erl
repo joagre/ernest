@@ -453,6 +453,16 @@ illegal_character_test() ->
     ?assertEqual({1, 1, "illegal character `é`"}, refusal(<<"é"/utf8>>)),
     ?assertEqual({1, 9, "illegal character `§`"}, refusal(<<"let x = §"/utf8>>)).
 
+%% report §2.1, §11: a format character no token begins with, which every
+%% escape escapes, is named by its code point, as a control character is,
+%% and not written as itself. A regression test: it stood between the
+%% backquotes, where the eye does not see it
+illegal_format_character_test() ->
+    [?assertEqual({1, 9, "illegal character U+" ++ Hex},
+                  refusal(<<"let x = ", Char/utf8, "1">>))
+     || {Char, Hex} <- [{16#200B, "200B"}, {16#FEFF, "FEFF"}, {16#00AD, "00AD"},
+                        {16#2060, "2060"}, {16#E0001, "E0001"}]].
+
 %% report §2.1: a `#` that no `(` follows begins no token; report §11.5:
 %% one before a `{` has the help that makes a map
 lone_hash_test() ->

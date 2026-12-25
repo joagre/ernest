@@ -1977,6 +1977,35 @@ bidirectional_escaped() ->
                   end, Escaped),
     has(Output, <<"fault: a\\u{202E}b\n">>).
 
+%% report §11, §11.2: `:load`, `:browse`, `:doc` and `:forget` write the
+%% name typed in their refusal in Ernest's escape, a control character and
+%% a bidirectional control as `\u{...}`, as `no command` writes what was
+%% typed; a format character that is no bidirectional control, U+200B, is
+%% written as itself. A regression test: each wrote the name as it stood,
+%% so that an escape sequence typed reached the terminal
+typed_name_escaped_test_() ->
+    ern_harness:counted_test({waits, 1}, fun typed_name_escaped/0).
+
+typed_name_escaped() ->
+    Names = [{"a\eb", "a\\u{1B}b"}, {[$a, 16#202E, $b], "a\\u{202E}b"},
+             {[$a, 16#200B, $b], [$a, 16#200B, $b]}],
+    {0, Output} = line_session(unicode:characters_to_binary(
+                                   [[[Command, " ", Name, "\n"]
+                                     || Command <- [":load", ":browse", ":doc", ":forget"]]
+                                    || {Name, _} <- Names])),
+    NotModule = " is not a module name: each segment of one is words beginning with a capital"
+                " letter, as in Http.Parser or OrderedSet\n",
+    lists:foreach(fun({_, Written}) ->
+                      Lines = [[Written, NotModule], ["no documentation for ", Written, "\n"],
+                               ["the session holds nothing under the name ", Written, "\n"]],
+                      [?assertEqual({Line, Count},
+                                    {Line, ern_pty:count(Output,
+                                                         unicode:characters_to_binary(Line))})
+                       || {Line, Count} <- lists:zip(Lines, [2, 1, 1])]
+                  end, Names),
+    lacks(Output, <<27>>),
+    lacks(Output, <<16#202E/utf8>>).
+
 %% report §11.2: before the shell ends it writes every fault reported to it
 %% until then. The last input spawns a process that faults and waits for
 %% its Down, which the reaper delivers after it has started the fault's

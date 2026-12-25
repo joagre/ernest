@@ -359,9 +359,14 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
       | _ -> []
     };
     let #(version, unversioned) = match #(found("VERSION"), Rules.heldVersion(directory)) {
-        #(None, _) -> #(None, [])
-      | #(_, Rules.Version(held)) -> #(Some(held), [])
-      | _ -> #(None, ["\{path}/VERSION is not one line that holds a version"])
+        #(None, _) ->
+            #(None, [])
+      | #(_, Rules.Version(held)) ->
+            #(Some(held), [])
+      | #(Some(entry), _) when isRead(entry) ->
+            #(None, ["\{path}/VERSION is not one line that holds a version"])
+      | _ ->
+            #(None, [])
     };
     let src = directory <> Path("src");
     let #(name, unnamed) = match found("src") {
@@ -403,6 +408,27 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
             Left(refusals)
     }
 }
+
+// Report §11.9: whether the job read a `VERSION` to find it not of its
+// form: a directory, which is refused as one not of its form, or a regular
+// file the job may open. Any other is refused once, where it is copied
+// (`copied`), by its kind or with the host's reason alone.
+fn isRead(entry : Fs.Entry) : Bool =
+    match entry.kind {
+        Fs.Directory ->
+            true
+      | Fs.File ->
+            match Fs.open(entry.path, Rules.fileMs) {
+                Right(file) -> {
+                    Fs.close(file);
+                    true
+                }
+              | Left(_) ->
+                    false
+            }
+      | _ ->
+            false
+    }
 
 // Report §11.9: whether the copy of a package's directory takes an entry
 // at its top: `src`, `ebin` and `priv`, and `VERSION` and a `package.conf`
@@ -487,9 +513,12 @@ fn copied(entry : Fs.Entry, segments : List(String)) : #(List(String), List(Rule
     }
 
 // Report §11.9: the refusal of an entry the copy takes that not every user
-// may read.
+// may read, or, a directory, read and enter.
 fn unreadable(entry : Fs.Entry) : String =
-    "\{entry.path} may not be read by every user"
+    if entry.kind == Fs.Directory then
+        "\{entry.path} may not be read and entered by every user"
+    else
+        "\{entry.path} may not be read by every user"
 
 // Report §11.9: whether a path's last segment begins with a dot.
 fn isDotNamed(path : Path) : Bool =

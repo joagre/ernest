@@ -825,6 +825,36 @@ top_files() ->
                  ern(Tree, Work, "install version")),
     ?assertEqual([".unpack", "leaf", "leaf-1.0.0.tar.gz"], names(lib(Tree))).
 
+%% report §11.9: a `package.conf` or a `VERSION` that is neither a
+%% directory nor a regular file, a named pipe or a link to nothing, is
+%% refused in one line, the kind's, and one the job cannot read with the
+%% host's reason alone. A regression test: such a `VERSION` was said
+%% first to be not of its form
+top_files_unreadable_test_() ->
+    {timeout, 120, fun top_files_unreadable/0}.
+
+top_files_unreadable() ->
+    Tree = installation(),
+    Work = tmp(),
+    Kinds = [{"fifo", fun(Path) -> "" = os:cmd("mkfifo '" ++ Path ++ "'") end},
+             {"dangling", fun(Path) -> ok = file:make_symlink("nothing", Path) end}],
+    [begin
+         Package = package(Work, Kind, "1.0.0", [], "export fn one() : Int =\n    1\n"),
+         Path = Package ++ "/" ++ Name,
+         ok = file:delete(Path),
+         Make(Path),
+         ?assertEqual({1, "", lines([Kind ++ "/" ++ Name
+                                     ++ " is neither a directory nor a regular file"])},
+                      ern(Tree, Work, "install " ++ Kind))
+     end || {Kind, Make} <- Kinds, Name <- ["package.conf", "VERSION"]],
+    [begin
+         Package = package(Work, "closed", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+         ok = file:change_mode(Package ++ "/" ++ Name, 8#000),
+         ?assertEqual({1, "", lines(["closed/" ++ Name ++ ": permission denied"])},
+                      ern(Tree, Work, "install closed"))
+     end || Name <- ["package.conf", "VERSION"]],
+    ?assertEqual([".unpack"], names(lib(Tree))).
+
 %% report §11.9: the copy of a package's directory passes over, saying
 %% nothing, a file at its top that some user may not read, so that the
 %% installation makes none readable that was not, and one named `build`,
@@ -874,9 +904,10 @@ top_files_unread() ->
 %% not every user may read and enter, `ebin` at the top among them, and a
 %% file beneath the top that not every user may read are refused, a line
 %% each in the order the job lists them, a directory's before what it
-%% holds, and nothing is written; once every user may read them, the
-%% package is installed. A regression test: a private file beneath the top
-%% was installed for every user to read
+%% holds, a directory's in its own words, and nothing is written; once
+%% every user may read them, the package is installed. A regression test:
+%% a private file beneath the top was installed for every user to read,
+%% and a directory was refused in a file's words
 unread_below_test_() ->
     {timeout, 120, fun unread_below/0}.
 
@@ -891,12 +922,12 @@ unread_below() ->
     Directories = [{"ebin", 8#700}, {"priv/inner", 8#750}, {"priv/listed", 8#751},
                    {"priv/entered", 8#754}],
     [ok = file:change_mode(Leaf ++ "/" ++ Name, Mode) || {Name, Mode} <- Files ++ Directories],
-    ?assertEqual({1, "", lines(["leaf/ebin may not be read by every user",
-                                "leaf/priv/entered may not be read by every user",
+    ?assertEqual({1, "", lines(["leaf/ebin may not be read and entered by every user",
+                                "leaf/priv/entered may not be read and entered by every user",
                                 "leaf/priv/group.txt may not be read by every user",
-                                "leaf/priv/inner may not be read by every user",
+                                "leaf/priv/inner may not be read and entered by every user",
                                 "leaf/priv/key.pem may not be read by every user",
-                                "leaf/priv/listed may not be read by every user",
+                                "leaf/priv/listed may not be read and entered by every user",
                                 "leaf/src/leaf.ern may not be read by every user"])},
                  ern(Tree, Work, "install leaf")),
     ?assertEqual([".unpack"], names(lib(Tree))),

@@ -186,7 +186,7 @@ A list that lives in two places is held equal by a test where one is cheap, whos
 
 ## Building
 
-Beyond what the README's *Installing* needs, the tests need python3 and Linux: `make test` reads `/proc` and watches a pidfd, and `make test-full` watches files through inotify besides.
+Beyond what the README's *Installing* needs, the tests need python3 and Linux: `make test` reads `/proc` and watches a pidfd, and `make test-full` watches files through inotify besides. The tests run where SIGHUP is not ignored: under `nohup`, the program a test sends it to by `ern reload` inherits the ignore, never ends, and the test times out.
 
 `make site` needs curl and the network, which it downloads the packages' archives over. `make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped, and so are the Emacs mode's under an Emacs older than 29, which the mode needs.
 

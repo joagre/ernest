@@ -204,8 +204,17 @@ lex(Input, Line, Column, PreviousEnd, Acc, Lexing) ->
                        [$#, ${ | _] -> "a map is made by `Map.fromList([#(k, v)])`";
                        _ -> undefined
                    end,
-            error_at(Line, Column, 'illegal-character',
-                     io_lib:format("illegal character `~ts`", [[hd(Input)]]), Help)
+            error_at(Line, Column, 'illegal-character', illegal(hd(Input)), Help)
+    end.
+
+%% Report §2.1, §11: a character that begins no token as its refusal names
+%% it, between backquotes, or, one every escape escapes, a format
+%% character, by its code point, as a control character is named
+%% (refused/4), so that none stands unseen in the line.
+illegal(Char) ->
+    case ern_literal:is_escaped(Char) of
+        true -> ["illegal character U+", string:pad(integer_to_list(Char, 16), 4, leading, $0)];
+        false -> io_lib:format("illegal character `~ts`", [[Char]])
     end.
 
 %%
