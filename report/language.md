@@ -1196,7 +1196,7 @@ A type variable in a call's answer type matches any value in a reply foreign cod
 
 How each value crosses, the host's term for it and the term a process ends with, is §12.2's, fixed and documented (§10).
 
-A `foreign fn`'s string names its implementation, `module:function/arity`, read from the string's value (§2.5). A module or a function is written as Erlang writes an atom, bare or between single quotes with Erlang's escapes, `'Elixir.String':'valid?'/1`, and white space stands only between an atom's quotes. Once Erlang's escapes are read, each character of the module's name lies from U+0020 to U+007E or from U+00A0 to U+00FF. At least one of them is not U+0020, U+00A0 or U+00AD.
+A `foreign fn`'s string names its implementation, `module:function/arity`, read from the string's value (§2.5). A module or a function is written as Erlang writes an atom, bare or between single quotes with Erlang's escapes, `'Elixir.String':'valid?'/1`, and white space stands only between an atom's quotes. Once Erlang's escapes are read, each character of the module's name lies from U+0020 to U+007E or from U+00A0 to U+00FF. At least one of them is not U+0020, U+00A0 or U+00AD. A function's name may hold any character.
 
 A reserved word of Erlang's may stand bare too, as a module or a function, `erlang:band/2`. The name of an operator that `erlang` exports may stand bare as the function, whatever module the string names: `erlang:+/2`. The arity is written in decimal digits, a leading zero changing nothing. An implementation written otherwise, or whose module's name is otherwise, or whose arity is not the declaration's parameter count, is a compile-time error. A module or function the host lacks when the call is made faults the call with the cause §12.3 gives.
 
