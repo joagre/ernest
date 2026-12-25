@@ -22,115 +22,17 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.16.0 is the last release published**, of 2026-12-23. The tag is `v0.16.0` at
-`c90eab05`, published on GitHub with its archive (the log's *Ernest 0.16.0*). ernest-lang.org
-runs on 0.16.0 with ernest-httpd 0.7.0, its packages' pages those of each project's release on
-0.16.0 (the log's *The Site on Ernest 0.16.0*).
-
-Ernest 0.16.1 is tagged, `v0.16.1` at `50d1d28c`, its archive written and tried (the log's
-*Ernest 0.16.1 Tagged*), and the checkout works toward 0.17.0. Once it is published, the
-milestone's items leave the plan, `history.md` gains its rows, and `docs/findings.md` is
-removed. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's
-*Ernest Stays at 0.x*).
+**Ernest 0.16.1 is the last release**, of 2026-12-25, a patch of 0.16.0, and the checkout works
+toward 0.17.0. The tag is `v0.16.1` at `50d1d28c`, published on GitHub with its archive (the
+log's *Ernest 0.16.1*). ernest-lang.org shows 0.16.1's site and runs 0.16.1 in the visitor's
+shell, its server ernest-httpd 0.7.0 on Ernest 0.16.0, as a patch's deploy leaves it. Ernest
+stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at
+0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`, before 0.14.1 as it stood at `40e1dfad`,
 before 0.14.2 as it stood at `06517cf9`, before 0.15.0 as it stood at `4c10fbde`, and
-before 0.16.0 as it stood at `dd77f6de`.
-
----
-
-## Milestone 0.16.1 (a patch of what the first programs on 0.16.0 met)
-
-A patch changes no library's listing, no type of the standard library's, the form's version
-or the protocol's, since two patches of one minor connect (§12.5; the log's *A Patch
-Release, 0.16.1, Planned*). An item of 0.17.0 that changes one waits for 0.16.1's tag.
-`CHANGES.md`'s section for 0.16.1 is held to 35 words a sentence before the tag, as item 373
-holds each later one.
-
-- **351. A fault line names its process**, built (the log's *A Fault Line Names Its Process,
-  Built*).
-
-- **352. A name too long reads in the host's words**, built (the log's *A Name Too Long
-  Reads in the Host's Words, Built*).
-
-- **353. An unknown `X.toT` names `T.fromX`**, built (the log's *A Conversion's Help Both
-  Ways, Built*).
-
-- **357. A help that names a `use` that does not hold**, built (the log's *A Help Writes a
-  `use` That Holds, Built*).
-
-- **358. A doc example's sites for a `use`**, built (the log's *A Doc Example Counts Its Own
-  Sites, Built*).
-
-- **359. A package written for an earlier `ern` names its remedy**, built (the log's *A
-  Package Written for an Earlier `ern` Names Its Remedy, Built*).
-
-- **360. A package's manual page names the package**, built (the log's *A Package's Manual
-  Page Names the Package, Built*).
-
-- **361. A repeated member's own place**, built (the log's *A Repeated Member's Own Place,
-  Built*).
-
-- **362. The help for a type its module's `use` does not reach**, built (the log's *The Help
-  for a Type a `use`'s Module Shares, Built*).
-
-- **364. A load path's module that a library hides**, built (the log's *A Load Path's Module
-  That a Library Hides, Built*).
-
-- **365. The installed packages, named**, built (the log's *The Installed Packages, Named,
-  Built*).
-
-- **368. `Bytes.slice` and the load path's options in the guide**, built (the log's
-  *`Bytes.slice` and the Load Path's Options in the Guide, Built*).
-
-- **369. An encrypted key's block that does not decode, in E.18's words**, built (the log's
-  *An Encrypted Key's Block That Does Not Decode, Built*).
-
-- **370. A list of lists joined, helped**, built (the log's *A List of Lists Joined, Helped,
-  Built*).
-
-- **371. A manifest earlier than a package it names**, built (the log's *A Manifest Earlier
-  Than a Package It Names, Built*).
-
-- **372. An installed package a root package does not read, said**, built (the log's *An
-  Installed Package a Package Does Not Read, Built*).
-
-- **374. A `foreign fn` whose module's name holds a control character** (issue 141, the log's
-  *The Projects' Issues 140 to 145, Planned*). An implementation whose module is written with
-  Erlang's escape, `"'a\\nb':module_info/0"`, passes the checker, and `ern build` ends in an
-  internal error with status 70, since the host's compiler refuses a control character in a
-  module's name, its own or a call's, and so does one above U+00FF. One in the function's name
-  builds. Decided with the user (the log's *The Review of 0.16.1's Lines, Decided*): §8.4 names
-  the characters a module's name holds, and another is `malformed-implementation`. Built, with
-  the name the host refuses as blank (the log's *A Module's Name the Host Takes, Built*).
-
-- **376. A format character that `Io.show` writes bare** (issue 142), built (the log's *A
-  Format Character Is Escaped, Built*), but in the shell's Ernest, which waits for item 380.
-
-- **377. A root package's application named by its checkout** (issue 143, the log's *The
-  Projects' Issues 140 to 145, Planned*). The host names the root package's `ebin`'s application
-  by its directory up to the first `-` (§11.9), so in a checkout named `ernest-matrix`
-  `code:priv_dir(matrix)` answers `bad_name` and the package's native code does not load, though
-  the `ebin` holds `matrix.app`. Decided with the user (the log's *A Root Package's Application
-  Keeps the Host's Name, Decided*): §11.9's rule stands, the host's, and `--libs-dir erl` or a
-  clone named for the package mends it. No code changes; the issue is answered at the release.
-
-- **379. A table directly under a paragraph's line** (issue 145, the log's *The Projects' Issues
-  140 to 145, Planned*). `Markdown.parse` begins a table only after a blank line or another
-  block (G.2), so a table under a paragraph's line is the paragraph's text, where GitHub draws a
-  table; a tool written in Ernest that checks documents read on GitHub meets it. Decided with
-  the user (the log's *A Table Under a Paragraph's Line, Decided*): a paragraph's line that a
-  delimiter row follows begins a table, as in GitHub's (G.2). Built (the log's *A Table Under
-  a Paragraph's Line, Built*).
-
-- **The release review** (`docs/reviews/release.md` for a patch, the log's *The Review of 0.16.1's
-  Lines, Decided*). K, C, S and W read `19118709`, and their lines stand in `docs/findings.md`,
-  each decided. The code's fixes are built (the log's *The Review of 0.16.1's Fixes, Built*),
-  and so are the round's and the second round's (the log's *The Second Round of 0.16.1's
-  Review, Built*). The checks of step 2 passed over them, and 0.16.1 is tagged. Its
-  publication, the issues it answers, the projects' messages and the deploy of the site and
-  the image wait for the user's word.
+before 0.16.0 as it stood at `dd77f6de`, and before 0.16.1 as it stood at `09233b93`.
 
 ---
 
@@ -153,7 +55,7 @@ holds each later one.
   name's first segment to another module. To discuss with the user again before §4.2's
   sentence is written: the rule accepts a module's own names whole, `Geo.Vec` in `geo.ern`,
   and the prelude's, `Prelude.Some`, refused now, and the guide's style then settles which form
-  a file writes. The sentence is read cold once, after 0.16.1's tag.
+  a file writes. The sentence is read cold once.
 
 - **356. A TLS listener's own file, told apart** (issue 123, the log's *The Issues of
   ernest-httpd's 0.7.0 Review, Planned*). A refused key or certificate reaches each socket's
@@ -165,7 +67,7 @@ holds each later one.
   type reaches that type in a type's place, so `use Epx.Window` lets `Window` name `Epx.Window`
   there. §4.2's sentence is written first, with where a type of that name already in scope
   stands, and read cold once. Its build reads the type's module, which closes the known issue
-  of item 362's help. It waits for 0.16.1's tag.
+  of item 362's help.
 
 - **366. A fault's cause tested, not matched whole** (issue 133, the log's *The Issues of
   ernest-libsodium's 0.2.0 Review, Planned*). `Test.faults` compares the whole cause, and a
@@ -176,7 +78,7 @@ holds each later one.
   0.2.0 Review, Planned*). A vector printed in hexadecimal goes through `Bytes.fromHex` and a
   helper that faults on `None`, since no literal of bytes is written so and `Option.expect`
   stays out. To decide with the user between a literal of bytes in hexadecimal, a change of the
-  grammar, and a guide's word on the form a vector takes, which 0.16.1 could hold.
+  grammar, and a guide's word on the form a vector takes.
 
 - **375. A package's version for a build between releases** (issue 140, the log's *The
   Projects' Issues 140 to 145, Planned*). A package's `VERSION` is three numbers (§11.9), so a
@@ -194,7 +96,7 @@ holds each later one.
   `shell.ern`'s rule in `ern_shell:escaped/1` for the refusals it writes. So the shell,
   `ern unpack`, `ern install` and `ern uninstall` write a format character as itself. `Char` has a
   test for each major category but Other, and none for Cf: a gap in the library, decided with the
-  user. To build after 0.16.1's tag: `Char.isFormat` (E.6), the shell's two escapes take it, and
+  user. To build: `Char.isFormat` (E.6), the shell's two escapes take it, and
   `ern_shell:escaped/1` takes `ern_literal:is_escaped/1`.
 
 - **378. A reader of a module's doc blocks** (issue 144, the log's *The Projects' Issues 140 to
