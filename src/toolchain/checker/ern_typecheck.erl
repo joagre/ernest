@@ -3586,6 +3586,13 @@ check_value(#foreign_fn_declaration{span = Span, params = Params, implementation
             fail(ErrorSpan, 'host-name-too-long',
                  ern_namespace:host_name_text("the implementation's " ++ Part
                                                          ++ " name", Name));
+        untaken_module ->
+            malformed_implementation(ErrorSpan, Declaration,
+                                     "the host takes a module's name of Latin-1 characters,"
+                                     " and no control character");
+        blank_module ->
+            malformed_implementation(ErrorSpan, Declaration,
+                                     "the host takes a module's name with a visible character");
         %% report §11.1: a unit's functions are named by their position
         {unit, Module} ->
             fail(ErrorSpan, 'implementation-names-unit',
@@ -3594,15 +3601,25 @@ check_value(#foreign_fn_declaration{span = Span, params = Params, implementation
                  "call an Ernest function by its name, and name the host's own module here");
         error ->
             Count = length(Params),
-            fail(ErrorSpan, 'malformed-implementation',
-                 "the implementation of " ++ declaration_name(Declaration)
-                 ++ " is not written `module:function/arity`", [],
-                 lists:flatten(io_lib:format("write the host's module and function and the"
-                                             " arity ~B, as `module:function/~B`, each as"
-                                             " Erlang writes an atom", [Count, Count])))
+            malformed_implementation(ErrorSpan, Declaration,
+                                     lists:flatten(io_lib:format(
+                                                     "write the host's module and function and"
+                                                     " the arity ~B, as `module:function/~B`,"
+                                                     " each as Erlang writes an atom",
+                                                     [Count, Count])))
     end,
     %% its type is its signature's, which signature_shape gave it
     {Declaration, none, Env}.
+
+%% Report §8.4: an implementation written otherwise than §8.4 says, or
+%% whose module's name is otherwise, refused at Span, its string, in one
+%% message whatever is wrong, with Help, which says what is.
+-spec malformed_implementation(ern_diagnostic:position() | ern_diagnostic:span(),
+                               #foreign_fn_declaration{}, string()) -> no_return().
+malformed_implementation(Span, Declaration, Help) ->
+    fail(Span, 'malformed-implementation',
+         "the implementation of " ++ declaration_name(Declaration)
+         ++ " is not written `module:function/arity`", [], Help).
 
 post(Span, Type, Env) ->
     #post_check{span = Span, type = Type, effect = Env#env.effect,
@@ -3631,6 +3648,10 @@ parameter_effect(_, _) -> false.
 %% exports too, with no white space outside quotes and the arity in decimal
 %% digits; the arity is read from the end, since an operator may hold a `/`.
 %%
+%% Report §8.4: a module whose name, its quotes and escapes read, the host
+%% does not take is answered `untaken_module` or `blank_module` whatever
+%% its length (module_name/1); a function's name holds any character.
+%%
 %% Report §11.1: a module or function name the host does not hold, its
 %% quotes and escapes read, is answered `{too_long, Part, Name}` before any
 %% atom is made of it, and a module that is a unit, `ern@` and a path,
@@ -3638,8 +3659,8 @@ parameter_effect(_, _) -> false.
 %% are named by their position and an Ernest function is called by its
 %% name.
 -spec foreign_implementation(binary()) ->
-          {ok, {atom(), atom(), non_neg_integer()}} | {too_long, string(), string()}
-          | {unit, string()} | error.
+          {ok, {atom(), atom(), non_neg_integer()}} | untaken_module | blank_module
+          | {too_long, string(), string()} | {unit, string()} | error.
 foreign_implementation(Implementation) ->
     maybe
         [_ | _] = Text ?= unicode:characters_to_list(Implementation),
@@ -3662,17 +3683,38 @@ arity_parted(Text) ->
     end.
 
 named(Module, Function, Arity) ->
-    case [{Part, Name} || {Part, Name} <- [{"module", Module}, {"function", Function}],
-                          length(Name) > ern_namespace:host_name_limit()] of
-        [{Part, Name} | _] ->
+    TooLong = [{Part, Name} || {Part, Name} <- [{"module", Module}, {"function", Function}],
+                               length(Name) > ern_namespace:host_name_limit()],
+    case {module_name(Module), TooLong} of
+        {taken, [{Part, Name} | _]} ->
             {too_long, Part, Name};
-        [] ->
+        {taken, []} ->
             case Module of
                 "ern@" ++ _ ->
                     {unit, unicode:characters_to_list(ern_namespace:atom_text(Module))};
                 _ ->
                     {ok, {list_to_atom(Module), list_to_atom(Function), Arity}}
-            end
+            end;
+        {Untaken, _} ->
+            Untaken
+    end.
+
+%% Report §8.4: whether the host's compiler takes Module, its escapes
+%% read, as a module's name, its own or a call's: each character lies from
+%% U+0020 to U+007E or from U+00A0 to U+00FF, Latin-1's but its controls,
+%% `untaken_module` otherwise; at least one of them is not U+0020, U+00A0
+%% or U+00AD, which the host does not see, `blank_module` otherwise, an
+%% empty name among them; `taken` where both hold.
+module_name(Module) ->
+    IsLatin1 = fun(Character) ->
+                       Character >= 16#20 andalso Character =< 16#7E
+                           orelse Character >= 16#A0 andalso Character =< 16#FF
+               end,
+    IsBlank = fun(Character) -> lists:member(Character, [16#20, 16#A0, 16#AD]) end,
+    case {lists:all(IsLatin1, Module), lists:all(IsBlank, Module)} of
+        {false, _} -> untaken_module;
+        {true, true} -> blank_module;
+        {true, false} -> taken
     end.
 
 %% Report §8.4: the function of an implementation, an operator `erlang`

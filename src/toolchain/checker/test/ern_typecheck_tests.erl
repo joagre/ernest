@@ -3294,7 +3294,7 @@ quoted_implementation_test() ->
                  refusal(Declared(Escaped(256)))),
     ?assertEqual("the implementation's module name is 256 characters long, and the host's names"
                  " are at most 255",
-                 refusal(Declared("'" ++ lists:duplicate(256, $\s) ++ "':f/1"))).
+                 refusal(Declared("'" ++ lists:duplicate(256, $a) ++ "':f/1"))).
 
 %% report §8.4: a module's name is not empty, so an implementation whose
 %% module is `''` is written otherwise and refused, where the Erlang the
@@ -3305,6 +3305,38 @@ empty_module_implementation_test() ->
                  refusal("foreign fn f(a : Int) : Int = \"'':f/1\"")),
     ?assertEqual(error, ern_typecheck:foreign_implementation(<<"'':''/1">>)),
     ?assertEqual({ok, {lists, '', 1}}, ern_typecheck:foreign_implementation(<<"lists:''/1">>)).
+
+%% report §8.4: once Erlang's escapes are read, each character of a
+%% module's name lies from U+0020 to U+007E or from U+00A0 to U+00FF, so an
+%% implementation whose module holds a control character, C0's, DEL or
+%% C1's, or a character above U+00FF, is refused at the string with the
+%% help that says what the host takes; the ends of the two ranges are
+%% taken. At least one of them is not U+0020, U+00A0 or U+00AD, so a name
+%% of those alone is refused with the help that asks for a visible
+%% character. A function's name holds any character. A regression test:
+%% the Erlang the emitter wrote for such a module failed to compile, and
+%% the build ended in an internal error
+module_name_implementation_test() ->
+    Declared = fun(Implementation) -> "foreign fn f() : Int = `" ++ Implementation ++ "`" end,
+    Message = "the implementation of f is not written `module:function/arity`",
+    Untaken = {Message,
+               "the host takes a module's name of Latin-1 characters, and no control character"},
+    Blank = {Message, "the host takes a module's name with a visible character"},
+    [?assertEqual({Implementation, Refused},
+                  {Implementation, refusal_and_help(Declared(Implementation))})
+     || {Implementation, Refused}
+            <- [{"'a\\nb':f/0", Untaken}, {"'a\\tb':f/0", Untaken},
+                {"'\\x{1F}':f/0", Untaken}, {"'a\\x{7F}':f/0", Untaken},
+                {"'a\\x{80}':f/0", Untaken}, {"'a\\x{9F}':f/0", Untaken},
+                {"'a\\x{100}':f/0", Untaken}, {"'中':f/0", Untaken},
+                {"'ern@\\x{100}':f/0", Untaken}, {"' \\x{85}':f/0", Untaken},
+                {"' ':f/0", Blank}, {"'\\xAD':f/0", Blank}, {"'\\x{A0}\\x{AD}':f/0", Blank},
+                {"'  \\x{A0}':f/0", Blank}]],
+    [?assertEqual({Implementation, ok}, {Implementation, ok(Declared(Implementation))})
+     || Implementation <- ["' ~':f/0", "'\\x{A0}ÿ':f/0", "' a':f/0", "'a b':f/0", "'mödul':f/0",
+                           "m:'a\\nb'/0", "m:'a\\x{85}b'/0", "m:'中'/0", "m:' '/0"]],
+    ?assertEqual({ok, {m, '中', 0}}, ern_typecheck:foreign_implementation(
+                                        unicode:characters_to_binary("m:'中'/0"))).
 
 %% report §11.1: a `foreign fn` whose implementation names a unit, a module
 %% `ern@` and a path, is refused at the string, since a unit's functions are

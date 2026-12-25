@@ -2136,6 +2136,38 @@ example.ern:2:5: [malformed-implementation] the implementation of size is not wr
   | = help: write the host's module and function and the arity 1, as `module:function/1`, each as Erlang writes an atom
 ```
 
+### `malformed-implementation`: A foreign implementation whose module's name the host does not take (§8.4)
+
+```ernest-rejected
+foreign fn info() : Foreign.Term =
+    "'a\\nb':module_info/0"
+```
+
+```console
+$ ern build example.ern
+example.ern:2:5: [malformed-implementation] the implementation of info is not written `module:function/arity`
+1 | foreign fn info() : Foreign.Term =
+2 |     "'a\\nb':module_info/0"
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+  | = help: the host takes a module's name of Latin-1 characters, and no control character
+```
+
+### `malformed-implementation`: A foreign implementation whose module's name has no visible character (§8.4)
+
+```ernest-rejected
+foreign fn info() : Foreign.Term =
+    "' ':module_info/0"
+```
+
+```console
+$ ern build example.ern
+example.ern:2:5: [malformed-implementation] the implementation of info is not written `module:function/arity`
+1 | foreign fn info() : Foreign.Term =
+2 |     "' ':module_info/0"
+  |     ^^^^^^^^^^^^^^^^^^^
+  | = help: the host takes a module's name with a visible character
+```
+
 ### `implementation-names-unit`: A foreign implementation that names a unit (§11.1)
 
 ```ernest-rejected

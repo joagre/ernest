@@ -98,8 +98,8 @@ later one.
   internal error with status 70, since the host's compiler refuses a control character in a
   module's name, its own or a call's, and so does one above U+00FF. One in the function's name
   builds. Decided with the user (the log's *The Review of 0.16.1's Lines, Decided*): §8.4 names
-  the characters a module's name holds, and another is `malformed-implementation`. To build: the
-  refusal and its help, once the sentence is read cold.
+  the characters a module's name holds, and another is `malformed-implementation`. Built, with
+  the name the host refuses as blank (the log's *A Module's Name the Host Takes, Built*).
 
 - **376. A format character that `Io.show` writes bare** (issue 142), built (the log's *A
   Format Character Is Escaped, Built*), but in the shell's Ernest, which waits for item 380.

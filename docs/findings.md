@@ -58,7 +58,7 @@ Agents, one area at a time, each with a test that fails before.
 - **The hiding refusal**: D1; C1, the run names its first dependent among the modules it takes, as the build does; C13, `:load` names one module, once; C14, a form an earlier `:load` took is refused by its file; C15, the load help gives the refusal where `:load` would give it; C8, C9, C19, C21 to C24, names and comments; C10 and C26, the design documents and the glossary.
 - **Packages and pages**: D2; D3; C2, a named package's `.erc` names its own version; D4's manifest and `VERSION` bounds in the Erlang that reads them; C4, the usage line in the glossary's words; C6, C7, C11, C25, names and shapes.
 - **The shell's Ernest and startup**: D4 in `ern unpack`; D5 and D6 in `ern install dir`; D7.
-- **The checker**: K2, the help for a type a `use` names, wherever an unknown type is refused; D8, with item 374.
+- **The checker**: D8, with item 374, and the blank name the host refuses too.
 - **The runtime**: S2, `Tcp.connectTls`'s file of certificates answers in Ernest's words, `no certificate`, where the host raises, as E.18 says.
 - **W1**: `Json.parse`'s refusal of a repeated member takes 2 to 2.6 times 0.16.0's, a foreign call to decode each name. The scan compares a name's bytes, and the host decodes only a name that holds a `\`, so two names are equal exactly where the host's are (*A Repeated Member's Own Place, Built*).
 - **W2**: a first segment found nowhere lists the source root and the load path again for each refusal, older than 0.16.0, and item 372 reads the installation's manifest at each. The listing is taken once a module, and the manifest read once a job. `ern doc --man` lists the toolchain's libraries once a page for the footer, once a job.
@@ -66,6 +66,7 @@ Agents, one area at a time, each with a test that fails before.
 
 ### Known
 
+- **K2**: the help for a type a `use` names stands wherever the type is written, once the build gives the check the interface of the module that declares it, which is known issue 18; item 363 closes it.
 - **K6**: a load path's module refused as naming the library's module where it names its own root's.
 - **S1**: a hard link to a private file, where the host lets a user make one, is copied as a regular file.
 - **S5**: a startup file is not tested for its owner.

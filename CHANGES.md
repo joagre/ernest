@@ -24,6 +24,7 @@ What changed:
 - `ern install dir` refusing a file beneath its top that not every user may read, and a directory it copies that not every user may read and enter, where it published each. The line is `ern install: /home/ada/src/epx/priv/key.pem may not be read by every user`: §11.9.
 - `$HOME/.ernest/startup` reported and not run where its mode lets any but its owner write it, as the configuration directory's `startup` is, where it ran whatever its mode: §11.2.
 - A module's refusals of first segments found nowhere listing the source root and the load path once, and reading the installation's manifest once, where each refusal did both. Beside a load path of 1,000 modules, 250 such refusals take 0.28 s, where they took 11.7 s: §11.5.
+- A `foreign fn` whose module's name holds a control character or one above U+00FF, or only spaces and soft hyphens, refused at its string as `malformed-implementation`, where `ern build` ended in an internal error. The help is ``the host takes a module's name of Latin-1 characters, and no control character``, or ``the host takes a module's name with a visible character``: §8.4.
 
 ### The library
 
