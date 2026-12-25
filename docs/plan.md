@@ -115,6 +115,15 @@ before 0.16.0 as it stood at `dd77f6de`, and before 0.16.1 as it stood at `09233
   `Code.load` and `Os.start` answer it through the same mapping. The report's sentences are
   written first.
 
+- **382. A failed build's release line across a minor** (the log's *A Failed Build's Release
+  Line Across a Minor, Decided*). §11.9 writes a line where a module does not compile and its
+  package's `ernest` names a release earlier than the running `ern`'s. So under 0.16.1 every
+  failed build of a project whose manifest names 0.16.0, the template's among them, ends
+  `ern build: package.conf: written for ern 0.16.0, and this is ern 0.16.1`, an unlikely cause.
+  The line, the root package's and a named or an installed package's, is written only where
+  the `ernest` names an earlier minor, by its first two numbers. §11.9's sentence is written
+  first.
+
 ---
 
 ## Milestone 0.18.0 (the map's square)
