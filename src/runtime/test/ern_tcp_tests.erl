@@ -4701,6 +4701,95 @@ connect_tls_refused_test() ->
                                    {NoCertificate, "no certificate"}]],
     ?assertEqual(Refused ++ Refused, ern_waits:wait(files)).
 
+%% report Appendix E.18: `connectTls` answers a file of certificates whose
+%% text the host's decoder raises on as `listenTls` answers a certificate's
+%% file so, with the file's name and E.18's words, `ca.pem: no
+%% certificate`, and never with the raise, which may hold a key: the
+%% authority's certificate followed by a key's block that says it is
+%% encrypted and is not, by a block that says it holds a key encrypted in
+%% PKCS #8 and holds none, each kind of it (encrypted_blocks/1), by a block
+%% with no end, and by a certificate's block whose base64 does not decode.
+%% Each is read before the dial, so each answers so towards a port where
+%% nothing listens too. Written before the fix, without which each
+%% answered the host's term, the wrapped key whole in one of them, and
+%% towards the closed port `Refused`
+connect_tls_refuses_a_file_it_cannot_decode_test() ->
+    #{ca := Ca, dir := Dir, self_signed := {_, Key}} = pki(),
+    {ok, CaPem} = file:read_file(Ca),
+    {ok, KeyPem} = file:read_file(Key),
+    Blocks = [{"stray_line", stray_line(KeyPem)}]
+        ++ encrypted_blocks(KeyPem)
+        ++ [{"unended", <<"-----BEGIN CERTIFICATE-----\nMIIB\n">>},
+            {"unpadded", <<"-----BEGIN CERTIFICATE-----\nAA=A\n-----END CERTIFICATE-----\n">>}],
+    Files = [ern_helpers:write(Dir, "ca_" ++ Name ++ ".pem", [CaPem, Block])
+             || {Name, Block} <- Blocks],
+    {ok, Held} = gen_tcp:listen(0, [{ip, {127, 0, 0, 1}}]),
+    {ok, Closed} = inet:port(Held),
+    ok = gen_tcp:close(Held),
+    %% a far end that accepts and says nothing
+    {ok, Silent} = gen_tcp:listen(0, [{ip, {127, 0, 0, 1}}]),
+    {ok, SilentPort} = inet:port(Silent),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               Self ! {files, [connect_tls(<<"127.0.0.1">>, Port, verified(File), 2000)
+                               || Port <- [SilentPort, Closed], File <- Files]}
+           end),
+    gen_tcp:close(Silent),
+    Refused = [{'Left', {'Other', list_to_binary([File, ": no certificate"])}} || File <- Files],
+    ?assertEqual(Refused ++ Refused, ern_waits:wait(files)).
+
+%% report Appendix E.18: the host reads a file of certificates again after
+%% the dial, where it does not hold it already, and a file rewritten
+%% between `connectTls`'s read and the host's, so that the host cannot
+%% decode it, answers as one `connectTls` reads so, `ca.pem: no
+%% certificate`, never with the host's reason, which holds the key. The
+%% host reads the file in its process `ssl_manager`, which is held
+%% suspended from before the connect until the connect's request reaches
+%% it, as a trace of its receives tells, and the file is rewritten
+%% meanwhile. Written before the fix, without which the answer was the
+%% host's term, the wrapped key whole in it
+connect_tls_refuses_a_file_rewritten_during_the_dial_test() ->
+    #{ca := Ca, dir := Dir, self_signed := {_, Key}} = pki(),
+    {ok, CaPem} = file:read_file(Ca),
+    {ok, KeyPem} = file:read_file(Key),
+    {_, Wrapped} = lists:keyfind("wrapped", 1, encrypted_blocks(KeyPem)),
+    File = ern_helpers:write(Dir, "ca_rewritten.pem", CaPem),
+    {ok, Held} = gen_tcp:listen(0, [{ip, {127, 0, 0, 1}}]),
+    {ok, Closed} = inet:port(Held),
+    ok = gen_tcp:close(Held),
+    %% a far end that accepts and says nothing
+    {ok, Silent} = gen_tcp:listen(0, [{ip, {127, 0, 0, 1}}]),
+    {ok, SilentPort} = inet:port(Silent),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               %% the host's TLS started, as a run's first connectTls starts it
+               {'Left', 'Refused'} = connect_tls(<<"127.0.0.1">>, Closed, verified(File), 2000),
+               Main = self(),
+               _ = spawn(fun() -> rewritten_in_the_dial(Main, File, [CaPem, Wrapped]) end),
+               receive suspended -> ok end,
+               Self ! {rewritten, connect_tls(<<"127.0.0.1">>, SilentPort, verified(File), 2000)}
+           end),
+    gen_tcp:close(Silent),
+    ?assertEqual({'Left', {'Other', list_to_binary([File, ": no certificate"])}},
+                 ern_waits:wait(rewritten)).
+
+%% The host's ssl_manager suspended, Main told so, and once the request of
+%% a connection's start reaches it, File written with Text and the
+%% manager let go.
+rewritten_in_the_dial(Main, File, Text) ->
+    Manager = whereis(ssl_manager),
+    1 = erlang:trace(Manager, true, ['receive']),
+    ok = sys:suspend(Manager),
+    Main ! suspended,
+    receive
+        {trace, Manager, 'receive', {'$gen_call', _, {{connection_init, _, _, _}, _}}} -> ok
+    end,
+    ok = file:write_file(File, Text),
+    ok = sys:resume(Manager),
+    erlang:trace(Manager, false, ['receive']).
+
 %% report Appendix E.18: `Verified` takes a far end whose own certificate
 %% the file holds, self-signed, a CA or not, as it takes one whose chain
 %% leads to a certificate the file holds; the host alone refuses every

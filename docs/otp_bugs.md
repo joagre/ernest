@@ -2762,3 +2762,56 @@ The spec of `ssl:handshake/2,3` admits the reason, as `ssl:listen/2`'s admits an
 **Affected versions**
 
 OTP 29.1.3, ssl 11.7.9, public_key 1.21.9, on Linux x86_64.
+
+### 48. `ssl_manager` ends on a file of certificates that no longer decodes, and its reports print the file's text
+
+Not filed, and no action is planned from us: no realistic program meets it, since it takes a file of certificates rewritten, while a connection holds it, with a block the host cannot decode, and Ernest refuses such a file at its next `connectTls`. Found on 2026-12-25 by the release review of 0.16.1, its S2, in a reading of every path by which a file a program names reaches the host's words, and reproduced with OTP alone the same day. A search of OTP's tracker on 2026-12-25 found #9638, closed on 2025-07-14, the same crash for a file deleted between two reads, which OTP mended by taking a file it cannot read as one with no certificates; a file that does not decode still raises.
+
+**Title:** ssl_manager crashes when the PEM cache refreshes a cacertfile that no longer decodes, and its crash reports print the file's contents
+
+**Describe the bug**
+
+A client's `cacertfile` stays in `ssl_manager`'s database while a connection uses it. When the PEM cache finds the file modified, at its periodic validation or at `ssl:clear_pem_cache/0`, `ssl_manager` refreshes it in `ssl_pkix_db:refresh_trusted_certs/3`, through `ssl_manager:cache_pem_file/2` and `ssl_pkix_db:decode_pem_file/1`. `public_key:pem_decode/1` raises on a block it cannot decode, here a private key's block whose `Proc-Type: 4,ENCRYPTED` line has no `DEK-Info` line after it, and nothing catches the raise. `ssl_manager` ends, and `ssl_pem_cache`, whose call it was serving, ends with it. Their error, crash and supervisor reports hold the raise, which holds the block's first line of base64, part of the private key.
+
+**To Reproduce**
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+    -keyout key.pem -out cert.pem -subj /CN=localhost -days 30
+cp cert.pem ca.pem
+{ cat cert.pem; sed '1a Proc-Type: 4,ENCRYPTED' key.pem; } > broken.pem
+erl -noshell -eval '
+    {ok, _} = application:ensure_all_started(ssl),
+    {ok, L} = ssl:listen(0, [{certfile, "cert.pem"}, {keyfile, "key.pem"}]),
+    {ok, {_, Port}} = ssl:sockname(L),
+    spawn(fun() ->
+              {ok, S} = ssl:transport_accept(L),
+              {ok, _} = ssl:handshake(S),
+              receive after infinity -> ok end
+          end),
+    {ok, C} = ssl:connect("localhost", Port,
+                          [{verify, verify_peer}, {cacertfile, "ca.pem"},
+                           {verify_fun, {fun(_, _, U) -> {valid, U} end, []}}], 5000),
+    {ok, _} = file:copy("broken.pem", "ca.pem"),
+    io:format("~p~n", [element(1, catch ssl:clear_pem_cache())]),
+    io:format("~p~n", [ssl:send(C, <<"hi">>)]),
+    halt().'
+```
+
+It prints an error report, a crash report and a supervisor report for each of `ssl_manager` and `ssl_pem_cache`, then `'EXIT'` for the call and `ok` for the send. The first begins:
+
+```
+=ERROR REPORT==== 25-Dec-2026::02:07:53.729863 ===
+** Generic server ssl_manager terminating
+** Last message in was {refresh_trusted_db,<0.90.0>}
+```
+
+Its reason, and each report after it, holds `{badmatch,["MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg..."]}`, the key block's first line, whose last 16 characters, left out here, are the first 12 bytes of the private key. With `ssl_pem_cache_clean` set to 1000 in place of the call, the cache's own validation ends both servers so a second after the copy.
+
+**Expected behavior**
+
+`ssl_manager` survives a cached file that no longer decodes, refreshing it as one with no certificates, as it has refreshed one it cannot read since #9638, and no report prints a file's contents.
+
+**Affected versions**
+
+OTP 29.1.3, ssl 11.7.9, public_key 1.21.9, on Linux x86_64.

@@ -600,7 +600,10 @@ connecting({tls, Verification}, Host) ->
 %% `www.example.test`, as the host's match for HTTPS reads one, where the
 %% host's own match takes a name only as written. `Unverified` checks
 %% nothing. The host's ssl reads the file again as it checks, from its
-%% own cache of the file, which costs a handshake nothing once read.
+%% own cache of the file, which costs a handshake nothing once read. A
+%% file rewritten while a connection holds it, so that it no longer
+%% decodes, ends the host's ssl_manager as the cache reads it again, and
+%% the host's reports print the file (docs/otp_bugs.md, 48).
 verification({'Verified', {'Path', Certificates}}, Reference) ->
     case authorities(Certificates) of
         {ok, File} ->
@@ -615,11 +618,15 @@ verification('Unverified', _) ->
     [{verify, verify_none}].
 
 %% Report Appendix E.18, E.17: the file of a check's certificates, found a
-%% regular file as listenTls's files are, and read: one from which no
-%% certificate in PEM decodes is refused, as listenTls refuses a server's
-%% file that holds none. The file's first certificate that decodes is
-%% enough, so that a check over the host's whole list of authorities reads
-%% the list and decodes one of them.
+%% regular file as listenTls's files are, and read: one the host's decoder
+%% raises on, or from which no certificate decodes, is refused, `ca.pem: no
+%% certificate`, as listenTls refuses a certificate's file that does not
+%% decode or holds none (undecoded/1), and never with the raise, which may
+%% hold a key the file holds. The host decodes the whole file as it
+%% connects, where it does not hold it already, so the whole file is
+%% decoded here, before the dial; of its certificates the first that
+%% decodes is enough, so that a check over the host's whole list of
+%% authorities decodes one of them.
 authorities(Path) ->
     case regular_file(Path) of
         {ok, File} ->
@@ -636,33 +643,22 @@ authorities(Path) ->
             Error
     end.
 
-%% Whether text in PEM holds a certificate that decodes: each part that
-%% begins and ends as one, read in turn until one decodes. The host's
-%% decoder raises for a part that is no base64.
+%% Whether text in PEM decodes as the host decodes it, and holds a
+%% certificate that decodes.
 holds_a_certificate(Pem) ->
-    Begin = <<"-----BEGIN CERTIFICATE-----">>,
-    End = <<"-----END CERTIFICATE-----">>,
-    case binary:match(Pem, Begin) of
-        nomatch ->
-            false;
-        {Start, _} ->
-            case binary:match(Pem, End, [{scope, {Start, byte_size(Pem) - Start}}]) of
-                nomatch ->
-                    false;
-                {Ending, Length} ->
-                    Part = binary:part(Pem, Start, Ending + Length - Start),
-                    Rest = binary:part(Pem, Ending + Length, byte_size(Pem) - Ending - Length),
-                    is_certificate(Part) orelse holds_a_certificate(Rest)
-            end
-    end.
-
-is_certificate(Part) ->
-    try public_key:pem_decode(Part) of
-        [{'Certificate', Der, not_encrypted}] -> is_tuple(public_key:pkix_decode_cert(Der, otp));
-        _ -> false
+    try public_key:pem_decode(Pem) of
+        Entries -> lists:any(fun is_certificate/1, Entries)
     catch
         error:_ -> false
     end.
+
+is_certificate({'Certificate', Der, not_encrypted}) ->
+    try is_tuple(public_key:pkix_decode_cert(Der, otp))
+    catch
+        error:_ -> false
+    end;
+is_certificate(_) ->
+    false.
 
 %% Report Appendix E.18: the check of each certificate of the far end's
 %% chain, the host's own under verify_peer but where the host finds no
@@ -2063,7 +2059,14 @@ io_error(ssl, Error) ->
 %% key`, by the keys the host read at a handshake, its entries, and for any
 %% other reason of a key's `not a key`, the lines of a block the host could
 %% not decode among them, which a raise of its decoder holds, never the
-%% host's reason, which may hold the key. Else as file_error/2 writes it.
+%% host's reason, which may hold the key.
+%%
+%% Report Appendix E.18: for a CA file the host could not decode, `no
+%% certificate`, never the host's reason, which may hold a key the file
+%% holds. The host reads the file again after the dial, where it does not
+%% hold it already, so a file rewritten between authorities/1's read and
+%% the host's answers as authorities/1 answers it. Else as file_error/2
+%% writes it.
 refused_file(keyfile, File, wrong_password) ->
     file_other(File, "not a key");
 refused_file(_, File, no_certs) ->
@@ -2084,6 +2087,8 @@ refused_file(keyfile, File, {unexpected_content, {missing_single_key, _}}) ->
     file_other(File, "not one key");
 refused_file(keyfile, File, _) ->
     file_other(File, "not a key");
+refused_file(cacertfile, File, _) ->
+    file_other(File, "no certificate");
 refused_file(_, File, Reason) ->
     file_error(File, Reason).
 
