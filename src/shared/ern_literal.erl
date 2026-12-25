@@ -131,9 +131,8 @@ is_escaped(Char) -> unicode_util:category(Char) =:= {other, format}.
 %% U+202E and U+2066 to U+2069, or a line or a paragraph separator, U+2028
 %% and U+2029, which no source holds, as it holds no control character
 %% (ern_lexer), and which an excerpt draws as U+FFFD
-%% (ern_diagnostic:shown/1). A peer's name holds none of them either
-%% (§12.5). It is no class of the character's, and Char.isControl keeps the
-%% control characters alone.
+%% (ern_diagnostic:shown/1). It is no class of the character's, and
+%% Char.isControl keeps the control characters alone.
 -spec is_bidirectional_or_separator(char()) -> boolean().
 is_bidirectional_or_separator(Char) when Char < 16#061C; Char > 16#2069 ->
     false;

@@ -551,39 +551,56 @@ fn historyTrouble(file : String, verb : String, error : Io.Error) : String =
         }
     }
 
-// Report §11.2: the paths of the startup files, its user's first and then
+// Report §11.2: a startup file, by its path, and whose it is.
+type StartupFile = StartupFile(path : String, kind : StartupKind)
+
+// Whose a startup file is: its user's own or the configuration
+// directory's.
+type StartupKind = Own | Configured
+
+// Report §11.2: where the startup files are, its user's first and then
 // the configuration directory's, which runs only where `--config-dir`
-// names that directory; a file both paths name runs once. Whether each is
-// there, and what it holds, readStartup reads.
-fn startupFiles() : List(String) =
+// names that directory; a file both paths name runs once, as the
+// configuration directory's. Whether each is there, and what it holds,
+// readStartup reads.
+fn startupFiles() : List(StartupFile) =
     match #(Option.map(History.startup, Refusal.fromWorkingDirectory), configStartup()) {
         #(Some(own), Some(configured)) ->
-            if isSameFile(own, configured) then [configured] else [own, configured]
+            if isSameFile(own, configured) then
+                [StartupFile(path = own, kind = Configured)]
+            else
+                [StartupFile(path = own, kind = Own),
+                 StartupFile(path = configured, kind = Configured)]
       | #(Some(own), None) ->
-            [own]
+            [StartupFile(path = own, kind = Own)]
       | #(None, Some(configured)) ->
-            [configured]
+            [StartupFile(path = configured, kind = Configured)]
       | #(None, None) ->
             []
     }
 
 // Report §11.2: the inputs of a startup file, as readFileInputs reads
-// them, but where its mode lets any but its owner write it, which is
-// reported and not run, as a node refuses such an `ernest.conf` (§12.5),
-// the path in the help's `chmod` a word of the command (§11.7,
-// commandWord), and the help left out where the path holds a character
-// the job escapes.
-fn readStartup(file : String) : #(List(StartupInput), List(String)) =
-    if isWrittenByOthers(file) then {
-        let path = Path(file);
-        let shown = Refusal.textFromWorkingDirectory(path);
-        let help = match commandWord(Refusal.fromWorkingDirectory(path)) {
-            Some(word) -> "; chmod go-w \{word}"
-          | None -> ""
-        };
-        #([], ["\{shown} may be written by others than its owner, and is not run\{help}"])
-    } else
-        readFileInputs(file)
+// them, but the configuration directory's, which is reported and not run
+// where its mode lets any but its owner write it, as a node refuses such
+// an `ernest.conf` (§12.5), the path in the help's `chmod` a word of the
+// command (§11.7, commandWord), and the help left out where the path holds
+// a character the job escapes.
+fn readStartup(file : StartupFile) : #(List(StartupInput), List(String)) =
+    match file.kind {
+        Own ->
+            readFileInputs(file.path)
+      | Configured ->
+            if isWrittenByOthers(file.path) then {
+                let path = Path(file.path);
+                let shown = Refusal.textFromWorkingDirectory(path);
+                let help = match commandWord(Refusal.fromWorkingDirectory(path)) {
+                    Some(word) -> "; chmod go-w \{word}"
+                  | None -> ""
+                };
+                #([], ["\{shown} may be written by others than its owner, and is not run\{help}"])
+            } else
+                readFileInputs(file.path)
+    }
 
 // Whether the regular file's mode lets any but its owner write it, a link
 // followed; a file that is not there, that cannot be asked or that is no
@@ -595,10 +612,10 @@ fn isWrittenByOthers(path : String) : Bool =
     }
 
 // Report §11.2: the inputs of a startup file, read where it is found and
-// held to no owner (§11), and to no mode but readStartup's. A file that is
-// not there is no error; one that cannot be read, is no regular file or is
-// not UTF-8 is said, and the session goes on. Each input carries the line
-// it is on.
+// held to no owner and no mode (§11), but the configuration directory's
+// (readStartup). A file that is not there is no error; one that cannot be
+// read, is no regular file or is not UTF-8 is said, and the session goes
+// on. Each input carries the line it is on.
 fn readFileInputs(file : String) : #(List(StartupInput), List(String)) = {
     let path = Path(file);
     let shown = Refusal.textFromWorkingDirectory(path);
@@ -2266,7 +2283,7 @@ fn localHalf(attachment : Attachment) : Unit receiving LocalMsg = {
                 peer = None,
                 ending = "",
                 sourceRoot = desk.sourceRoot,
-                startup = List.map(startup, Path),
+                startup = List.map(startup, fn(file) = Path(file.path)),
                 output = None);
     match attachment {
         Beside(session) -> {

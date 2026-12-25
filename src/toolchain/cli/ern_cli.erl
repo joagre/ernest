@@ -431,8 +431,8 @@ file_options(_Job, _Spec, _Options, _Arguments) ->
 %% follows no link, and is all a job pays where there is none. `ern
 %% format` reads no root package: where the working directory holds the
 %% name `package.conf`, whatever paths it is given, the running `ern` is
-%% held to the manifest's `ernest` alone (ern_package:release_held/1), and
-%% a look that fails is no manifest.
+%% held to the manifest's `ernest` alone, and the manifest to its size
+%% (ern_package:release_held/1), and a look that fails is no manifest.
 root_package("format", Options, _Arguments) ->
     holds_manifest(".") andalso ern_package:release_held("."),
     Options;

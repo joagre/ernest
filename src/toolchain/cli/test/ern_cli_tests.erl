@@ -2293,6 +2293,65 @@ load_path_module_hiding_whatever_its_interface() ->
          || {Job, File} <- [{"run", "main.erc"}, {"test", "check.erc"}]]
     end).
 
+%% report §4.2, §11.1, §11.2: a `--load-path` root built where it stands,
+%% whose `crypto.ern` hides the library Crypto and whose `leaf.ern` uses
+%% it, taken by a program whose `main.ern` and `check.ern` use `Leaf`
+%% alone: `Leaf` was compiled against its root's Crypto and not the
+%% library's, so the program builds, runs and is tested. Written before the
+%% code, where the run and the test refused the root's `crypto.erc`, saying
+%% that `Leaf` names the library's. The root's `Crypto` is taken out after,
+%% as above
+load_path_root_hiding_its_own_test() ->
+    try load_path_root_hiding_its_own() after ern_helpers:unloaded('ern@crypto') end.
+
+load_path_root_hiding_its_own() ->
+    Dir = tmp(),
+    write(Dir, "lp/crypto.ern", "export fn mine(bytes : Bytes) : Bytes = bytes\n"),
+    write(Dir, "lp/leaf.ern", "export fn digest(bytes : Bytes) : Bytes = Crypto.mine(bytes)\n"),
+    ?assertEqual(0, ern_err(["build", Dir ++ "/lp"])),
+    App = filename:join(Dir, "app"),
+    write(App, "main.ern", "export fn main() : Unit = Io.println(Io.show(Leaf.digest(<<1>>)))\n"),
+    write(App, "check.ern",
+          "let digested : Test.Case(Never) =\n"
+          "    Test.Case(name = \"digested\",\n"
+          "              run = fn() = Test.equal(Leaf.digest(<<1>>), <<1>>))\n"),
+    in_directory(App, fun() ->
+        ?assertEqual({0, <<>>}, said(["build", "--load-path", "../lp", "."])),
+        ?assertEqual({0, <<"<<1>>\n">>}, said(["run", "--load-path", "../lp", "main.erc"])),
+        ?assertEqual({0, <<"digested: passed\n1 case, 0 failed\n">>},
+                     said(["test", "--load-path", "../lp", "check.erc"]))
+    end).
+
+%% report §4.2, §11.2: such a root whose `ansi.ern` hides the library Ansi
+%% and whose `leaf.ern` uses it, taken by a program that uses `Leaf` and
+%% the library Markdown, which depends on the library's Ansi, is refused
+%% before anything runs, naming Markdown, and not `Leaf`, which was
+%% compiled against its root's Ansi. Written before the code, where the
+%% refusal named `Leaf`. The root's `Ansi` and `Leaf` are taken out after
+load_path_root_hiding_a_library_dependency_test() ->
+    try load_path_root_hiding_a_library_dependency()
+    after [ern_helpers:unloaded(Unit) || Unit <- ['ern@ansi', 'ern@leaf']]
+    end.
+
+load_path_root_hiding_a_library_dependency() ->
+    Dir = tmp(),
+    write(Dir, "lp/ansi.ern", "export fn mine(text : String) : String = text\n"),
+    write(Dir, "lp/leaf.ern", "export fn shout(text : String) : String = Ansi.mine(text)\n"),
+    ?assertEqual(0, ern_err(["build", Dir ++ "/lp"])),
+    App = filename:join(Dir, "app"),
+    write(App, "main.ern",
+          "export fn main() : Unit = {\n"
+          "    Io.println(Leaf.shout(\"a\"));\n"
+          "    Io.println(Io.show(List.size(Markdown.parse(\"x\"))))\n"
+          "}\n"),
+    in_directory(App, fun() ->
+        ?assertEqual({0, <<>>}, said(["build", "--load-path", "../lp", "."])),
+        Found = ern_job:shown(filename:join(Dir, "lp/ansi.erc")),
+        ?assertEqual(refusal("run", Found ++ ": Ansi hides the library Ansi, which the library"
+                                    " Markdown names; give ansi another name"),
+                     said(["run", "--load-path", "../lp", "main.erc"]))
+    end).
+
 %% report §11.1, §4.2: a module that hides a library's module no library
 %% depends on, `Json`, is built and documented, and so is one under the
 %% namespace of a library another library depends on, `ansi/palette.ern`
@@ -11219,24 +11278,29 @@ doc_man_footer_without_version_test() ->
         ?assertEqual(Ernest, Footer())
     end).
 
-%% report §11.4: a manual page older than the `VERSION` its footer names is
-%% written again, naming the version that `VERSION` now holds, and one as
-%% new as it is left as it is; a document in CommonMark, which has no
-%% footer, is not written again. Written with the code
-doc_writes_pages_older_than_version_test() ->
+%% report §11.4: a manual page is not written again for its `VERSION`'s
+%% time alone: a `VERSION` newer than the page that holds the version the
+%% page's footer names leaves the page as it is, and one changed to another
+%% version writes it again, naming that version; a document in CommonMark,
+%% which has no footer, is not written again. Written before the code for
+%% the first, where the page was written again with the same footer
+doc_man_page_not_written_for_version_time_test() ->
     in_directory(epx_package("0.7.0\n"), fun() ->
         Page = "build/man3/Ernest.Epx.3ern",
         Document = "build/epx.md",
-        ?assertEqual({0, <<>>}, said(["doc", "src"])),
-        ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+        Both = fun() ->
+                   ?assertEqual({0, <<>>}, said(["doc", "src"])),
+                   ?assertEqual({0, <<>>}, said(["doc", "--man", "src"]))
+               end,
+        Both(),
         Ahead = os:system_time(second) + 3600,
         [set_modified(File, Ahead) || File <- [Page, Document]],
-        ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
-        ?assertEqual(Ahead, modified(Page)),
+        set_modified("VERSION", Ahead + 1),
+        Both(),
+        ?assertEqual([Ahead, Ahead], [modified(Page), modified(Document)]),
         write(".", "VERSION", "0.7.1\n"),
         set_modified("VERSION", Ahead + 1),
-        ?assertEqual({0, <<>>}, said(["doc", "src"])),
-        ?assertEqual({0, <<>>}, said(["doc", "--man", "src"])),
+        Both(),
         ?assertEqual(Ahead, modified(Document)),
         ?assert(modified(Page) < Ahead),
         ?assertEqual(title_line("Epx", "epx 0.7.1"), title_of(Page))
@@ -12850,16 +12914,17 @@ config_peer_name_control_test() ->
     ?assertEqual({ok, Before}, file:read_file(Conf)).
 
 %% report §11.3, §12.5, §2.1, §11: `--peer-dir` refuses a directory whose name
-%% holds a bidirectional control, U+202E, since a peer's name holds none,
-%% quoting the name as JSON writes it, `\u202E`, and writes nothing
-config_peer_name_bidirectional_test() ->
+%% holds a format character, a bidirectional control, U+202E, since a
+%% peer's name holds none, quoting the name as JSON writes it, `\u202E`,
+%% and writes nothing
+config_peer_name_format_test() ->
     Dir = tmp(),
     [A, Peer] = [filename:join(Dir, Name) || Name <- ["a", [$p, 16#202E, $q]]],
     [?assertEqual(0, ern_err(["config", "--config-dir", Made])) || Made <- [A, Peer]],
     Conf = filename:join(A, "ernest.conf"),
     {ok, Before} = file:read_file(Conf),
     ?assertEqual(refusal("config", ern_job:shown(Conf) ++ ": a peer's name holds a"
-                                   " bidirectional control or a separator: \"p\\u202Eq\""),
+                                   " format character or a separator: \"p\\u202Eq\""),
                  said(["config", "--config-dir", A, "--peer-dir", Peer])),
     ?assertEqual({ok, Before}, file:read_file(Conf)).
 
@@ -14563,6 +14628,35 @@ format_later_release_test() ->
                              ["{\"ernest\": \"", Later, "\", \"x\": 1, \"packages\":"
                               " [{\"name\": \"leaf\", \"version\": \"1.0.0\"}]}\n"]]],
         ?assertEqual({ok, <<"fn f(x) = x+1\n">>}, file:read_file("src/main.ern"))
+    end).
+
+%% report §11.9, §11.6: `ern format` started in a directory whose manifest
+%% is larger than 1 MiB refuses it as the other jobs do, `package.conf:
+%% larger than 1 MiB`, whatever paths it is given, and says nothing of
+%% them, a path that is not there among them; a manifest of 1 MiB is read,
+%% the job refused where its `ernest` names a later release and laying the
+%% modules out where it names the running one. Written before the code,
+%% where the larger manifest held the job to nothing
+format_manifest_bounded_test() ->
+    in_directory(tmp(), fun() ->
+        Padded = fun(Text, Size) ->
+                     Bytes = iolist_to_binary(Text),
+                     [Bytes, lists:duplicate(Size - byte_size(Bytes), $\s)]
+                 end,
+        Later = later_release(),
+        write(".", "src/main.ern", "fn f(x) = x+1\n"),
+        write(".", "package.conf", Padded(manifest_for(Later, []), 1024 * 1024 + 1)),
+        [?assertEqual(refusal("format", "package.conf: larger than 1 MiB"),
+                      said(["format" | Given]))
+         || Given <- [["src"], ["--check", "src"], ["none"]]],
+        ?assertEqual({ok, <<"fn f(x) = x+1\n">>}, file:read_file("src/main.ern")),
+        write(".", "package.conf", Padded(manifest_for(Later, []), 1024 * 1024)),
+        ?assertEqual(refusal("format", written_for_line("package.conf", Later)),
+                     said(["format", "src"])),
+        write(".", "package.conf",
+              Padded(manifest_for(element(1, running_release()), []), 1024 * 1024)),
+        ?assertEqual({0, <<>>}, said(["format", "src"])),
+        ?assertEqual({ok, <<"fn f(x) =\n    x + 1\n">>}, file:read_file("src/main.ern"))
     end).
 
 %% report §11.9, §11.6, §11.7: `ern format` refuses first what its command

@@ -50,7 +50,7 @@
 %% `own`, a build's build root, a loaded module's root and a session's
 %% source root (ern_build:with_root/2), whose modules are the program's own
 %% and none that §11.1's test of a module that hides a library's names
-%% (ern_build:dependents/3); and, where the root package the job read is a
+%% (ern_build:dependents/4); and, where the root package the job read is a
 %% project's, `versions_installed`, the function that gives the versions
 %% at which the installation's package holds its packages, by their names,
 %% or none, with which a module found nowhere is refused naming a package
@@ -66,7 +66,7 @@
 %% §11.1's test of a module that hides a library's reads where the module
 %% stands under a root of the load path that is none of the job's own,
 %% named by its build where that is a library's or a named package's
-%% (ern_build:taken_dependents/3).
+%% (ern_build:taken_dependents/4).
 -record(taken_form, {namespace, file, uses = []}).
 
 %% The entry point a program is run from (report §8.1): the unit, the

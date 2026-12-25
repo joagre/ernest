@@ -513,7 +513,10 @@ modules_of(Files, SourceRoot, Mode, LoadPath) ->
 %% a library's, a named package's, or one of the compiled modules the job
 %% takes from another root of the load path, which Taking gives; none where
 %% it is no library module's namespace, is that library's own module, or
-%% nothing depends on the module. Libraries are the builds of the
+%% nothing depends on the module.
+%%
+%% A dependent under File's own root was built with File, against it and
+%% not the library's, and is passed over. Libraries are the builds of the
 %% toolchain's libraries in the load path's order, found once by the job
 %% (ern_tree:libraries/0), and the named packages are LoadPath's, whose
 %% builds stand before them. A library's files are read only where
@@ -524,7 +527,8 @@ modules_of(Files, SourceRoot, Mode, LoadPath) ->
 hiding(File, Namespace, Source, Libraries, LoadPath, Taking) ->
     case hidden_library(Namespace, Source, Libraries) of
         none -> none;
-        Library -> hides(File, Namespace, Library, dependents(Libraries, LoadPath, Taking()))
+        Library -> hides(File, Namespace, Library,
+                         dependents(Libraries, LoadPath, Taking(), form_root(File, Namespace)))
     end.
 
 %% Report §4.2, §11.1: the build of the library whose module of Namespace
@@ -562,7 +566,7 @@ library_modules(Libraries) ->
 %% Failed, with each module of the build's that hides a library's module
 %% refused where a compiled module the job takes depends on the hidden
 %% module, naming the first such in the load path's order, by its build
-%% where a library's or a named package's holds it (taken_dependents/3);
+%% where a library's or a named package's holds it (taken_dependents/4);
 %% its refusal is its only error, and it fails by its namespace, so that a
 %% module that uses it is named as one left uncompiled. The compiled
 %% modules the job takes are those the modules it is given, Modules,
@@ -577,7 +581,7 @@ refused_hiding(Modules, {Parsed, Failed}, SourceRoot, DependencyRoots) ->
             {Parsed, [], Failed};
         Hiding ->
             Dependents = taken_dependents(Libraries, DependencyRoots,
-                                          reach(Parsed, SourceRoot, DependencyRoots)),
+                                          reach(Parsed, SourceRoot, DependencyRoots), none),
             Refused = [{Namespace, {refused, Refusal}, []}
                        || {Namespace, File, Library} <- Hiding,
                           Refusal <- [hides_taken(File, Namespace, Library, Dependents)],
@@ -637,7 +641,7 @@ build_root({package, #named_package{build = Build}}) -> Build.
 %% Report §11.1, Appendix E.28: the refusal of a compiled form, File, that
 %% hides a library's module, as hiding/6 gives a module's, by its interface
 %% chunk, Chunk: a library's and a named package's build counted whole
-%% beside the compiled modules Taking gives (dependents/3).
+%% beside the compiled modules Taking gives (dependents/4).
 -spec form_hiding(file:filename(), ern_interface:chunk(), [file:filename()], load_path(),
                   fun(() -> [#taken_form{}])) -> none | string().
 form_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Libraries,
@@ -649,9 +653,10 @@ form_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Lib
 %% module, where one of the compiled modules the job takes, which Taking
 %% gives, depends on the library's module: File named as §11.1 names a
 %% module that hides the library's, whatever its interface, with the first
-%% such dependent in the load path's order (taken_dependents/3), a
-%% library's or a named package's counted only where the job takes it;
-%% none otherwise. What the job takes is asked only where File hides one.
+%% such dependent in the load path's order (taken_dependents/4), a
+%% library's or a named package's counted only where the job takes it, and
+%% one under File's own root passed over (hiding/6); none otherwise. What
+%% the job takes is asked only where File hides one.
 -spec taken_hiding(file:filename(), ern_interface:chunk(), [file:filename()], load_path(),
                    fun(() -> [#taken_form{}])) -> none | string().
 taken_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Libraries,
@@ -661,7 +666,8 @@ taken_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Li
             none;
         Library ->
             hides_taken(File, Namespace, Library,
-                        taken_dependents(Libraries, LoadPath, Taking()))
+                        taken_dependents(Libraries, LoadPath, Taking(),
+                                         form_root(File, Namespace)))
     end.
 
 %% The source a compiled form, File, records in its interface chunk, Chunk,
@@ -681,26 +687,36 @@ form_source(File, Chunk, Namespace) ->
 %% each named package's, `{package, Package}`, and each library's,
 %% `{library, Root}`, and each module of Taken, the compiled modules the
 %% job takes, that stands under another root, `{module, Namespace, Uses}`,
-%% Uses the modules it depends on (standing/3).
-dependents(Libraries, LoadPath, Taken) ->
+%% Uses the modules it depends on (standing/3); none under Beside, the
+%% root of the module that hides the library's (hiding/6).
+dependents(Libraries, LoadPath, Taken, Beside) ->
     BuildRoots = build_roots(Libraries, LoadPath),
-    in_order([{Root, [], Build} || {Root, Build} <- BuildRoots]
+    in_order([{Root, [], Build} || {Root, Build} <- BuildRoots, Root =/= Beside]
              ++ [{Root, Namespace, Module}
                  || Form <- Taken,
                     {Root, {module, Namespace, _} = Module} <- [standing(Form, BuildRoots,
-                                                                         LoadPath)]],
+                                                                         LoadPath)],
+                    Root =/= Beside],
              LoadPath).
 
 %% Report §11.1, §11.2: the modules of Taken, the compiled modules a build
 %% or a run takes, each by the dependent it stands for (standing/3), with
 %% the modules it depends on, in the load path's order (in_order/2); a
-%% module of the job's own is left out.
-taken_dependents(Libraries, LoadPath, Taken) ->
+%% module of the job's own is left out, and so is one under Beside, the
+%% root of a compiled form that hides the library's (taken_hiding/5), or
+%% none for a build, whose own modules are under its own roots.
+taken_dependents(Libraries, LoadPath, Taken, Beside) ->
     BuildRoots = build_roots(Libraries, LoadPath),
     in_order([{Root, dependent_key(Dependent), {Dependent, Uses}}
               || #taken_form{uses = Uses} = Form <- Taken,
-                 {Root, Dependent} <- [standing(Form, BuildRoots, LoadPath)]],
+                 {Root, Dependent} <- [standing(Form, BuildRoots, LoadPath)],
+                 Root =/= Beside],
              LoadPath).
+
+%% The root a module's file, File, stands under, absolute, as standing/3
+%% computes a dependent's.
+form_root(File, Namespace) ->
+    ern_job:root_of(ern_job:absolute(File), Namespace).
 
 dependent_key({module, Namespace, _}) -> Namespace;
 dependent_key(_) -> [].
@@ -934,14 +950,14 @@ is_package_held(Namespace, #load_path{named = Named}) ->
 %% (placed_module/3); none where none does. A dependent is a named
 %% package's build, `{package, Package}`, a library's, `{library, Root}`,
 %% or a compiled module the job takes from another root,
-%% `{module, Namespace, Uses}` (dependents/3).
+%% `{module, Namespace, Uses}` (dependents/4).
 hides(File, Namespace, Library, Dependents) ->
     hides_by(File, Namespace, Library,
              lists:search(fun(Dependent) -> is_dependent(Dependent, Namespace) end, Dependents)).
 
 %% The same, where Dependents holds the dependent each compiled module the
 %% job takes stands for, with what that module depends on
-%% (taken_dependents/3).
+%% (taken_dependents/4).
 hides_taken(File, Namespace, Library, Dependents) ->
     hides_by(File, Namespace, Library,
              case lists:search(fun({_, Uses}) -> lists:member(Namespace, Uses) end,
@@ -3225,7 +3241,7 @@ load_path() ->
 %% no other namespace there either (§11.9, looked_in/3). A `--load-path`
 %% that gives Root too no longer puts it there alone (found_out_of_place/4).
 %% Root is one of the job's own, whose modules no refusal of a module that
-%% hides a library's names (dependents/3).
+%% hides a library's names (dependents/4).
 -spec with_root(file:filename(), load_path()) -> load_path().
 with_root(Root, #load_path{roots = Roots, given_alone = Alone, own = Own} = LoadPath) ->
     Absolute = ern_job:absolute(Root),

@@ -770,9 +770,10 @@ peers(ConfigDir, _, _) ->
     fail(ConfigDir, ?CONF, "peers is not a JSON array").
 
 %% Report §12.5: a peer's name is not empty and holds no control character,
-%% bidirectional control or line or paragraph separator (§2.1), so
-%% that §12.5's lines and a printed process (Appendix E.1) write it as it
-%% stands; every read of the file comes through here, a start, a reload,
+%% format character or line or paragraph separator (§2.1), the characters
+%% `Io.show` escapes (ern_literal:is_escaped/1), so that §12.5's lines and
+%% a printed process (Appendix E.1) write it as it stands, and nothing of
+%% it unseen; every read of the file comes through here, a start, a reload,
 %% `ern reload`'s and `ern config --peer-dir`'s, which judges its new entry
 %% so too (§11.3).
 peer(ConfigDir, Item, Listen) ->
@@ -785,8 +786,8 @@ peer(ConfigDir, Item, Listen) ->
     lists:any(fun ern_char:is_control/1, Characters)
         andalso fail(ConfigDir, ?CONF, "a peer's name holds a control character: "
                                        ++ ern_conf:quoted(Name)),
-    lists:any(fun ern_literal:is_bidirectional_or_separator/1, Characters)
-        andalso fail(ConfigDir, ?CONF, "a peer's name holds a bidirectional control or a"
+    lists:any(fun ern_literal:is_escaped/1, Characters)
+        andalso fail(ConfigDir, ?CONF, "a peer's name holds a format character or a"
                                        " separator: " ++ ern_conf:quoted(Name)),
     Shown = "peer " ++ ern_conf:quoted(Name),
     Key = case Fields of

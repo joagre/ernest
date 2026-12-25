@@ -40,6 +40,8 @@
 %% each far past any of its form.
 -define(MANIFEST_LIMIT, 1024 * 1024).
 -define(VERSION_LIMIT, 4096).
+%% The fault of a manifest past its limit, which `ern format` says too.
+-define(LARGER, "larger than 1 MiB").
 -define(ENTRY_FIELDS, [<<"name">>, <<"version">>, <<"url">>, <<"sha256">>]).
 
 %% Report §11.9: the root package as the job read it: its manifest and its
@@ -190,13 +192,23 @@ held_to_release(false, Shown, Ernest) ->
 %% holds the name `package.conf`: the running `ern` held to the release the
 %% manifest's `ernest` names, where it is of its form, the refusal thrown
 %% as a root package's (held_to_release/3), and nothing else of the
-%% manifest refused. A manifest the job cannot read, one that is not JSON,
-%% and one whose `ernest` is not there or not of its form hold it to none.
+%% manifest refused but its size: one larger than 1 MiB, of which no more
+%% is read, is refused in the same way. A manifest the job cannot read, one
+%% that is not JSON, and one whose `ernest` is not there or not of its form
+%% hold it to none.
 -spec release_held(file:filename()) -> ok.
 release_held(Dir) ->
     Manifest = filename:join(Dir, "package.conf"),
-    #form{ernest = Ernest} = manifest(Manifest),
-    held_to_release(false, ern_job:shown(Manifest), Ernest).
+    Shown = ern_job:shown(Manifest),
+    case text(Manifest) of
+        {ok, Text} ->
+            #form{ernest = Ernest} = form(Text),
+            held_to_release(false, Shown, Ernest);
+        {fault, ?LARGER} ->
+            throw({cli_errors, [ern_job:control_free(Shown ++ ": " ++ ?LARGER)]});
+        {fault, _} ->
+            ok
+    end.
 
 %% Report §11.9: the line a job says where a module of the root package,
 %% its manifest Shown, does not compile and the manifest's `ernest`,
@@ -241,7 +253,7 @@ manifest(Manifest) ->
 text(Manifest) ->
     case ern_job:regular_bytes(Manifest, ?MANIFEST_LIMIT) of
         {ok, Text} -> {ok, Text};
-        larger -> {fault, "larger than 1 MiB"};
+        larger -> {fault, ?LARGER};
         {error, enoent} -> {fault, file:format_error(enoent)};
         {error, Error} -> {fault, ern_job:reason(Error)}
     end.

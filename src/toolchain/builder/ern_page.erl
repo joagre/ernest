@@ -475,12 +475,12 @@ module_since(_) ->
 %% and from the package's directory for `ern install` (§11.9).
 %%
 %% A manual page's footer names its module's package and the version that
-%% Held, its package's `VERSION`, holds (footer_text/3), and where it does
-%% the page is made from that `VERSION` too, whose time its #page{} then
-%% gives, and holds the `.TH` line with that footer, which its #page{}
-%% gives too (title_line/2). The namespaces no package takes and the
-%% `VERSION`'s time are taken once for every page. A document has no
-%% footer, and Held is none for it.
+%% Held, its package's `VERSION`, holds (footer_text/3), and the page holds
+%% the `.TH` line with that footer, which its #page{} gives (title_line/2),
+%% so that a page whose footer would differ is written again, and the
+%% `VERSION`'s time alone writes none. The namespaces no package takes are
+%% taken once for every page. A document has no footer, and Held is none
+%% for it.
 -spec pages(markdown | man, [#build_module{}], boolean(), file:filename(), file:filename(),
             fun((#build_module{}) -> file:filename()), package_version()) -> [#page{}].
 pages(markdown, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf, none) ->
@@ -496,13 +496,11 @@ pages(markdown, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf, none) ->
 pages(man, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf, Held) ->
     Footer = footer_of(Held),
     Taken = ern_package:segments_taken(),
-    VersionModified = version_modified(Held),
     [#page{file = man_page(DocRoot, Namespace),
            make = fun(Compiled) ->
                       manual(maps:get(Namespace, Compiled), SourceOf(Module), Footer)
                   end,
-           modified = module_modified(Module, BuildRoot)
-               ++ [Time || package_name(Namespace, Taken) =/= none, Time <- VersionModified],
+           modified = module_modified(Module, BuildRoot),
            namespace = Namespace,
            title_line = title_line("Ernest." ++ ern_namespace:text(Namespace),
                                    footer_text(Namespace, Footer, Taken))}
@@ -607,14 +605,6 @@ holds_title(Page, Title) ->
         {error, _} ->
             false
     end.
-
-%% Report §11.4: the time of the `VERSION`, Held, whose version a manual
-%% page's footer names where its module is a package's, and none where the
-%% job read no version.
-version_modified(none) ->
-    [];
-version_modified({File, _}) ->
-    [Time || {ok, Time} <- [modified(File)]].
 
 %% Report §11.1: where `ern build` writes a module's .erc in BuildRoot.
 erc_of(#build_module{relative = Relative}, BuildRoot) ->
